@@ -1,0 +1,7 @@
+plugin/build/
+plugin/.xmake/
+data/
+dist/
+__pycache__/
+*.pyc
+docs/
