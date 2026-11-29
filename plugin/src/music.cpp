@@ -45,6 +45,7 @@ namespace
 		kNext,
 		kPrev,
 		kVolume,
+		kPlay,  // g_playIndex
 	};
 
 	std::mutex                g_lock;  // guards everything below
@@ -54,6 +55,7 @@ namespace
 	std::vector<std::wstring> g_files;  // same order as g_status.titles
 	bool                      g_started = false;
 	bool                      g_scanned = false;
+	int                       g_playIndex = 0;  // track for Cmd::kPlay (the last Play call wins)
 	std::atomic_uint32_t      g_seq{ 1 };
 	std::atomic<float>        g_duckTarget{ 1.0f };  // SetDuck
 	float                     g_duck = 1.0f;         // level applied now (worker thread only)
@@ -515,6 +517,24 @@ namespace
 				case Cmd::kVolume:
 					ApplyVolume(volume);
 					break;
+				case Cmd::kPlay: {
+					int want = 0;
+					{
+						std::lock_guard lk(g_lock);
+						want = g_playIndex;
+					}
+					if (!g_scanned) Scan();
+					if (g_open != Backend::kNone && want == index) {  // the loaded track: play on where it is
+						if (!playing) {
+							Resume();
+							std::lock_guard lk(g_lock);
+							g_status.playing = true;
+						}
+					} else {
+						PlayTrack(want);
+					}
+					break;
+				}
 				}
 				++g_seq;
 				continue;  // drain the queue before polling
@@ -580,6 +600,15 @@ namespace Music
 	void Toggle() { Post(Cmd::kToggle); }
 	void Next() { Post(Cmd::kNext); }
 	void Prev() { Post(Cmd::kPrev); }
+
+	void Play(int a_index)
+	{
+		{
+			std::lock_guard lk(g_lock);
+			g_playIndex = std::max(0, a_index);
+		}
+		Post(Cmd::kPlay);
+	}
 
 	void SetLog(void (*a_log)(const char*)) { g_log = a_log; }
 

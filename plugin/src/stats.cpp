@@ -801,8 +801,10 @@ namespace Stats
 // ---- SolNet: location-keyword signal, bank ledger, shop, companion feed ----
 //   Form.HasKeyword          ID 117988 (FUN_14204D6F0) bool (vm, stack, form, keyword); the VM is only used to report
 //                            a None keyword
-//   Starfield.esm keywords   LocTypeSettlement 00022611, LocTypeMajorOrbital 00070A54, LocTypeStarstation 0001674D,
-//                            LocTypeOutpost 000234F1, LocTypePlayerHouse 002EF272, LocTypeSettledPlanet 00062F2F
+//   Starfield.esm keywords   LocTypeSettlement 00022611 (47 locations: cities, towns and their buildings),
+//                            LocTypeStarstation 0001674D, LocTypeOutpost 000234F1, LocTypePlayerHouse 002EF272,
+//                            LocTypeSettledPlanet 00062F2F (11 planets). Not LocTypeMajorOrbital 00070A54: every
+//                            planet and moon has it (1692), so it gave a full signal anywhere on a planet.
 //   Companion affinity       AVIF COM_Affinity 000A1B80 (story gates at 100 .. 800), COM_AffinityLevel 002B5EC8
 //                            (0 neutral, 1 friendship, 2 affection, 3 commitment)
 //   Purchases                ObjectReference.AddItem / RemoveItem are latent natives (they queue a functor that
@@ -812,8 +814,7 @@ namespace Stats
 namespace
 {
 	constexpr REL::ID       kHasKeyword{ 117988 };
-	constexpr std::uint32_t kKwSettlement = 0x00022611, kKwMajorOrbital = 0x00070A54, kKwStarstation = 0x0001674D,
-							kKwOutpost = 0x000234F1, kKwPlayerHouse = 0x002EF272, kKwSettledPlanet = 0x00062F2F;
+	constexpr std::uint32_t kKwSettlement = 0x00022611, kKwStarstation = 0x0001674D, kKwOutpost = 0x000234F1, kKwPlayerHouse = 0x002EF272, kKwSettledPlanet = 0x00062F2F;
 	constexpr std::uint32_t kAvAffinity = 0x000A1B80, kAvAffinityLevel = 0x002B5EC8;
 
 	bool HasKeyword(void* a_form, std::uint32_t a_keyword)
@@ -832,7 +833,7 @@ namespace
 		void* loc = reinterpret_cast<fn_t>(kGetCurrentLocation.address())(a_player);
 		for (int i = 0; loc && i < 12; ++i, loc = At<void*>(loc, 0xC0)) {
 			Stats::Signal s;
-			if (HasKeyword(loc, kKwSettlement) || HasKeyword(loc, kKwMajorOrbital)) s = { 4, "城市网络" };
+			if (HasKeyword(loc, kKwSettlement)) s = { 4, "城市网络" };
 			else if (HasKeyword(loc, kKwStarstation)) s = { 3, "空间站网络" };
 			else if (HasKeyword(loc, kKwOutpost) || HasKeyword(loc, kKwPlayerHouse)) s = { 2, "前哨站中继" };
 			else if (HasKeyword(loc, kKwSettledPlanet)) s = { 1, "行星网络" };

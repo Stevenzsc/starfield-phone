@@ -151,6 +151,9 @@ namespace Ui
 	// a_percent 0..100 (0 = empty: the phone only shows the Charge page); a_canCharge: at an outpost, aboard the home
 	// ship or in a player house. From the game's task thread, once a second.
 	void SetBattery(int a_percent, bool a_canCharge);
+	// what used the battery since the last full charge: (Chinese name, percent points), and the screen-on time;
+	// a_drainOff: the battery setting is off (nothing drains)
+	void SetBatteryUsage(std::vector<std::pair<std::string, double>> a_uses, double a_screenSeconds, bool a_drainOff);
 
 	// ---- Messages app ----
 	// add a message (stamped with the current game date / time); shows a banner while the phone is open

@@ -349,6 +349,7 @@ int main(int argc, char** argv)
 	// away from a charger
 	for (int i = 0; i < 6; ++i) Ui::Input(Ui::Key::kRight);
 	Ui::SetBattery(14, true);
+	Ui::SetBatteryUsage({ { "屏幕", 41.2 }, { "相机", 18.5 }, { "待机", 12.0 }, { "星网", 6.1 }, { "音乐", 5.4 }, { "扫描仪", 2.8 } }, 2.4 * 3600.0, false);
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/u-charge.png", 12, 40);
 	Ui::SetBattery(0, false);

@@ -1183,6 +1183,13 @@ namespace
 			}
 			before = pct;
 			Ui::SetBattery(pct, g_open && Stats::CanCharge());
+			if (g_open) {
+				const auto& u = Battery::UsageSinceFull();
+				Ui::SetBatteryUsage({ { "屏幕", u.used[Battery::kUseScreen] }, { "相机", u.used[Battery::kUseCamera] },
+										{ "扫描仪", u.used[Battery::kUseScanner] }, { "星网", u.used[Battery::kUseWeb] },
+										{ "音乐", u.used[Battery::kUseMusic] }, { "待机", u.used[Battery::kUseStandby] } },
+					u.screenSeconds, mode == Battery::kOff);
+			}
 			static int saveTick = 0;
 			if (++saveTick % 30 == 0) Battery::Save();
 		}

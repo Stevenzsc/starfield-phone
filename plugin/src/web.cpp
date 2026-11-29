@@ -194,12 +194,15 @@ namespace
    { "link": { "zh": "为星网投稿（模组作者）", "en": "Publish on SolNet (mod authors)" }, "to": "dev" }
   ] },
   "signal": { "title": { "zh": "星网信号", "en": "SolNet Signal" }, "blocks": [
-   { "p": { "zh": "星网没有覆盖整个星系的基站。你的手机通过两种方式上网：附近人们的设备组成的网络，以及家园飞船的中继。",
-            "en": "SolNet has no towers covering whole systems. Your phone gets online two ways: the mesh of devices carried by people nearby, and your home ship's relay." } },
-   { "kv": [ { "zh": "城市", "en": "City" }, "●●●●" ] },
-   { "kv": [ { "zh": "定居点 / 飞船上", "en": "Settlement / aboard a ship" }, "●●●○" ] },
-   { "kv": [ { "zh": "飞船附近（数公里内）", "en": "Near your ship (a few km)" }, "●●○○ – ●○○○" ] },
-   { "kv": [ { "zh": "荒野、深处室内", "en": "Wilderness, deep inside" }, { "zh": "无服务", "en": "No service" } ] },
+   { "p": { "zh": "星网没有覆盖整个星系的基站。你的手机通过三种方式上网：城镇和空间站的网络、附近人们的设备组成的网络，以及家园飞船的中继。",
+            "en": "SolNet has no towers covering whole systems. Your phone gets online three ways: the networks of towns and stations, the mesh of devices carried by people nearby, and your home ship's relay." } },
+   { "kv": [ { "zh": "城市、城镇", "en": "City, town" }, "{bars:4}" ] },
+   { "kv": [ { "zh": "人群中（附近 12 人以上）", "en": "In a crowd (12+ people near)" }, "{bars:4}" ] },
+   { "kv": [ { "zh": "空间站 / 飞船上", "en": "Space station / aboard a ship" }, "{bars:3}" ] },
+   { "kv": [ { "zh": "前哨站、自己的房产", "en": "Outpost, your own home" }, "{bars:2}" ] },
+   { "kv": [ { "zh": "飞船附近（4 公里内）", "en": "Near your ship (within 4 km)" }, "{bars:3-1}" ] },
+   { "kv": [ { "zh": "有人定居的星球，城镇以外", "en": "Settled planet, outside towns" }, "{bars:1}" ] },
+   { "kv": [ { "zh": "荒野、深处室内", "en": "Wilderness, deep inside" }, "{bars:0}" ] },
    { "p": { "zh": "没有信号时，你仍然可以看到本次已经打开过的页面（离线缓存），但实时数据不会更新。",
             "en": "Without a signal you can still read pages you opened before (offline cache), but live data stops updating." } }
   ] },

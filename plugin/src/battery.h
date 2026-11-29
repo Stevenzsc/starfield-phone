@@ -6,7 +6,8 @@
 // with the music app playing, plus a little standby drain per game hour. It only charges through the Charge app
 // (Fill), at an outpost, aboard the home ship or in a player house.
 //
-// Saved as <character folder>\battery.txt ("level=<0..100>"). Loading an older save keeps the current level.
+// Saved as <character folder>\battery.txt ("level=<0..100>", "use=<percent per Use, comma separated>",
+// "screen_seconds=<n>"). Loading an older save keeps the current level.
 // Game thread only. This file does not use CommonLibSF.
 namespace Battery
 {
@@ -35,6 +36,24 @@ namespace Battery
 	// open the battery of a character folder (saves the open one first); a missing file means full
 	void                         Open(const std::filesystem::path& a_dir);
 	const std::filesystem::path& Dir();
+
+	// what used the battery since the last full charge (percent points), for the Charge app
+	enum Use
+	{
+		kUseScreen,
+		kUseCamera,
+		kUseScanner,
+		kUseWeb,
+		kUseMusic,
+		kUseStandby,
+		kUseCount
+	};
+	struct Usage
+	{
+		double used[kUseCount] = {};
+		double screenSeconds = 0;  // real seconds with the screen on
+	};
+	const Usage& UsageSinceFull();
 
 	void Drain(double a_seconds, const Load& a_load, int a_mode);  // real seconds since the last call
 	void Standby(double a_gameHours, int a_mode);                  // game hours passed in play (not sleep or travel)

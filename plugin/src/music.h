@@ -28,6 +28,7 @@ namespace Music
 	void Toggle();          // play / pause; starts the first track if none is loaded
 	void Next();
 	void Prev();            // back to the start of the track, or the previous one in the first 3 s
+	void Play(int a_index); // play track a_index of titles (the loaded one carries on where it is)
 	void SetVolume(int a_percent);
 	void SetLog(void (*a_log)(const char*));  // where to write what the player did and why a file did not play
 

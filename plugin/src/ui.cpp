@@ -459,6 +459,8 @@ namespace
 		// contacts / scanner
 		int  contactSel = 0;
 		int  radarRange = 1;       // index into kRadarRanges
+		// music track list
+		int  musicSel = 0;
 		// info pages / messages
 		int  infoScroll = 0;       // first row shown
 		int  infoTab = 0;          // Profile app: 0 character, 1 ship, 2 outposts
@@ -488,6 +490,7 @@ namespace
 		kGridPage,  // one album as a masonry grid, newest first, by day (between the album list and kPhotoPage)
 		kWebPage,   // SolNet browser: bookmarks (g_webCur.site < 0) or a site page
 		kChargePage,  // Charge app; also the only page while the battery is empty
+		kMusicListPage,  // Music app's track list (first page); kMusicPage is the player
 	};
 
 	constexpr float kRadarRanges[] = { 25.0f, 50.0f, 100.0f, 200.0f };
@@ -505,7 +508,7 @@ namespace
 		case kAppCalendar: return kCalendarPage;
 		case kAppCamera: return kCameraPage;
 		case kAppGallery: return kGalleryPage;
-		case kAppMusic: return kMusicPage;
+		case kAppMusic: return kMusicListPage;
 		case kAppWeb: return kWebPage;
 		case kAppSettings: return kSettingsPage;
 		case kAppCharge: return kChargePage;
@@ -592,6 +595,9 @@ namespace
 	// battery (g_lock), from the game thread
 	int                                   g_battery = 100;     // percent; 0 = empty
 	bool                                  g_canCharge = false;  // at an outpost, aboard the home ship, in a house
+	std::vector<std::pair<std::string, double>> g_batteryUses;  // since the last full charge (SetBatteryUsage)
+	double                                g_screenSeconds = 0;
+	bool                                  g_drainOff = false;
 	int                                   g_unread = 0;
 	std::string                           g_bannerTitle, g_bannerText;
 	std::chrono::steady_clock::time_point g_bannerUntil{};
@@ -2333,6 +2339,74 @@ namespace
 		(void)s;
 	}
 
+	// Music app's first page: every track in the folder; Enter plays one, the loaded track is marked
+	void DrawMusicList(Canvas& c, const State& s, int a_y)
+	{
+		const float H = float(c.h), W = float(c.w);
+		const int   pad = Pad(c);
+		const auto  m = Music::Get();
+		const int   n = int(m.titles.size());
+		const bool  loaded = m.index >= 0 && m.index < n;
+		const int   bottom = !n     ? Prompts(c, { { Tr("退格"), Tr("返回") } }) :
+		                     loaded ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("播放") }, { "→", Tr("正在播放") }, { Tr("退格"), Tr("返回") } }) :
+		                              Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("播放") }, { Tr("退格"), Tr("返回") } });
+		char        note[32] = "";
+		if (n) std::snprintf(note, sizeof(note), Tr("%d 首"), n);
+		int         y = Header(c, a_y, Tr("音乐"), n ? note : nullptr);
+		const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f;
+		if (!n) {
+			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("没有音乐"), std::max(16.0f, H * 0.05f), kText);
+			int ty = y + int(H * 0.1f) + int(H * 0.08f);
+			for (const auto& l : Wrap(Tr("把 mp3 / m4a / flac / wav / wma 文件放进这个文件夹，再打开音乐："), sf, c.w - 2 * pad)) {
+				TextCentered(c, c.w / 2, ty, l.c_str(), sf, kDim);
+				ty += int(sf * 1.4f);
+			}
+			ty += int(sf * 0.4f);
+			for (const auto& l : Wrap(m.folder.empty() ? Tr("文档\\My Games\\Starfield\\PhoneMusic") : m.folder, sf * 0.9f, c.w - 2 * pad)) {
+				TextCentered(c, c.w / 2, ty, l.c_str(), sf * 0.9f, kStripe[1]);
+				ty += int(sf * 1.3f);
+			}
+			return;
+		}
+		if (!m.error.empty()) {
+			TextCentered(c, c.w / 2, y, Fit(m.error, sf, c.w - 2 * pad).c_str(), sf, kWarn);
+			y += int(sf * 1.6f);
+		}
+		const int limit = bottom - int(H * 0.01f);
+		const int inner = int(W * 0.03f);
+		const int rowH = int(f * 1.35f + sf * 1.35f + H * 0.02f);
+		const int sel = std::clamp(s.musicSel, 0, n - 1);
+		const int visible = std::max(1, (limit - y) / rowH);
+		const int first = std::clamp(sel - visible / 2, 0, std::max(0, n - visible));
+		ListArea(y, limit + 2);
+		const FRect box = SelBox(kMusicListPage, { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
+		for (int i = first, yy = y; i < n && yy + rowH <= limit + 2; ++i, yy += rowH) {
+			if (!Covered(box, pad, yy, c.w - 2 * pad, rowH - 4)) Rect(c, pad, yy + rowH - 3, c.w - 2 * pad, 1, kLine, 0.7f);
+		}
+		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+		const int numW = TextWidth("000", sf) + inner;
+		for (int i = first; i < n && y + rowH <= limit + 2; ++i) {
+			const bool on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
+			const bool cur = i == m.index;
+			RowMark(i, y);
+			const Rgb fg = on ? kSelText : cur ? kStripe[1] : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
+			const int nx = pad + inner, ty = y + int(H * 0.008f);
+			// number, or a note for the loaded track
+			if (cur && HasIcon(0xE8D6)) {
+				Icon(c, nx + int(sf * 0.5f), ty + int(f * 0.6f), 0xE8D6, sf, fg);
+			} else {
+				const auto num = std::to_string(i + 1);
+				Text(c, nx, ty + int(f * 0.12f), num.c_str(), sf, dim);
+			}
+			const int tx = nx + numW;
+			Text(c, tx, ty, Fit(m.titles[std::size_t(i)], f, c.w - pad - inner - tx).c_str(), f, fg);
+			const std::string sub = cur ? (m.playing ? Tr("正在播放") : Tr("已暂停")) + (m.lenMs > 0 ? " · " + MinSec(m.posMs) + " / " + MinSec(m.lenMs) : std::string{}) :
+			                              std::string{};
+			if (!sub.empty()) Text(c, tx, ty + int(f * 1.35f), Fit(sub, sf, c.w - pad - inner - tx).c_str(), sf, on ? dim : kStripe[1]);
+			y += rowH;
+		}
+	}
+
 	// ---- SolNet browser ----
 	std::string WebKey(const WebLoc& a_loc)
 	{
@@ -2861,6 +2935,61 @@ namespace
 		return nullptr;
 	}
 
+	// a label / value value "{bars:3}" or "{bars:3-1}" (a range) is drawn as signal bars like the status bar's
+	struct BarsSpec
+	{
+		int hi = -1, lo = -1;  // lo < 0: one icon
+	};
+	BarsSpec ParseBars(const std::string& a_value)
+	{
+		BarsSpec s;
+		if (a_value.size() < 8 || a_value.rfind("{bars:", 0) != 0 || a_value.back() != '}') return s;
+		const char* p = a_value.c_str() + 6;
+		if (*p < '0' || *p > '4') return s;
+		s.hi = *p++ - '0';
+		if (*p == '-' && p[1] >= '0' && p[1] <= '4') {
+			s.lo = p[1] - '0';
+			p += 2;
+		}
+		if (*p != '}') s = {};
+		return s;
+	}
+
+	int BarsIconWidth(float a_f) { return 3 * int(a_f * 0.3f) + std::max(2, int(a_f * 0.17f)); }
+
+	int BarsWidth(const BarsSpec& a_s, float a_f)
+	{
+		if (a_s.hi < 0) return 0;
+		if (a_s.hi == 0) return TextWidth(Tr("无服务"), a_f * 0.85f) + int(a_f * 0.45f) + BarsIconWidth(a_f);
+		return a_s.lo < 0 ? BarsIconWidth(a_f) : 2 * BarsIconWidth(a_f) + TextWidth(" – ", a_f);
+	}
+
+	// one signal icon with its left edge at a_x, on a text line starting at a_y
+	void BarsIcon(Canvas& c, int a_x, int a_y, float a_f, int a_bars)
+	{
+		const int bh = int(a_f * 0.8f), by = a_y + int(a_f * 1.05f) - bh;
+		for (int i = 0; i < 4; ++i) {
+			const int h = int(bh * (0.3f + 0.233f * i));
+			Rect(c, a_x + i * int(a_f * 0.3f), by + bh - h, std::max(2, int(a_f * 0.17f)), h, i < a_bars ? kText : kLine);
+		}
+	}
+
+	// right-aligned at a_right
+	void DrawBars(Canvas& c, int a_right, int a_y, float a_f, const BarsSpec& a_s)
+	{
+		int x = a_right - BarsWidth(a_s, a_f);
+		if (a_s.hi == 0) {
+			Text(c, x, a_y + int(a_f * 0.1f), Tr("无服务"), a_f * 0.85f, kDim);
+			x += TextWidth(Tr("无服务"), a_f * 0.85f) + int(a_f * 0.45f);
+		}
+		BarsIcon(c, x, a_y, a_f, a_s.hi);
+		if (a_s.lo >= 0) {
+			x += BarsIconWidth(a_f);
+			Text(c, x, a_y, " – ", a_f, kDim);
+			BarsIcon(c, x + TextWidth(" – ", a_f), a_y, a_f, a_s.lo);
+		}
+	}
+
 	void DrawWebSite(Canvas& c, const State&, int a_y)
 	{
 		const float H = float(c.h), W = float(c.w);
@@ -2955,7 +3084,9 @@ namespace
 			case Web::Kind::kPair: {
 				it.a = text;
 				it.b = Web::Expand(b.value.Get(), g_webVars);
-				const bool two = TextWidth(it.a.c_str(), f) + int(f) + TextWidth(it.b.c_str(), f) > avail;
+				const auto bars = ParseBars(it.b);
+				const int  vw = bars.hi >= 0 ? BarsWidth(bars, f) : TextWidth(it.b.c_str(), f);
+				const bool two = bars.hi < 0 && TextWidth(it.a.c_str(), f) + int(f) + vw > avail;
 				if (two) it.sub = Wrap(it.b, f, avail);
 				it.h = int(f * 1.5f) + int(f * 1.3f) * int(it.sub.size()) + (b.fraction >= 0 ? barH + int(f * 0.4f) : 0) + int(f * 0.35f);
 				break;
@@ -3060,9 +3191,12 @@ namespace
 				break;
 			}
 			case Web::Kind::kPair: {
-				Text(c, pad + inner, iy, Fit(it.a, f, avail).c_str(), f, kDim);
+				const auto bars = ParseBars(it.b);
+				Text(c, pad + inner, iy, Fit(it.a, f, bars.hi >= 0 ? avail - BarsWidth(bars, f) - int(f * 0.6f) : avail).c_str(), f, kDim);
 				int yy = iy;
-				if (it.sub.empty()) {
+				if (bars.hi >= 0) {
+					DrawBars(c, c.w - pad - inner, iy, f, bars);
+				} else if (it.sub.empty()) {
 					Text(c, c.w - pad - inner - TextWidth(it.b.c_str(), f), iy, it.b.c_str(), f, kText);
 				} else {
 					for (const auto& l : it.sub) {
@@ -3244,8 +3378,7 @@ namespace
 			}
 		}
 		const char* back = dark ? Tr("收起") : Tr("返回");
-		if (g_canCharge) Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } });
-		else Prompts(c, { { Tr("退格"), back } });
+		const int bottom = g_canCharge ? Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } }) : Prompts(c, { { Tr("退格"), back } });
 		int y = dark ? int(H * 0.2f) : Header(c, a_y, Tr("充电"));
 		// big battery outline with the level
 		const int bw = int(c.w * 0.36f), bh = int(bw * 0.5f), bx = c.w / 2 - bw / 2, by = y + int(H * 0.06f);
@@ -3263,6 +3396,53 @@ namespace
 		} else {
 			TextCentered(c, c.w / 2, y, Tr("附近没有充电器"), f, kDim);
 			TextCentered(c, c.w / 2, y + int(f * 1.6f), Tr("仅限前哨站、家园飞船和房产"), f * 0.85f, kDim);
+		}
+		if (dark) return;
+		// usage since the last full charge, biggest first, each with a bar
+		const int   pad = Pad(c);
+		const float sf = f * 0.85f;
+		y += int(f * 3.6f);
+		const int limit = bottom - int(H * 0.01f);
+		Text(c, pad, y, Tr("自上次充满"), sf * 0.92f, kStripe[1]);
+		const int gw = TextWidth(Tr("自上次充满"), sf * 0.92f) + int(sf * 0.6f);
+		Rect(c, pad + gw, y + int(sf * 0.6f), c.w - 2 * pad - gw, 1, kLine);
+		y += int(sf * 1.7f);
+		if (g_drainOff) {
+			Text(c, pad, y, Tr("电池消耗已关闭（设置）"), sf, kDim);
+			return;
+		}
+		auto   uses = g_batteryUses;
+		double total = 0;
+		for (const auto& u : uses) total += u.second;
+		std::erase_if(uses, [](const auto& u) { return u.second < 0.05; });
+		std::sort(uses.begin(), uses.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+		if (uses.empty()) {
+			Text(c, pad, y, Tr("还没有用过电"), sf, kDim);
+			return;
+		}
+		const auto line = [&](const char* a_label, const std::string& a_value) {
+			Text(c, pad, y, a_label, sf, kDim);
+			Text(c, c.w - pad - TextWidth(a_value.c_str(), sf), y, a_value.c_str(), sf, kText);
+			y += int(sf * 1.5f);
+		};
+		char buf[48];
+		std::snprintf(buf, sizeof(buf), "%.1f%%", total);
+		line(Tr("已用电量"), buf);
+		const int mins = int(g_screenSeconds / 60.0);
+		std::snprintf(buf, sizeof(buf), mins >= 60 ? "%d h %d min" : "%d min", mins >= 60 ? mins / 60 : mins, mins % 60);
+		line(Tr("亮屏时间"), buf);
+		y += int(sf * 0.4f);
+		const int barH = std::max(3, int(H * 0.006f));
+		const int rowH = int(sf * 1.4f) + barH + int(sf * 0.6f);
+		for (const auto& [name, used] : uses) {
+			if (y + rowH > limit) break;
+			std::snprintf(buf, sizeof(buf), "%.1f%%", used);
+			Text(c, pad, y, Tr(name.c_str()), sf, kText);
+			Text(c, c.w - pad - TextWidth(buf, sf), y, buf, sf, kDim);
+			const int by = y + int(sf * 1.4f);
+			Rect(c, pad, by, c.w - 2 * pad, barH, kPanel);
+			Rect(c, pad, by, std::max(2, int((c.w - 2 * pad) * used / std::max(total, 0.001))), barH, kText);
+			y += rowH;
 		}
 	}
 
@@ -3294,6 +3474,7 @@ namespace
 		case kCalendarPage: DrawCalendar(c, s, y); break;
 		case kMessagesPage: DrawMessages(c, s, y); break;
 		case kMusicPage: DrawMusic(c, s, y); break;
+		case kMusicListPage: DrawMusicList(c, s, y); break;
 		case kWebPage: DrawWeb(c, s, y); break;
 		case kChargePage: DrawCharge(c, s, y); break;
 		default: DrawPlaceholder(c, s, y); break;
@@ -3494,8 +3675,9 @@ namespace Ui
 				if (st.page == kRadarPage) {
 					g_radarLoaded = false;
 				}
-				if (st.page == kMusicPage) {
+				if (st.page == kMusicListPage) {
 					Music::Rescan();
+					st.musicSel = std::max(0, Music::Get().index);  // the loaded track
 				}
 				if (st.page == kWebPage) {
 					g_webCur = {};
@@ -3818,10 +4000,40 @@ namespace Ui
 				Music::SetVolume(st.musicVolume);
 				act = Action::kSettingsChanged;
 				break;
+			case Key::kBack:
+				st.page = kMusicListPage;
+				st.musicSel = std::max(0, Music::Get().index);
+				break;
+			default: return Action::kNone;
+			}
+			break;
+		case kMusicListPage: {
+			const auto m = Music::Get();
+			const int  n = int(m.titles.size());
+			switch (a_key) {
+			case Key::kUp:
+				if (!n) return Action::kNone;
+				st.musicSel = (std::clamp(st.musicSel, 0, n - 1) + n - 1) % n;
+				break;
+			case Key::kDown:
+				if (!n) return Action::kNone;
+				st.musicSel = (std::clamp(st.musicSel, 0, n - 1) + 1) % n;
+				break;
+			case Key::kEnter:  // play the selected track (the loaded one plays on) and show the player
+				if (!n) return Action::kNone;
+				st.musicSel = std::clamp(st.musicSel, 0, n - 1);
+				Music::Play(st.musicSel);
+				st.page = kMusicPage;
+				break;
+			case Key::kRight:  // the player, for the loaded track
+				if (m.index < 0) return Action::kNone;
+				st.page = kMusicPage;
+				break;
 			case Key::kBack: st.page = kHome; break;
 			default: return Action::kNone;
 			}
 			break;
+		}
 		case kWebPage: {
 			auto&       w = g_webCur;
 			const auto& sites = Web::Sites();
@@ -4517,6 +4729,20 @@ namespace Ui
 		++g_version;
 	}
 
+	void SetBatteryUsage(std::vector<std::pair<std::string, double>> a_uses, double a_screenSeconds, bool a_drainOff)
+	{
+		std::lock_guard lk(g_lock);
+		// redraw only for a change that shows (a tenth of a percent, a minute of screen time)
+		bool same = a_uses.size() == g_batteryUses.size() && a_drainOff == g_drainOff && int(a_screenSeconds / 60) == int(g_screenSeconds / 60);
+		for (std::size_t i = 0; same && i < a_uses.size(); ++i) {
+			same = a_uses[i].first == g_batteryUses[i].first && std::lround(a_uses[i].second * 10) == std::lround(g_batteryUses[i].second * 10);
+		}
+		g_batteryUses = std::move(a_uses);
+		g_screenSeconds = a_screenSeconds;
+		g_drainOff = a_drainOff;
+		if (!same && g_state.page == kChargePage) ++g_version;
+	}
+
 	int OpenKeyCount() { return int(std::size(kOpenKeys)); }
 
 	int OpenKeyVk(int a_index)
@@ -4556,7 +4782,7 @@ namespace Ui
 		const bool      nowPlaying = Music::Get().playing;
 		if (g_canvas.w != cw || g_canvas.h != ch || g_inner.w != iw || g_inner.h != ih || minute != g_drawnMinute ||
 			s.day != g_drawn.day || g_version != g_drawnVersion || g_selMoving || nowPlaying != musicPlaying ||
-			(s.page == kMusicPage && Music::Seq() != musicSeq) ||
+			((s.page == kMusicPage || s.page == kMusicListPage) && Music::Seq() != musicSeq) ||
 			((s.page == kCameraPage || s.page == kPhotoPage || s.page == kGridPage) && g_camSeq.load() != g_drawnCamSeq)) {
 			g_drawnCamSeq = g_camSeq.load();
 			musicSeq = Music::Seq();
