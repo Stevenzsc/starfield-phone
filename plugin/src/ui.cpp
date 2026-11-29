@@ -448,16 +448,13 @@ namespace
 		Web::PageExtra extra;
 		bool           hasPage = false;
 		int            sel = -1, scroll = 0;  // selected link and scroll position on its page
+		int            badge = 0;             // number on the tile (Ui::ExtSetBadge)
 	};
-	std::vector<ExtApp> g_ext;  // g_lock; slots never move (an id registered again updates its slot)
-	struct ExtQueued
-	{
-		int         app;  // slot
-		int         type;
-		std::string target;
-	};
-	std::vector<ExtQueued> g_extQueue;      // events for the game thread (g_lock), sent by Ui::ExtPump
-	int                    g_extShown = -1; // slot whose page was on screen at the last ExtPump
+	std::vector<ExtApp>        g_ext;  // g_lock; slots never move (an id registered again updates its slot)
+	std::vector<Ui::ExtEvent>  g_extQueue;           // events for the game thread (g_lock), sent by Ui::ExtPump
+	int                        g_extShown = -1;      // slot whose page was on screen at the last ExtPump
+	bool                       g_extPhoneOut = false; // phone out at the last ExtPump (g_lock)
+	int                        g_extLanguage = 0;    // language at the last ExtPump, 0 = not sent yet (g_lock)
 
 	int AppCount() { return kBuiltinApps + int(g_ext.size()); }
 
@@ -1253,9 +1250,11 @@ namespace
 			float lf = labelF;
 			while (lf > 8.0f && TextWidth(Tr(a.label), lf) > pitch - std::max(4, gapX / 2)) lf *= 0.94f;
 			TextCentered(c, x + tile / 2, y + tile + int(labelF * 0.3f) + int((labelF - lf) * 0.5f), Tr(a.label), lf, sel ? kText : kDim);
-			if (i == kAppMessages && g_unread > 0) {  // unread badge on the Messages tile
+			// unread badge on the Messages tile; external apps set their own
+			const int badge = i == kAppMessages ? g_unread : i >= kBuiltinApps ? g_ext[std::size_t(i - kBuiltinApps)].badge : 0;
+			if (badge > 0) {
 				char n[8];
-				std::snprintf(n, sizeof(n), "%d", std::min(g_unread, 99));
+				std::snprintf(n, sizeof(n), "%d", std::min(badge, 99));
 				const float bf = std::max(10.0f, tile * 0.22f);
 				const int   bw = std::max(int(bf * 1.3f), TextWidth(n, bf) + int(bf * 0.6f)), bh = int(bf * 1.3f);
 				// on the tile's corner, out of the (bigger) icon's way
@@ -4509,11 +4508,11 @@ namespace Ui
 				break;
 			case Key::kEnter:
 				if (!laid || e.sel < 0 || e.sel >= int(g_webLinks.size())) return Action::kNone;
-				g_extQueue.push_back({ slot, kExtLink, g_webLinks[std::size_t(e.sel)].target });
+				g_extQueue.push_back({ kExtLink, slot, g_webLinks[std::size_t(e.sel)].target });
 				break;
 			case Key::kBack:
 				if (!e.extra.back.empty()) {
-					g_extQueue.push_back({ slot, kExtLink, e.extra.back });
+					g_extQueue.push_back({ kExtLink, slot, e.extra.back });
 					if (a_feedback) *a_feedback = Feedback::kBack;
 					++g_version;
 					return act;
@@ -4686,11 +4685,61 @@ namespace Ui
 			e.sel = -1;
 			e.scroll = 0;
 		}
+		// "anim": slide like the built-in pages, only while this app is on screen
+		if (extra.anim != 0 && g_state.page == kExtPage && g_state.openedApp == kBuiltinApps + a_app) {
+			g_sel.page = -1;  // the selection box appears in place on the new page
+			g_pending = extra.anim > 0 ? Anim::kPush : Anim::kPop;
+			g_animating = true;
+		}
 		e.page = std::move(page);
 		e.extra = std::move(extra);
 		e.hasPage = true;
 		++g_version;
 		return true;
+	}
+
+	void ExtSetBadge(int a_app, int a_count)
+	{
+		std::lock_guard lk(g_lock);
+		if (a_app < 0 || a_app >= int(g_ext.size())) return;
+		auto& b = g_ext[std::size_t(a_app)].badge;
+		if (b == std::max(0, a_count)) return;
+		b = std::max(0, a_count);
+		++g_version;
+	}
+
+	ExtState ExtGetState()
+	{
+		std::lock_guard lk(g_lock);
+		ExtState s;
+		s.battery = std::clamp(g_battery, 0, 100);
+		s.canCharge = g_canCharge;
+		s.signal = g_signal;
+		s.language = Lang::English() ? 2 : 1;
+		s.phoneOut = g_extPhoneOut;
+		s.shownApp = g_extShown;
+		return s;
+	}
+
+	bool ExtKeyFirst(Key a_key)
+	{
+		static constexpr int kCodes[] = { 1, 2, 3, 4, 5, 6 };  // Key::kUp .. kBack -> STARPHONE_KEY_*
+		if (a_key == Key::kBackHold) return false;  // always back to the app's first page
+		std::function<int(const ExtEvent&)> fn;
+		ExtEvent                            ev;
+		{
+			std::lock_guard lk(g_lock);
+			const int slot = g_state.openedApp - kBuiltinApps;
+			if (g_state.page != kExtPage || g_battery <= 0 || slot < 0 || slot >= int(g_ext.size())) return false;
+			const auto& e = g_ext[std::size_t(slot)];
+			fn = e.desc.onEvent;
+			ev.type = kExtKey;
+			ev.app = slot;
+			ev.key = kCodes[int(a_key)];
+			if (g_webDrawnKey == ExtKey(slot) && e.sel >= 0 && e.sel < int(g_webLinks.size())) ev.target = g_webLinks[std::size_t(e.sel)].target;
+		}
+		// outside the lock: the handler may call ExtSetPage
+		return fn && fn(ev) != 0;
 	}
 
 	void ExtLog(const char* a_text) { Log("%s", a_text); }
@@ -4713,16 +4762,24 @@ namespace Ui
 
 	void ExtPump(bool a_phoneOut)
 	{
-		std::vector<ExtQueued> events;
-		std::vector<std::function<void(int, int, const std::string&)>> handlers;
+		std::vector<ExtEvent>                            events;
+		std::vector<std::function<int(const ExtEvent&)>> handlers;
 		{
 			std::lock_guard lk(g_lock);
+			// to every app: phone taken out / put away, language changed (the first pump only notes the language)
+			auto everyone = [&](int a_type, int a_value) {
+				for (int i = 0; i < int(g_ext.size()); ++i) g_extQueue.push_back({ a_type, i, {}, 0, a_value });
+			};
+			const int lang = Lang::English() ? 2 : 1;
+			if (g_extLanguage != 0 && lang != g_extLanguage) everyone(kExtLanguage, lang);
+			g_extLanguage = lang;
+			// close before "put away", "taken out" before open
 			const int shown = a_phoneOut && g_state.page == kExtPage ? g_state.openedApp - kBuiltinApps : -1;
-			if (shown != g_extShown) {
-				if (g_extShown >= 0) g_extQueue.push_back({ g_extShown, kExtClose, {} });
-				if (shown >= 0) g_extQueue.push_back({ shown, kExtOpen, {} });
-				g_extShown = shown;
-			}
+			if (shown != g_extShown && g_extShown >= 0) g_extQueue.push_back({ kExtClose, g_extShown });
+			if (a_phoneOut != g_extPhoneOut) everyone(kExtPhone, a_phoneOut ? 1 : 0);
+			if (shown != g_extShown && shown >= 0) g_extQueue.push_back({ kExtOpen, shown });
+			g_extShown = shown;
+			g_extPhoneOut = a_phoneOut;
 			if (g_extQueue.empty()) return;
 			events.swap(g_extQueue);
 			for (const auto& ev : events) {
@@ -4731,7 +4788,7 @@ namespace Ui
 		}
 		// outside the lock: a handler may call ExtSetPage
 		for (std::size_t i = 0; i < events.size(); ++i) {
-			if (handlers[i]) handlers[i](events[i].type, events[i].app, events[i].target);
+			if (handlers[i]) handlers[i](events[i]);
 		}
 	}
 

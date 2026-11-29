@@ -179,21 +179,40 @@ namespace Ui
 
 	// ---- external apps (plugin/include/StarPhoneAPI.h, wrapped by api.cpp) ----
 	// tiles after the built-in apps; their pages are SolNet blocks (Web::ParsePage). Any thread unless noted.
-	constexpr int kExtOpen = 1, kExtClose = 2, kExtLink = 3;  // event types, same values as STARPHONE_EVENT_*
+	// event types and keys, same values as STARPHONE_EVENT_* / STARPHONE_KEY_*
+	constexpr int kExtOpen = 1, kExtClose = 2, kExtLink = 3, kExtKey = 4, kExtLanguage = 5, kExtPhone = 6;
+	struct ExtEvent
+	{
+		int         type = 0;
+		int         app = -1;
+		std::string target;
+		int         key = 0;    // kExtKey: 1 up, 2 down, 3 left, 4 right, 5 enter, 6 back
+		int         value = 0;  // kExtLanguage: 1 / 2; kExtPhone: 1 out / 0 away
+	};
 	struct ExtAppDesc
 	{
 		std::string id, nameZh, nameEn;
 		int         icon = 0;      // Segoe Fluent / MDL2 code point, 0 = the name's first character
 		float       drain = 0.1f;  // battery drain while shown (App::drain)
 		std::string dir;           // folder for relative picture paths (UTF-8)
-		std::function<void(int a_type, int a_app, const std::string& a_target)> onEvent;  // on the game thread
+		std::function<int(const ExtEvent&)> onEvent;  // on the game thread; kExtKey: 1 = used
+	};
+	struct ExtState
+	{
+		int  battery = 100, signal = -1, language = 2, shownApp = -1;
+		bool canCharge = false, phoneOut = false;
 	};
 	int  ExtRegister(const ExtAppDesc& a_desc);                // app handle (slot), -1 if refused; same id = update
 	bool ExtSetPage(int a_app, const std::string& a_json);     // false: unknown app or bad JSON (logged)
 	bool ExtShown(int a_app);                                  // its page is on screen (as of the last ExtPump)
 	void ExtNotify(int a_app, std::string a_title, std::string a_text);  // a message; empty title = the app's name
-	// game thread, every tick: sends the queued events (open / close / links) to the apps; a_phoneOut = phone shown
+	void ExtSetBadge(int a_app, int a_count);                  // tile badge, 0 hides
+	ExtState ExtGetState();
+	// game thread, every tick: sends the queued events (open / close / links, language and phone changes) to the
+	// apps; a_phoneOut = phone shown
 	void ExtPump(bool a_phoneOut);
+	// game thread, before Input: offers the key to the external app on screen; true = it used the key (skip Input)
+	bool ExtKeyFirst(Key a_key);
 	void ExtLog(const char* a_text);  // a line in PhoneTest.log
 
 	// ---- Camera app (fed from the Present hook, see camera.cpp) ----

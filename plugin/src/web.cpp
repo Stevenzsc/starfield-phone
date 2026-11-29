@@ -602,6 +602,10 @@ namespace Web
 			if (auto it = j.find("title"); it != j.end()) page.title = TextOf(*it);
 			if (auto it = j.find("id"); it != j.end() && it->is_string()) extra.id = it->get<std::string>();
 			if (auto it = j.find("back"); it != j.end() && it->is_string()) extra.back = it->get<std::string>();
+			if (auto it = j.find("anim"); it != j.end() && it->is_string()) {
+				const auto a = it->get<std::string>();
+				extra.anim = a == "push" ? 1 : a == "pop" ? -1 : 0;
+			}
 			const auto it = j.find("blocks");
 			if (it == j.end() || !it->is_array()) {
 				a_error = "needs \"blocks\" (array)";

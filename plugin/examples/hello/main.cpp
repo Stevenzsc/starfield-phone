@@ -35,31 +35,57 @@ namespace
 		] })";
 	}
 
-	std::string AboutPage()
+	// the second page: the phone's state, and Left / Right taken as raw keys (they change the count)
+	std::string AboutPage(const char* a_anim)
 	{
-		return R"({ "id": "about", "back": "home", "title": { "zh": "关于", "en": "About" }, "blocks": [
-			{ "p": { "zh": "退格回到上一页：页面的 \"back\" 让返回键发给应用，而不是离开应用。",
-			         "en": "Back returns to the first page: the page's \"back\" sends the Back key to the app instead of leaving it." } },
+		StarPhoneState s{};
+		s.size = sizeof(s);
+		g_api->GetState(&s);
+		const auto num = [](int a_n) { return std::to_string(a_n); };
+		return R"({ "id": "about", "back": "home", "anim": ")" + std::string(a_anim) + R"(", "title": { "zh": "关于", "en": "About" }, "blocks": [
+			{ "p": { "zh": "左右键由应用自己处理：改变计数。退格回到上一页。",
+			         "en": "Left / Right are handled by the app: they change the count. Back returns to the first page." } },
+			{ "kv": [ { "zh": "计数", "en": "Count" }, ")" + num(g_count) + R"(" ] },
+			{ "h": { "zh": "手机状态", "en": "Phone state" } },
+			{ "kv": [ { "zh": "电量", "en": "Battery" }, ")" + num(s.battery) + R"(%", )" + std::to_string(s.battery / 100.0) + R"( ] },
+			{ "kv": [ { "zh": "信号", "en": "Signal" }, ")" + num(s.signal) + R"(" ] },
+			{ "kv": [ { "zh": "可充电", "en": "Can charge" }, ")" + num(s.can_charge) + R"(" ] },
 			{ "hr": true },
 			{ "note": "StarPhoneAPI v1" }
 		] })";
 	}
 
-	void Show()
+	void Show(const char* a_anim = "")
 	{
-		g_api->SetPage(g_app, (g_about ? AboutPage() : HomePage()).c_str());
+		g_api->SetPage(g_app, (g_about ? AboutPage(a_anim) : HomePage()).c_str());
+		g_api->SetBadge(g_app, g_count);  // the count also shows on the tile
 	}
 
 	// on the game thread
-	void OnEvent(void*, const StarPhoneEvent* a_ev)
+	int32_t OnEvent(void*, const StarPhoneEvent* a_ev)
 	{
-		if (a_ev->type == STARPHONE_EVENT_OPEN) {
+		switch (a_ev->type) {
+		case STARPHONE_EVENT_OPEN:
 			g_about = false;
 			Show();
-			return;
+			return 0;
+		case STARPHONE_EVENT_LANGUAGE:  // pages carry both languages; nothing to redo, but a real app might
+			return 0;
+		case STARPHONE_EVENT_KEY:
+			// on the About page Left / Right are ours; everything else gets the phone's default
+			if (g_about && (a_ev->key == STARPHONE_KEY_LEFT || a_ev->key == STARPHONE_KEY_RIGHT)) {
+				g_count += a_ev->key == STARPHONE_KEY_RIGHT ? 1 : -1;
+				Show();
+				return 1;
+			}
+			return 0;
+		case STARPHONE_EVENT_LINK:
+			break;
+		default:
+			return 0;
 		}
-		if (a_ev->type != STARPHONE_EVENT_LINK) return;
 		const std::string to = a_ev->target;
+		const char*       anim = "";
 		if (to == "add") {
 			++g_count;
 		} else if (to.rfind("vol:", 0) == 0) {
@@ -69,10 +95,20 @@ namespace
 			g_api->Notify(g_app, nullptr, en ? "Hello from another plugin." : "来自另一个插件的问候。");
 		} else if (to == "about") {
 			g_about = true;
+			anim = "push";
 		} else if (to == "home") {
 			g_about = false;
+			anim = "pop";
 		}
-		Show();
+		if (!g_about && *anim) {  // the first page has no "anim" field of its own: send it once with one
+			std::string page = HomePage();
+			page.insert(1, R"( "anim": "pop",)");
+			g_api->SetPage(g_app, page.c_str());
+			g_api->SetBadge(g_app, g_count);
+			return 0;
+		}
+		Show(anim);
+		return 0;
 	}
 
 	void OnMessage(SFSE::MessagingInterface::Message* a_msg)

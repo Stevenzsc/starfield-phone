@@ -85,6 +85,7 @@ namespace Web
 	{
 		std::string id;    // "id": a new id resets the scroll position
 		std::string back;  // "back": link target sent on Back instead of leaving the app
+		int         anim = 0;  // "anim": 1 "push", -1 "pop", 0 none
 	};
 	bool ParsePage(const std::string& a_json, Page& a_page, PageExtra& a_extra, std::string& a_error);
 

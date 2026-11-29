@@ -822,6 +822,11 @@ namespace
 	// one navigation key for the phone UI, and what its action asks for
 	void Navigate(Ui::Key a_key)
 	{
+		// an external app on screen sees the key first (StarPhoneAPI.h); a key it used goes no further
+		if (Ui::ExtKeyFirst(a_key)) {
+			PlayFeedback(Ui::Feedback::kMove);
+			return;
+		}
 		Ui::Feedback fb = Ui::Feedback::kNone;
 		const auto   act = Ui::Input(a_key, &fb);
 		PlayFeedback(fb);

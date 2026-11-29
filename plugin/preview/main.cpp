@@ -168,14 +168,17 @@ namespace
 	int         g_extApp = -1, g_extCount = 0, g_extVolume = 60;
 	bool        g_extAbout = false;
 
-	void ExtShow()
+	void ExtShow(const std::string& a_anim = {})
 	{
 		std::string page;
 		if (g_extAbout) {
-			page = R"({ "id": "about", "back": "home", "title": { "zh": "关于", "en": "About" }, "blocks": [
-				{ "p": "退格回到上一页。" }, { "hr": true }, { "note": "StarPhoneAPI v1" } ] })";
+			page = R"({ "id": "about", "back": "home", "anim": ")" + a_anim + R"(", "title": { "zh": "关于", "en": "About" }, "blocks": [
+				{ "p": "左右键由应用自己处理。退格回到上一页。" },
+				{ "kv": [ "计数", ")" + std::to_string(g_extCount) + R"(" ] },
+				{ "kv": [ "电量", ")" + std::to_string(Ui::ExtGetState().battery) + R"(%" ] },
+				{ "hr": true }, { "note": "StarPhoneAPI v1" } ] })";
 		} else {
-			page = R"({ "id": "home", "blocks": [
+			page = R"({ "id": "home", "anim": ")" + a_anim + R"(", "blocks": [
 				{ "h": "外部应用示例" },
 				{ "p": "这个页面来自另一个 SFSE 插件。" },
 				{ "kv": [ "计数", ")" + std::to_string(g_extCount) + R"(" ] },
@@ -185,18 +188,35 @@ namespace
 				{ "link": "关于", "to": "about", "sub": "第二个页面" } ] })";
 		}
 		if (!Ui::ExtSetPage(g_extApp, page)) std::printf("external app: page refused\n");
+		Ui::ExtSetBadge(g_extApp, g_extCount);
 	}
 
-	void ExtEvent(int a_type, int, const std::string& a_target)
+	int ExtEvent(const Ui::ExtEvent& a_ev)
 	{
-		g_extLog += std::to_string(a_type) + (a_target.empty() ? "" : ":" + a_target) + " ";
-		if (a_type == Ui::kExtOpen) g_extAbout = false;
-		if (a_type != Ui::kExtLink && a_type != Ui::kExtOpen) return;
-		if (a_target == "add") ++g_extCount;
-		else if (a_target.rfind("vol:", 0) == 0) g_extVolume = std::atoi(a_target.c_str() + 4);
-		else if (a_target == "about") g_extAbout = true;
-		else if (a_target == "home") g_extAbout = false;
-		ExtShow();
+		g_extLog += std::to_string(a_ev.type) + (a_ev.target.empty() ? "" : ":" + a_ev.target) +
+		            (a_ev.key ? "/k" + std::to_string(a_ev.key) : "") + (a_ev.type >= Ui::kExtLanguage ? "=" + std::to_string(a_ev.value) : "") + " ";
+		if (a_ev.type == Ui::kExtKey) {  // About page: Left / Right are the app's
+			if (!g_extAbout || (a_ev.key != 3 && a_ev.key != 4)) return 0;
+			g_extCount += a_ev.key == 4 ? 1 : -1;
+			ExtShow();
+			return 1;
+		}
+		if (a_ev.type == Ui::kExtOpen) g_extAbout = false;
+		if (a_ev.type != Ui::kExtLink && a_ev.type != Ui::kExtOpen) return 0;
+		std::string anim;
+		const auto& to = a_ev.target;
+		if (to == "add") ++g_extCount;
+		else if (to.rfind("vol:", 0) == 0) g_extVolume = std::atoi(to.c_str() + 4);
+		else if (to == "about") g_extAbout = true, anim = "push";
+		else if (to == "home") g_extAbout = false, anim = "pop";
+		ExtShow(anim);
+		return 0;
+	}
+
+	// a key as the game thread sends it: the external app on screen first
+	void Press(Ui::Key a_key)
+	{
+		if (!Ui::ExtKeyFirst(a_key)) Ui::Input(a_key);
 	}
 }
 
@@ -402,33 +422,42 @@ int main(int argc, char** argv)
 	Sheet(out + "/v-charge-empty.png", 6, 40);
 
 	// external app (StarPhoneAPI.h, registered at the start: tile 14): its page, a link event, a slider, a second page
-	// with "back"
+	// pushed in with "anim", raw Left / Right taken by the app, "back", the badge on the tile
 	Ui::SetBattery(100, true);
 	Ui::Input(Ui::Key::kBack);  // Charge -> home (Charge selected)
 	Settle();
 	Ui::Input(Ui::Key::kRight);  // the external app's tile
 	Settle();
 	Ui::Input(Ui::Key::kEnter);
-	Ui::ExtPump(true);  // open event: the app gives its page
+	Ui::ExtPump(true);  // phone event, then open: the app gives its page
 	Sheet(out + "/w-ext-open.png", 12, 40);
-	Ui::Input(Ui::Key::kDown);  // "Add one"
-	Ui::Input(Ui::Key::kEnter);
+	Press(Ui::Key::kDown);  // "Add one"
+	Press(Ui::Key::kEnter);
 	Ui::ExtPump(true);
-	Ui::Input(Ui::Key::kDown);  // the slider
-	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kRight);
+	Settle();
+	Press(Ui::Key::kDown);  // the slider
+	for (int i = 0; i < 5; ++i) {
+		Settle();  // a layout between presses, as in game (the slider reads its number from the last layout)
+		Press(Ui::Key::kRight);
+	}
 	Sheet(out + "/w1-ext-slider.png", 6, 40);
-	Ui::Input(Ui::Key::kEnter);
+	Press(Ui::Key::kEnter);
 	Ui::ExtPump(true);
-	Ui::Input(Ui::Key::kDown);  // "About"
-	Ui::Input(Ui::Key::kEnter);
+	Settle();
+	Press(Ui::Key::kDown);  // "About"
+	Press(Ui::Key::kEnter);
 	Ui::ExtPump(true);
-	Sheet(out + "/w2-ext-about.png", 6, 40);
-	Ui::Input(Ui::Key::kBack);  // the page's "back": the app shows its first page again
+	Sheet(out + "/w2-ext-about.png", 12, 40);
+	Press(Ui::Key::kRight);  // the app's own keys: count +2
+	Press(Ui::Key::kRight);
+	Sheet(out + "/w2b-ext-keys.png", 6, 40);
+	Press(Ui::Key::kBack);  // the page's "back": the app pops back to its first page
 	Ui::ExtPump(true);
-	Sheet(out + "/w3-ext-back.png", 6, 40);
-	Ui::Input(Ui::Key::kBack);  // leaves the app
+	Sheet(out + "/w3-ext-back.png", 12, 40);
+	Press(Ui::Key::kBack);  // leaves the app: the tile shows the count as a badge
 	Ui::ExtPump(true);
 	Sheet(out + "/w4-ext-home.png", 12, 40);
+	Ui::ExtPump(false);  // phone put away
 	std::printf("external app events: %s\n", g_extLog.c_str());
 	return 0;
 }
