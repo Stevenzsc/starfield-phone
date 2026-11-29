@@ -334,22 +334,7 @@ namespace
 	std::atomic_bool                   g_ready{ false };
 	bool                               g_open = false;
 	bool                               g_preloaded = false;  // current model shown once (see QueuePreloadOpen)
-	// AnimObjectDataSlate is shared with every NPC that reads a data slate. Its model is the phone only from the
-	// player's open until the engine attached it (or kSlateSwapMax), then the vanilla slate again.
-	bool                                  g_slateSwapped = false;
-	std::uint32_t                         g_slateAttachBase = 0;
-	std::chrono::steady_clock::time_point g_slateRestoreAt{};
-	constexpr auto                        kSlateSwapMax = std::chrono::seconds(6);
-
-	// the ANIO's model: the phone (models[g_model]) for the player's open, else the vanilla slate (models[0])
-	void SetSlateModel(bool a_phone)
-	{
-		auto* anio = RE::TESForm::LookupByID<RE::TESObjectANIO>(kSlateANIO);
-		if (!anio) return;
-		const auto models = LoadModels();
-		const auto& want = a_phone ? models[std::min(g_model, models.size() - 1)] : models[0];
-		if (!anio->model.c_str() || want != anio->model.c_str()) anio->model = want.c_str();
-	}
+	int                                g_refusedCloses = 0;  // closes refused in a row (outside game menus)
 	bool                               g_openKeyDown = false;
 	std::array<bool, 6>                g_navDown{};
 	constexpr std::size_t              kStepPhotoMode = 99;  // Step::binding value: open the game's photo mode
@@ -382,7 +367,10 @@ namespace
 	bool GameMenuOpen()
 	{
 		static const RE::BSFixedString kMenus[] = { "PauseMenu", "Console", "MessageBoxMenu", "LoadingMenu", "DataMenu",
-			"InventoryMenu", "MainMenu" };
+			"InventoryMenu", "MainMenu", "PhotoModeMenu", "DialogueMenu", "BarterMenu", "ContainerMenu",
+			"SpaceshipEditorMenu", "SleepWaitMenu", "PickpocketMenu", "LockpickingMenu", "SecurityMenu", "FavoritesMenu",
+			"GalaxyStarMapMenu", "WorkshopMenu", "SkillsMenu", "StatusMenu", "LevelUpMenu", "BookMenu", "TerminalMenu",
+			"MonocleMenu" };
 		static auto next = std::chrono::steady_clock::time_point{};
 		static bool open = false;
 		const auto  now = std::chrono::steady_clock::now();
@@ -428,7 +416,8 @@ namespace
 		}
 		const auto models = LoadModels();
 		g_model = (g_model + 1) % models.size();
-		REX::INFO("cycle: model {}/{} '{}' (set on the next open)", g_model + 1, models.size(), models[g_model]);
+		REX::INFO("cycle: model {}/{} '{}'", g_model + 1, models.size(), models[g_model]);
+		Tuner::SetPlayerSlateModel(anio, models[g_model]);  // the player's slate only; NPCs keep the form's model
 		Screen::SetMarker(static_cast<std::uint32_t>(g_model + 1));
 		QueuePreloadOpen();
 		g_preloaded = true;
@@ -458,29 +447,16 @@ namespace
 		data.source = player;
 		data.action = form;
 
-		const bool open = a_b.formID == 0x0001901F;
-		if (open) {  // the phone model only for this open (NPCs keep the vanilla slate)
-			SetSlateModel(true);
-			g_slateSwapped = true;
-			g_slateAttachBase = Tuner::PhoneAttaches();
-			g_slateRestoreAt = std::chrono::steady_clock::now() + kSlateSwapMax;
-		}
-		const bool ok = fn(&data);
-		if (open && !ok) {
-			SetSlateModel(false);
-			g_slateSwapped = false;
-		}
-		return ok;
+		return fn(&data);
 	}
 
-	// after the player's open: the vanilla slate again once our model is attached
-	void SlateModelTick()
+	// queue a close a little later unless one is queued already
+	void RetryClose(std::chrono::milliseconds a_after)
 	{
-		if (!g_slateSwapped) return;
-		if (Tuner::PhoneAttaches() != g_slateAttachBase || std::chrono::steady_clock::now() >= g_slateRestoreAt) {
-			SetSlateModel(false);
-			g_slateSwapped = false;
+		for (const auto& s : g_steps) {
+			if (s.binding == 1) return;
 		}
+		g_steps.push_back({ std::chrono::steady_clock::now() + a_after, 1 });
 	}
 
 	// Returns true when the engine performed the action.
@@ -488,6 +464,9 @@ namespace
 	{
 		const bool ok = PerformRaw(a_b);
 		REX::INFO("{} ({:08X}) -> PerformAction returned {}", a_b.name, a_b.formID, ok);
+		if (ok || a_b.formID == 0x0001901F) {
+			g_refusedCloses = 0;
+		}
 		if (ok) {
 			g_lastAction = std::chrono::steady_clock::now();
 			g_open = a_b.formID == 0x0001901F;
@@ -500,7 +479,13 @@ namespace
 			Camera::SetActive(g_open);
 			BlockGameInput(g_open);
 		} else if (g_open && a_b.formID != 0x0001901F && GameMenuOpen()) {
-			REX::INFO("phone: close refused while a game menu is open; the phone stays out");
+			// a menu is up: the close comes again once it can run
+			REX::INFO("phone: close refused while a game menu is open; trying again in 1 s");
+			RetryClose(std::chrono::milliseconds(1000));
+		} else if (g_open && a_b.formID != 0x0001901F && ++g_refusedCloses < 2) {
+			// a refusal can be passing (the raise animation, a stagger): try once more before calling the state stale
+			REX::INFO("phone: close refused; trying again in 1 s");
+			RetryClose(std::chrono::milliseconds(1000));
 		} else if (g_open && a_b.formID != 0x0001901F) {
 			// The engine refuses to close a slate the player is not holding. That happens after a save was
 			// loaded while the phone was open: our state survives the load, the player's hands do not.
@@ -663,7 +648,7 @@ namespace
 		}
 		if (auto* anio = RE::TESForm::LookupByID<RE::TESObjectANIO>(kSlateANIO)) {
 			g_model = 1;
-			anio->model = models[0].c_str();  // the phone only while the player opens it (SetSlateModel)
+			Tuner::SetPlayerSlateModel(anio, models[1]);  // the form keeps its vanilla model for NPCs
 			Screen::SetMarker(2);
 			REX::INFO("model: using '{}'", models[1]);
 			// cached already: skip the open/close/open preload sequence on the first open
@@ -1026,7 +1011,6 @@ namespace
 			}
 		}
 
-		SlateModelTick();
 		if (!g_steps.empty() && std::chrono::steady_clock::now() >= g_steps.front().at) {
 			const auto b = g_steps.front().binding;
 			g_steps.pop_front();

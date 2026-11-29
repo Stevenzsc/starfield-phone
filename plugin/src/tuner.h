@@ -15,8 +15,9 @@ namespace Tuner
 	// The phone's own camera offset applies either way.
 	void SetArmOffsets(bool a_on);
 
-	// how many times the engine attached our phone model (root PhoneAnimObjectRoot) so far
-	std::uint32_t PhoneAttaches();
+	// The data slate AnimObject (a_anio, its form) loads a_model for the player only; NPCs keep the form's own model.
+	// Call again to change the model (F11 cycle). Hooks the engine's AnimObject load, see tuner.cpp.
+	void SetPlayerSlateModel(RE::TESObjectANIO* a_anio, const std::string& a_model);
 
 	// Hide / show the 1st-person body and the phone (for photos). Returns false if the branch was not found.
 	bool SetFirstPersonHidden(bool a_hide);

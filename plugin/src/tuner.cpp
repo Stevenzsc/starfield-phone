@@ -192,7 +192,6 @@ namespace
 	RE::NiPointer<RE::NiAVObject> g_captured;  // newest attached object with our root name
 
 	std::atomic_uint32_t g_attachCalls{ 0 };
-	std::atomic_uint32_t g_phoneAttaches{ 0 };  // attaches of our root name
 
 	bool Attach_Hook(void* a_ctx, void** a_model)
 	{
@@ -204,10 +203,67 @@ namespace
 			if (n && std::strcmp(n, kRootName) == 0) {
 				std::lock_guard lk(g_captureLock);
 				g_captured = RE::NiPointer<RE::NiAVObject>(obj);
-				++g_phoneAttaches;
 			}
 		}
 		return result;
+	}
+
+	// ---- the phone model for the player only ----
+	// FUN_140353D80 (ID 38058) loads an AnimObject's model for a request; its only caller is ID 37953 +0x2AD (E8 call),
+	// the same function as the attach above. Request layout as that function uses it:
+	//   +0x08  pointer to the holder's node pointer; node +0x138 = the holder's reference handle (ID 944496 holds the
+	//          invalid handle value); FUN_14034E1F0 (ID 37964, node) looks the reference up (borrowed pointer: it
+	//          takes and releases its own reference)
+	//   +0x20  the ANIO's TESModel component (anio + 0x30); the path is read from it at once (component +0x08)
+	// For the player's data slate the request gets a copy of that component with the phone's path for the length of
+	// the call; every other holder (NPCs reading a datapad) loads the form's own vanilla model.
+	constexpr std::ptrdiff_t kLoadCallOffset = 0x2AD;
+	constexpr REL::ID        kRefOfNode{ 37964 };
+	constexpr REL::ID        kInvalidHandle{ 944496 };
+	constexpr std::size_t    kModelCompSize = 0x28;  // BGSModelMaterialSwap (TESObjectANIO +0x30 .. +0x58)
+	using Load_t = bool (*)(void* a_obj, void* a_request, std::uint32_t a_3);
+	Load_t                                   g_loadOrig = nullptr;
+	std::mutex                               g_slateLock;
+	const void*                              g_slateComp = nullptr;  // the ANIO's model component (anio + 0x30)
+	alignas(16) std::array<std::byte, 0x40>  g_phoneComp{};          // its copy, model path = the phone
+	bool                                     g_phoneCompReady = false;
+
+	bool PlayerRequest(const void* a_request)
+	{
+		const auto  base = reinterpret_cast<std::uintptr_t>(a_request);
+		auto* const holder = *reinterpret_cast<void* const* const*>(base + 0x08);
+		if (!holder || !*holder) return false;
+		const auto node = reinterpret_cast<std::uintptr_t>(*holder);
+		if (*reinterpret_cast<const std::uint32_t*>(node + 0x138) == *reinterpret_cast<const std::uint32_t*>(kInvalidHandle.address())) {
+			return false;
+		}
+		using refOf_t = void* (*)(void*);
+		auto* ref = reinterpret_cast<refOf_t>(kRefOfNode.address())(*holder);
+		return ref && ref == RE::PlayerCharacter::GetSingleton();
+	}
+
+	bool Load_Hook(void* a_obj, void* a_request, std::uint32_t a_3)
+	{
+		auto** slot = reinterpret_cast<const void**>(reinterpret_cast<std::uintptr_t>(a_request) + 0x20);
+		std::unique_lock lk(g_slateLock);
+		// the ANIO's own component, or any model component with the same (interned) path string
+		const bool slate = g_phoneCompReady && a_request && *slot &&
+		                   (*slot == g_slateComp || *reinterpret_cast<void* const*>(reinterpret_cast<std::uintptr_t>(*slot) + 0x08) ==
+		                                               *reinterpret_cast<void* const*>(reinterpret_cast<std::uintptr_t>(g_slateComp) + 0x08));
+		const bool player = slate && PlayerRequest(a_request);
+		if (slate) {
+			static std::atomic_int logged{ 0 };
+			if (logged.fetch_add(1) < 6) REX::INFO("model: data slate load for {} (request {})", player ? "the player" : "another holder", a_request);
+		}
+		if (!player) {
+			lk.unlock();
+			return g_loadOrig(a_obj, a_request, a_3);
+		}
+		const void* own = *slot;
+		*slot = g_phoneComp.data();
+		const bool r = g_loadOrig(a_obj, a_request, a_3);
+		*slot = own;
+		return r;
 	}
 
 	// ---- engine-layout helpers (CommonLibSF's NiNode::children and GetObjectByName slot are wrong for 1.16.244:
@@ -1325,7 +1381,24 @@ namespace
 
 namespace Tuner
 {
-	std::uint32_t PhoneAttaches() { return g_phoneAttaches.load(); }
+	void SetPlayerSlateModel(RE::TESObjectANIO* a_anio, const std::string& a_model)
+	{
+		if (!a_anio) return;
+		std::lock_guard lk(g_slateLock);
+		const auto comp = reinterpret_cast<std::uintptr_t>(a_anio) + 0x30;
+		auto*      path = reinterpret_cast<RE::BSFixedString*>(g_phoneComp.data() + 0x08);
+		if (!g_phoneCompReady) {
+			// copy the component as the engine sees it (vtable, flags, material swaps); the model path field gets a
+			// string of its own (the copied one is not ours: it is replaced without releasing it)
+			std::memcpy(g_phoneComp.data(), reinterpret_cast<const void*>(comp), kModelCompSize);
+			new (path) RE::BSFixedString(a_model.c_str());
+			g_slateComp = reinterpret_cast<const void*>(comp);
+			g_phoneCompReady = true;
+		} else {
+			*path = a_model.c_str();
+		}
+		REX::INFO("model: player's data slate uses '{}', NPCs keep '{}'", path->c_str(), a_anio->model.c_str() ? a_anio->model.c_str() : "");
+	}
 
 	// Setting the cull bit (NiAVObject flags +0x118) on the 1st-person [Root] did not hide anything in game: the renderer keeps
 	// its own instance tables. Use the engine's Papyrus native Game.ShowFirstPersonGeometry(bool) instead
@@ -1355,6 +1428,14 @@ namespace Tuner
 			return;
 		}
 		g_attachOrig = reinterpret_cast<Attach_t>(REL::GetTrampoline().write_call<5>(site, Attach_Hook));
+
+		const auto siteLoad = kAttachCaller.address() + kLoadCallOffset;
+		if (*reinterpret_cast<const std::uint8_t*>(siteLoad) == 0xE8) {
+			g_loadOrig = reinterpret_cast<Load_t>(REL::GetTrampoline().write_call<5>(siteLoad, Load_Hook));
+			REX::INFO("model: hooked the AnimObject load at Starfield.exe+0x{:X}", kAttachCaller.offset() + kLoadCallOffset);
+		} else {
+			REX::ERROR("model: expected a call at ID 37953 +0x{:X}; the phone model is off", kLoadCallOffset);
+		}
 
 		InstallAnimUpdateHook();
 

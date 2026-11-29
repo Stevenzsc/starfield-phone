@@ -1194,7 +1194,7 @@ namespace
 			if (HasIcon(a.icon)) {
 				Icon(c, x + tile / 2, y + tile / 2, a.icon, tile * 0.58f, fg);  // big glyph, same tile
 			} else {
-				TextCentered(c, x + tile / 2, y + tile / 2 - int(tile * 0.24f), a.glyph, tile * 0.42f, fg);
+				TextCentered(c, x + tile / 2, y + tile / 2 - int(tile * 0.32f), a.glyph, tile * 0.56f, fg);  // same size as the icons
 			}
 			// shrink a label that is wider than its column (English names)
 			float lf = labelF;
@@ -1205,8 +1205,10 @@ namespace
 				std::snprintf(n, sizeof(n), "%d", std::min(g_unread, 99));
 				const float bf = std::max(10.0f, tile * 0.22f);
 				const int   bw = std::max(int(bf * 1.3f), TextWidth(n, bf) + int(bf * 0.6f)), bh = int(bf * 1.3f);
-				Rect(c, x + tile - bw + int(bf * 0.3f), y - int(bf * 0.3f), bw, bh, kWarn);
-				TextCentered(c, x + tile - bw / 2 + int(bf * 0.3f), y - int(bf * 0.3f) + int(bf * 0.1f), n, bf, kText);
+				// on the tile's corner, out of the (bigger) icon's way
+				const int off = int(bf * 0.5f);
+				Rect(c, x + tile - bw + off, y - off, bw, bh, kWarn);
+				TextCentered(c, x + tile - bw / 2 + off, y - off + int(bf * 0.1f), n, bf, kText);
 			}
 		}
 	}

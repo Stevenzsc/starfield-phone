@@ -1144,6 +1144,19 @@ namespace Stats
 		return true;
 	}
 
+	// a balance change still settling (kSettle) is real when the balance still reads it: record it now, so a labelled
+	// change that follows (a purchase, a sale, a fine) is measured from it and keeps its label
+	void FlushCandidate()
+	{
+		if (g_candCredits < 0 || g_seenCredits < 0 || !Ledger::IsOpen()) return;
+		const long long now = LedgerCredits(Player());
+		if (now != g_candCredits || now == g_seenCredits) return;
+		const auto geo = CurrentGeo();
+		Ledger::Observe(GameHours(), now, false, geo.date, !geo.place.empty() ? geo.place : geo.planet, "");
+		g_seenCredits = now;
+		g_candCredits = -1;
+	}
+
 	void BankTick(bool a_silent)
 	{
 		auto* p = Player();
@@ -1346,6 +1359,7 @@ namespace Stats
 		HomeShip    ship;
 		const auto  to = ship.ref ? Hex8(FormID(ship.ref)) : std::string("player");
 		const auto  what = Tr("网购：") + name + " ×" + std::to_string(o.count);
+		FlushCandidate();
 		const long long before = Credits(p);
 		RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(o.price));
 		RunNative(kExecuteConsole, to + ".additem " + Hex8(o.item) + " " + std::to_string(o.count));
@@ -1843,6 +1857,7 @@ namespace
 	// label the next credit change of a_delta in the ledger (a sale: +, a payment: -)
 	void ExpectCredits(long long a_delta, const std::string& a_what)
 	{
+		Stats::FlushCandidate();
 		g_pendingWhat = a_what;
 		g_pendingAmount = -a_delta;
 		g_pendingUntil = std::chrono::steady_clock::now() + std::chrono::seconds(30);  // the ledger waits kSettle first
