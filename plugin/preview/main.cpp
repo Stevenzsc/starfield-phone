@@ -309,9 +309,14 @@ int main(int argc, char** argv)
 		Web::Slider("挂出数量", "@list:0000556E:{n}:{total}:1", "挂出 {n} 件 · 共 {total} 信用点 · 确认挂出", 1, 120, 120, 3),
 		Web::Link("返回二手市场", "market:") });
 	Ui::Input(Ui::Key::kEnter);
+	Settle();                   // laid out: its links are known
 	Ui::Input(Ui::Key::kDown);  // the slider
+	Settle();
 	Sheet(out + "/s3-web-slider.png", 12, 40);
-	for (int i = 0; i < 3; ++i) Ui::Input(Ui::Key::kLeft);
+	for (int i = 0; i < 3; ++i) {
+		Ui::Input(Ui::Key::kLeft);
+		Settle();
+	}
 	Sheet(out + "/s4-web-slider-117.png", 6, 40);
 	Ui::Input(Ui::Key::kBack);  // search results
 	Settle();
