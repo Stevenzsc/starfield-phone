@@ -99,7 +99,8 @@ namespace
 
 	// The game's own text replacement: FUN_140CA6EA0 (ID 67657) (BSString* text, TESQuest* quest, int instance) fills
 	// <Alias=...>, <Global=...> etc. in place, the way the mission menu shows objectives (caller FUN_14054E640). The
-	// instance is picked by id from quest +0x60 (u32 count) / +0x68 (pointers; first int = id); we pass the first one.
+	// mission board menu (FUN_1415EDBE0 / FUN_1415F1900) passes the quest's current instance, the int at quest +0x70;
+	// the first entry of the instance list at +0x60 / +0x68 is often not it (the tags then stay unresolved).
 	// BSString: 12 inline bytes or a heap pointer at +0 (when the u16 capacity at +0xC exceeds 12), u16 length at +0xE
 	// (0xFFFF = use strlen); set with FUN_1402D31D0 (ID 36345) (str, text, 0). One string is kept for good, so the
 	// engine's buffer is reused instead of being freed by us. Main thread (task queue) only.
@@ -127,14 +128,8 @@ namespace
 		using set_t = void (*)(EngineString*, const char*, std::uint32_t);
 		using proc_t = void (*)(EngineString*, const RE::TESForm*, std::int32_t);
 		reinterpret_cast<set_t>(kStringSet.address())(&s, a_text, 0);
-		std::int32_t instance = 0;
 		const auto   q = reinterpret_cast<std::uintptr_t>(a_quest);
-		if (*reinterpret_cast<const std::uint32_t*>(q + 0x60) != 0) {
-			const auto* arr = *reinterpret_cast<const std::int32_t* const* const*>(q + 0x68);
-			if (arr && arr[0]) {
-				instance = *arr[0];
-			}
-		}
+		const auto   instance = *reinterpret_cast<const std::int32_t*>(q + 0x70);
 		reinterpret_cast<proc_t>(kProcessText.address())(&s, a_quest, instance);
 		const char* out = s.cap > 12 ? *reinterpret_cast<const char* const*>(s.bytes) : reinterpret_cast<const char*>(s.bytes);
 		return out ? std::string(out, s.len != 0xFFFF ? s.len : std::strlen(out)) : std::string{};
@@ -520,6 +515,20 @@ namespace Quests
 			return type && type->keyword == 0x001E2D30;  // QuestTypeMission
 		}
 
+		// The board's description of a mission: quest +0x168 points to the mission data, a BGSLocalizedString at +0x10
+		// (read with FUN_14064A770, ID 48608, like FUN_1415EDBE0 does); filled in with the quest's aliases.
+		std::string MissionText(const RE::TESForm* a_quest)
+		{
+			const auto* data = Read<const std::uint8_t*>(a_quest, 0x168);
+			if (!data) return {};
+			using get_t = const char* (*)(const void*);
+			static const REL::Relocation<get_t> get{ REL::ID(48608) };
+			const char* raw = get(data + 0x10);
+			if (!raw || !*raw) return {};
+			const bool running = (Read<std::uint32_t>(a_quest, kQuestFlags) & 1) != 0;
+			return running ? Clean(Resolve(raw, a_quest).c_str()) : Clean(raw);
+		}
+
 		std::string MissionName(const RE::TESForm* a_quest)
 		{
 			// the game's text replacement needs a running quest's aliases; stopped ones show their raw name
@@ -610,11 +619,19 @@ namespace Quests
 		return out;
 	}
 
+	// "@refresh:<board>:<n>": n changes with every page build, so the browser runs each refresh instead of showing the
+	// result of the last one
+	std::string RefreshLink(const char* a_board)
+	{
+		static unsigned n = 0;
+		return std::string("@refresh:") + a_board + ":" + std::to_string(++n);
+	}
+
 	std::vector<Web::Block> Terminals()
 	{
 		std::vector<Web::Block> out;
 		for (const auto& b : kBoards) {
-			out.push_back(Web::Link(BoardName(b), std::string("@refresh:") + b.id, Tr("连接终端，刷新任务")));
+			out.push_back(Web::Link(BoardName(b), RefreshLink(b.id), Tr("连接终端，刷新任务")));
 		}
 		return out;
 	}
@@ -662,7 +679,7 @@ namespace Quests
 		if (open.empty()) out.push_back(Web::Paragraph(Tr("这个任务板现在没有可接的任务。")));
 		if (board) {
 			out.push_back(Web::Rule());
-			out.push_back(Web::Link(Tr("连接终端，刷新任务"), std::string("@refresh:") + board->id, Tr("和在终端前打开任务板一样，会重新生成可接任务")));
+			out.push_back(Web::Link(Tr("连接终端，刷新任务"), RefreshLink(board->id), Tr("和在终端前打开任务板一样，会重新生成可接任务")));
 		}
 		return out;
 	}
@@ -681,6 +698,12 @@ namespace Quests
 		                                     !t.done.empty() ? Tr("已完成") : Tr("可接")));
 		out.push_back(Web::Pair(Tr("类型"), Tr(TypeLabel(q))));
 		out.push_back(Web::Pair(Tr("任务板"), BoardName(*BoardOf(q))));
+		if (IsMission(q)) {
+			if (auto text = MissionText(q); !text.empty() && text.find("…") == std::string::npos) {
+				out.push_back(Web::Heading(Tr("任务简介")));
+				out.push_back(Web::Paragraph(std::move(text)));
+			}
+		}
 		const auto loc = Alias(q, "TargetLocation"), planet = Alias(q, "TargetPlanetLocation"), sys = Alias(q, "TargetSystemLocation");
 		if (!loc.empty()) out.push_back(Web::Pair(Tr("地点"), loc));
 		if (!planet.empty() && planet != loc) out.push_back(Web::Pair(Tr("星球"), planet));

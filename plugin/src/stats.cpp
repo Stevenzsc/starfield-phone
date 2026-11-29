@@ -22,6 +22,7 @@
 #include "ssnn.h"
 #include "net.h"
 #include "quests.h"
+#include "ui.h"
 
 #include <algorithm>
 #include <cmath>
@@ -764,6 +765,42 @@ namespace Stats
 		return p ? (At<std::uint8_t>(p, 0xFC) & 7) : 0;
 	}
 
+	// Actor.IsSneaking (native FUN_141FD1420) -> FUN_1418E7660 (ID 100547)(actor)
+	bool IsSneaking()
+	{
+		auto* p = Player();
+		if (!p) return false;
+		using fn_t = bool (*)(void*);
+		static const REL::Relocation<fn_t> isSneaking{ REL::ID(100547) };
+		return isSneaking(p);
+	}
+
+	// Stand up (or crouch) like a tap of the sneak key: PlayerControls::SneakHandler (FUN_1412BDF50, ID 82273) sends
+	// an event {vtable ID 433618, bool* was sneaking, source} to the sneak event source (FUN_1412BE010, ID 82274)
+	// through FUN_1422C9300 (ID 123824)(source, &event).
+	void ToggleSneak()
+	{
+		using source_t = void* (*)();
+		using send_t = void (*)(void*, void*);
+		static const REL::Relocation<source_t> source{ REL::ID(82274) };
+		static const REL::Relocation<send_t>   send{ REL::ID(123824) };
+		static const REL::Relocation<void*>    vtable{ REL::ID(433618) };
+		bool was = IsSneaking();
+		struct Event
+		{
+			void* vtable;
+			bool* was;
+			void* source;
+		};
+		__try {
+			void* src = source();
+			Event ev{ reinterpret_cast<void*>(vtable.address()), &was, src };
+			if (src) send(src, &ev);
+		} __except (1) {
+			REX::WARN("sneak: toggle failed");
+		}
+	}
+
 	void SheatheWeapon()
 	{
 		auto* p = Player();
@@ -1137,6 +1174,10 @@ namespace Stats
 			g_charDir = root / L"PhoneBank" / std::filesystem::path(key);
 			Feed::Open(g_charDir);
 			Net::Open(g_charDir);
+			{
+				const auto u8 = (g_charDir / L"messages.tsv").u8string();
+				Ui::SetMessageFile(std::string(u8.begin(), u8.end()));
+			}
 			LoadSeen();
 			REX::INFO("bank: character {} '{}' -> {}", key, name, Ledger::Folder());
 			g_seenCredits = -1;
@@ -1760,6 +1801,7 @@ namespace
 	constexpr REL::ID kPlanetTemperature{ 114894 };
 
 	constexpr std::uint8_t kTypeMISC = 0x28, kTypeAMMO = 0x31, kTypeKEYM = 0x35, kTypeALCH = 0x36;
+	constexpr std::uint8_t kTypeARMO = 0x22, kTypeWEAP = 0x30;
 
 	int ItemCount(void* a_ref, RE::TESForm* a_item)
 	{
@@ -1845,15 +1887,73 @@ namespace
 	{
 		if (!a_form || a_form->GetFormID() == kCredits) return false;
 		const auto type = At<std::uint8_t>(a_form, 0x2E);
-		return type == kTypeMISC || type == kTypeAMMO || type == kTypeALCH;
+		return type == kTypeMISC || type == kTypeAMMO || type == kTypeALCH || type == kTypeWEAP || type == kTypeARMO;
 	}
 
-	// how many of an item the market may take: 0 for quest items
+	// Actor.IsEquipped (FUN_141FC8020, ID 116728) (vm, stack, actor, form): the VM is only used for a None form
+	constexpr REL::ID kIsEquipped{ 116728 };
+	// Form.HasKeyword (ID 117988) (vm, stack, form, keyword); the VM is only used for a None keyword
+	constexpr REL::ID kFormHasKeyword{ 117988 };
+
+	bool Worn(void* a_actor, const RE::TESForm* a_form)
+	{
+		if (!a_actor || !a_form) return false;
+		using fn_t = bool (*)(void*, std::uint32_t, void*, const RE::TESForm*);
+		return reinterpret_cast<fn_t>(kIsEquipped.address())(nullptr, 0, a_actor, a_form);
+	}
+
+	bool FormHasKeyword(const RE::TESForm* a_form, std::uint32_t a_keyword)
+	{
+		auto* kw = RE::TESForm::LookupByID(a_keyword);
+		if (!a_form || !kw) return false;
+		using fn_t = bool (*)(void*, std::uint32_t, const void*, const void*);
+		return reinterpret_cast<fn_t>(kFormHasKeyword.address())(nullptr, 0, a_form, kw);
+	}
+
+	// market categories, in page order
+	enum Category
+	{
+		kCatWeapon,
+		kCatApparel,
+		kCatResource,
+		kCatJunk,
+		kCatMisc,
+		kCatAid,
+		kCatAmmo,
+		kCatCount
+	};
+	const char* const kCategoryNames[kCatCount] = { "武器", "装备", "资源", "垃圾", "杂物", "补给", "弹药" };
+
+	// resources are MISC items with a rarity keyword (ResourceRarity00Common..04Unique, KYWD 0006FDB4-0006FDB8) or
+	// ResourceTypeManufactured (0023CEB6); junk carries ObjectTypeJunk (000065BC)
+	int CategoryOf(const RE::TESForm* a_form)
+	{
+		switch (At<std::uint8_t>(a_form, 0x2E)) {
+		case kTypeWEAP: return kCatWeapon;
+		case kTypeARMO: return kCatApparel;
+		case kTypeALCH: return kCatAid;
+		case kTypeAMMO: return kCatAmmo;
+		default: break;
+		}
+		for (std::uint32_t kw = 0x0006FDB4; kw <= 0x0006FDB8; ++kw) {
+			if (FormHasKeyword(a_form, kw)) return kCatResource;
+		}
+		if (FormHasKeyword(a_form, 0x0023CEB6)) return kCatResource;
+		if (FormHasKeyword(a_form, 0x000065BC)) return kCatJunk;
+		return kCatMisc;
+	}
+
+	// how many of an item the market may take: 0 for quest items; the weapon or suit the player wears stays
 	int SellableCount(void* a_ref, std::uint32_t a_item)
 	{
 		const auto inv = Inventory(a_ref);
 		const auto it = inv.find(a_item);
-		return it == inv.end() || it->second.quest ? 0 : std::max(0, it->second.count);
+		if (it == inv.end() || it->second.quest) return 0;
+		int n = std::max(0, it->second.count);
+		auto* f = RE::TESForm::LookupByID(a_item);
+		const auto type = f ? At<std::uint8_t>(f, 0x2E) : 0;
+		if ((type == kTypeWEAP || type == kTypeARMO) && Worn(a_ref, f)) --n;
+		return std::max(0, n);
 	}
 
 	// What a trader pays the player for one item, like the game's barter menu (FUN_140D834A0, ID 69504, seller /
@@ -1900,6 +2000,7 @@ namespace
 		std::uint32_t id = 0;
 		std::string   name;
 		int           count = 0, price = 0;
+		int           cat = kCatMisc;
 	};
 	// sellable items the player carries, biggest lots first; cached for a few seconds (the search page asks too)
 	std::vector<Held>                     g_held;
@@ -1919,9 +2020,11 @@ namespace
 			if (c.quest || c.count <= 0) continue;
 			auto* f = RE::TESForm::LookupByID(id);
 			if (!Sellable(f)) continue;
-			const int value = GoldValue(f);
-			auto      name = Name(f);
-			if (value > 0 && !name.empty()) g_held.push_back({ id, std::move(name), c.count, SellPrice(value) });
+			const auto type = At<std::uint8_t>(f, 0x2E);
+			const int  count = c.count - ((type == kTypeWEAP || type == kTypeARMO) && Worn(p, f) ? 1 : 0);
+			const int  value = GoldValue(f);
+			auto       name = Name(f);
+			if (count > 0 && value > 0 && !name.empty()) g_held.push_back({ id, std::move(name), count, SellPrice(value), CategoryOf(f) });
 		}
 		std::sort(g_held.begin(), g_held.end(), [](const Held& a_l, const Held& a_r) {
 			return (long long)a_l.count * a_l.price > (long long)a_r.count * a_r.price;
@@ -2081,9 +2184,27 @@ namespace Stats
 		if (changed) SaveListings();
 	}
 
-	std::vector<Web::Block> Market()
+	std::vector<Web::Block> Market(const std::string& a_query)
 	{
 		std::vector<Web::Block> out;
+		const auto              itemLink = [](const Held& a_h) {
+            return Web::Link(a_h.name + " ×" + std::to_string(a_h.count), "@sellitem:" + Hex8(a_h.id),
+                Fill(Tr("商店收购价 {p} 信用点 / 件"), { { "p", Grouped(a_h.price) } }));
+		};
+		if (!a_query.empty()) {  // "@sell:<query>": the items whose name matches
+			out.push_back(Web::Link(Tr("重新搜索…"), "#kbd:market:@sell:", Tr("支持中文、英文和拼音首字母")));
+			int found = 0;
+			for (const auto& h : Holdings()) {
+				if (!Net::Matches(h.name, a_query) || found >= 80) continue;
+				if (!found) out.push_back(Web::Heading(Tr("搜索结果")));
+				out.push_back(itemLink(h));
+				++found;
+			}
+			if (!found) out.push_back(Web::Paragraph(Tr("你身上没有符合的物品。")));
+			out.push_back(Web::Rule());
+			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+			return out;
+		}
 		const double            now = GameHours();
 		std::vector<const Listing*> open, done;
 		for (const auto& l : Listings()) {
@@ -2107,16 +2228,26 @@ namespace Stats
 				out.push_back(Web::Pair((*it)->name + " ×" + std::to_string((*it)->count), "+" + Grouped((*it)->price)));
 			}
 		}
-		const auto held = Holdings();
+		const auto& held = Holdings();
 		out.push_back(Web::Heading(Tr("你的物品")));
 		if (held.empty()) {
 			out.push_back(Web::Paragraph(Tr("你身上没有可以出售的物品。")));
 			return out;
 		}
-		for (std::size_t i = 0; i < held.size() && i < 80; ++i) {
-			const auto& h = held[i];
-			out.push_back(Web::Link(h.name + " ×" + std::to_string(h.count), "@sellitem:" + Hex8(h.id),
-				Fill(Tr("商店收购价 {p} 信用点 / 件"), { { "p", Grouped(h.price) } })));
+		out.push_back(Web::Link(Tr("搜索物品…"), "#kbd:market:@sell:", Tr("支持中文、英文和拼音首字母")));
+		// by category (biggest lots first inside each); a long category shows its first 25, the search finds the rest
+		for (int cat = 0; cat < kCatCount; ++cat) {
+			int total = 0;
+			for (const auto& h : held) total += h.cat == cat;
+			if (!total) continue;
+			out.push_back(Web::Heading(std::string(Tr(kCategoryNames[cat])) + " (" + std::to_string(total) + ")"));
+			int shown = 0;
+			for (const auto& h : held) {
+				if (h.cat != cat || shown >= 25) continue;
+				out.push_back(itemLink(h));
+				++shown;
+			}
+			if (total > shown) out.push_back(Web::Note(Fill(Tr("还有 {n} 件，用搜索查找。"), { { "n", std::to_string(total - shown) } })));
 		}
 		return out;
 	}
@@ -2143,14 +2274,13 @@ namespace Stats
 			for (auto& b : ListingsFull()) out.push_back(std::move(b));
 			return out;
 		}
-		auto offer = [&](int a_count, const char* a_label) {
-			char target[80];
-			std::snprintf(target, sizeof(target), "@list:%08X:%d:%d:%u", a_id, a_count, price * a_count, ++g_payToken);
-			out.push_back(Web::Link(std::string(Tr(a_label)) + " ×" + std::to_string(a_count), target, Grouped((long long)price * a_count) + Tr(" 信用点")));
-		};
-		offer(1, "挂出");
-		if (n >= 4) offer(n / 2, "挂出一半");
-		if (n >= 2) offer(n, "全部挂出");
+		// one slider: Left / Right pick the count, Enter lists that many ({n} and {total} are filled in by the browser)
+		char target[80];
+		std::snprintf(target, sizeof(target), "@list:%08X:{n}:{total}:%u", a_id, ++g_payToken);
+		out.push_back(Web::Slider(Tr("挂出数量"), target, Tr("挂出 {n} 件 · 共 {total} 信用点 · 确认挂出"), 1, n, n, price));
+		if (At<std::uint8_t>(f, 0x2E) == kTypeWEAP || At<std::uint8_t>(f, 0x2E) == kTypeARMO) {
+			out.push_back(Web::Note(Tr("按基础型号计价，改装和传奇词条不计入价格。身上穿戴的那一件不会挂出。")));
+		}
 		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 		return out;
 	}

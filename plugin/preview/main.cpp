@@ -255,7 +255,7 @@ int main(int argc, char** argv)
 	Sheet(out + "/m-web-keyboard.png", 6, 40);
 	Ui::SetWeb("@search:yl", { Web::Note("找到 4 条与“yl”相关的结果"), Web::Link("医疗包 ×5", "shop:@buy:0000ABF9:5:400", "星网商城 · 400 信用点"),
 		Web::Link("星际论坛", "forum:", "旅行者们的讨论区"), Web::Link("星邮", "mail:", "订单、收据和来信"), Web::Link("星球天气", "weather:", "当前星球的环境和预报"),
-		Web::Rule(), Web::Link("重新搜索", "#search") });
+		Web::Link("铁 ×120", "market:@sellitem:0000556E", "二手市场 · 商店收购价 3 信用点 / 件"), Web::Rule(), Web::Link("重新搜索", "#search") });
 	Ui::Input(Ui::Key::kEnter);  // search
 	Sheet(out + "/n-web-search.png", 12, 40);
 	Ui::Input(Ui::Key::kRight);  // favourite
@@ -273,9 +273,9 @@ int main(int argc, char** argv)
 		Web::Pair("UC老兵63", "注意当地的执法。"), Web::Pair("慢慢飞29", "带够氧气。"), Web::Rule(), Web::Link("返回版块", "@board:explore") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/p-web-thread.png", 12, 40);
-	Ui::Input(Ui::Key::kLeft);  // browser back: forum
+	Ui::Input(Ui::Key::kBack);  // browser back: forum
 	Settle();
-	Ui::Input(Ui::Key::kLeft);  // search results
+	Ui::Input(Ui::Key::kBack);  // search results
 	Settle();
 	Ui::Input(Ui::Key::kDown);  // mail
 	Ui::SetWeb("@mail", { Web::Note("2 封未读"), Web::Link("● 订单确认：医疗包 ×5", "@mail:2", "星网商城 · 2330年11月28日"),
@@ -283,7 +283,7 @@ int main(int argc, char** argv)
 		Web::Link("欢迎使用星邮", "@mail:0", "星网") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/q-web-mail.png", 12, 40);
-	Ui::Input(Ui::Key::kLeft);
+	Ui::Input(Ui::Key::kBack);
 	Settle();
 	Ui::Input(Ui::Key::kDown);  // weather
 	Ui::SetWeb("@planet", { Web::Heading("杰米森"), Web::Note("阿尔法半人马座 · 新亚特兰蒂斯"), Web::Pair("气温", "18 °C"), Web::Pair("重力", "0.94 g"),
@@ -291,13 +291,30 @@ int main(int argc, char** argv)
 		Web::Pair("今天", "多云  16 ~ 21 °C"), Web::Pair("明天", "小雨  15 ~ 19 °C"), Web::Pair("后天", "晴  17 ~ 23 °C") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/r-web-weather.png", 12, 40);
-	Ui::Input(Ui::Key::kLeft);
-	Settle();
-	Ui::Input(Ui::Key::kEnter);  // weather again (a pop-up ad comes by chance)
+	Ui::ShowAdPopup(6);  // the forum shows these by chance
 	Sheet(out + "/s-web-popup.png", 12, 40);
-	Ui::Input(Ui::Key::kBack);  // close the pop-up
+	Ui::Input(Ui::Key::kRight);  // "close" selected
+	Sheet(out + "/s1-web-popup-close.png", 6, 40);
+	Ui::Input(Ui::Key::kLeft);   // "view ad"
+	Ui::Input(Ui::Key::kEnter);  // the ad's own page
+	Sheet(out + "/s2-web-ad.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);  // weather
 	Settle();
-	Ui::Input(Ui::Key::kBack);  // up: the start page
+	Ui::Input(Ui::Key::kBack);  // search results (weather selected)
+	Settle();
+	Ui::Input(Ui::Key::kDown);  // the market item
+	Ui::SetWeb("@sellitem:0000556E", { Web::Heading("铁"), Web::Pair("持有", "×120"), Web::Pair("物品价值", "6 信用点"), Web::Pair("挂单价", "3 信用点 / 件"),
+		Web::Note("挂单价和商店收购价相同（含你的商业技能）。"), Web::Rule(),
+		Web::Slider("挂出数量", "@list:0000556E:{n}:{total}:1", "挂出 {n} 件 · 共 {total} 信用点 · 确认挂出", 1, 120, 120, 3),
+		Web::Link("返回二手市场", "market:") });
+	Ui::Input(Ui::Key::kEnter);
+	Ui::Input(Ui::Key::kDown);  // the slider
+	Sheet(out + "/s3-web-slider.png", 12, 40);
+	for (int i = 0; i < 3; ++i) Ui::Input(Ui::Key::kLeft);
+	Sheet(out + "/s4-web-slider-117.png", 6, 40);
+	Ui::Input(Ui::Key::kBack);  // search results
+	Settle();
+	Ui::Input(Ui::Key::kBack);  // the start page (the first page of the history)
 	Sheet(out + "/t-web-start-again.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);  // home
 	Settle();

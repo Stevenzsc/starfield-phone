@@ -361,7 +361,7 @@ namespace
    { "p": { "zh": "你的余额：{credits} 信用点", "en": "Your balance: {credits} credits" } },
    { "include": "@sell" },
    { "rule": 1 },
-   { "note": { "zh": "挂单价和游戏里商店的收购价相同。物品挂出后离开背包，买家在几个小时（游戏时间）内付款，信用点自动到账。只列出资源、杂物、补给和弹药。", "en": "Listings are priced like a trader would pay you. Listed items leave your pack; a buyer pays within a few in-game hours. Only resources, misc items, aid and ammo are listed." } }
+   { "note": { "zh": "挂单价和游戏里商店的收购价相同。物品挂出后离开背包，买家在几个小时（游戏时间）内付款，信用点自动到账。可以出售武器、装备、资源、垃圾、杂物、补给和弹药；任务物品和身上穿戴的不会列出。", "en": "Listings are priced like a trader would pay you. Listed items leave your pack; a buyer pays within a few in-game hours. Weapons, apparel, resources, junk, misc items, aid and ammo can be sold; quest items and what you wear are not listed." } }
   ] }
  }
 })JSON";
@@ -427,6 +427,35 @@ namespace
 			Log(std::string("web: built-in site: ") + e.what());
 		}
 	}
+
+	// the hidden "ads" site: one page per ad ("0", "1", ...) with its copy and a link to the advertised site
+	void AddAdsSite()
+	{
+		Web::Site site;
+		site.id = "ads";
+		site.title = { "星网广告", "SolNet Ads" };
+		site.icon = 0xE789;
+		site.hidden = true;
+		site.dir = g_folder;
+		const auto& ads = Web::Ads();
+		Web::Page   home;
+		home.title = site.title;
+		for (std::size_t i = 0; i < ads.size(); ++i) {
+			const auto& ad = ads[i];
+			Web::Page   page;
+			page.title = ad.title;
+			page.blocks.push_back({ Web::Kind::kNote, { "广告 · 赞助内容", "Ad · Sponsored" } });
+			page.blocks.push_back({ Web::Kind::kHeading, ad.title });
+			page.blocks.push_back({ Web::Kind::kParagraph, ad.sub });
+			for (const auto& par : ad.body) page.blocks.push_back({ Web::Kind::kParagraph, par });
+			page.blocks.push_back({ Web::Kind::kRule });
+			page.blocks.push_back({ Web::Kind::kLink, ad.action, {}, ad.to });
+			site.pages[std::to_string(i)] = std::move(page);
+			home.blocks.push_back({ Web::Kind::kLink, ad.title, ad.sub, std::to_string(i) });
+		}
+		site.pages["home"] = std::move(home);
+		g_sites.push_back(std::move(site));
+	}
 }
 
 namespace Web
@@ -455,6 +484,7 @@ namespace Web
 		AddBuiltIn(kBounty);
 		AddBuiltIn(kWeather);
 		AddBuiltIn(kHomes);
+		AddAdsSite();
 		if (!a_folder || !*a_folder) return;
 		namespace fs = std::filesystem;
 		std::error_code ec;
@@ -488,18 +518,72 @@ namespace Web
 
 	const std::vector<Ad>& Ads()
 	{
-		static const std::vector<Ad> ads = {
-			{ { "Oishi 拉面：深夜也营业", "Oishi Noodles: open late" }, { "Neon 和新亚特兰蒂斯均有门店", "In Neon and New Atlantis" }, "search:@search:Oishi" },
-			{ { "Nova Galactic：为探索而造", "Nova Galactic: built to explore" }, { "新船体现已上市，去船坞看看", "New hulls now at your shipyard" }, "forum:@board:ships" },
-			{ { "Taiyo 航天：更远，更快", "Taiyo Astroneering: further, faster" }, { "跃迁驱动限时九折", "Grav drives 10% off for a limited time" }, "shop:" },
-			{ { "Deimos 船坞：军规品质", "Deimos Staryard: military grade" }, { "火星原厂零件", "Factory parts from Mars" }, "forum:@board:ships" },
-			{ { "Stroud-Eklund：奢华之选", "Stroud-Eklund: the luxury choice" }, { "你的下一艘船，应该更舒适", "Your next ship should be comfier" }, "forum:@board:ships" },
-			{ { "星际地产：在城市里安个家", "Settled Realty: a home in the city" }, { "新亚特兰蒂斯、阿基拉、Neon 房源", "Listings in New Atlantis, Akila City, Neon" }, "homes:" },
-			{ { "货舱太满？二手市场一键出货", "Hold too full? Sell in one tap" }, { "六成价当场到账", "60% of value, paid at once" }, "market:" },
-			{ { "Trident 豪华航线", "Trident Luxury Lines" }, { "在星辰间度个假", "A holiday among the stars" }, "weather:" },
-			{ { "Chunks：一块就够", "Chunks: one is enough" }, { "营养均衡，形状可疑", "Balanced nutrition, questionable shape" }, "shop:" },
-			{ { "星联执法提醒您", "A message from Settled Systems Law" }, { "有通缉？在线缴罚款，免坐牢", "Wanted? Pay online, skip jail" }, "bounty:" },
-		};
+		static const std::vector<Ad> ads = [] {
+			std::vector<Ad> v = {
+				{ { "Oishi 拉面：深夜也营业", "Oishi Noodles: open late" }, { "Neon 和新亚特兰蒂斯均有门店", "In Neon and New Atlantis" },
+					{ { "跑完一趟货，最想吃的是什么？一碗热汤面。Oishi 的汤底每天现熬十二小时，面条在店里手工拉制。",
+						  "Back from a cargo run, what do you want most? A hot bowl of noodles. Oishi simmers its broth for twelve hours a day and pulls the noodles by hand." },
+						{ "Neon 的 Oishi 二十四小时营业，新亚特兰蒂斯的门店营业到午夜。出示星联驾照，第二碗半价。",
+						  "Oishi in Neon never closes; the New Atlantis shop stays open until midnight. Show your pilot's licence for half off a second bowl." } },
+					{ "在星搜里查找门店", "Find a shop on SolSearch" }, "search:@search:oishi" },
+				{ { "Nova Galactic：为探索而造", "Nova Galactic: built to explore" }, { "新船体现已上市，去船坞看看", "New hulls now at your shipyard" },
+					{ { "Nova Galactic 的船体从月面船坞出厂，每一块装甲板都经过真空测试。我们不造最快的船，我们造能把你带回家的船。",
+						  "Nova Galactic hulls leave our lunar yards vacuum-tested plate by plate. We don't build the fastest ships. We build the ones that bring you home." },
+						{ "新款驾驶舱和居住舱已在各大船坞上架。来星际论坛的飞船版看看船长们的真实评价。",
+						  "New cockpits and habs are at every major shipyard. See what real captains say on the forum's ships board." } },
+					{ "去飞船版看看", "Visit the ships board" }, "forum:@board:ships" },
+				{ { "Taiyo 航天：更远，更快", "Taiyo Astroneering: further, faster" }, { "跃迁驱动限时九折", "Grav drives 10% off for a limited time" },
+					{ { "Taiyo 跃迁驱动：同样的燃料，多跳一个星系。龙神工业工程师推荐的长途航线首选。",
+						  "Taiyo grav drives: the same fuel, one more system per jump. The long-haul choice of Ryujin engineers." },
+						{ "限时九折，在任何船坞的改装台都能安装。补给和零件可以在星网商城下单，直接送到货舱。",
+						  "10% off for a limited time, fitted at any shipyard. Order supplies and parts on SolMart, delivered to your hold." } },
+					{ "去星网商城", "Go to SolMart" }, "shop:" },
+				{ { "Deimos 船坞：军规品质", "Deimos Staryard: military grade" }, { "火星原厂零件", "Factory parts from Mars" },
+					{ { "联合殖民地舰队用的是什么，你也可以用。Deimos 的护盾和武器模块全部在火星原厂生产，十年质保。",
+						  "What the UC fleet flies, you can fly. Every Deimos shield and weapon module is made in our Mars plant, with a ten-year warranty." },
+						{ "Deimos 船坞位于火星轨道，营业时间与联合殖民地标准时间一致。",
+						  "Deimos Staryard orbits Mars and keeps UC standard hours." } },
+					{ "看看船长们怎么说", "See what captains say" }, "forum:@board:ships" },
+				{ { "Stroud-Eklund：奢华之选", "Stroud-Eklund: the luxury choice" }, { "你的下一艘船，应该更舒适", "Your next ship should be comfier" },
+					{ { "真皮座椅，静音推进器，宽敞的船员舱。Stroud-Eklund 相信，星辰之间的旅程也可以很舒服。",
+						  "Leather seats, quiet thrusters, roomy crew quarters. Stroud-Eklund believes a trip between the stars can be comfortable." },
+						{ "新亚特兰蒂斯展厅现已开放预约试驾。",
+						  "Test flights can now be booked at our New Atlantis showroom." } },
+					{ "去飞船版看看", "Visit the ships board" }, "forum:@board:ships" },
+				{ { "星际地产：在城市里安个家", "Settled Realty: a home in the city" }, { "新亚特兰蒂斯、阿基拉、Neon 房源", "Listings in New Atlantis, Akila City, Neon" },
+					{ { "在飞船上睡久了，想要一扇能看到城市的窗吗？星际地产整理了新亚特兰蒂斯、阿基拉城和 Neon 的在售房源。",
+						  "Tired of sleeping on your ship? Want a window over a city? Settled Realty lists homes for sale in New Atlantis, Akila City and Neon." },
+						{ "从 Neon 的胶囊公寓到阿基拉的独栋住宅，价格和地点一目了然。",
+						  "From Neon sleepcrates to houses in Akila, see every price and place at a glance." } },
+					{ "查看房源", "See the listings" }, "homes:" },
+				{ { "货舱太满？挂到二手市场", "Hold too full? List it on the market" }, { "按商店收购价，几小时内成交", "Trader prices, sold within hours" },
+					{ { "背包里的资源、武器和杂物，不用跑到商店也能卖。挂单价和商店收购价一样，你的商业技能同样有效。",
+						  "Sell the resources, weapons and odds and ends in your pack without finding a trader. Listings pay what a trader would, Commerce skill included." },
+						{ "挂出后买家会在几个小时（游戏时间）内付款，信用点自动到账。成交前随时可以撤回。",
+						  "A buyer pays within a few in-game hours and the credits arrive by themselves. Withdraw any time before it sells." } },
+					{ "去二手市场", "Go to the Used Market" }, "market:" },
+				{ { "Trident 豪华航线", "Trident Luxury Lines" }, { "在星辰间度个假", "A holiday among the stars" },
+					{ { "Trident 的星际邮轮带你游览殖民地最美的风景：从 Paradiso 的海滩到木卫二的冰原。",
+						  "Trident's star liners take you to the colonies' finest views, from the beaches of Paradiso to the ice of Europa." },
+						{ "出发前查一下目的地的天气和环境，旅途会更愉快。",
+						  "Check the weather where you're going before you leave; the trip will be all the better for it." } },
+					{ "查看星球天气", "Check planet weather" }, "weather:" },
+				{ { "Chunks：一块就够", "Chunks: one is enough" }, { "营养均衡，形状可疑", "Balanced nutrition, questionable shape" },
+					{ { "Chunks 把一顿饭的营养压缩成一块。早餐味、午餐味、晚餐味，还有神秘的“混合味”。",
+						  "Chunks packs a whole meal into one block. Breakfast flavour, lunch flavour, dinner flavour, and the mysterious \"mixed\"." },
+						{ "不好看，但能填饱肚子。星网商城有售医疗包和补给。",
+						  "Not pretty, but filling. SolMart stocks med packs and supplies." } },
+					{ "去星网商城", "Go to SolMart" }, "shop:" },
+				{ { "星联执法提醒您", "A message from Settled Systems Law" }, { "有通缉？在线缴罚款，免坐牢", "Wanted? Pay online, skip jail" },
+					{ { "一时冲动留下了案底？不用等到被保安拦下。星联执法支持在线查询通缉并缴纳罚款。",
+						  "A moment of weakness on your record? Don't wait for security to stop you. Look up and pay your bounties online." },
+						{ "缴清罚款后通缉即刻清除，不需要坐牢。",
+						  "Once the fine is paid the bounty is cleared at once. No jail time." } },
+					{ "查询通缉", "Look up bounties" }, "bounty:" },
+			};
+			for (std::size_t i = 0; i < v.size(); ++i) v[i].target = "ads:" + std::to_string(i);
+			return v;
+		}();
 		return ads;
 	}
 
@@ -556,5 +640,24 @@ namespace Web
 		Block b{ Kind::kChart, { std::move(a_caption), {} } };
 		b.series = std::move(a_series);
 		return b;
+	}
+
+	Block Slider(std::string a_label, std::string a_target, std::string a_sub, int a_min, int a_max, int a_start, int a_unit)
+	{
+		Block b{ Kind::kSlider, { std::move(a_label), {} }, { std::move(a_sub), {} }, std::move(a_target) };
+		a_max = std::max(a_min, a_max);
+		b.series = { float(a_min), float(a_max), float(std::clamp(a_start, a_min, a_max)), float(a_unit) };
+		return b;
+	}
+
+	std::string SliderText(const std::string& a_text, int a_n, int a_unit)
+	{
+		std::string out = a_text;
+		auto        put = [&](const std::string& a_key, const std::string& a_value) {
+			for (auto at = out.find(a_key); at != std::string::npos; at = out.find(a_key, at + a_value.size())) out.replace(at, a_key.size(), a_value);
+		};
+		put("{n}", std::to_string(a_n));
+		put("{total}", std::to_string(static_cast<long long>(a_n) * a_unit));
+		return out;
 	}
 }

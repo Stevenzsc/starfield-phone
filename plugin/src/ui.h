@@ -154,6 +154,10 @@ namespace Ui
 	// ---- Messages app ----
 	// add a message (stamped with the current game date / time); shows a banner while the phone is open
 	void PushMessage(std::string a_title, std::string a_text);
+	// the character's message file (UTF-8 path): the newest 100 messages are kept there; loads it when it changes
+	void SetMessageFile(const std::string& a_file);
+	// show pop-up ad a_ad (index in Web::Ads()) now; the browser shows them by chance on forum pages (UiPreview)
+	void ShowAdPopup(int a_ad);
 	int  UnreadMessages();
 
 	// ---- SolNet browser (sites: web.h) ----

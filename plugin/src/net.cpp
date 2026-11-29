@@ -732,6 +732,7 @@ namespace Net
 		auto both = [](const Web::Text& a_t) { return a_t.zh + " " + a_t.en; };
 		// SolNet sites, pages and links
 		for (const auto& site : Web::Sites()) {
+			if (site.hidden) continue;  // ad pages
 			const std::string siteName = site.title.Get();
 			if (Matches(both(site.title), q)) add(5, siteName, site.sub.Get(), site.id + ":");
 			else if (Matches(both(site.sub), q)) add(2, siteName, site.sub.Get(), site.id + ":");

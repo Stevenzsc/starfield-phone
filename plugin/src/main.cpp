@@ -271,7 +271,10 @@ namespace
 		using UF = RE::USER_EVENT_FLAG;
 		using OF = RE::OTHER_EVENT_FLAG;
 		const auto user = UF::Fighting | UF::Sneaking | UF::Jumping;
-		const auto other = OF::Activate | OF::Favorites | OF::HandScanner | OF::VATS | OF::CamSwitch;
+		// Favorites alone did not stop the controller's quick menu (D-pad): every menu and action the pad could reach is
+		// off; the FavoritesMenu is also closed if it opens anyway (Tick)
+		const auto other = OF::Activate | OF::Favorites | OF::HandScanner | OF::VATS | OF::CamSwitch | OF::Journal | OF::FastTravel |
+		                   OF::PipboyLight | OF::ZKey | OF::Takeoff | OF::Inventory | OF::GravJump | OF::FarTravel;
 		g_inputLayer->EnableUserEvent(user, !a_block, RE::USER_EVENT_SENDER_ID::Script);
 		g_inputLayer->EnableOtherEvent(other, !a_block, RE::USER_EVENT_SENDER_ID::Script);
 		g_inputBlocked = a_block;
@@ -643,12 +646,22 @@ namespace
 	// weapon out when the phone was asked for: holster it first, open once it is away (or after a timeout)
 	std::chrono::steady_clock::time_point g_holsterUntil{};
 	bool                                  g_holstering = false;
+	// crouched when the phone was asked for: stand up first (then holster), open once standing (or after a timeout)
+	std::chrono::steady_clock::time_point g_standUntil{};
+	bool                                  g_standing = false;
 
 	// take the phone out or put it away (open key, controller gesture, B on the home screen)
-	void TogglePhone(bool a_afterHolster = false)
+	void TogglePhone(bool a_afterHolster = false, bool a_afterStand = false)
 	{
 		if (!a_afterHolster && !g_open) {
-			if (g_holstering) return;  // already putting the weapon away for the phone
+			if (g_holstering || g_standing) return;  // already getting ready for the phone
+			if (!a_afterStand && Stats::IsSneaking()) {
+				REX::INFO("phone: crouched, standing up first");
+				Stats::ToggleSneak();
+				g_standing = true;
+				g_standUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+				return;
+			}
 			if (const int state = Stats::WeaponState(); state != 0) {
 				REX::INFO("phone: weapon out (state {}), holstering first", state);
 				Stats::SheatheWeapon();
@@ -715,7 +728,7 @@ namespace
 		if (a_id.rfind("@refresh:", 0) == 0) {
 			// a board's terminal, from the phone: the mission system makes the board's missions again
 			static std::map<std::string, std::chrono::steady_clock::time_point> last;
-			const auto board = a_id.substr(9);
+			const auto board = a_id.substr(9, a_id.find(':', 9) - 9);  // "@refresh:<board>:<n>"
 			const auto now = std::chrono::steady_clock::now();
 			if (auto it = last.find(board); it != last.end() && now - it->second < std::chrono::seconds(30)) {
 				return { Web::Paragraph(Tr("刚刚刷新过，请稍后再试。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
@@ -735,6 +748,7 @@ namespace
 		if (a_id == "@trending") return Stats::Trending();
 		// market, bounties, weather, homes
 		if (a_id == "@sell") return Stats::Market();
+		if (a_id.rfind("@sell:", 0) == 0) return Stats::Market(a_id.substr(6));
 		if (a_id.rfind("@sellitem:", 0) == 0) return Stats::MarketItem(std::uint32_t(std::strtoul(a_id.c_str() + 10, nullptr, 16)));
 		if (a_id.rfind("@list:", 0) == 0) return Stats::MarketSell(a_id);
 		if (a_id.rfind("@unlist:", 0) == 0) return Stats::MarketCancel(a_id);
@@ -830,7 +844,9 @@ namespace
 		} else if (KeyboardUsed()) {
 			Ui::SetPadPrompts(false);
 		}
-		if (Gamepad::OpenGesture(Gamepad::Open(Ui::GetSettings().padOpen)) && g_steps.empty()) {
+		// the gesture only takes the phone out; with the pad, B puts it away (on the home screen). Holding D-pad down to
+		// scroll must not close it.
+		if (Gamepad::OpenGesture(Gamepad::Open(Ui::GetSettings().padOpen)) && g_steps.empty() && !g_open) {
 			TogglePhone();
 			g_padNavHold = true;  // the gesture's buttons are still down: no navigation until they are released
 		}
@@ -885,6 +901,36 @@ namespace
 		}
 		g_cycleDown = cycle;
 
+		// standing up for the phone: go on 0.3 s after the player stands (the stand animation); after 1.5 s anyway
+		if (g_standing) {
+			static bool up = false;
+			const auto  now = std::chrono::steady_clock::now();
+			if (!up && !Stats::IsSneaking()) {
+				up = true;
+				g_standUntil = now + std::chrono::milliseconds(300);
+			}
+			if (now >= g_standUntil) {
+				if (!up) REX::INFO("phone: still crouched after 1.5 s, opening anyway");
+				up = false;
+				g_standing = false;
+				TogglePhone(false, true);
+			}
+		}
+
+		// the game's quick menu (FavoritesMenu, the D-pad wheel) must not come up over the phone: close it
+		if (g_open) {
+			static auto next = std::chrono::steady_clock::now();
+			if (std::chrono::steady_clock::now() >= next) {
+				next = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+				static const RE::BSFixedString kFavorites{ "FavoritesMenu" };
+				auto*                          ui = RE::UI::GetSingleton();
+				if (ui && ui->IsMenuOpen(kFavorites)) {
+					if (auto* q = RE::UIMessageQueue::GetSingleton()) q->AddMessage(kFavorites, RE::UI_MESSAGE_TYPE::kHide);
+					REX::INFO("input: FavoritesMenu opened over the phone, closed");
+				}
+			}
+		}
+
 		// holstering for the phone: open 0.25 s after the weapon is away (the hands are free by then); give up waiting
 		// after 2 s and open anyway
 		if (g_holstering) {
@@ -899,7 +945,7 @@ namespace
 				if (!away) REX::INFO("phone: weapon still out (state {}) after 2 s, opening anyway", state);
 				away = false;
 				g_holstering = false;
-				TogglePhone(true);
+				TogglePhone(true, true);
 			}
 		}
 
@@ -1009,11 +1055,11 @@ namespace
 				const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
 				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
 				                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
-				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@sell" || id == "@bounty" || id == "@homes";
+				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@bounty" || id == "@homes";
 				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
 				                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
 				// pages that hand out pay tokens keep them for a while
-				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty";
+				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty" || id == "@sell" || id.rfind("@sell:", 0) == 0;
 				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
 				if (added) REX::INFO("web: live page {}", id);
 				Ui::SetWeb(id, LivePage(id));
@@ -1133,6 +1179,7 @@ namespace
 			gameHours = hours;
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline
+			Stats::MarketTick();      // second-hand market sales
 			if (g_acceptWatch) {
 				if (Quests::HasShownObjective(g_acceptWatch)) {
 					// the player confirmed: track it like the board does, so its target shows on the HUD and the map

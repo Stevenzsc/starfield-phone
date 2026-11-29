@@ -561,6 +561,34 @@ namespace
 		std::string title, text, stamp;
 	};
 	std::vector<Message>                  g_messages;
+	std::string                           g_messageFile;  // UTF-8; empty until a character is loaded
+	constexpr std::size_t                 kMaxMessages = 100;
+
+	void SaveMessages()
+	{
+		if (g_messageFile.empty()) return;
+		std::ofstream out(std::filesystem::path(std::u8string(g_messageFile.begin(), g_messageFile.end())), std::ios::binary | std::ios::trunc);
+		auto clean = [](std::string a_s) {
+			for (auto& ch : a_s) {
+				if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+			}
+			return a_s;
+		};
+		for (const auto& m : g_messages) out << clean(m.stamp) << '\t' << clean(m.title) << '\t' << clean(m.text) << '\n';
+	}
+
+	void LoadMessages()
+	{
+		g_messages.clear();
+		std::ifstream in(std::filesystem::path(std::u8string(g_messageFile.begin(), g_messageFile.end())), std::ios::binary);
+		for (std::string line; std::getline(in, line) && g_messages.size() < kMaxMessages;) {
+			if (!line.empty() && line.back() == '\r') line.pop_back();
+			const auto t1 = line.find('\t');
+			const auto t2 = t1 == std::string::npos ? std::string::npos : line.find('\t', t1 + 1);
+			if (t2 == std::string::npos) continue;
+			g_messages.push_back({ line.substr(t1 + 1, t2 - t1 - 1), line.substr(t2 + 1), line.substr(0, t1) });
+		}
+	}
 	// battery (g_lock), from the game thread
 	int                                   g_battery = 100;     // percent; 0 = empty
 	bool                                  g_canCharge = false;  // at an outpost, aboard the home ship, in a house
@@ -657,6 +685,9 @@ namespace
 	{
 		int         y = 0, h = 0;
 		std::string target, label;
+		bool        slider = false;  // a number picker (Web::Kind::kSlider): Left / Right change it
+		int         lo = 0, hi = 0;  // its range
+		int         value = 0;       // the number it shows
 	};
 	std::vector<WebLinkPos> g_webLinks;
 	int                     g_webContentH = 0, g_webViewH = 1;
@@ -670,17 +701,24 @@ namespace
 	std::vector<WebFav> g_webFavs;
 	std::vector<WebFav> g_webRecent;   // newest first
 	std::string         g_webFavFile;  // UTF-8 path
-	// SolSearch on-screen keyboard
+	// on-screen keyboard: SolSearch ("#search") or a site's own search ("#kbd:<site>:<page prefix>")
 	struct Kbd
 	{
 		bool        open = false;
 		std::string text;
 		int         row = 1, col = 0;
+		std::string site = "search", prefix = "@search:";  // the results page: site, page id = prefix + query
+		const char* title = "星搜：";                       // results page title (source text) before the query
 	};
 	Kbd g_kbd;
-	int g_webPopup = -1;  // index in Web::Ads() shown as a pop-up, -1 none
-	int g_webOpens = 0;   // pages opened since the last pop-up ad
-	constexpr float kPopupChance = 0.15f;  // chance that opening a page shows a pop-up ad
+	int g_webPopup = -1;    // index in Web::Ads() shown as a pop-up, -1 none
+	int g_webPopupSel = 0;  // pop-up button: 0 open the ad page, 1 close
+	int g_webOpens = 0;     // forum pages opened since the last pop-up ad
+	constexpr float kPopupChance = 0.3f;  // chance that opening a forum page shows a pop-up ad
+	// slider values by "page key#link index"; a slider not in here shows its start value
+	std::map<std::string, int> g_webSliders;
+	int                        g_sliderStreak = 0;  // Left / Right presses in a row on a slider (faster steps)
+	std::chrono::steady_clock::time_point g_sliderLast{};
 
 	// ---- transitions (iOS-like) ----
 	// A page change snapshots what is on screen (g_shown), draws the new page once into g_inner, and then only
@@ -2488,7 +2526,7 @@ namespace
 		}
 		std::vector<int> more;  // sites added by other mods
 		for (std::size_t i = 0; i < sites.size(); ++i) {
-			if (!placed[i]) more.push_back(int(i));
+			if (!placed[i] && !sites[i].hidden) more.push_back(int(i));
 		}
 		addTiles("更多网站", more);
 		auto siteName = [&](const WebLoc& a_l) {
@@ -2728,7 +2766,7 @@ namespace
 		const auto& sites = Web::Sites();
 		if (a_loc.site < 0 || a_loc.site >= int(sites.size()) || Web::Ads().empty()) return false;
 		const auto& id = sites[std::size_t(a_loc.site)].id;
-		if (id == "bank" || id == "mail") return false;
+		if (id == "bank" || id == "mail" || id == "ads") return false;
 		for (const char* p : { "@pay:", "@buy:", "@sellitem:", "@list:", "@unlist:", "@paybounty:", "@accept:", "@refresh:" }) {
 			if (a_loc.page.rfind(p, 0) == 0) return false;
 		}
@@ -2774,11 +2812,15 @@ namespace
 		}
 		y += int(f * 0.6f);
 		const int bw = (cw - 3 * pad) / 2, bh = int(f * 1.6f);
-		Rect(c, cx + pad, y, bw, bh, kSelBg);
-		TextCentered(c, cx + pad + bw / 2, y + (bh - int(f * 0.9f)) / 2, Tr("查看"), f * 0.75f, kSelText);
-		Frame(c, cx + 2 * pad + bw, y, bw, bh, 1, kLine);
-		TextCentered(c, cx + 2 * pad + bw + bw / 2, y + (bh - int(f * 0.9f)) / 2, Tr("关闭"), f * 0.75f, kText);
-		Prompts(c, { { "Enter", Tr("查看") }, { Tr("退格"), Tr("关闭") } });
+		const char* labels[2] = { Tr("查看广告"), Tr("关闭") };
+		for (int i = 0; i < 2; ++i) {
+			const int  bx = cx + pad + i * (bw + pad);
+			const bool on = g_webPopupSel == i;
+			if (on) Rect(c, bx, y, bw, bh, kSelBg);
+			else Frame(c, bx, y, bw, bh, 1, kLine);
+			TextCentered(c, bx + bw / 2, y + (bh - int(f * 0.9f)) / 2, labels[i], f * 0.75f, on ? kSelText : kText);
+		}
+		Prompts(c, { { "←→", Tr("选择") }, { "Enter", Tr("确定") }, { Tr("退格"), Tr("关闭") } });
 	}
 
 	// one laid-out block of a site page (content coordinates: y = 0 at the top of the scrolled area)
@@ -2790,6 +2832,7 @@ namespace
 		std::string              a, b;        // pair label / value
 		const Thumb*             image = nullptr;
 		int                      link = -1;
+		float                    series = 0.0f;  // slider: the knob position 0..1
 	};
 
 	// the decoded picture (px empty: it could not be loaded), or nullptr while a worker thread decodes it (g_lock held)
@@ -2824,7 +2867,10 @@ namespace
 		const auto& site = Web::Sites()[std::size_t(cur.site)];
 		const auto  key = WebKey(cur);
 		const bool  fav = WebIsFav(key);
-		const int   bottom = Prompts(c, { { "←→", fav ? Tr("后退 / 取消收藏") : Tr("后退 / 收藏") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+		// the selection from the last layout of this page: a slider takes Left / Right
+		const bool  onSlider = g_webDrawnKey == key && cur.sel >= 0 && cur.sel < int(g_webLinks.size()) && g_webLinks[std::size_t(cur.sel)].slider;
+		const int   bottom = onSlider ? Prompts(c, { { "←→", Tr("调整数量") }, { "Enter", Tr("确认") }, { Tr("退格"), Tr("返回") } }) :
+		                                Prompts(c, { { "→", fav ? Tr("取消收藏") : Tr("收藏") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 		const float tf = std::max(18.0f, H * 0.062f);
 		int         y = Header(c, a_y, Fit(WebTitle(cur), tf, c.w - 2 * pad - int(tf * 1.2f)).c_str());
 		std::string path = cur.page;
@@ -2921,6 +2967,28 @@ namespace
 				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
 				g_webLinks.push_back({ cy, rowH, b.target, text });
 				it.h = rowH + int(f * 0.3f);  // gap under the row
+				break;
+			}
+			case Web::Kind::kSlider: {
+				it.link = int(g_webLinks.size());
+				const int lo = b.series.size() >= 4 ? int(b.series[0]) : 1;
+				const int hi = b.series.size() >= 4 ? int(b.series[1]) : 1;
+				const int unit = b.series.size() >= 4 ? int(b.series[3]) : 0;
+				const auto vk = key + "#" + std::to_string(it.link);
+				const auto found = g_webSliders.find(vk);
+				const int  v = std::clamp(found != g_webSliders.end() ? found->second : (b.series.size() >= 4 ? int(b.series[2]) : lo), lo, std::max(lo, hi));
+				it.a = text;
+				it.b = std::to_string(v) + " / " + std::to_string(hi);
+				it.sub = Wrap(Web::SliderText(Web::Expand(b.value.Get(), g_webVars), v, unit), subF, avail - int(f * 1.4f));
+				it.series = float(hi > lo ? float(v - lo) / float(hi - lo) : 1.0f);
+				const int rowH = int(f * 0.55f) * 2 + int(lineH) + int(f * 1.1f) + int(subF * 1.35f) * int(it.sub.size());
+				WebLinkPos lp{ cy, rowH, Web::SliderText(b.target, v, unit), Web::SliderText(text, v, unit) };
+				lp.slider = true;
+				lp.lo = lo;
+				lp.hi = std::max(lo, hi);
+				lp.value = v;
+				g_webLinks.push_back(std::move(lp));
+				it.h = rowH + int(f * 0.3f);
 				break;
 			}
 			case Web::Kind::kRule: it.h = int(f * 0.9f); break;
@@ -3026,6 +3094,30 @@ namespace
 					ty += int(subF * 1.35f);
 				}
 				Text(c, c.w - pad - inner - TextWidth("›", f * 1.2f), iy + l.h / 2 - int(f * 0.75f), "›", f * 1.2f, on ? kSelText : kDim);
+				break;
+			}
+			case Web::Kind::kSlider: {
+				const auto& l = g_webLinks[std::size_t(it.link)];
+				const bool  on = cur.sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				if (!on) {
+					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
+					Rect(c, pad, iy, 3, l.h, kStripe[3]);
+				}
+				int ty = iy + int(f * 0.55f);
+				Text(c, pad + inner, ty, Fit(it.a, f, avail / 2).c_str(), f, on ? kSelText : kText);
+				const std::string shown = on ? "‹ " + it.b + " ›" : it.b;
+				Text(c, c.w - pad - inner - TextWidth(shown.c_str(), f), ty, shown.c_str(), f, on ? kSelText : kText);
+				ty += int(lineH);
+				const int bx = pad + inner, bw = avail, by = ty + int(f * 0.35f), bh = std::max(4, barH);
+				Rect(c, bx, by, bw, bh, on ? kSelText : kLine, on ? 0.35f : 1.0f);
+				Rect(c, bx, by, int(bw * it.series), bh, on ? kSelText : kStripe[3]);
+				const int knob = int(f * 0.7f);
+				Rect(c, bx + int((bw - knob) * it.series), by + bh / 2 - knob / 2, knob, knob, on ? kSelText : kText);
+				ty += int(f * 1.1f);
+				for (const auto& t : it.sub) {
+					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
+					ty += int(subF * 1.35f);
+				}
 				break;
 			}
 			case Web::Kind::kRule: Rect(c, pad, iy + it.h / 2, c.w - 2 * pad, 1, kLine); break;
@@ -3500,6 +3592,7 @@ namespace Ui
 					st.msgConfirm = true;
 				} else {
 					g_messages.clear();
+					SaveMessages();
 					st.msgScroll = 0;
 				}
 				break;
@@ -3739,22 +3832,43 @@ namespace Ui
 				r.title = WebTitle(w);
 				g_webRecent.insert(g_webRecent.begin(), std::move(r));
 				if (g_webRecent.size() > 20) g_webRecent.pop_back();
-				// a pop-up ad by chance (kPopupChance), never within three pages of the last one
+				// a pop-up ad by chance (kPopupChance), only on forum pages and never on two forum pages in a row
 				static std::minstd_rand rng(std::uint32_t(std::chrono::steady_clock::now().time_since_epoch().count()));
-				++g_webOpens;
-				if (g_webOpens >= 3 && ShowsAds(w) && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < kPopupChance) {
-					g_webPopup = int(std::uniform_int_distribution<std::size_t>(0, Web::Ads().size() - 1)(rng));
-					g_webOpens = 0;
+				if (w.site >= 0 && w.site < int(sites.size()) && sites[std::size_t(w.site)].id == "forum") {
+					++g_webOpens;
+					if (g_webOpens >= 2 && ShowsAds(w) && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < kPopupChance) {
+						g_webPopup = int(std::uniform_int_distribution<std::size_t>(0, Web::Ads().size() - 1)(rng));
+						g_webPopupSel = 0;
+						g_webOpens = 0;
+					}
 				}
 			};
+			// the keyboard's query: its results page
 			auto search = [&](const std::string& a_query) {
-				const int site = Web::Find("search");
+				const int site = Web::Find(g_kbd.site);
 				if (site < 0) return;
 				WebLoc to;
 				to.site = site;
-				to.page = "@search:" + a_query;
-				to.title = std::string(Tr("星搜：")) + a_query;
+				to.page = g_kbd.prefix + a_query;
+				to.title = std::string(Tr(g_kbd.title)) + a_query;
 				go(std::move(to));
+			};
+			// a link that opens the keyboard: "#search" (SolSearch) or "#kbd:<site>:<page prefix>"
+			auto keyboard = [&](const std::string& a_target) {
+				if (a_target == "#search") {
+					g_kbd = {};
+				} else if (a_target.rfind("#kbd:", 0) == 0) {
+					const auto colon = a_target.find(':', 5);
+					if (colon == std::string::npos) return false;
+					g_kbd = {};
+					g_kbd.site = a_target.substr(5, colon - 5);
+					g_kbd.prefix = a_target.substr(colon + 1);
+					g_kbd.title = g_kbd.site == "market" ? "搜索物品：" : "搜索：";
+				} else {
+					return false;
+				}
+				g_kbd.open = true;
+				return true;
 			};
 			if (g_kbd.open) {  // on-screen keyboard
 				const auto& rows = KbdRows();
@@ -3803,22 +3917,35 @@ namespace Ui
 				}
 				break;
 			}
-			if (g_webPopup >= 0) {  // pop-up ad: Enter opens it, any other key closes it
+			if (g_webPopup >= 0) {  // pop-up ad: pick "view" or "close"; Back closes it
 				const auto& ads = Web::Ads();
 				const int   ad = g_webPopup;
-				g_webPopup = -1;
-				if (a_key == Key::kEnter && ad < int(ads.size())) {
-					WebLoc to;
-					WebLoc from = w;
-					if (from.site < 0) from.site = 0;
-					if (WebResolve(from, ads[std::size_t(ad)].target, to)) {
-						if (!to.page.empty() && to.page[0] == '@') to.title = ads[std::size_t(ad)].title.Get();
-						go(std::move(to));
-						g_webPopup = -1;  // never two in a row
-						break;
+				switch (a_key) {
+				case Key::kLeft:
+				case Key::kRight:
+				case Key::kUp:
+				case Key::kDown: g_webPopupSel = 1 - g_webPopupSel; break;
+				case Key::kEnter:
+					g_webPopup = -1;
+					if (g_webPopupSel == 0 && ad < int(ads.size())) {
+						WebLoc to;
+						WebLoc from = w;
+						if (from.site < 0) from.site = 0;
+						if (WebResolve(from, ads[std::size_t(ad)].target, to)) {
+							go(std::move(to));
+							g_webPopup = -1;  // never two in a row
+							if (a_feedback) *a_feedback = Feedback::kOpen;
+							break;
+						}
 					}
+					if (a_feedback) *a_feedback = Feedback::kBack;
+					break;
+				case Key::kBack:
+					g_webPopup = -1;
+					if (a_feedback) *a_feedback = Feedback::kBack;
+					break;
+				default: return Action::kNone;
 				}
-				if (a_feedback) *a_feedback = Feedback::kBack;
 				break;
 			}
 			if (w.site < 0) {  // start page (portal)
@@ -3937,9 +4064,7 @@ namespace Ui
 			case Key::kEnter: {
 				if (w.sel < 0 || w.sel >= nl) return Action::kNone;
 				const auto& link = g_webLinks[std::size_t(w.sel)];
-				if (link.target == "#search") {  // SolSearch box: the on-screen keyboard
-					g_kbd = {};
-					g_kbd.open = true;
+				if (keyboard(link.target)) {  // a search box: the on-screen keyboard
 					if (a_feedback) *a_feedback = Feedback::kOpen;
 					break;
 				}
@@ -3952,15 +4077,24 @@ namespace Ui
 				go(std::move(to));
 				break;
 			}
-			case Key::kLeft: {  // browser back: the previous page in the history
-				if (g_webBack.empty()) return Action::kNone;
-				w = g_webBack.back();
-				g_webBack.pop_back();
-				g_sel.page = -1;
-				webMove = -1;
-				break;
-			}
-			case Key::kRight: {  // add to / remove from the favourites
+			case Key::kLeft:
+			case Key::kRight: {
+				if (w.sel >= 0 && w.sel < nl && g_webLinks[std::size_t(w.sel)].slider) {  // a number picker
+					const auto& l = g_webLinks[std::size_t(w.sel)];
+					const auto  now = std::chrono::steady_clock::now();
+					g_sliderStreak = now - g_sliderLast < std::chrono::milliseconds(250) ? g_sliderStreak + 1 : 0;
+					g_sliderLast = now;
+					// held down: steps grow (1, then a fiftieth, then a tenth of the range)
+					const int range = l.hi - l.lo;
+					const int step = g_sliderStreak < 8 ? 1 : g_sliderStreak < 24 ? std::max(1, range / 50) : std::max(1, range / 10);
+					const int next = std::clamp(l.value + (a_key == Key::kRight ? step : -step), l.lo, l.hi);
+					if (next == l.value) return Action::kNone;
+					g_webSliders[WebKey(w) + "#" + std::to_string(w.sel)] = next;
+					if (g_webSliders.size() > 200) g_webSliders.erase(g_webSliders.begin());
+					break;
+				}
+				if (a_key == Key::kLeft) return Action::kNone;  // Back goes back
+				// Right: add to / remove from the favourites
 				const auto key = WebKey(w);
 				const auto it = std::find_if(g_webFavs.begin(), g_webFavs.end(), [&](const WebFav& a_f) { return WebKey(a_f.loc) == key; });
 				if (it != g_webFavs.end()) {
@@ -3978,22 +4112,12 @@ namespace Ui
 				break;
 			}
 			case Key::kBack: {
-				// up one level: a page -> its site's home -> the start page; the place on that page comes back when it
-				// is in the history
-				WebLoc up;
-				if (w.page != sites[std::size_t(w.site)].home) {
-					up.site = w.site;
-					up.page = sites[std::size_t(w.site)].home;
-				}
-				const auto it = std::find_if(g_webBack.rbegin(), g_webBack.rend(), [&](const WebLoc& a_l) {
-					return a_l.site == up.site && (up.site < 0 || a_l.page == up.page);
-				});
-				if (it != g_webBack.rend()) {
-					w = *it;
-					g_webBack.erase(std::prev(it.base()), g_webBack.end());
+				// like a phone browser: the previous page (where it was scrolled to), the start page when there is none
+				if (!g_webBack.empty()) {
+					w = g_webBack.back();
+					g_webBack.pop_back();
 				} else {
-					w = std::move(up);
-					g_webBack.clear();
+					w = {};
 				}
 				g_sel.page = -1;
 				webMove = -1;
@@ -4278,14 +4402,34 @@ namespace Ui
 		g_bannerText = a_text;
 		g_bannerUntil = std::chrono::steady_clock::now() + std::chrono::seconds(4);
 		g_messages.insert(g_messages.begin(), Message{ std::move(a_title), std::move(a_text), stamp });
-		if (g_messages.size() > 60) {
-			g_messages.resize(60);
+		if (g_messages.size() > kMaxMessages) {
+			g_messages.resize(kMaxMessages);
 		}
+		SaveMessages();
 		if (g_state.page == kMessagesPage) {
 			g_state.msgScroll = 0;
 		} else {
 			++g_unread;
 		}
+		++g_version;
+	}
+
+	void ShowAdPopup(int a_ad)
+	{
+		std::lock_guard lk(g_lock);
+		g_webPopup = a_ad >= 0 && a_ad < int(Web::Ads().size()) ? a_ad : -1;
+		g_webPopupSel = 0;
+		++g_version;
+	}
+
+	void SetMessageFile(const std::string& a_file)
+	{
+		std::lock_guard lk(g_lock);
+		if (a_file == g_messageFile) return;
+		g_messageFile = a_file;
+		LoadMessages();
+		g_unread = 0;
+		g_state.msgScroll = 0;
 		++g_version;
 	}
 

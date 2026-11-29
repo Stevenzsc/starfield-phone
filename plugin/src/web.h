@@ -31,6 +31,8 @@ namespace Web
 		kInclude,    // replaced by the live page named in target ("@news")
 		kChart,      // line chart of series (text = caption)
 		kAd,         // sponsored link (text, value = sub line, target), drawn with a tag; inserted by the browser
+		kSlider,     // number picker: text = label, value = line under it, target = link; "{n}" / "{total}" in both are
+		             // the picked number and number x unit; series = { min, max, start, unit }. Left / Right change it
 	};
 
 	struct Block
@@ -56,14 +58,19 @@ namespace Web
 		int                         icon = 0xE774;  // Segoe Fluent / MDL2 code point
 		std::string                 home = "home";
 		std::string                 dir;  // folder of the site's JSON (images; built-in sites: the web folder), UTF-8
+		bool                        hidden = false;  // not on the start page (pages reached by links only)
 		std::map<std::string, Page> pages;
 	};
 
-	// sponsored content shown on pages and in pop-ups (in-game brands)
+	// sponsored content shown on pages and in pop-ups (in-game brands); each ad has its own page on the hidden
+	// "ads" site with the full copy and a link to the advertised site
 	struct Ad
 	{
-		Text        title, sub;
-		std::string target;  // link target like a site page link ("shop:", "homes:")
+		Text              title, sub;
+		std::vector<Text> body;    // the ad page's paragraphs
+		Text              action;  // label of the link to the advertised site
+		std::string       to;      // that link's target ("shop:", "homes:")
+		std::string       target;  // the ad page ("ads:3")
 	};
 	const std::vector<Ad>& Ads();
 
@@ -83,4 +90,8 @@ namespace Web
 	Block Rule();
 	Block Note(std::string a_text);
 	Block Chart(std::string a_caption, std::vector<float> a_series);
+	Block Slider(std::string a_label, std::string a_target, std::string a_sub, int a_min, int a_max, int a_start, int a_unit);
+
+	// "{n}" -> a_n and "{total}" -> a_n * a_unit (slider targets and lines)
+	std::string SliderText(const std::string& a_text, int a_n, int a_unit);
 }
