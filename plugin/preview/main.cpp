@@ -239,6 +239,11 @@ int main(int argc, char** argv)
 	Ui::SetWebVars({ { "name", "Alex" }, { "credits", "12450" }, { "place", "新亚特兰蒂斯" }, { "date", "2330年11月28日 14:30" } });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/l-web-start.png", 12, 40);
+	Ui::Input(Ui::Key::kDown);  // the first row of site tiles
+	Ui::Input(Ui::Key::kRight);
+	Sheet(out + "/l2-web-portal.png", 12, 40);
+	Ui::Input(Ui::Key::kUp);  // back to the search box
+	Settle();
 	Ui::Input(Ui::Key::kEnter);  // the search box: on-screen keyboard (Q selected)
 	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kRight);  // Y
 	Ui::Input(Ui::Key::kEnter);

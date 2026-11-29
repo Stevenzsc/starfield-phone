@@ -2408,21 +2408,75 @@ namespace
 		}
 	}
 
-	// rows of the start page: the search box, favourites, recent pages, every site; section headings are rows too
-	struct StartRow
+	// The start page is a portal (like an in-game web portal): the search box, the sites as icon tiles grouped by
+	// category, then favourites and recent pages. Rows are drawn top to bottom; a tile row holds up to four sites.
+	struct StartCell
 	{
-		int         kind = 0;  // 0 search box, 1 favourite, 2 recent, 3 site, 4 heading
 		std::string title, sub;
 		int         icon = 0;
 		WebLoc      loc;
 		int         index = -1;  // favourite index (kind 1)
+	};
+	struct StartRow
+	{
+		int                    kind = 0;  // 0 search box, 1 favourite, 2 recent, 4 heading, 5 tiles
+		std::string            title;     // heading text
+		std::vector<StartCell> cells;     // one cell, or up to four tiles
+	};
+	constexpr int kPortalCols = 4;
+
+	struct PortalCategory
+	{
+		const char* name;
+		const char* ids[4];
+	};
+	const PortalCategory kPortal[] = {
+		{ "资讯", { "news", "weather", "forum", "wiki" } },
+		{ "生活", { "shop", "market", "homes", "bank" } },
+		{ "社交与工作", { "mail", "social", "jobs", "bounty" } },
 	};
 
 	std::vector<StartRow> StartRows()
 	{
 		std::vector<StartRow> rows;
 		const auto&           sites = Web::Sites();
-		rows.push_back({ 0, Tr("搜索星网…"), Tr("支持拼音首字母"), 0xE721 });
+		rows.push_back({ 0, {}, { { Tr("搜索星网…"), {}, 0xE721 } } });
+		auto cellOf = [&](int a_site) {
+			StartCell c;
+			c.title = sites[std::size_t(a_site)].title.Get();
+			c.sub = sites[std::size_t(a_site)].sub.Get();
+			c.icon = sites[std::size_t(a_site)].icon;
+			c.loc.site = a_site;
+			c.loc.page = sites[std::size_t(a_site)].home;
+			return c;
+		};
+		auto addTiles = [&](const char* a_heading, const std::vector<int>& a_sites) {
+			if (a_sites.empty()) return;
+			rows.push_back({ 4, Tr(a_heading) });
+			for (std::size_t i = 0; i < a_sites.size(); i += kPortalCols) {
+				StartRow r{ 5 };
+				for (std::size_t k = i; k < a_sites.size() && k < i + kPortalCols; ++k) r.cells.push_back(cellOf(a_sites[k]));
+				rows.push_back(std::move(r));
+			}
+		};
+		std::vector<bool> placed(sites.size(), false);
+		if (const int s = Web::Find("search"); s >= 0) placed[std::size_t(s)] = true;  // the search box is its entry
+		for (const auto& cat : kPortal) {
+			std::vector<int> list;
+			for (const char* id : cat.ids) {
+				if (!id) continue;
+				if (const int s = Web::Find(id); s >= 0 && !placed[std::size_t(s)]) {
+					list.push_back(s);
+					placed[std::size_t(s)] = true;
+				}
+			}
+			addTiles(cat.name, list);
+		}
+		std::vector<int> more;  // sites added by other mods
+		for (std::size_t i = 0; i < sites.size(); ++i) {
+			if (!placed[i]) more.push_back(int(i));
+		}
+		addTiles("更多网站", more);
 		auto siteName = [&](const WebLoc& a_l) {
 			return a_l.site >= 0 && a_l.site < int(sites.size()) ? sites[std::size_t(a_l.site)].title.Get() : std::string{};
 		};
@@ -2430,36 +2484,29 @@ namespace
 			rows.push_back({ 4, Tr("收藏夹") });
 			for (std::size_t i = 0; i < g_webFavs.size(); ++i) {
 				const auto& f = g_webFavs[i];
-				rows.push_back({ 1, f.title, siteName(f.loc), 0xE734, f.loc, int(i) });
+				rows.push_back({ 1, {}, { { f.title, siteName(f.loc), 0xE734, f.loc, int(i) } } });
 			}
 		}
 		if (!g_webRecent.empty()) {
 			rows.push_back({ 4, Tr("最近访问") });
 			for (std::size_t i = 0; i < g_webRecent.size() && i < 5; ++i) {
 				const auto& r = g_webRecent[i];
-				rows.push_back({ 2, r.title, siteName(r.loc), 0xE81C, r.loc });
+				rows.push_back({ 2, {}, { { r.title, siteName(r.loc), 0xE81C, r.loc } } });
 			}
-		}
-		rows.push_back({ 4, Tr("网站") });
-		for (std::size_t i = 0; i < sites.size(); ++i) {
-			WebLoc l;
-			l.site = int(i);
-			l.page = sites[i].home;
-			rows.push_back({ 3, sites[i].title.Get(), sites[i].sub.Get(), sites[i].icon, l });
 		}
 		return rows;
 	}
 
-	// next selectable row from a_from in direction a_dir (wraps); a_from itself if none
+	// next selectable row from a_from in direction a_dir (no wrap); a_from itself if none
 	int StartStep(const std::vector<StartRow>& a_rows, int a_from, int a_dir)
 	{
-		const int n = int(a_rows.size());
-		for (int k = 1; k <= n; ++k) {
-			const int i = ((a_from + a_dir * k) % n + n) % n;
+		for (int i = a_from + a_dir; i >= 0 && i < int(a_rows.size()); i += a_dir) {
 			if (a_rows[std::size_t(i)].kind != 4) return i;
 		}
 		return a_from;
 	}
+
+	int g_webStartCol = 0;  // selected tile in a tile row
 
 	void DrawWebBookmarks(Canvas& c, const State&, int a_y)
 	{
@@ -2470,17 +2517,23 @@ namespace
 		int         sel = std::clamp(g_webBookmark, 0, n - 1);
 		if (rows[std::size_t(sel)].kind == 4) sel = StartStep(rows, sel, 1);
 		g_webBookmark = sel;
-		const bool  favSel = rows[std::size_t(sel)].kind == 1;
+		const auto& selRow = rows[std::size_t(sel)];
+		const int   col = std::clamp(g_webStartCol, 0, int(selRow.cells.size()) - 1);
+		const bool  favSel = selRow.kind == 1;
 		const int   bottom = favSel ? Prompts(c, { { "↑↓", Tr("选择") }, { "→", Tr("移除") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
-		                              Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+		                     selRow.kind == 5 ? Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
+		                                        Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 		int         y = Header(c, a_y, Tr("星网"));
 		y = AddressBar(c, y, "sn://");
 		const float f = std::max(13.0f, H * 0.042f);
-		const int   rowH = int(H * 0.105f), headH = int(f * 1.7f);
-		auto        height = [&](int a_i) { return rows[std::size_t(a_i)].kind == 4 ? headH : rowH; };
-		const int   limit = bottom - int(H * 0.01f);
-		const int   view = limit - y;
-		// first row: the selection (with the heading above it) must be visible
+		const int   rowH = int(H * 0.095f), headH = int(f * 1.7f), tileH = int(H * 0.15f), searchH = int(H * 0.08f);
+		auto        height = [&](int a_i) {
+            const int k = rows[std::size_t(a_i)].kind;
+            return k == 4 ? headH : k == 5 ? tileH : k == 0 ? searchH + int(H * 0.01f) : rowH;
+		};
+		const int limit = bottom - int(H * 0.01f);
+		const int view = limit - y;
+		// first row: the selected row (with the heading above it) must be visible
 		int first = sel;
 		if (first > 0 && rows[std::size_t(first - 1)].kind == 4) --first;
 		for (int used = 0, i = sel; i >= 0; --i) {
@@ -2496,10 +2549,14 @@ namespace
 		}
 		ListArea(y, limit);
 		ScrollBar(c, y, view, content, before);
-		// the selection box
+		const int tileW = (c.w - 2 * pad) / kPortalCols;
+		// the selection box: a tile, or a whole row
 		int sy = y;
 		for (int i = first; i < sel; ++i) sy += height(i);
-		const FRect box = SelBox(kWebPage, { pad, sy, c.w - 2 * pad, rowH - 4 });
+		const IRect target = selRow.kind == 5 ? IRect{ pad + col * tileW + 2, sy, tileW - 4, tileH - 6 } :
+		                     selRow.kind == 0 ? IRect{ pad, sy, c.w - 2 * pad, searchH } :
+		                                        IRect{ pad, sy, c.w - 2 * pad, rowH - 4 };
+		const FRect box = SelBox(kWebPage, target);
 		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 		int ry = y;
 		for (int i = first; i < n; ++i) {
@@ -2513,35 +2570,47 @@ namespace
 				Text(c, pad, ty, r.title.c_str(), hf, kStripe[1]);
 				const int gw = TextWidth(r.title.c_str(), hf) + int(hf * 0.6f);
 				Rect(c, pad + gw, ty + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
-				ry += h;
-				continue;
-			}
-			const bool on = Covered(box, pad, ry, c.w - 2 * pad, rowH - 4);
-			if (r.kind == 0) {  // search box
+			} else if (r.kind == 0) {  // search box
+				const bool on = Covered(box, pad, ry, c.w - 2 * pad, searchH);
 				if (!on) {
-					Rect(c, pad, ry, c.w - 2 * pad, rowH - 4, kPanel, 0.9f);
-					Frame(c, pad, ry, c.w - 2 * pad, rowH - 4, 1, kLine);
+					Rect(c, pad, ry, c.w - 2 * pad, searchH, kPanel, 0.9f);
+					Frame(c, pad, ry, c.w - 2 * pad, searchH, 1, kLine);
 				}
 				const int ix = pad + int(W * 0.06f);
-				if (HasIcon(0xE721)) Icon(c, ix, ry + (rowH - 4) / 2, 0xE721, f, on ? kSelText : kDim);
-				Text(c, ix + int(f * 1.1f), ry + (rowH - 4) / 2 - int(f * 0.62f), r.title.c_str(), f, on ? kSelText : kDim);
-				ry += h;
-				continue;
+				if (HasIcon(0xE721)) Icon(c, ix, ry + searchH / 2, 0xE721, f, on ? kSelText : kDim);
+				Text(c, ix + int(f * 1.1f), ry + searchH / 2 - int(f * 0.62f), r.cells[0].title.c_str(), f, on ? kSelText : kDim);
+			} else if (r.kind == 5) {  // tiles: icon box and name under it
+				const float nf = f * 0.62f;
+				for (int k = 0; k < int(r.cells.size()); ++k) {
+					const auto& cell = r.cells[std::size_t(k)];
+					const int   tx = pad + k * tileW;
+					const bool  on = Covered(box, tx + 2, ry, tileW - 4, tileH - 6);
+					const int   icon = int(tileH * 0.5f);
+					const int   ix = tx + (tileW - icon) / 2, iy = ry + int(tileH * 0.08f);
+					Rect(c, ix, iy, icon, icon, on ? kSelText : kPanel, on ? 1.0f : 0.9f);
+					Frame(c, ix, iy, icon, icon, 1, kLine);
+					if (HasIcon(cell.icon)) {
+						Icon(c, ix + icon / 2, iy + icon / 2, cell.icon, icon * 0.5f, on ? kSelBg : kText);
+					} else {
+						TextCentered(c, ix + icon / 2, iy + icon / 2 - int(icon * 0.26f), FirstChar(cell.title).c_str(), icon * 0.45f, on ? kSelBg : kText);
+					}
+					const auto name = Fit(cell.title, nf, tileW - 8);
+					TextCentered(c, tx + tileW / 2, iy + icon + int(tileH * 0.07f), name.c_str(), nf, on ? kSelText : kText);
+				}
+			} else {  // favourite / recent page
+				const auto& cell = r.cells[0];
+				const bool  on = Covered(box, pad, ry, c.w - 2 * pad, rowH - 4);
+				const int   tile = rowH - int(H * 0.025f);
+				const int   tx = pad + int(W * 0.02f), ty = ry + (rowH - 4 - tile) / 2;
+				Rect(c, tx, ty, tile, tile, on ? kSelText : kPanel, on ? 1.0f : 0.9f);
+				Frame(c, tx, ty, tile, tile, 1, kLine);
+				if (HasIcon(cell.icon)) Icon(c, tx + tile / 2, ty + tile / 2, cell.icon, tile * 0.5f, on ? kSelBg : r.kind == 1 ? kGold : kText);
+				const int   lx = tx + tile + int(W * 0.04f);
+				const int   lw = c.w - pad - lx - int(W * 0.03f);
+				const float sf = f * 0.75f;
+				Text(c, lx, ry + int(rowH * 0.1f), Fit(cell.title, f, lw).c_str(), f, on ? kSelText : kText);
+				Text(c, lx, ry + int(rowH * 0.1f) + int(f * 1.3f), Fit(cell.sub, sf, lw).c_str(), sf, on ? kSelText : kDim);
 			}
-			const int tile = rowH - int(H * 0.025f);
-			const int tx = pad + int(W * 0.02f), ty = ry + (rowH - 4 - tile) / 2;
-			Rect(c, tx, ty, tile, tile, on ? kSelText : kPanel, on ? 1.0f : 0.9f);
-			Frame(c, tx, ty, tile, tile, 1, kLine);
-			if (HasIcon(r.icon)) {
-				Icon(c, tx + tile / 2, ty + tile / 2, r.icon, tile * 0.5f, on ? kSelBg : r.kind == 1 ? kGold : kText);
-			} else {
-				TextCentered(c, tx + tile / 2, ty + tile / 2 - int(tile * 0.26f), FirstChar(r.title).c_str(), tile * 0.45f, on ? kSelBg : kText);
-			}
-			const int   lx = tx + tile + int(W * 0.04f);
-			const int   lw = c.w - pad - lx - int(W * 0.03f);
-			const float sf = f * 0.75f;
-			Text(c, lx, ry + int(rowH * 0.14f), Fit(r.title, f, lw).c_str(), f, on ? kSelText : kText);
-			Text(c, lx, ry + int(rowH * 0.14f) + int(f * 1.3f), Fit(r.sub, sf, lw).c_str(), sf, on ? kSelText : kDim);
 			ry += h;
 		}
 	}
@@ -3262,6 +3331,7 @@ namespace Ui
 					g_kbd = {};
 					g_webPopup = -1;
 					g_webBookmark = 0;
+					g_webStartCol = 0;
 				}
 				break;
 			default: return Action::kNone;
@@ -3674,32 +3744,54 @@ namespace Ui
 				if (a_feedback) *a_feedback = Feedback::kBack;
 				break;
 			}
-			if (w.site < 0) {  // start page
+			if (w.site < 0) {  // start page (portal)
 				const auto rows = StartRows();
 				const int  nr = int(rows.size());
 				int        sel = std::clamp(g_webBookmark, 0, nr - 1);
 				if (rows[std::size_t(sel)].kind == 4) sel = StartStep(rows, sel, 1);
+				const auto& row = rows[std::size_t(sel)];
+				const int   col = std::clamp(g_webStartCol, 0, int(row.cells.size()) - 1);
+				// Up / Down keep the column in tile rows (nearest tile when the row is shorter)
+				auto vertical = [&](int a_dir) {
+					const int next = StartStep(rows, sel, a_dir);
+					if (next == sel) return false;
+					const int from = row.kind == 5 ? col : 0;
+					g_webBookmark = next;
+					g_webStartCol = std::min(from, int(rows[std::size_t(next)].cells.size()) - 1);
+					return true;
+				};
 				switch (a_key) {
-				case Key::kUp: g_webBookmark = StartStep(rows, sel, -1); break;
-				case Key::kDown: g_webBookmark = StartStep(rows, sel, 1); break;
+				case Key::kUp:
+					if (!vertical(-1)) return Action::kNone;
+					break;
+				case Key::kDown:
+					if (!vertical(1)) return Action::kNone;
+					break;
+				case Key::kLeft:
+					if (row.kind != 5 || col <= 0) return Action::kNone;
+					g_webStartCol = col - 1;
+					break;
 				case Key::kRight: {
-					const auto& r = rows[std::size_t(sel)];
-					if (r.kind != 1 || r.index < 0 || r.index >= int(g_webFavs.size())) return Action::kNone;
-					g_webFavs.erase(g_webFavs.begin() + r.index);
+					if (row.kind == 5) {
+						if (col + 1 >= int(row.cells.size())) return Action::kNone;
+						g_webStartCol = col + 1;
+						break;
+					}
+					const auto& cell = row.cells[0];
+					if (row.kind != 1 || cell.index < 0 || cell.index >= int(g_webFavs.size())) return Action::kNone;
+					g_webFavs.erase(g_webFavs.begin() + cell.index);
 					SaveFavs();
-					if (a_feedback) *a_feedback = Feedback::kAction;
 					break;
 				}
 				case Key::kEnter: {
-					const auto& r = rows[std::size_t(sel)];
-					if (r.kind == 0) {
+					if (row.kind == 0) {
 						g_kbd = {};
 						g_kbd.open = true;
-						if (a_feedback) *a_feedback = Feedback::kOpen;
 						break;
 					}
-					if (r.loc.site < 0 || r.loc.site >= int(sites.size())) return Action::kNone;
-					WebLoc to = r.loc;
+					const auto& cell = row.cells[std::size_t(col)];
+					if (cell.loc.site < 0 || cell.loc.site >= int(sites.size())) return Action::kNone;
+					WebLoc to = cell.loc;
 					to.sel = -1;
 					to.scroll = 0;
 					go(std::move(to));
