@@ -1,6 +1,6 @@
-// Crewline people and events. See feed.h.
+// Crewline people and posts. See feed.h.
 //   people.tsv   id \t name \t where \t date \t crew
-//   events.tsv   n \t hours \t date \t place \t kind \t a \t b
+//   posts.tsv    n \t hours \t date \t place \t kind \t author \t authorName \t tmpl \t a \t b
 
 #include "feed.h"
 
@@ -27,14 +27,14 @@ namespace
 		g_log(buf);
 	}
 
-	constexpr std::size_t kKeep = 500;  // events kept in memory (and in the file after a trim)
+	constexpr std::size_t kKeep = 1500;  // posts kept in memory (and in the file after a trim)
 
-	fs::path                 g_dir;
-	bool                     g_open = false;
+	fs::path                  g_dir;
+	bool                      g_open = false;
 	std::vector<Feed::Person> g_people;
-	std::vector<Feed::Event>  g_events;
-	std::uint64_t            g_next = 1;
-	std::size_t              g_fileLines = 0;
+	std::vector<Feed::Post>   g_posts;
+	std::uint64_t             g_next = 1;
+	std::size_t               g_fileLines = 0;
 
 	std::vector<std::string> Split(const std::string& a_line)
 	{
@@ -54,12 +54,12 @@ namespace
 		return a_s;
 	}
 
-	void WriteEvent(std::ofstream& a_out, const Feed::Event& a_e)
+	void WritePost(std::ofstream& a_out, const Feed::Post& a_p)
 	{
 		char hours[32];
-		std::snprintf(hours, sizeof(hours), "%.4f", a_e.hours);
-		a_out << a_e.n << '\t' << hours << '\t' << Clean(a_e.date) << '\t' << Clean(a_e.place) << '\t' << Clean(a_e.kind) << '\t'
-			  << Clean(a_e.a) << '\t' << Clean(a_e.b) << '\n';
+		std::snprintf(hours, sizeof(hours), "%.4f", a_p.hours);
+		a_out << a_p.n << '\t' << hours << '\t' << Clean(a_p.date) << '\t' << Clean(a_p.place) << '\t' << Clean(a_p.kind) << '\t'
+			  << a_p.author << '\t' << Clean(a_p.authorName) << '\t' << a_p.tmpl << '\t' << Clean(a_p.a) << '\t' << Clean(a_p.b) << '\n';
 	}
 
 	void SavePeople()
@@ -79,7 +79,7 @@ namespace Feed
 	{
 		g_dir = a_dir;
 		g_people.clear();
-		g_events.clear();
+		g_posts.clear();
 		g_next = 1;
 		g_fileLines = 0;
 		std::error_code ec;
@@ -101,30 +101,33 @@ namespace Feed
 			}
 		}
 		{
-			std::ifstream in(g_dir / "events.tsv", std::ios::binary);
+			std::ifstream in(g_dir / "posts.tsv", std::ios::binary);
 			for (std::string line; std::getline(in, line);) {
 				const auto f = Split(line);
-				if (f.size() < 7) continue;
-				Event e;
-				e.n = std::strtoull(f[0].c_str(), nullptr, 10);
-				e.hours = std::atof(f[1].c_str());
-				e.date = f[2];
-				e.place = f[3];
-				e.kind = f[4];
-				e.a = f[5];
-				e.b = f[6];
-				g_next = std::max(g_next, e.n + 1);
-				g_events.push_back(std::move(e));
+				if (f.size() < 10) continue;
+				Post p;
+				p.n = std::strtoull(f[0].c_str(), nullptr, 10);
+				p.hours = std::atof(f[1].c_str());
+				p.date = f[2];
+				p.place = f[3];
+				p.kind = f[4];
+				p.author = std::uint32_t(std::strtoul(f[5].c_str(), nullptr, 10));
+				p.authorName = f[6];
+				p.tmpl = std::uint32_t(std::strtoul(f[7].c_str(), nullptr, 10));
+				p.a = f[8];
+				p.b = f[9];
+				g_next = std::max(g_next, p.n + 1);
+				g_posts.push_back(std::move(p));
 				++g_fileLines;
 			}
 		}
-		if (g_events.size() > kKeep) g_events.erase(g_events.begin(), g_events.end() - kKeep);
-		if (g_fileLines > 4 * kKeep) {  // trim the file to what is kept
-			std::ofstream out(g_dir / "events.tsv", std::ios::binary | std::ios::trunc);
-			for (const auto& e : g_events) WriteEvent(out, e);
-			g_fileLines = g_events.size();
+		if (g_posts.size() > kKeep) g_posts.erase(g_posts.begin(), g_posts.end() - kKeep);
+		if (g_fileLines > 2 * kKeep) {  // trim the file to what is kept
+			std::ofstream out(g_dir / "posts.tsv", std::ios::binary | std::ios::trunc);
+			for (const auto& p : g_posts) WritePost(out, p);
+			g_fileLines = g_posts.size();
 		}
-		Log("feed: %zu people, %zu events", g_people.size(), g_events.size());
+		Log("feed: %zu people, %zu posts", g_people.size(), g_posts.size());
 	}
 
 	bool IsOpen() { return g_open; }
@@ -158,29 +161,38 @@ namespace Feed
 		return nullptr;
 	}
 
-	void Add(const std::string& a_kind, const std::string& a_a, const std::string& a_b, double a_hours, const std::string& a_date,
-		const std::string& a_place)
+	void Add(Post a_post)
 	{
 		if (!g_open) return;
-		Event e;
-		e.n = g_next++;
-		e.hours = a_hours;
-		e.date = a_date;
-		e.place = a_place;
-		e.kind = a_kind;
-		e.a = a_a;
-		e.b = a_b;
-		std::ofstream out(g_dir / "events.tsv", std::ios::binary | std::ios::app);
-		WriteEvent(out, e);
+		a_post.n = g_next++;
+		std::ofstream out(g_dir / "posts.tsv", std::ios::binary | std::ios::app);
+		WritePost(out, a_post);
 		++g_fileLines;
-		g_events.push_back(std::move(e));
-		if (g_events.size() > kKeep) g_events.erase(g_events.begin());
+		g_posts.push_back(std::move(a_post));
+		if (g_posts.size() > kKeep) g_posts.erase(g_posts.begin());
 	}
 
-	std::vector<Event> Recent(std::size_t a_count)
+	std::vector<Post> Recent(std::size_t a_count, std::uint32_t a_author, double a_maxHours)
 	{
-		std::vector<Event> out;
-		for (auto it = g_events.rbegin(); it != g_events.rend() && out.size() < a_count; ++it) out.push_back(*it);
+		std::vector<const Post*> pick;
+		for (const auto& p : g_posts) {
+			if ((!a_author || p.author == a_author) && (p.hours < 0 || p.hours <= a_maxHours)) pick.push_back(&p);
+		}
+		std::stable_sort(pick.begin(), pick.end(), [](const Post* a, const Post* b) { return a->hours > b->hours; });
+		std::vector<Post> out;
+		for (const auto* p : pick) {
+			if (out.size() >= a_count) break;
+			out.push_back(*p);
+		}
 		return out;
+	}
+
+	double LastHours(const std::string& a_kindPrefix)
+	{
+		double h = -1;
+		for (const auto& p : g_posts) {
+			if (p.kind.rfind(a_kindPrefix, 0) == 0) h = std::max(h, p.hours);
+		}
+		return h;
 	}
 }
