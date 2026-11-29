@@ -1,4 +1,5 @@
-// Music app playback: MCI ("mpegvideo" = DirectShow, so whatever codecs Windows has) on a worker thread.
+// Music app playback on a worker thread. Media Foundation's media engine plays the file (Windows' own decoders:
+// mp3, m4a/aac, flac, wma, wav); a file it cannot open is tried with MCI ("mpegvideo" = DirectShow) instead.
 
 #include "music.h"
 #include "lang.h"
@@ -7,7 +8,10 @@
 #define NOMINMAX
 #include <windows.h>
 #include <knownfolders.h>
+#include <mfapi.h>
+#include <mfmediaengine.h>
 #include <mmsystem.h>
+#include <oleauto.h>
 #include <shlobj.h>
 
 #include <algorithm>
@@ -15,15 +19,22 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdarg>
+#include <cstdio>
 #include <cwctype>
 #include <deque>
 #include <filesystem>
 #include <mutex>
 #include <thread>
 
+#undef GetCurrentTime  // winbase.h macro; IMFMediaEngine has a method of that name
+
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
+#pragma comment(lib, "mfplat.lib")
+#pragma comment(lib, "mfuuid.lib")
 
 namespace
 {
@@ -46,8 +57,20 @@ namespace
 	std::atomic_uint32_t      g_seq{ 1 };
 	std::atomic<float>        g_duckTarget{ 1.0f };  // SetDuck
 	float                     g_duck = 1.0f;         // level applied now (worker thread only)
+	void (*g_log)(const char*) = nullptr;
 
 	constexpr const wchar_t* kAlias = L"phonemusic";
+
+	void Log(const char* a_fmt, ...)
+	{
+		if (!g_log) return;
+		char    buf[768];
+		va_list args;
+		va_start(args, a_fmt);
+		std::vsnprintf(buf, sizeof(buf), a_fmt, args);
+		va_end(args);
+		g_log(buf);
+	}
 
 	std::string Utf8(const std::wstring& a_w)
 	{
@@ -71,12 +94,19 @@ namespace
 		return dir;
 	}
 
-	// MCI command; returns the reply text, or "" on error (a_ok = false)
-	std::wstring Mci(const std::wstring& a_cmd, bool* a_ok = nullptr)
+	// ---- MCI ----
+
+	// MCI command; returns the reply text, or "" on error (a_ok = false, a_err = MCI's message)
+	std::wstring Mci(const std::wstring& a_cmd, bool* a_ok = nullptr, std::string* a_err = nullptr)
 	{
 		wchar_t    reply[256] = {};
 		const auto err = mciSendStringW(a_cmd.c_str(), reply, 256, nullptr);
 		if (a_ok) *a_ok = err == 0;
+		if (err != 0 && a_err) {
+			wchar_t text[256] = {};
+			mciGetErrorStringW(err, text, 256);
+			*a_err = "MCI " + std::to_string(err) + " " + Utf8(text);
+		}
 		return err == 0 ? reply : L"";
 	}
 
@@ -86,27 +116,265 @@ namespace
 		return r.empty() ? 0 : _wtoi(r.c_str());
 	}
 
-	// ---- worker thread only ----
-	bool g_open = false;
+	// ---- Media Foundation media engine (worker thread only) ----
+
+	std::atomic<DWORD>   g_mfEvent{ 0 };    // last load event: LOADEDMETADATA / CANPLAY / ERROR
+	std::atomic<HRESULT> g_mfHr{ S_OK };    // with ERROR
+	std::atomic<DWORD>   g_mfCode{ 0 };     // MF_MEDIA_ENGINE_ERR with ERROR
+
+	class Notify final : public IMFMediaEngineNotify
+	{
+	public:
+		STDMETHODIMP QueryInterface(REFIID a_iid, void** a_out) override
+		{
+			if (!a_out) return E_POINTER;
+			if (a_iid == __uuidof(IUnknown) || a_iid == __uuidof(IMFMediaEngineNotify)) {
+				*a_out = static_cast<IMFMediaEngineNotify*>(this);
+				AddRef();
+				return S_OK;
+			}
+			*a_out = nullptr;
+			return E_NOINTERFACE;
+		}
+		STDMETHODIMP_(ULONG) AddRef() override { return ++_refs; }
+		STDMETHODIMP_(ULONG) Release() override
+		{
+			const ULONG n = --_refs;
+			if (!n) delete this;
+			return n;
+		}
+		STDMETHODIMP EventNotify(DWORD a_event, DWORD_PTR a_param1, DWORD a_param2) override
+		{
+			switch (a_event) {
+			case MF_MEDIA_ENGINE_EVENT_ERROR:
+				g_mfCode = DWORD(a_param1);
+				g_mfHr = HRESULT(a_param2);
+				g_mfEvent = a_event;
+				break;
+			case MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA:
+			case MF_MEDIA_ENGINE_EVENT_CANPLAY:
+				if (g_mfEvent != MF_MEDIA_ENGINE_EVENT_ERROR) g_mfEvent = a_event;
+				break;
+			default:
+				break;
+			}
+			return S_OK;
+		}
+
+	private:
+		std::atomic<ULONG> _refs{ 1 };
+	};
+
+	IMFMediaEngine* g_engine = nullptr;
+	bool            g_mfTried = false;
+
+	IMFMediaEngine* Engine()
+	{
+		if (g_mfTried) return g_engine;
+		g_mfTried = true;
+		HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+		if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) {
+			Log("music: CoInitializeEx failed %08X", unsigned(hr));
+		}
+		hr = MFStartup(MF_VERSION, MFSTARTUP_LITE);
+		if (FAILED(hr)) {
+			Log("music: MFStartup failed %08X (no Media Foundation, e.g. a Windows N edition without the Media Feature Pack); using MCI", unsigned(hr));
+			return nullptr;
+		}
+		IMFMediaEngineClassFactory* factory = nullptr;
+		hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+		if (FAILED(hr) || !factory) {
+			Log("music: no media engine class factory (%08X); using MCI", unsigned(hr));
+			return nullptr;
+		}
+		IMFAttributes* attr = nullptr;
+		hr = MFCreateAttributes(&attr, 1);
+		auto* notify = new Notify();
+		if (SUCCEEDED(hr)) hr = attr->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, notify);
+		if (SUCCEEDED(hr)) hr = factory->CreateInstance(MF_MEDIA_ENGINE_AUDIOONLY, attr, &g_engine);
+		notify->Release();
+		if (attr) attr->Release();
+		factory->Release();
+		if (FAILED(hr) || !g_engine) {
+			Log("music: media engine not created (%08X); using MCI", unsigned(hr));
+			g_engine = nullptr;
+			return nullptr;
+		}
+		Log("music: Media Foundation media engine ready");
+		return g_engine;
+	}
+
+	// file URL for the engine: file:///C:/dir/song%20name.mp3 (non-ASCII stays as is)
+	std::wstring FileUrl(const std::wstring& a_path)
+	{
+		std::wstring url = L"file:///";
+		for (const wchar_t ch : a_path) {
+			if (ch == L'\\') url += L'/';
+			else if (ch == L'%' || ch == L' ' || ch == L'#' || ch == L'?') {
+				wchar_t hex[4];
+				swprintf(hex, 4, L"%%%02X", unsigned(ch));
+				url += hex;
+			} else url += ch;
+		}
+		return url;
+	}
+
+	// open a_path in the engine and wait for it to load (at most 5 s); a_err gets the reason on failure
+	bool MfOpen(const std::wstring& a_path, std::string& a_err)
+	{
+		auto* e = Engine();
+		if (!e) {
+			a_err = "no Media Foundation";
+			return false;
+		}
+		g_mfEvent = 0;
+		g_mfHr = S_OK;
+		g_mfCode = 0;
+		BSTR url = SysAllocString(FileUrl(a_path).c_str());
+		HRESULT hr = e->SetSource(url);
+		SysFreeString(url);
+		if (FAILED(hr)) {
+			char buf[64];
+			std::snprintf(buf, sizeof(buf), "SetSource %08X", unsigned(hr));
+			a_err = buf;
+			return false;
+		}
+		const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		while (g_mfEvent == 0 && std::chrono::steady_clock::now() < until) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		if (g_mfEvent == MF_MEDIA_ENGINE_EVENT_ERROR || g_mfEvent == 0) {
+			char buf[96];
+			if (g_mfEvent == 0) std::snprintf(buf, sizeof(buf), "load timed out");
+			else std::snprintf(buf, sizeof(buf), "media error %u, %08X", unsigned(g_mfCode.load()), unsigned(g_mfHr.load()));
+			a_err = buf;
+			return false;
+		}
+		return true;
+	}
+
+	// ---- the open track (worker thread only) ----
+
+	enum class Backend
+	{
+		kNone,
+		kMf,
+		kMci,
+	};
+	Backend g_open = Backend::kNone;
 
 	void Close()
 	{
-		if (g_open) {
+		if (g_open == Backend::kMf) {
+			if (g_engine) g_engine->Pause();
+		} else if (g_open == Backend::kMci) {
 			Mci(std::wstring(L"close ") + kAlias);
-			g_open = false;
 		}
+		g_open = Backend::kNone;
 	}
 
 	void ApplyVolume(int a_percent)
 	{
-		if (g_open) {
+		const double level = std::clamp(a_percent, 0, 100) / 100.0 * std::clamp(g_duck, 0.0f, 1.0f);
+		if (g_open == Backend::kMf) {
+			if (g_engine) g_engine->SetVolume(level);
+		} else if (g_open == Backend::kMci) {
 			// MCI volume 0..1000; the duck level scales the user's volume
-			const int v = int(std::clamp(a_percent, 0, 100) * 10 * std::clamp(g_duck, 0.0f, 1.0f) + 0.5f);
-			Mci(std::wstring(L"setaudio ") + kAlias + L" volume to " + std::to_wstring(v));
+			Mci(std::wstring(L"setaudio ") + kAlias + L" volume to " + std::to_wstring(int(level * 1000.0 + 0.5)));
 		}
 	}
 
-	// open and play track a_index (wraps); skips files that cannot be opened, at most one round
+	bool Play(std::string* a_err = nullptr)
+	{
+		if (g_open == Backend::kMf) {
+			const HRESULT hr = g_engine ? g_engine->Play() : E_POINTER;
+			if (FAILED(hr) && a_err) {
+				char buf[48];
+				std::snprintf(buf, sizeof(buf), "Play %08X", unsigned(hr));
+				*a_err = buf;
+			}
+			return SUCCEEDED(hr);
+		}
+		if (g_open == Backend::kMci) {
+			bool ok = false;
+			Mci(std::wstring(L"play ") + kAlias, &ok, a_err);
+			return ok;
+		}
+		return false;
+	}
+
+	void Pause()
+	{
+		if (g_open == Backend::kMf) {
+			if (g_engine) g_engine->Pause();
+		} else if (g_open == Backend::kMci) {
+			Mci(std::wstring(L"pause ") + kAlias);
+		}
+	}
+
+	void Resume()
+	{
+		if (g_open == Backend::kMci) {
+			Mci(std::wstring(L"resume ") + kAlias);
+		} else {
+			Play();
+		}
+	}
+
+	int PositionMs()
+	{
+		if (g_open == Backend::kMf) return g_engine ? int(g_engine->GetCurrentTime() * 1000.0) : 0;
+		if (g_open == Backend::kMci) return MciInt(std::wstring(L"status ") + kAlias + L" position");
+		return 0;
+	}
+
+	int LengthMs()
+	{
+		if (g_open == Backend::kMf) {
+			const double d = g_engine ? g_engine->GetDuration() : 0.0;
+			return std::isfinite(d) && d > 0 ? int(d * 1000.0) : 0;
+		}
+		if (g_open == Backend::kMci) return MciInt(std::wstring(L"status ") + kAlias + L" length");
+		return 0;
+	}
+
+	bool Ended(int a_pos, int a_len)
+	{
+		if (g_open == Backend::kMf) return g_engine && g_engine->IsEnded();
+		if (g_open == Backend::kMci) return Mci(std::wstring(L"status ") + kAlias + L" mode") == L"stopped" && (a_len <= 0 || a_pos >= a_len - 500);
+		return false;
+	}
+
+	void SeekStart()
+	{
+		if (g_open == Backend::kMf) {
+			if (g_engine) g_engine->SetCurrentTime(0.0);
+		} else if (g_open == Backend::kMci) {
+			Mci(std::wstring(L"seek ") + kAlias + L" to start");
+		}
+	}
+
+	// open a_path: Media Foundation first, then MCI; a_err gets both reasons on failure
+	bool Open(const std::wstring& a_path, std::string& a_err)
+	{
+		std::string mfErr, mciErr;
+		if (MfOpen(a_path, mfErr)) {
+			g_open = Backend::kMf;
+			return true;
+		}
+		bool ok = false;
+		Mci(L"open \"" + a_path + L"\" type mpegvideo alias " + kAlias, &ok, &mciErr);
+		if (ok) {
+			g_open = Backend::kMci;
+			Mci(std::wstring(L"set ") + kAlias + L" time format milliseconds");
+			Log("music: Media Foundation could not open %s (%s); MCI could", Utf8(a_path).c_str(), mfErr.c_str());
+			return true;
+		}
+		a_err = "MF: " + mfErr + "; " + mciErr;
+		return false;
+	}
+
+	// open and play track a_index (wraps); skips files that cannot be played, at most one round
 	void PlayTrack(int a_index)
 	{
 		Close();
@@ -126,22 +394,28 @@ namespace
 		}
 		std::string error;
 		for (int tries = 0; tries < n; ++tries) {
-			const int i = ((a_index + tries) % n + n) % n;
-			bool      ok = false;
-			Mci(L"open \"" + files[i] + L"\" type mpegvideo alias " + kAlias, &ok);
-			if (!ok) {
-				error = Tr("无法播放 ") + Utf8(std::filesystem::path(files[i]).filename().wstring());
+			const int   i = ((a_index + tries) % n + n) % n;
+			const auto  name = Utf8(std::filesystem::path(files[i]).filename().wstring());
+			std::string why;
+			if (!Open(files[i], why)) {
+				Log("music: cannot open %s: %s", Utf8(files[i]).c_str(), why.c_str());
+				error = Tr("无法播放 ") + name;
 				continue;
 			}
-			g_open = true;
-			Mci(std::wstring(L"set ") + kAlias + L" time format milliseconds");
 			ApplyVolume(volume);
-			Mci(std::wstring(L"play ") + kAlias, &ok);
+			if (!Play(&why)) {
+				Log("music: cannot play %s: %s", Utf8(files[i]).c_str(), why.c_str());
+				error = Tr("无法播放 ") + name;
+				Close();
+				continue;
+			}
+			const int len = LengthMs();
+			Log("music: playing %s (%s, %d ms, volume %d%%)", Utf8(files[i]).c_str(), g_open == Backend::kMf ? "Media Foundation" : "MCI", len, volume);
 			std::lock_guard lk(g_lock);
 			g_status.index = i;
-			g_status.playing = ok;
+			g_status.playing = true;
 			g_status.posMs = 0;
-			g_status.lenMs = MciInt(std::wstring(L"status ") + kAlias + L" length");
+			g_status.lenMs = len;
 			g_status.error = error;
 			return;
 		}
@@ -165,6 +439,7 @@ namespace
 			}
 		}
 		std::sort(files.begin(), files.end());
+		Log("music: %d tracks in %s", int(files.size()), Utf8(dir).c_str());
 		std::lock_guard lk(g_lock);
 		// keep the current track's index if it is still there
 		const std::wstring current = g_status.index >= 0 && g_status.index < int(g_files.size()) ? g_files[g_status.index] : L"";
@@ -188,7 +463,7 @@ namespace
 			{
 				std::unique_lock lk(g_lock);
 				// wake often while a duck fade runs
-				const bool fading = g_open && std::abs(g_duck - g_duckTarget.load()) > 0.001f;
+				const bool fading = g_open != Backend::kNone && std::abs(g_duck - g_duckTarget.load()) > 0.001f;
 				g_wake.wait_for(lk, std::chrono::milliseconds(fading ? 40 : 250), [] { return !g_queue.empty(); });
 				if (!g_queue.empty()) {
 					cmd = g_queue.front();
@@ -211,11 +486,12 @@ namespace
 					if (index >= 0 && Music::Get().index < 0) Close();  // the playing file is gone
 					break;
 				case Cmd::kToggle:
-					if (!g_open) {
+					if (g_open == Backend::kNone) {
 						if (!g_scanned) Scan();
 						PlayTrack(std::max(0, index));
 					} else {
-						Mci(std::wstring(playing ? L"pause " : L"resume ") + kAlias);
+						if (playing) Pause();
+						else Resume();
 						std::lock_guard lk(g_lock);
 						g_status.playing = !playing;
 					}
@@ -226,9 +502,9 @@ namespace
 					break;
 				case Cmd::kPrev:
 					if (!g_scanned) Scan();
-					if (g_open && MciInt(std::wstring(L"status ") + kAlias + L" position") > 3000) {
-						Mci(std::wstring(L"seek ") + kAlias + L" to start");
-						Mci(std::wstring(L"play ") + kAlias);
+					if (g_open != Backend::kNone && PositionMs() > 3000) {
+						SeekStart();
+						Play();
 						std::lock_guard lk(g_lock);
 						g_status.playing = true;
 						g_status.posMs = 0;
@@ -255,20 +531,20 @@ namespace
 				ApplyVolume(volume);
 			}
 			// progress, and the next track when this one ends
-			if (g_open && std::chrono::steady_clock::now() >= nextPoll) {
+			if (g_open != Backend::kNone && std::chrono::steady_clock::now() >= nextPoll) {
 				nextPoll = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
-				const auto mode = Mci(std::wstring(L"status ") + kAlias + L" mode");
-				const int  pos = MciInt(std::wstring(L"status ") + kAlias + L" position");
-				bool       playing = false;
-				int        index = -1, len = 0;
+				const int pos = PositionMs();
+				bool      playing = false;
+				int       index = -1, len = 0;
 				{
 					std::lock_guard lk(g_lock);
 					g_status.posMs = pos;
+					if (g_status.lenMs <= 0) g_status.lenMs = LengthMs();  // the engine may learn it late
 					playing = g_status.playing;
 					index = g_status.index;
 					len = g_status.lenMs;
 				}
-				if (playing && mode == L"stopped" && (len <= 0 || pos >= len - 500)) {
+				if (playing && Ended(pos, len)) {
 					PlayTrack(index + 1);
 				}
 				if (playing) ++g_seq;
@@ -304,6 +580,8 @@ namespace Music
 	void Toggle() { Post(Cmd::kToggle); }
 	void Next() { Post(Cmd::kNext); }
 	void Prev() { Post(Cmd::kPrev); }
+
+	void SetLog(void (*a_log)(const char*)) { g_log = a_log; }
 
 	void SetDuck(float a_level)
 	{

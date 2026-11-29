@@ -3,9 +3,10 @@
 #include <string>
 #include <vector>
 
-// Music app: plays the user's own audio files (mp3 / wav / wma, also m4a / aac / flac where Windows has a decoder)
-// from Documents\My Games\Starfield\PhoneMusic through MCI (winmm). The music keeps playing while the phone is put
-// away. Every call is non-blocking: commands go to a worker thread, which owns the MCI device.
+// Music app: plays the user's own audio files (mp3 / wav / wma / m4a / aac / flac) from
+// Documents\My Games\Starfield\PhoneMusic through Media Foundation, or MCI (winmm) for a file Media Foundation cannot
+// open. The music keeps playing while the phone is put away. Every call is non-blocking: commands go to a worker
+// thread, which owns the player.
 // This file does not use CommonLibSF. Thread-safe.
 namespace Music
 {
@@ -28,6 +29,7 @@ namespace Music
 	void Next();
 	void Prev();            // back to the start of the track, or the previous one in the first 3 s
 	void SetVolume(int a_percent);
+	void SetLog(void (*a_log)(const char*));  // where to write what the player did and why a file did not play
 
 	// play quieter for a while (1 = normal, 0.1 = a tenth, e.g. during dialogue); fades over about half a second
 	void SetDuck(float a_level);
