@@ -619,6 +619,8 @@ namespace
 
 	bool g_padNavHold = false;  // controller buttons used to open / close are still held
 
+	constexpr float kBackHoldSeconds = 0.6f;  // Back held this long: the open app's first page
+
 	constexpr float kMusicDuck = 0.10f;  // music volume factor during dialogue
 
 	// a key or mouse button went down since the last check (checked every 50 ms; the task runs far more often)
@@ -864,6 +866,20 @@ namespace
 					Navigate(nav[i].second);
 				}
 			}
+			// Backspace held: the open app's first page (once per press)
+			{
+				static std::chrono::steady_clock::time_point since{};
+				static bool                                  done = false;
+				if (!(GetAsyncKeyState(0x08) & 0x8000)) {
+					since = {};
+					done = false;
+				} else if (since == std::chrono::steady_clock::time_point{}) {
+					since = std::chrono::steady_clock::now();
+				} else if (!done && std::chrono::steady_clock::now() - since >= std::chrono::duration<float>(kBackHoldSeconds)) {
+					done = true;
+					Navigate(Ui::Key::kBackHold);
+				}
+			}
 			if (!g_padNavHold) {
 				constexpr std::pair<std::uint32_t, Ui::Key> padNav[] = {
 					{ Gamepad::kUp, Ui::Key::kUp }, { Gamepad::kDown, Ui::Key::kDown }, { Gamepad::kLeft, Ui::Key::kLeft },
@@ -886,6 +902,14 @@ namespace
 					} else {
 						Navigate(Ui::Key::kBack);
 					}
+				}
+				// B held: the open app's first page (once per press)
+				static bool padHoldDone = false;
+				if (!Gamepad::Down(Gamepad::kB)) {
+					padHoldDone = false;
+				} else if (!padHoldDone && Gamepad::HeldFor(Gamepad::kB) >= kBackHoldSeconds) {
+					padHoldDone = true;
+					Navigate(Ui::Key::kBackHold);
 				}
 			}
 		} else {

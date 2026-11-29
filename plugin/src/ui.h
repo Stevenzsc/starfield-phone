@@ -35,7 +35,8 @@ namespace Ui
 		kLeft,
 		kRight,
 		kEnter,
-		kBack
+		kBack,
+		kBackHold  // Back held down: the open app's first page
 	};
 	enum class Action
 	{

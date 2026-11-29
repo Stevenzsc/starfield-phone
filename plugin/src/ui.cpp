@@ -3439,6 +3439,14 @@ namespace Ui
 			st.openedApp = kAppCharge;
 			st.chargeStep = 0;
 		}
+		if (a_key == Key::kBackHold) {  // back to the open app's first page: open it again from the home screen
+			if (st.page == kHome || st.page == kChargePage) return Action::kNone;
+			const bool deepWeb = st.page == kWebPage && (g_webCur.site >= 0 || g_kbd.open || g_webPopup >= 0);
+			if (st.page == PageFor(st.openedApp) && !deepWeb) return Action::kNone;
+			st.homeSel = st.openedApp;
+			st.page = kHome;
+			a_key = Key::kEnter;
+		}
 		switch (st.page) {
 		case kHome:
 			switch (a_key) {
