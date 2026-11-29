@@ -824,7 +824,9 @@ namespace
 	{
 		// an external app on screen sees the key first (StarPhoneAPI.h); a key it used goes no further
 		if (Ui::ExtKeyFirst(a_key)) {
-			PlayFeedback(Ui::Feedback::kMove);
+			PlayFeedback(a_key == Ui::Key::kEnter ? Ui::Feedback::kAction :
+			             a_key == Ui::Key::kBack  ? Ui::Feedback::kBack :
+			                                        Ui::Feedback::kMove);
 			return;
 		}
 		Ui::Feedback fb = Ui::Feedback::kNone;

@@ -455,6 +455,7 @@ namespace
 	int                        g_extShown = -1;      // slot whose page was on screen at the last ExtPump
 	bool                       g_extPhoneOut = false; // phone out at the last ExtPump (g_lock)
 	int                        g_extLanguage = 0;    // language at the last ExtPump, 0 = not sent yet (g_lock)
+	int                        g_homeCols = 4;       // tile columns of the last drawn home screen (g_lock)
 
 	int AppCount() { return kBuiltinApps + int(g_ext.size()); }
 
@@ -463,7 +464,9 @@ namespace
 	{
 		if (a_app < kBuiltinApps) return kApps[std::max(0, a_app)];
 		const auto& e = g_ext[std::size_t(a_app - kBuiltinApps)];
-		return { e.desc.nameZh.c_str(), e.glyph.c_str(), e.desc.icon, e.desc.drain };
+		// the app's own name in the UI language (not through Tr: a built-in translation of the same Chinese name would win)
+		const auto& name = Lang::English() ? e.desc.nameEn : e.desc.nameZh;
+		return { name.c_str(), e.glyph.c_str(), e.desc.icon, e.desc.drain };
 	}
 
 	struct State
@@ -694,6 +697,8 @@ namespace
 	};
 	std::map<std::wstring, Thumb> g_thumbs;
 	std::map<std::wstring, Thumb> g_webImages;        // SolNet pictures by path (g_lock)
+	std::deque<std::wstring>      g_webImageOrder;    // g_webImages paths, least recently used first (g_lock)
+	constexpr std::size_t         kWebImageCache = 32;  // pictures kept decoded
 	std::set<std::wstring>        g_webImagePending;  // being decoded by a worker thread (g_lock)
 	std::deque<std::wstring>      g_thumbQueue;
 	std::set<std::wstring>        g_thumbPending;
@@ -1214,6 +1219,7 @@ namespace
 
 		// app tiles: 4 x 2, sharp corners; the selection is filled white with dark content
 		const int   cols = W > H * 1.3f ? 8 : 4;
+		g_homeCols = cols;  // Input moves Up / Down by a row of this grid
 		const int   rows = (nApps + cols - 1) / cols;
 		const float labelF = std::max(11.0f, H * 0.034f);
 		const int   labelH = int(labelF * 1.7f);
@@ -2964,7 +2970,14 @@ namespace
 		const std::string  u8 = a_dir.empty() || absolute ? a_file : a_dir + "\\" + a_file;
 		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
 		const auto         it = g_webImages.find(path);
-		if (it != g_webImages.end() && (it->second.px.empty() || it->second.w <= a_maxW)) return &it->second;
+		if (it != g_webImages.end() && (it->second.px.empty() || it->second.w <= a_maxW)) {
+			// used now: to the back of the eviction order
+			if (g_webImageOrder.empty() || g_webImageOrder.back() != path) {
+				std::erase(g_webImageOrder, path);
+				g_webImageOrder.push_back(path);
+			}
+			return &it->second;
+		}
 		if (g_webImagePending.insert(path).second) {
 			std::thread([path, u8, a_maxW, a_maxH]() {
 				Thumb      t;
@@ -2976,6 +2989,13 @@ namespace
 				}
 				g_webImages.insert_or_assign(path, std::move(t));
 				g_webImagePending.erase(path);
+				// keep the newest kWebImageCache pictures (apps write a changed picture under a new name)
+				std::erase(g_webImageOrder, path);
+				g_webImageOrder.push_back(path);
+				while (g_webImageOrder.size() > kWebImageCache) {
+					g_webImages.erase(g_webImageOrder.front());
+					g_webImageOrder.pop_front();
+				}
 				++g_version;
 			}).detach();
 		}
@@ -3041,7 +3061,7 @@ namespace
 	// g_webContentH / g_webViewH for Input, a_key names the page (g_webDrawnKey; slider values), a_dir resolves
 	// relative pictures, a_selPage animates the selection box
 	void DrawBlocks(Canvas& c, int top, int limit, const std::vector<Web::Block>& blocks, const std::string& a_dir,
-		const std::string& key, int& a_sel, int& a_scroll, int a_selPage);
+		const std::string& key, int& a_sel, int& a_scroll, int a_selPage, bool a_expand);
 
 	void DrawWebSite(Canvas& c, const State&, int a_y)
 	{
@@ -3112,11 +3132,11 @@ namespace
 			const auto& ad = Web::Ads()[AdFor(key)];
 			blocks.push_back(Web::Block{ Web::Kind::kAd, ad.title, ad.sub, ad.target });
 		}
-		DrawBlocks(c, top, limit, blocks, site.dir, key, cur.sel, cur.scroll, kWebPage);
+		DrawBlocks(c, top, limit, blocks, site.dir, key, cur.sel, cur.scroll, kWebPage, true);
 	}
 
 	void DrawBlocks(Canvas& c, int top, int limit, const std::vector<Web::Block>& blocks, const std::string& a_dir,
-		const std::string& key, int& a_sel, int& a_scroll, int a_selPage)
+		const std::string& key, int& a_sel, int& a_scroll, int a_selPage, bool a_expand)
 	{
 		const float H = float(c.h), W = float(c.w);
 		const int   pad = Pad(c);
@@ -3125,6 +3145,8 @@ namespace
 		g_webLinks.clear();
 		g_webViewH = std::max(1, limit - top);
 		g_webContentH = 0;
+		// SolNet {name}-style variables: site pages only (an external app's text is shown as it is)
+		auto ex = [&](const std::string& a_text) { return a_expand ? Web::Expand(a_text, g_webVars) : a_text; };
 		// layout
 		const int   inner = int(W * 0.025f);
 		const int   avail = c.w - 2 * pad - 2 * inner;
@@ -3137,7 +3159,7 @@ namespace
 			WebItem it;
 			it.block = &b;
 			it.y = cy;
-			const auto text = Web::Expand(b.text.Get(), g_webVars);
+			const auto text = ex(b.text.Get());
 			switch (b.kind) {
 			case Web::Kind::kHeading:
 				it.lines = Wrap(text, f * 0.85f, avail);
@@ -3149,7 +3171,7 @@ namespace
 				break;
 			case Web::Kind::kPair: {
 				it.a = text;
-				it.b = Web::Expand(b.value.Get(), g_webVars);
+				it.b = ex(b.value.Get());
 				const auto bars = ParseBars(it.b);
 				const int  vw = bars.hi >= 0 ? BarsWidth(bars, f) : TextWidth(it.b.c_str(), f);
 				const bool two = bars.hi < 0 && TextWidth(it.a.c_str(), f) + int(f) + vw > avail;
@@ -3161,7 +3183,7 @@ namespace
 			case Web::Kind::kAd: {
 				it.link = int(g_webLinks.size());
 				it.lines = Wrap(text, f, avail - int(f * 1.4f));
-				const auto sub = (b.kind == Web::Kind::kAd ? std::string(Tr("广告")) + " · " : std::string{}) + Web::Expand(b.value.Get(), g_webVars);
+				const auto sub = (b.kind == Web::Kind::kAd ? std::string(Tr("广告")) + " · " : std::string{}) + ex(b.value.Get());
 				if (!sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
 				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
 				g_webLinks.push_back({ cy, rowH, b.target, text });
@@ -3178,7 +3200,7 @@ namespace
 				const int  v = std::clamp(found != g_webSliders.end() ? found->second : (b.series.size() >= 4 ? int(b.series[2]) : lo), lo, std::max(lo, hi));
 				it.a = text;
 				it.b = std::to_string(v) + " / " + std::to_string(hi);
-				it.sub = Wrap(Web::SliderText(Web::Expand(b.value.Get(), g_webVars), v, unit), subF, avail - int(f * 1.4f));
+				it.sub = Wrap(Web::SliderText(ex(b.value.Get()), v, unit), subF, avail - int(f * 1.4f));
 				it.series = float(hi > lo ? float(v - lo) / float(hi - lo) : 1.0f);
 				const int rowH = int(f * 0.55f) * 2 + int(lineH) + int(f * 1.1f) + int(subF * 1.35f) * int(it.sub.size());
 				WebLinkPos lp{ cy, rowH, Web::SliderText(b.target, v, unit), Web::SliderText(text, v, unit) };
@@ -3423,7 +3445,7 @@ namespace
 		const int   bottom = OnSlider(key, e.sel) ? Prompts(c, { { "←→", Tr("调整数量") }, { "Enter", Tr("确认") }, { Tr("退格"), backLabel } }) :
 		                                            Prompts(c, { { "Enter", Tr("打开") }, { Tr("退格"), backLabel } });
 		const float tf = std::max(18.0f, H * 0.062f);
-		const auto  title = e.page.title.Empty() ? std::string(Tr(e.desc.nameZh.c_str())) : e.page.title.Get();
+		const auto  title = e.page.title.Empty() ? (Lang::English() ? e.desc.nameEn : e.desc.nameZh) : e.page.title.Get();
 		const int   top = Header(c, a_y, Fit(title, tf, c.w - 2 * pad).c_str());
 		if (!e.hasPage) {
 			g_webDrawnKey.clear();
@@ -3431,7 +3453,7 @@ namespace
 			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("加载中…"), std::max(13.0f, H * 0.04f), kDim);
 			return;
 		}
-		DrawBlocks(c, top, bottom - int(H * 0.01f), e.page.blocks, e.desc.dir, key, e.sel, e.scroll, kExtPage);
+		DrawBlocks(c, top, bottom - int(H * 0.01f), e.page.blocks, e.desc.dir, key, e.sel, e.scroll, kExtPage, false);
 	}
 
 	void DrawWeb(Canvas& c, const State& s, int a_y)
@@ -3801,7 +3823,7 @@ namespace Ui
 		auto&           st = g_state;
 		const int       before = st.page;
 		const int       n = AppCount();
-		const int       cols = 4;
+		const int       cols = g_homeCols;  // as last drawn (8 in landscape)
 		Action          act = Action::kNone;
 		int             webMove = 0;  // browser page change inside the app: 1 forward, -1 back
 		if (g_battery <= 0 && st.page != kChargePage) {  // empty: only the Charge page
@@ -4625,7 +4647,8 @@ namespace Ui
 			return;
 		}
 		const App a = AppAt(app);
-		a_name = a.label;
+		// battery usage is kept by Chinese name (the Charge page shows Tr(name)); external names are registered there
+		a_name = app >= kBuiltinApps ? g_ext[std::size_t(app - kBuiltinApps)].desc.nameZh : std::string(a.label);
 		a_drain = a.drain;
 	}
 
@@ -4680,6 +4703,22 @@ namespace Ui
 		if (!ok) {
 			Log("app api: '%s' page not shown: %s", e.desc.id.c_str(), error.c_str());
 			return false;
+		}
+		// a slider whose "start" the app changed (or on a new page) shows the app's number, not the player's last pick;
+		// slider values are kept by link index (links and sliders, in page order), see DrawBlocks
+		auto starts = [](const Web::Page& a_page) {
+			std::vector<float> v;
+			for (const auto& b : a_page.blocks) {
+				if (b.kind == Web::Kind::kLink) v.push_back(-1e30f);
+				else if (b.kind == Web::Kind::kSlider) v.push_back(b.series.size() >= 4 ? b.series[2] : 0.0f);
+			}
+			return v;
+		};
+		const auto before = e.hasPage && extra.id == e.extra.id ? starts(e.page) : std::vector<float>{};
+		const auto now = starts(page);
+		const auto prefix = "ext:" + e.desc.id + "/" + extra.id + "#";
+		for (std::size_t i = 0; i < now.size(); ++i) {
+			if (now[i] > -1e29f && (i >= before.size() || before[i] != now[i])) g_webSliders.erase(prefix + std::to_string(i));
 		}
 		if (!e.hasPage || extra.id != e.extra.id) {  // another page: from the top
 			e.sel = -1;
@@ -4755,7 +4794,8 @@ namespace Ui
 		{
 			std::lock_guard lk(g_lock);
 			if (a_app < 0 || a_app >= int(g_ext.size())) return;
-			if (a_title.empty()) a_title = Tr(g_ext[std::size_t(a_app)].desc.nameZh.c_str());
+			const auto& d = g_ext[std::size_t(a_app)].desc;
+			if (a_title.empty()) a_title = Lang::English() ? d.nameEn : d.nameZh;
 		}
 		PushMessage(std::move(a_title), std::move(a_text));
 	}
