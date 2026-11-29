@@ -273,6 +273,7 @@ int main(int argc, char** argv)
 		Web::Pair("UC老兵63", "注意当地的执法。"), Web::Pair("慢慢飞29", "带够氧气。"), Web::Rule(), Web::Link("返回版块", "@board:explore") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/p-web-thread.png", 12, 40);
+	Ui::ShowAdPopup(-1);  // forum pages may bring a pop-up ad by chance: none here, the steps below expect none
 	Ui::Input(Ui::Key::kBack);  // browser back: forum
 	Settle();
 	Ui::Input(Ui::Key::kBack);  // search results
