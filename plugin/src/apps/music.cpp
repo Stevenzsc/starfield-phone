@@ -196,7 +196,6 @@ namespace
 					y += int(sf * 1.45f);
 				}
 			}
-			(void)s;
 		}
 
 		void DrawList(Canvas& c, int a_y)
