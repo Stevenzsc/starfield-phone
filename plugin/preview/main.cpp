@@ -212,7 +212,7 @@ int main(int argc, char** argv)
 		d.id = "preview.hello";
 		d.nameZh = "示例";
 		d.nameEn = "Hello";
-		d.icon = 0xE8BB;
+		d.icon = 0xE734;
 		d.onEvent = ExtEvent;
 		g_extApp = Ui::ExtRegister(d);
 	}

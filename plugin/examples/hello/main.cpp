@@ -90,7 +90,7 @@ namespace
 		d.id = "starphone.hello";
 		d.name_zh = "示例";
 		d.name_en = "Hello";
-		d.icon = 0xE8BB;  // a Segoe Fluent Icons code point
+		d.icon = 0xE734;  // FavoriteStar (Segoe Fluent Icons code point)
 		d.drain = 0.05f;
 		d.on_event = OnEvent;
 		g_app = g_api->RegisterApp(&d);
