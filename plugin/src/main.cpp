@@ -1126,9 +1126,9 @@ namespace
 				Camera::SetActive(false);
 				BlockGameInput(false);
 			}
-			// battery standby drain over game time (sleep, waiting and fast travel included; a load going back costs
-			// nothing); a day at most per step
-			if (gameHours >= 0 && hours > gameHours) Battery::Standby(std::min(hours - gameHours, 24.0), Ui::GetSettings().battery);
+			// battery standby drain over game time as it runs (about 20 game seconds a real second); a jump (sleep,
+			// waiting, fast travel, a load) costs nothing
+			if (gameHours >= 0 && hours > gameHours && hours - gameHours < 0.05) Battery::Standby(hours - gameHours, Ui::GetSettings().battery);
 			gameHours = hours;
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline

@@ -37,7 +37,7 @@ namespace Battery
 	const std::filesystem::path& Dir();
 
 	void Drain(double a_seconds, const Load& a_load, int a_mode);  // real seconds since the last call
-	void Standby(double a_gameHours, int a_mode);                  // game hours passed (clock moved forward)
+	void Standby(double a_gameHours, int a_mode);                  // game hours passed in play (not sleep or travel)
 	void Fill();
 
 	double Level();    // 0..100

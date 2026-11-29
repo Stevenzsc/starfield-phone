@@ -40,6 +40,13 @@ jobs:
           & $exe.FullName ledger-scratch
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: battery test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter BatteryTest.exe | Select-Object -First 1
+          & $exe.FullName battery-scratch
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: collect
         shell: pwsh
         run: |
