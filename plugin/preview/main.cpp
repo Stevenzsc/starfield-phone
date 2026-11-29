@@ -6,6 +6,7 @@
 // Each sheet is one transition: frames every 40 ms, left to right, top to bottom.
 
 #include "ui.h"
+#include "os/os.h"
 #include "gallery.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -435,11 +436,11 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kRight);  // the external app's tile
 	Settle();
 	Ui::Input(Ui::Key::kEnter);
-	Ui::ExtPump(true);  // phone event, then open: the app gives its page
+	OS::Pump(true);  // phone event, then open: the app gives its page
 	Sheet(out + "/w-ext-open.png", 12, 40);
 	Press(Ui::Key::kDown);  // "Add one"
 	Press(Ui::Key::kEnter);
-	Ui::ExtPump(true);
+	OS::Pump(true);
 	Settle();
 	Press(Ui::Key::kDown);  // the slider
 	for (int i = 0; i < 5; ++i) {
@@ -448,22 +449,22 @@ int main(int argc, char** argv)
 	}
 	Sheet(out + "/w1-ext-slider.png", 6, 40);
 	Press(Ui::Key::kEnter);
-	Ui::ExtPump(true);
+	OS::Pump(true);
 	Settle();
 	Press(Ui::Key::kDown);  // "About"
 	Press(Ui::Key::kEnter);
-	Ui::ExtPump(true);
+	OS::Pump(true);
 	Sheet(out + "/w2-ext-about.png", 12, 40);
 	Press(Ui::Key::kRight);  // the app's own keys: count +2
 	Press(Ui::Key::kRight);
 	Sheet(out + "/w2b-ext-keys.png", 6, 40);
 	Press(Ui::Key::kBack);  // the page's "back": the app pops back to its first page
-	Ui::ExtPump(true);
+	OS::Pump(true);
 	Sheet(out + "/w3-ext-back.png", 12, 40);
 	Press(Ui::Key::kBack);  // leaves the app: the tile shows the count as a badge
-	Ui::ExtPump(true);
+	OS::Pump(true);
 	Sheet(out + "/w4-ext-home.png", 12, 40);
-	Ui::ExtPump(false);  // phone put away
+	OS::Pump(false);  // phone put away
 	std::printf("external app events: %s\n", g_extLog.c_str());
 	return 0;
 }

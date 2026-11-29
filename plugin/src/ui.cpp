@@ -19,6 +19,7 @@
 #include "os/log.h"
 #include "os/os.h"
 #include "os/app.h"
+#include "os/events.h"
 #include "os/svc/settings.h"
 #include "os/svc/time.h"
 #include "apps/apps.h"
@@ -4880,5 +4881,31 @@ namespace OS
 	{
 		g_pending = a_dir > 0 ? Anim::kPush : Anim::kPop;
 		g_animating = true;
+	}
+}
+
+namespace OS
+{
+	void Pump(bool a_phoneOut)
+	{
+		Ui::ExtPump(a_phoneOut);
+		// data feeds for the page on screen (each Wants* takes the OS lock briefly)
+		std::vector<std::string> topics;
+		if (a_phoneOut) {
+			topics.reserve(8);
+			topics.emplace_back("signal");  // status bar, SolNet: while the phone is out
+			if (Ui::WantsQuests()) topics.emplace_back("quests");
+			switch (Ui::WantsInfo()) {
+			case Ui::Info::kCharacter: topics.emplace_back("info:character"); break;
+			case Ui::Info::kShip: topics.emplace_back("info:ship"); break;
+			case Ui::Info::kMap: topics.emplace_back("info:map"); break;
+			case Ui::Info::kOutposts: topics.emplace_back("info:outposts"); break;
+			default: break;
+			}
+			if (Ui::WantsContacts()) topics.emplace_back("contacts");
+			if (float range = 0; Ui::WantsRadar(range)) topics.emplace_back("radar:" + std::to_string(int(range)));
+			for (auto& id : Ui::WantsWeb()) topics.push_back(std::move(id));  // live pages: "@news", ...
+		}
+		Feed(topics);
 	}
 }

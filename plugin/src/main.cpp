@@ -30,6 +30,8 @@
 #include "screen.h"
 #include "tuner.h"
 #include "ui.h"
+#include "os/events.h"
+#include "os/os.h"
 #include "quests.h"
 #include "stats.h"
 #include "ledger.h"
@@ -892,8 +894,8 @@ namespace
 		if (!g_ready.load()) {
 			return;
 		}
-		// external apps (StarPhoneAPI.h): open / close / link events from the last tick's keys
-		Ui::ExtPump(g_open);
+		// ConstellationOS: app lifecycle and events, data feeds for the shown page (providers: InstallProviders)
+		OS::Pump(g_open);
 		// a game menu has the controls: keys and buttons are its own (edges are still consumed)
 		const bool menu = GameMenuOpen();
 		// open key (Settings app; default F7) toggles the phone; F8 also puts it away
@@ -1055,97 +1057,6 @@ namespace
 			CameraPageTick(cameraPage);
 		}
 
-		// Quests app: refresh every 2 s while its page is open
-		static auto nextQuests = std::chrono::steady_clock::now();
-		if (g_open && Ui::WantsQuests() && std::chrono::steady_clock::now() >= nextQuests) {
-			nextQuests = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-			auto list = Quests::CollectActive(40);
-			REX::INFO("quests: {} active with displayed objectives", list.size());
-			Ui::SetQuests(std::move(list));
-		} else if (!Ui::WantsQuests()) {
-			nextQuests = std::chrono::steady_clock::now();
-		}
-
-		// Character / Ship / Star map apps: refresh every second while their page is open
-		static auto     nextInfo = std::chrono::steady_clock::now();
-		static Ui::Info lastInfo = Ui::Info::kNone;
-		if (const auto info = Ui::WantsInfo(); g_open && info != Ui::Info::kNone) {
-			if (info != lastInfo) nextInfo = std::chrono::steady_clock::now();  // another page or tab: feed it at once
-			lastInfo = info;
-			if (std::chrono::steady_clock::now() >= nextInfo) {
-				nextInfo = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-				switch (info) {
-				case Ui::Info::kCharacter: Ui::SetInfo(info, Stats::Character()); break;
-				case Ui::Info::kShip: Ui::SetInfo(info, Stats::Ship()); break;
-				case Ui::Info::kMap: Ui::SetInfo(info, Stats::Location()); break;
-				case Ui::Info::kOutposts: Ui::SetInfo(info, Stats::Outposts()); break;
-				default: break;
-				}
-			}
-		} else {
-			nextInfo = std::chrono::steady_clock::now();
-			lastInfo = Ui::Info::kNone;
-		}
-
-		// Contacts app: every 2 s; Scanner app: 4 times a second
-		static auto nextContacts = std::chrono::steady_clock::now();
-		if (g_open && Ui::WantsContacts()) {
-			if (std::chrono::steady_clock::now() >= nextContacts) {
-				nextContacts = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-				Ui::SetContacts(Stats::Contacts());
-			}
-		} else {
-			nextContacts = std::chrono::steady_clock::now();
-		}
-		static auto nextRadar = std::chrono::steady_clock::now();
-		if (float range = 0; g_open && Ui::WantsRadar(range) && std::chrono::steady_clock::now() >= nextRadar) {
-			nextRadar = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
-			Ui::SetRadar(Stats::Radar(range));
-		}
-
-		// SolNet: signal and page variables once a second while the phone is out; the shown live page every second
-		// (news and stories every 5 s: they scan every quest)
-		static auto nextSignal = std::chrono::steady_clock::now();
-		if (!g_open) {
-			nextSignal = std::chrono::steady_clock::now();  // taken out: compute the signal on the first tick
-		} else if (std::chrono::steady_clock::now() >= nextSignal) {
-			nextSignal = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-			const auto sig = Stats::NetSignal();
-			static int lastBars = -1;
-			if (sig.bars != lastBars) {
-				lastBars = sig.bars;
-				REX::INFO("web: signal {} ({})", sig.bars, sig.source);
-			}
-			Ui::SetSignal(sig.bars, sig.source);
-			Ui::SetWebVars(Stats::WebVars());
-		}
-		// every live page the shown browser page needs, each on its own schedule; a page that leaves the screen and
-		// comes back is fed again at once
-		static std::map<std::string, std::chrono::steady_clock::time_point> nextWeb;
-		{
-			const auto ids = g_open ? Ui::WantsWeb() : std::vector<std::string>{};
-			const auto now = std::chrono::steady_clock::now();
-			for (auto it = nextWeb.begin(); it != nextWeb.end();) {
-				it = std::find(ids.begin(), ids.end(), it->first) == ids.end() ? nextWeb.erase(it) : std::next(it);
-			}
-			for (const auto& id : ids) {
-				auto [it, added] = nextWeb.try_emplace(id, now);
-				if (!added && now < it->second) continue;
-				// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
-				const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
-				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
-				                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
-				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@bounty" || id == "@homes";
-				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
-				                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
-				// pages that hand out pay tokens keep them for a while
-				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty" || id == "@sell" || id.rfind("@sell:", 0) == 0;
-				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
-				if (added) REX::INFO("web: live page {}", id);
-				Ui::SetWeb(id, LivePage(id));
-			}
-		}
-
 		// battery: drain once a second (the screen with the shown app, music); warnings at 20 % and 5 %
 		static auto nextBattery = std::chrono::steady_clock::now();
 		static auto lastBattery = std::chrono::steady_clock::now();
@@ -1298,6 +1209,59 @@ namespace
 		}
 	}
 
+	// ConstellationOS data feeds (os/events.h): what each page shows, loaded on the game thread while it is on
+	// screen; the return value is the delay until the next refresh (ms)
+	void InstallProviders()
+	{
+		OS::Provide("quests", [](const std::string&) {
+			auto list = Quests::CollectActive(40);
+			REX::INFO("quests: {} active with displayed objectives", list.size());
+			Ui::SetQuests(std::move(list));
+			return 2000;
+		});
+		OS::Provide("info:", [](const std::string& a_topic) {
+			const auto page = a_topic.substr(5);
+			if (page == "character") Ui::SetInfo(Ui::Info::kCharacter, Stats::Character());
+			else if (page == "ship") Ui::SetInfo(Ui::Info::kShip, Stats::Ship());
+			else if (page == "map") Ui::SetInfo(Ui::Info::kMap, Stats::Location());
+			else if (page == "outposts") Ui::SetInfo(Ui::Info::kOutposts, Stats::Outposts());
+			return 1000;
+		});
+		OS::Provide("contacts", [](const std::string&) {
+			Ui::SetContacts(Stats::Contacts());
+			return 2000;
+		});
+		OS::Provide("radar:", [](const std::string& a_topic) {
+			Ui::SetRadar(Stats::Radar(float(std::atoi(a_topic.c_str() + 6))));
+			return 250;
+		});
+		// SolNet signal (also the status bar) and page variables while the phone is out
+		OS::Provide("signal", [](const std::string&) {
+			const auto sig = Stats::NetSignal();
+			static int lastBars = -1;
+			if (sig.bars != lastBars) {
+				lastBars = sig.bars;
+				REX::INFO("web: signal {} ({})", sig.bars, sig.source);
+			}
+			Ui::SetSignal(sig.bars, sig.source);
+			Ui::SetWebVars(Stats::WebVars());
+			return 1000;
+		});
+		// SolNet live pages, each on its own schedule
+		OS::Provide("@", [](const std::string& id) {
+			// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
+			const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
+			                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
+			                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
+			                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@bounty" || id == "@homes";
+			const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
+			                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
+			const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty" || id == "@sell" || id.rfind("@sell:", 0) == 0;
+			Ui::SetWeb(id, LivePage(id));
+			return once ? 24 * 3600 * 1000 : order ? 30000 : slow ? 5000 : 1000;
+		});
+	}
+
 	void OnMessage(SFSE::MessagingInterface::Message* a_msg)
 	{
 		if (!a_msg) {
@@ -1309,6 +1273,7 @@ namespace
 				Tuner::Load();
 				DetectGameLanguage();
 				LoadSettings();
+				InstallProviders();
 				UseDefaultModel();
 				tasks->AddPermanentTask([]() { Tick(); });
 				g_ready = true;

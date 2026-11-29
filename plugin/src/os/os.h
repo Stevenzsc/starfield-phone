@@ -21,4 +21,7 @@ namespace OS
 	inline constexpr const char* kVersion = "1.0";
 
 	std::mutex& Lock();  // the OS lock
+
+	// game thread, every tick: app lifecycle and events, settings saving, data feeds for the shown page (os/events.h)
+	void Pump(bool a_phoneOut);
 }
