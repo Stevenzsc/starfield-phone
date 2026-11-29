@@ -16,6 +16,7 @@ namespace Apps
 	OS::App& ContactsApp();
 	OS::App& ScannerApp();
 	OS::App& SettingsApp();
+	OS::App& ChargeApp();
 
 	void RegisterAll();  // once at startup
 }

@@ -37,9 +37,6 @@ namespace Ui
 		kNone,
 		kOpenPhotoMode,    // camera app: put the phone away, then open the game's photo mode
 		kTakePhoto,        // camera app: save the viewfinder picture (Camera::RequestPhoto)
-		kStartCharge,      // Charge app: fade the game to black (the next key press fills the battery)
-		kFinishCharge,     // a key during the black screen: fill the battery, fade back in, put the phone away
-		kPutAway,          // empty battery: Back puts the phone away
 	};
 	// what a key press did, for the button sound / rumble
 	enum class Feedback

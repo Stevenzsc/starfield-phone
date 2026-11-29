@@ -48,6 +48,8 @@ namespace OS
 		// game data the app shows right now, as data-feed topics (os/events.h); asked every tick while it is on
 		// screen, OS lock held
 		virtual void Wants(std::vector<std::string>&) const {}
+		// draw over the whole screen (no status bar), e.g. the Charge app with an empty battery; asked every frame
+		virtual bool FullScreen() const { return false; }
 
 		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
 		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system
@@ -77,4 +79,7 @@ namespace OS
 
 	// window manager: slide the next frame in as a deeper page (a_dir > 0) or back out (a_dir < 0); OS lock held
 	void Transition(int a_dir);
+
+	// window manager, from OnKey: leave the app for the home screen (the system sends OnClose)
+	void GoHome();
 }

@@ -163,8 +163,6 @@ namespace
 		int page = 0;      // Page
 		int homeSel = 0;   // selected app on the home screen
 		int openedApp = 0; // app whose page is shown (for placeholder titles)
-		// Charge app: 0 asking, 1 the game is faded out (any key fills the battery)
-		int  chargeStep = 0;
 		// quests
 		// gallery
 		int  galIndex = 0;         // shown photo in the open album (0 = newest)
@@ -189,7 +187,6 @@ namespace
 		kMusicPage,
 		kGridPage,  // one album as a masonry grid, newest first, by day (between the album list and kPhotoPage)
 		kWebPage,   // SolNet browser: bookmarks (g_webCur.site < 0) or a site page
-		kChargePage,  // Charge app; also the only page while the battery is empty
 		kMusicListPage,  // Music app's track list (first page); kMusicPage is the player
 		kExtPage,        // an external app's page (StarPhoneAPI.h)
 	};
@@ -209,7 +206,6 @@ namespace
 		case kAppGallery: return kGalleryPage;
 		case kAppMusic: return kMusicListPage;
 		case kAppWeb: return kWebPage;
-		case kAppCharge: return kChargePage;
 		default: return kPlaceholderPage;
 		}
 	}
@@ -2521,112 +2517,14 @@ namespace
 
 	// Charge app: the battery, whether a charger is here, Enter to connect. Empty battery or charging: a black screen
 	// (the game is faded out while charging, so only the empty-battery screen is really seen)
-	void DrawCharge(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h);
-		const float f = std::max(13.0f, H * 0.044f);
-		const bool  dark = Svc::Power::Percent() <= 0 || s.chargeStep == 1;
-		if (dark) {
-			Rect(c, 0, 0, c.w, c.h, { 0, 0, 0 });
-			if (s.chargeStep == 1) {
-				TextCentered(c, c.w / 2, c.h / 2 - int(f), Tr("充电中…按任意键"), f, kDim);
-				return;
-			}
-		}
-		const char* back = dark ? Tr("收起") : Tr("返回");
-		const int bottom = Svc::Power::CanCharge() ? Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } }) : Prompts(c, { { Tr("退格"), back } });
-		int y = dark ? int(H * 0.2f) : Header(c, a_y, Tr("充电"));
-		// battery outline with the level (smaller when the usage list is shown)
-		const float scale = dark ? 1.0f : 0.72f;
-		const int   bw = int(c.w * 0.36f * scale), bh = int(bw * 0.5f), bx = c.w / 2 - bw / 2, by = y + int(H * (dark ? 0.06f : 0.03f));
-		const Rgb   col = Svc::Power::Percent() <= 20 ? kWarn : kText;
-		Frame(c, bx, by, bw, bh, 3, dark ? kDim : kText);
-		Rect(c, bx + bw, by + bh / 3, std::max(4, bw / 20), bh / 3, dark ? kDim : kText);
-		Rect(c, bx + 7, by + 7, int((bw - 14) * std::clamp(Svc::Power::Percent(), 0, 100) / 100.0f), bh - 14, col);
-		char pct[16];
-		std::snprintf(pct, sizeof(pct), "%d%%", std::clamp(Svc::Power::Percent(), 0, 100));
-		y = by + bh + int(H * (dark ? 0.04f : 0.02f));
-		TextCentered(c, c.w / 2, y, dark ? Tr("电量耗尽") : pct, f * (dark ? 1.6f : 1.3f), dark ? kWarn : kText);
-		y += int(f * (dark ? 2.6f : 1.75f));
-		if (Svc::Power::CanCharge()) {
-			TextCentered(c, c.w / 2, y, Tr("已找到充电器"), f, kText);
-			y += int(f * 1.1f);
-		} else {
-			TextCentered(c, c.w / 2, y, Tr("附近没有充电器"), f, kDim);
-			TextCentered(c, c.w / 2, y + int(f * 1.6f), Tr("仅限前哨站、家园飞船和房产"), f * 0.85f, kDim);
-			y += int(f * 2.8f);
-		}
-		if (dark) return;
-		// usage since the last full charge, biggest first: name, bar, percent on one row
-		const int   pad = Pad(c);
-		const float sf = f * 0.82f;
-		y += int(f * 0.6f);
-		const int limit = bottom - int(H * 0.01f);
-		// heading, a line, and the screen-on time on the right
-		char buf[48];
-		const int mins = int(Svc::Power::Uses().screenSeconds / 60.0);
-		if (mins >= 60) std::snprintf(buf, sizeof(buf), "%d h %d min", mins / 60, mins % 60);
-		else std::snprintf(buf, sizeof(buf), "%d min", mins);
-		const std::string screenOn = std::string(Tr("亮屏")) + " " + buf;
-		const float       hf = sf * 0.92f;
-		Text(c, pad, y, Tr("自上次充满"), hf, kStripe[1]);
-		const int gw = TextWidth(Tr("自上次充满"), hf) + int(sf * 0.6f);
-		const int sw = Svc::Power::Uses().drainOff ? 0 : TextWidth(screenOn.c_str(), hf);
-		const bool below = sw && gw + sw + int(sf * 0.6f) > c.w - 2 * pad;  // no room beside the heading
-		if (sw && !below) Text(c, c.w - pad - sw, y, screenOn.c_str(), hf, kDim);
-		Rect(c, pad + gw, y + int(sf * 0.6f), std::max(0, c.w - 2 * pad - gw - (sw && !below ? sw + int(sf * 0.6f) : 0)), 1, kLine);
-		y += int(sf * 1.6f);
-		if (below) {
-			Text(c, pad, y, screenOn.c_str(), hf, kDim);
-			y += int(sf * 1.4f);
-		}
-		if (Svc::Power::Uses().drainOff) {
-			Text(c, pad, y, Tr("电池消耗已关闭（设置）"), sf, kDim);
-			return;
-		}
-		auto   uses = Svc::Power::Uses().uses;
-		double total = 0;
-		for (const auto& u : uses) total += u.second;
-		std::erase_if(uses, [](const auto& u) { return u.second < 0.05; });
-		std::sort(uses.begin(), uses.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
-		if (uses.empty()) {
-			Text(c, pad, y, Tr("还没有用过电"), sf, kDim);
-			return;
-		}
-		const int rowH = int(sf * 1.38f);
-		// more users than rows: the last row adds up the rest as "其他"
-		const int rows = std::max(1, (limit - y - int(sf * 1.2f)) / rowH + 1);
-		if (int(uses.size()) > rows) {
-			double rest = 0;
-			for (std::size_t i = std::size_t(rows - 1); i < uses.size(); ++i) rest += uses[i].second;
-			uses.resize(std::size_t(rows - 1));
-			uses.emplace_back("其他", rest);
-		}
-		int nameW = 0;
-		for (const auto& u : uses) nameW = std::max(nameW, TextWidth(Tr(u.first.c_str()), sf));
-		const int pctW = TextWidth("100.0%", sf);
-		const int x0 = pad + nameW + int(sf * 0.7f), x1 = c.w - pad - pctW - int(sf * 0.7f);
-		const int barH = std::max(4, int(sf * 0.32f));
-		for (const auto& [name, used] : uses) {
-			if (y + int(sf * 1.2f) > limit) break;
-			std::snprintf(buf, sizeof(buf), "%.1f%%", used);
-			Text(c, pad, y, Tr(name.c_str()), sf, kText);
-			Text(c, c.w - pad - TextWidth(buf, sf), y, buf, sf, kDim);
-			const int bary = y + int(sf * 0.62f) - barH / 2;
-			Rect(c, x0, bary, std::max(0, x1 - x0), barH, kPanel);
-			Rect(c, x0, bary, std::max(2, int((x1 - x0) * used / std::max(total, 0.001))), barH, kText);
-			y += rowH;
-		}
-	}
-
 	void DrawPage(Canvas& c, const State& s)
 	{
 		g_rows.page = s.page;
 		g_rows.items.clear();
 		g_rows.top = g_rows.bottom = 0;
-		if (s.page == kChargePage && (Svc::Power::Percent() <= 0 || s.chargeStep == 1)) {
+		if (s.page == kAppPage && g_native[s.openedApp]->FullScreen()) {  // e.g. Charge with an empty battery
 			g_statusBottom = 0;
-			DrawCharge(c, s, 0);
+			g_native[s.openedApp]->Draw(c, 0);
 			return;
 		}
 		const int y = StatusBar(c, s);
@@ -2641,7 +2539,6 @@ namespace
 		case kMusicPage: DrawMusic(c, s, y); break;
 		case kMusicListPage: DrawMusicList(c, s, y); break;
 		case kWebPage: DrawWeb(c, s, y); break;
-		case kChargePage: DrawCharge(c, s, y); break;
 		case kExtPage: DrawExt(c, s, y); break;
 		default: DrawPlaceholder(c, s, y); break;
 		}
@@ -2746,6 +2643,25 @@ namespace
 	}
 }
 
+namespace
+{
+	// put app a_tile on screen now, outside a key press (empty battery, phone taken out): the open app gets OnClose,
+	// the new one OnOpen at its root screen (g_lock held)
+	void ShowApp(int a_tile)
+	{
+		OS::App* const next = g_native[a_tile];
+		if (g_openApp && g_openApp != next) g_openApp->OnClose();
+		g_state.page = PageFor(a_tile);
+		g_state.openedApp = a_tile;
+		if (next && next != g_openApp) {
+			next->ResetNav();
+			next->OnOpen();
+		}
+		g_openApp = next;
+		g_camOpen = false;
+	}
+}
+
 namespace Ui
 {
 	bool Init(LogFn a_log)
@@ -2762,6 +2678,7 @@ namespace Ui
 		g_native[kAppContacts] = OS::Find("contacts");
 		g_native[kAppScanner] = OS::Find("scanner");
 		g_native[kAppSettings] = OS::Find("settings");
+		g_native[kAppCharge] = OS::Find("charge");
 		return g_fontOk;
 	}
 
@@ -2856,13 +2773,9 @@ namespace Ui
 		Action          act = Action::kNone;
 		int             webMove = 0;  // page change inside the app (browser, app screens): 1 deeper, -1 back
 		OS::App*        launched = nullptr;  // an OS::App opened from the home screen by this key
-		if (Svc::Power::Percent() <= 0 && st.page != kChargePage) {  // empty: only the Charge page
-			st.page = kChargePage;
-			st.openedApp = kAppCharge;
-			st.chargeStep = 0;
-		}
+		if (Svc::Power::Percent() <= 0 && !(st.page == kAppPage && st.openedApp == kAppCharge)) ShowApp(kAppCharge);  // empty: only Charge
 		if (a_key == Key::kBackHold) {  // back to the open app's first page: open it again from the home screen
-			if (st.page == kHome || st.page == kChargePage) return Action::kNone;
+			if (st.page == kHome) return Action::kNone;
 			const bool deepWeb = st.page == kWebPage && (g_webCur.site >= 0 || g_kbd.open || g_webPopup >= 0);
 			const bool deepApp = st.page == kAppPage && g_native[st.openedApp]->Depth() > 1;
 			if (st.page == PageFor(st.openedApp) && !deepWeb && !deepApp) return Action::kNone;
@@ -3435,29 +3348,6 @@ namespace Ui
 			}
 			break;
 		}
-		case kChargePage:
-			if (st.chargeStep == 1) {  // faded out: any key fills the battery
-				st.chargeStep = 0;
-				st.page = kHome;
-				act = Action::kFinishCharge;
-				break;
-			}
-			switch (a_key) {
-			case Key::kEnter:
-				if (!Svc::Power::CanCharge()) return Action::kNone;
-				st.chargeStep = 1;
-				act = Action::kStartCharge;
-				break;
-			case Key::kBack:
-				if (Svc::Power::Percent() <= 0) {
-					act = Action::kPutAway;
-					break;
-				}
-				st.page = kHome;
-				break;
-			default: return Action::kNone;
-			}
-			break;
 		default:
 			if (a_key != Key::kBack) {
 				return Action::kNone;
@@ -3501,13 +3391,12 @@ namespace Ui
 	void OnOpen()
 	{
 		std::lock_guard lk(g_lock);
-		if (g_openApp) {  // still open from before the phone was put away (ExtPump closes it as the phone goes)
+		if (g_openApp) {  // still open from before the phone was put away (OS::Pump closes it as the phone goes)
 			g_openApp->OnClose();
 			g_openApp = nullptr;
 		}
-		g_state.page = Svc::Power::Percent() <= 0 ? kChargePage : kHome;
-		g_state.openedApp = Svc::Power::Percent() <= 0 ? int(kAppCharge) : g_state.openedApp;
-		g_state.chargeStep = 0;
+		g_state.page = kHome;
+		if (Svc::Power::Percent() <= 0) ShowApp(kAppCharge);  // empty: only the Charge app
 		g_camOpen = false;
 		Svc::Signal::Reset();  // measured again by the game thread (the player may have moved since)
 		g_anim.kind = Anim::kNone;
@@ -3883,19 +3772,14 @@ namespace Ui
 		std::lock_guard lk(g_lock);
 		const int change = Svc::Power::Set(a_percent, a_canCharge);
 		if (change == Svc::Power::kSame) return;
-		if (change & Svc::Power::kRanOut) {  // just ran out: only the Charge page
-			g_state.page = kChargePage;
-			g_state.openedApp = kAppCharge;
-			g_state.chargeStep = 0;
-			g_camOpen = false;
-		}
+		if (change & Svc::Power::kRanOut) ShowApp(kAppCharge);  // just ran out: only the Charge app
 		++g_version;
 	}
 
 	void SetBatteryUsage(std::vector<std::pair<std::string, double>> a_uses, double a_screenSeconds, bool a_drainOff)
 	{
 		std::lock_guard lk(g_lock);
-		if (Svc::Power::SetUses({ std::move(a_uses), a_screenSeconds, a_drainOff }) && g_state.page == kChargePage) ++g_version;
+		if (Svc::Power::SetUses({ std::move(a_uses), a_screenSeconds, a_drainOff }) && g_state.page == kAppPage && g_state.openedApp == kAppCharge) ++g_version;
 	}
 
 	int OpenKeyCount() { return int(Svc::Settings::OpenKeys().size()); }
@@ -4085,4 +3969,9 @@ namespace OS
 		Feed(topics);
 		RunCommands();
 	}
+}
+
+namespace OS
+{
+	void GoHome() { g_state.page = kHome; }
 }

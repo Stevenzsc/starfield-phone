@@ -841,27 +841,6 @@ namespace
 			Buzz(0.6f, 0.0f, 0.08f);  // shutter click
 			Stats::FeedEvent("photo", "", "");
 			break;
-		case Ui::Action::kStartCharge:
-			// fade the whole game to black; the next key press (kFinishCharge) fills the battery
-			g_charging = true;
-			Stats::FadeGame(true);
-			Buzz(0.2f, 0.0f, 0.1f);
-			REX::INFO("battery: charging at {:.1f}%", Battery::Level());
-			break;
-		case Ui::Action::kFinishCharge:
-			g_charging = false;
-			Battery::Fill();
-			Battery::Save();
-			Ui::SetBattery(100, true);
-			Stats::FadeGame(false);
-			Stats::HudNotify(Tr("手机已充满"));
-			// put the phone away once the picture is back
-			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1100), 1 });
-			REX::INFO("battery: full");
-			break;
-		case Ui::Action::kPutAway:
-			TogglePhone();
-			break;
 		case Ui::Action::kOpenPhotoMode:
 			// put the phone away, then open photo mode once the hand is down
 			Perform(kBindings[1]);
@@ -1195,6 +1174,25 @@ namespace
 	// screen; the return value is the delay until the next refresh (ms)
 	void InstallProviders()
 	{
+		// Charge app: fade the whole game to black; the next key fills the battery and puts the phone away
+		OS::Handle("charge:start", [](const std::string&) {
+			g_charging = true;
+			Stats::FadeGame(true);
+			Buzz(0.2f, 0.0f, 0.1f);
+			REX::INFO("battery: charging at {:.1f}%", Battery::Level());
+		});
+		OS::Handle("charge:finish", [](const std::string&) {
+			g_charging = false;
+			Battery::Fill();
+			Battery::Save();
+			Ui::SetBattery(100, true);
+			Stats::FadeGame(false);
+			Stats::HudNotify(Tr("手机已充满"));
+			// put the phone away once the picture is back
+			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1100), 1 });
+			REX::INFO("battery: full");
+		});
+		OS::Handle("phone:away", [](const std::string&) { TogglePhone(); });  // empty battery: Back
 		// Quests app: track / untrack ("track:<form ID>:<0|1>"), then show the new state at once
 		OS::Handle("track:", [](const std::string& a_cmd) {
 			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 6, nullptr, 16));
