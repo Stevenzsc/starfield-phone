@@ -249,7 +249,7 @@ namespace
 				{ "我们已收到你缴纳的 {b} 信用点罚款，你在{a}的通缉记录已清除。请遵守当地法律。",
 					"We received your fine of {b} credits. Your record with {a} is clear. Please obey local laws." }, "bounty:", { "查看通缉记录", "Check your record" } },
 			{ "mission", { "任务板", "Job Board" }, { "委托确认：{a}", "Contract accepted: {a}" },
-				{ "委托方已收到你的确认。完成后请回到委托方领取报酬。", "The client has your confirmation. Return to them for payment when it's done." }, "jobs:", { "打开任务板", "Open the job board" } },
+				{ "委托方已收到你的确认。完成后请回到委托方领取报酬。", "The client has your confirmation. Return to them for payment when it's done." }, "", { "", "" } },
 			{ "arrive", { "{a}旅游局", "{a} Tourism Board" }, { "欢迎来到{a}！", "Welcome to {a}!" },
 				{ "欢迎光临{a}！本地商户期待你的光临。请注意安全，带够氧气。", "Welcome to {a}! Local businesses look forward to your visit. Stay safe and bring oxygen." }, "weather:",
 				{ "查看当地天气", "Local weather" } },

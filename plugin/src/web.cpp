@@ -294,21 +294,6 @@ namespace
  }
 })JSON";
 
-	// Job board: mission-board quests (Quests::Missions).
-	constexpr const char* kJobs = R"JSON({
- "id": "jobs",
- "title": { "zh": "任务板", "en": "Job Board" },
- "sub": { "zh": "已接任务与可接任务", "en": "Accepted and open missions" },
- "icon": "E7C1",
- "pages": {
-  "home": { "title": { "zh": "任务板", "en": "Job Board" }, "blocks": [
-   { "include": "@boards" },
-   { "rule": 1 },
-   { "note": { "zh": "每个阵营的任务板只列出它自己的任务。打开可接任务可以远程接取，游戏会弹出确认框，接取后自动追踪。", "en": "Each faction's board lists its own missions. Open a mission to accept it remotely; the game asks you to confirm, and the mission is tracked once accepted." } }
-  ] }
- }
-})JSON";
-
 	// SolNet Search: "#search" opens the on-screen keyboard; results are "@search:<query>" (Net::Search).
 	constexpr const char* kSearch = R"JSON({
  "id": "search",
@@ -479,7 +464,6 @@ namespace Web
 		AddBuiltIn(kBank);
 		AddBuiltIn(kShop);
 		AddBuiltIn(kSocial);
-		AddBuiltIn(kJobs);
 		AddBuiltIn(kMarket);
 		AddBuiltIn(kBounty);
 		AddBuiltIn(kWeather);

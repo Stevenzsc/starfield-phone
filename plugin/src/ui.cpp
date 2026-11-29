@@ -2485,7 +2485,7 @@ namespace
 	const PortalCategory kPortal[] = {
 		{ "资讯", { "news", "weather", "forum", "wiki" } },
 		{ "生活", { "shop", "market", "homes", "bank" } },
-		{ "社交与工作", { "mail", "social", "jobs", "bounty" } },
+		{ "社交与工作", { "mail", "social", "bounty", nullptr } },
 	};
 
 	std::vector<StartRow> StartRows()

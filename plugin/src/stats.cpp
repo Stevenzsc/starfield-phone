@@ -2895,11 +2895,6 @@ namespace Stats
 	std::vector<Web::Block> Search(const std::string& a_query)
 	{
 		std::vector<Net::Item> extra;
-		for (const auto& q : Quests::CollectActive(60)) {
-			std::string goals;
-			for (const auto& o : q.objectives) goals += o + " ";
-			extra.push_back({ q.name, std::string(Tr("任务")) + " · " + Tr(q.group.c_str()), "jobs:@mission:" + Hex8(q.formID), goals });
-		}
 		for (const auto& h : Holdings()) {
 			extra.push_back({ h.name, Fill(Tr("二手市场 · 持有 {n}"), { { "n", std::to_string(h.count) } }) + (h.rarity.empty() ? "" : " · " + h.rarity),
 				"market:" + h.Link(), h.effects });
