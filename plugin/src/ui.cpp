@@ -3380,33 +3380,36 @@ namespace
 		const char* back = dark ? Tr("收起") : Tr("返回");
 		const int bottom = g_canCharge ? Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } }) : Prompts(c, { { Tr("退格"), back } });
 		int y = dark ? int(H * 0.2f) : Header(c, a_y, Tr("充电"));
-		// big battery outline with the level
-		const int bw = int(c.w * 0.36f), bh = int(bw * 0.5f), bx = c.w / 2 - bw / 2, by = y + int(H * 0.06f);
-		const Rgb col = g_battery <= 20 ? kWarn : kText;
+		// battery outline with the level (smaller when the usage list is shown)
+		const float scale = dark ? 1.0f : 0.72f;
+		const int   bw = int(c.w * 0.36f * scale), bh = int(bw * 0.5f), bx = c.w / 2 - bw / 2, by = y + int(H * (dark ? 0.06f : 0.03f));
+		const Rgb   col = g_battery <= 20 ? kWarn : kText;
 		Frame(c, bx, by, bw, bh, 3, dark ? kDim : kText);
 		Rect(c, bx + bw, by + bh / 3, std::max(4, bw / 20), bh / 3, dark ? kDim : kText);
 		Rect(c, bx + 7, by + 7, int((bw - 14) * std::clamp(g_battery, 0, 100) / 100.0f), bh - 14, col);
 		char pct[16];
 		std::snprintf(pct, sizeof(pct), "%d%%", std::clamp(g_battery, 0, 100));
-		y = by + bh + int(H * 0.04f);
-		TextCentered(c, c.w / 2, y, dark ? Tr("电量耗尽") : pct, f * 1.6f, dark ? kWarn : kText);
-		y += int(f * 2.6f);
+		y = by + bh + int(H * (dark ? 0.04f : 0.02f));
+		TextCentered(c, c.w / 2, y, dark ? Tr("电量耗尽") : pct, f * (dark ? 1.6f : 1.3f), dark ? kWarn : kText);
+		y += int(f * (dark ? 2.6f : 2.0f));
 		if (g_canCharge) {
 			TextCentered(c, c.w / 2, y, Tr("已找到充电器"), f, kText);
+			y += int(f * 1.3f);
 		} else {
 			TextCentered(c, c.w / 2, y, Tr("附近没有充电器"), f, kDim);
 			TextCentered(c, c.w / 2, y + int(f * 1.6f), Tr("仅限前哨站、家园飞船和房产"), f * 0.85f, kDim);
+			y += int(f * 2.8f);
 		}
 		if (dark) return;
-		// usage since the last full charge, biggest first, each with a bar
+		// usage since the last full charge, biggest first: name, bar, percent on one row
 		const int   pad = Pad(c);
-		const float sf = f * 0.85f;
-		y += int(f * 3.6f);
+		const float sf = f * 0.82f;
+		y += int(f * 0.9f);
 		const int limit = bottom - int(H * 0.01f);
 		Text(c, pad, y, Tr("自上次充满"), sf * 0.92f, kStripe[1]);
 		const int gw = TextWidth(Tr("自上次充满"), sf * 0.92f) + int(sf * 0.6f);
 		Rect(c, pad + gw, y + int(sf * 0.6f), c.w - 2 * pad - gw, 1, kLine);
-		y += int(sf * 1.7f);
+		y += int(sf * 1.6f);
 		if (g_drainOff) {
 			Text(c, pad, y, Tr("电池消耗已关闭（设置）"), sf, kDim);
 			return;
@@ -3420,28 +3423,32 @@ namespace
 			Text(c, pad, y, Tr("还没有用过电"), sf, kDim);
 			return;
 		}
-		const auto line = [&](const char* a_label, const std::string& a_value) {
-			Text(c, pad, y, a_label, sf, kDim);
-			Text(c, c.w - pad - TextWidth(a_value.c_str(), sf), y, a_value.c_str(), sf, kText);
-			y += int(sf * 1.5f);
-		};
+		// summary: used on the left, screen-on time on the right
 		char buf[48];
 		std::snprintf(buf, sizeof(buf), "%.1f%%", total);
-		line(Tr("已用电量"), buf);
+		Text(c, pad, y, Tr("已用电量"), sf, kDim);
+		Text(c, pad + TextWidth(Tr("已用电量"), sf) + int(sf * 0.5f), y, buf, sf, kText);
 		const int mins = int(g_screenSeconds / 60.0);
-		std::snprintf(buf, sizeof(buf), mins >= 60 ? "%d h %d min" : "%d min", mins >= 60 ? mins / 60 : mins, mins % 60);
-		line(Tr("亮屏时间"), buf);
-		y += int(sf * 0.4f);
-		const int barH = std::max(3, int(H * 0.006f));
-		const int rowH = int(sf * 1.4f) + barH + int(sf * 0.6f);
+		if (mins >= 60) std::snprintf(buf, sizeof(buf), "%d h %d min", mins / 60, mins % 60);
+		else std::snprintf(buf, sizeof(buf), "%d min", mins);
+		const int tw = TextWidth(buf, sf);
+		Text(c, c.w - pad - tw, y, buf, sf, kText);
+		Text(c, c.w - pad - tw - int(sf * 0.5f) - TextWidth(Tr("亮屏时间"), sf), y, Tr("亮屏时间"), sf, kDim);
+		y += int(sf * 1.7f);
+		int nameW = 0;
+		for (const auto& u : uses) nameW = std::max(nameW, TextWidth(Tr(u.first.c_str()), sf));
+		const int pctW = TextWidth("100.0%", sf);
+		const int x0 = pad + nameW + int(sf * 0.7f), x1 = c.w - pad - pctW - int(sf * 0.7f);
+		const int barH = std::max(4, int(sf * 0.32f));
+		const int rowH = int(sf * 1.5f);
 		for (const auto& [name, used] : uses) {
-			if (y + rowH > limit) break;
+			if (y + int(sf * 1.2f) > limit) break;
 			std::snprintf(buf, sizeof(buf), "%.1f%%", used);
 			Text(c, pad, y, Tr(name.c_str()), sf, kText);
 			Text(c, c.w - pad - TextWidth(buf, sf), y, buf, sf, kDim);
-			const int by = y + int(sf * 1.4f);
-			Rect(c, pad, by, c.w - 2 * pad, barH, kPanel);
-			Rect(c, pad, by, std::max(2, int((c.w - 2 * pad) * used / std::max(total, 0.001))), barH, kText);
+			const int bary = y + int(sf * 0.62f) - barH / 2;
+			Rect(c, x0, bary, std::max(0, x1 - x0), barH, kPanel);
+			Rect(c, x0, bary, std::max(2, int((x1 - x0) * used / std::max(total, 0.001))), barH, kText);
 			y += rowH;
 		}
 	}
