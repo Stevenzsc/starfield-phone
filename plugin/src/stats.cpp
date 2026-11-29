@@ -1529,8 +1529,10 @@ namespace Stats
 		return out;
 	}
 
-	std::vector<Web::Block> News()
+	// a_list: "" = the front page (a few of each section), "top" = all headlines, "news" = all general news
+	std::vector<Web::Block> News(const std::string& a_list)
 	{
+		constexpr std::size_t   kFront = 4;  // stories per section on the front page
 		std::vector<Web::Block> out;
 		if (!Ssnn::LoadTable(std::filesystem::path(kWebFolder) / "ssnn.tsv")) {
 			out.push_back(Web::Paragraph(Tr("没有找到 SSNN 数据（ssnn.tsv）。")));
@@ -1541,37 +1543,56 @@ namespace Stats
 			out.push_back(Web::Note(failed.empty() ? Tr("正在连接 SSNN…") : Tr("无法读取游戏的本地化文件：") + failed));
 			return out;
 		}
+		const bool front = a_list.empty();
 		const auto day = std::uint64_t(std::max(0.0, GameHours()) / 24.0);
-		if (Ssnn::IntroCount()) out.push_back(Web::Note(Ssnn::Intro(std::size_t(day))));
-		// headlines: stories on the air, the latest seen first (before the first check of a save: "earlier")
-		std::vector<std::pair<int, std::uint32_t>> on;
-		for (const auto scene : Ssnn::Unlocked(StageDone)) {
-			const auto it = g_seen.find(scene);
-			on.emplace_back(it == g_seen.end() ? 1 << 30 : it->second.order, scene);
-		}
-		std::sort(on.begin(), on.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-		out.push_back(Web::Heading(Tr("头条")));
-		for (const auto& [order, scene] : on) {
-			const auto* s = Ssnn::Find(scene);
-			if (!s) continue;
-			const auto  it = g_seen.find(scene);
-			const auto  date = it != g_seen.end() && !it->second.date.empty() ? it->second.date : std::string(Tr("早前"));
-			out.push_back(Web::Link(Ssnn::Headline(*s), "@ssnn:" + Hex8(scene), "SSNN · " + date));
-		}
-		if (on.empty()) out.push_back(Web::Paragraph(Tr("暂时没有头条。")));
-		// the general news, a different order every game day; the sponsor in between
-		std::vector<const Ssnn::Story*> general, sponsor;
-		for (const auto& s : Ssnn::Stories()) {
-			if (s.kind == "default") general.push_back(&s);
-			else if (s.kind == "sponsor") sponsor.push_back(&s);
-		}
-		out.push_back(Web::Heading(Tr("滚动新闻")));
-		for (std::size_t i = 0; i < general.size(); ++i) {
-			const auto* s = general[(i + day) % general.size()];
-			out.push_back(Web::Link(Ssnn::Headline(*s), "@ssnn:" + Hex8(s->scene), "SSNN"));
-			if (i == 2) {
-				for (const auto* sp : sponsor) out.push_back(Web::Link(Ssnn::Headline(*sp), "@ssnn:" + Hex8(sp->scene), Tr("赞助")));
+		if (front && Ssnn::IntroCount()) out.push_back(Web::Note(Ssnn::Intro(std::size_t(day))));
+		if (front || a_list == "top") {
+			// headlines: stories on the air, the latest seen first (before the first check of a save: "earlier")
+			std::vector<std::pair<int, std::uint32_t>> on;
+			for (const auto scene : Ssnn::Unlocked(StageDone)) {
+				const auto it = g_seen.find(scene);
+				on.emplace_back(it == g_seen.end() ? 1 << 30 : it->second.order, scene);
 			}
+			std::sort(on.begin(), on.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+			if (front) out.push_back(Web::Heading(Tr("头条")));
+			std::size_t n = 0;
+			for (const auto& [order, scene] : on) {
+				const auto* st = Ssnn::Find(scene);
+				if (!st) continue;
+				if (front && n >= kFront) break;
+				++n;
+				const auto it = g_seen.find(scene);
+				const auto date = it != g_seen.end() && !it->second.date.empty() ? it->second.date : std::string(Tr("早前"));
+				out.push_back(Web::Link(Ssnn::Headline(*st), "@ssnn:" + Hex8(scene), "SSNN · " + date));
+			}
+			if (on.empty()) out.push_back(Web::Paragraph(Tr("暂时没有头条。")));
+			if (front && on.size() > kFront) {
+				out.push_back(Web::Link(Tr("查看全部头条"), "@ssnnlist:top", std::to_string(on.size()) + Tr(" 条")));
+			}
+		}
+		if (front || a_list == "news") {
+			// the general news, a different order every game day; the sponsor in between
+			std::vector<const Ssnn::Story*> general, sponsor;
+			for (const auto& st : Ssnn::Stories()) {
+				if (st.kind == "default") general.push_back(&st);
+				else if (st.kind == "sponsor") sponsor.push_back(&st);
+			}
+			if (front) out.push_back(Web::Heading(Tr("滚动新闻")));
+			const std::size_t n = front ? std::min(kFront, general.size()) : general.size();
+			for (std::size_t i = 0; i < n; ++i) {
+				const auto* st = general[(i + day) % general.size()];
+				out.push_back(Web::Link(Ssnn::Headline(*st), "@ssnn:" + Hex8(st->scene), "SSNN"));
+				if (i == 2) {
+					for (const auto* sp : sponsor) out.push_back(Web::Link(Ssnn::Headline(*sp), "@ssnn:" + Hex8(sp->scene), Tr("赞助")));
+				}
+			}
+			if (front && general.size() > n) {
+				out.push_back(Web::Link(Tr("查看全部滚动新闻"), "@ssnnlist:news", std::to_string(general.size()) + Tr(" 条")));
+			}
+		}
+		if (!front) {
+			out.push_back(Web::Rule());
+			out.push_back(Web::Link(Tr("返回 SSNN"), "news:"));
 		}
 		return out;
 	}

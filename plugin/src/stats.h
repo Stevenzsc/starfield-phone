@@ -51,7 +51,7 @@ namespace Stats
 	std::vector<Web::Block> ShopPay(const std::string& a_id);      // "@pay:...:<token>", pays once per token
 	std::vector<Web::Block> Social();                              // "@social": posts by the people the player knows
 	std::vector<Web::Block> Friend(std::uint32_t a_formID);        // "@friend:<id>"
-	std::vector<Web::Block> News();                                // "@ssnn": SSNN headlines and general news
+	std::vector<Web::Block> News(const std::string& a_list);       // "@ssnn" front page, "@ssnnlist:top|news" full lists
 	std::vector<Web::Block> NewsStory(std::uint32_t a_scene);      // "@ssnn:<scene>"
 	// Crewline events (quest_new / quest_done / quest_fail / level / arrive / buy / photo / mission / meet / ssnn)
 	void FeedEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b);

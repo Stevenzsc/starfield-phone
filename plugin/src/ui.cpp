@@ -2326,6 +2326,19 @@ namespace
 		return y + int(f * 1.6f) + int(H * 0.018f);
 	}
 
+	// scroll bar in the right margin of a list: a_view of a_content pixels shown from a_offset
+	void ScrollBar(Canvas& c, int a_top, int a_view, int a_content, int a_offset)
+	{
+		if (a_content <= a_view || a_view <= 0) return;
+		const int pad = Pad(c);
+		const int w = std::max(3, pad / 5);
+		const int x = c.w - pad / 2 - w / 2;
+		const int th = std::max(int(c.h * 0.05f), a_view * a_view / a_content);
+		const int ty = a_top + int(float(a_view - th) * float(std::clamp(a_offset, 0, a_content - a_view)) / float(a_content - a_view));
+		RoundRect(c, x, a_top, w, a_view, w / 2, kPanel, kPanel, 0.9f);
+		RoundRect(c, x, ty, w, th, w / 2, kText, kText, 0.95f);
+	}
+
 	void DrawWebBookmarks(Canvas& c, const State&, int a_y)
 	{
 		const float H = float(c.h), W = float(c.w);
@@ -2346,6 +2359,7 @@ namespace
 		const int sel = std::clamp(g_webBookmark, 0, n - 1);
 		const int first = std::clamp(sel - fits + 1, 0, std::max(0, n - fits));
 		ListArea(y, limit);
+		ScrollBar(c, y, fits * rowH, n * rowH, first * rowH);
 		const FRect box = SelBox(kWebPage, { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
 		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 		for (int i = first; i < n && i < first + fits; ++i) {
@@ -2680,14 +2694,7 @@ namespace
 		}
 		c.clipY0 = saveY0;
 		c.clipY1 = saveY1;
-		// scroll bar
-		if (maxScroll > 0) {
-			const int sx = c.w - pad / 2 - 1;
-			const int th = std::max(int(H * 0.04f), g_webViewH * g_webViewH / std::max(1, cy));
-			const int ty = top + int(float(g_webViewH - th) * float(cur.scroll) / float(maxScroll));
-			Rect(c, sx, top, 2, g_webViewH, kLine, 0.5f);
-			Rect(c, sx, ty, 2, th, kText);
-		}
+		if (maxScroll > 0) ScrollBar(c, top, g_webViewH, cy, cur.scroll);
 	}
 
 	void DrawWeb(Canvas& c, const State& s, int a_y)

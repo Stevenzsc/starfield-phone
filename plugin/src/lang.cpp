@@ -405,6 +405,8 @@ namespace
 			{ "时间", "When" },
 			{ "最近没有发帖。", "No posts lately." },
 			{ "还没有人发帖。", "Nobody has posted yet." },
+			{ "查看全部头条", "All headlines" },
+			{ "查看全部滚动新闻", "All news" },
 			{ "听说{name}接手了「{quest}」。需要人手的话，算我一个。", "Heard {name} took on \"{quest}\". Need a hand? Count me in." },
 			{ "「{quest}」？这活可不轻松。{name}，小心点。", "\"{quest}\"? That's no easy job. Careful, {name}." },
 			{ "刚看到{name}的新目标：{goal}。祝顺利。", "Just saw {name}'s new goal: {goal}. Good luck." },

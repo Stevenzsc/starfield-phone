@@ -667,7 +667,8 @@ namespace
 	// SolNet live pages: "@news", "@story:<quest form ID hex>", "@here", "@ship", "@me"
 	std::vector<Web::Block> LivePage(const std::string& a_id)
 	{
-		if (a_id == "@ssnn") return Stats::News();
+		if (a_id == "@ssnn") return Stats::News({});
+		if (a_id.rfind("@ssnnlist:", 0) == 0) return Stats::News(a_id.substr(10));
 		if (a_id.rfind("@ssnn:", 0) == 0) return Stats::NewsStory(std::uint32_t(std::strtoul(a_id.c_str() + 6, nullptr, 16)));
 		if (a_id == "@here") return Stats::Blocks(Stats::Location());
 		if (a_id == "@ship") {
@@ -940,7 +941,7 @@ namespace
 				auto [it, added] = nextWeb.try_emplace(id, now);
 				if (!added && now < it->second) continue;
 				// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
-				const bool slow = id == "@ssnn" || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
+				const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
 				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
 				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0;
 				const bool order = id.rfind("@buy:", 0) == 0;
