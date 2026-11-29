@@ -595,11 +595,26 @@ namespace Quests
 		}
 		std::vector<Web::Block> out;
 		out.push_back(Web::Heading(Tr("任务板")));
+		int shown = 0;
 		for (const auto& b : kBoards) {
 			const auto c = counts[&b];
-			char       sub[96];
+			if (!c.first && !c.second) continue;  // boards without missions are hidden
+			char sub[96];
 			std::snprintf(sub, sizeof(sub), Tr("已接 %d · 可接 %d"), c.first, c.second);
 			out.push_back(Web::Link(BoardName(b), std::string("@missions:") + b.id, sub));
+			++shown;
+		}
+		if (!shown) out.push_back(Web::Paragraph(Tr("现在没有任务。连接一个阵营的终端来生成任务。")));
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("连接阵营终端"), "@terminals", Tr("在手机上打开各阵营的任务终端，生成新任务")));
+		return out;
+	}
+
+	std::vector<Web::Block> Terminals()
+	{
+		std::vector<Web::Block> out;
+		for (const auto& b : kBoards) {
+			out.push_back(Web::Link(BoardName(b), std::string("@refresh:") + b.id, Tr("连接终端，刷新任务")));
 		}
 		return out;
 	}

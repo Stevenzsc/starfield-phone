@@ -686,6 +686,7 @@ namespace
 		if (a_id == "@social") return Stats::Social();
 		if (a_id.rfind("@friend:", 0) == 0) return Stats::Friend(std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16)));
 		if (a_id == "@boards") return Quests::Boards();
+		if (a_id == "@terminals") return Quests::Terminals();
 		if (a_id.rfind("@missions:", 0) == 0) return Quests::Missions(a_id.substr(10));
 		if (a_id.rfind("@accept:", 0) == 0) {
 			// remote accept: put the phone away, then send the mission board's accept event; the mission's script

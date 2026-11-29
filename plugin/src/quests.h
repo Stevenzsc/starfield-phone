@@ -29,7 +29,8 @@ namespace Quests
 
 	// SolNet job board: "@boards" (one link per board), "@missions:<board>" (accepted and open missions of a board:
 	// uc, fc, ri, cf, con, all), "@mission:<id>" (one mission, with its target location)
-	std::vector<Web::Block> Boards();
+	std::vector<Web::Block> Boards();     // boards with missions; a link to the terminals
+	std::vector<Web::Block> Terminals();  // "@terminals": every board's terminal (refresh its missions)
 	std::vector<Web::Block> Missions(const std::string& a_board);
 	std::vector<Web::Block> Mission(std::uint32_t a_formID);
 	std::string             Name(std::uint32_t a_formID);           // a quest's display name ("" if not a quest)
