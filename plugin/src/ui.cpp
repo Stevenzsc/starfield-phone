@@ -2302,27 +2302,15 @@ namespace
 		return a_loc.site >= 0 && a_loc.site < int(sites.size()) ? sites[std::size_t(a_loc.site)].title.Get() : std::string(Tr("星网"));
 	}
 
-	// "●●●○ 飞船中继"
-	std::string SignalText()
-	{
-		if (g_signal < 0) return {};
-		std::string s;
-		for (int i = 0; i < 4; ++i) s += i < g_signal ? "●" : "○";
-		return s + " " + Tr(g_signalSource.empty() ? "无服务" : g_signalSource.c_str());
-	}
-
-	// address line under the page header: the address left, the signal right; returns the y under it
+	// address line under the page header (the signal shows in the status bar); returns the y under it
 	int AddressBar(Canvas& c, int a_y, const std::string& a_address)
 	{
 		const float H = float(c.h);
 		const int   pad = Pad(c);
 		const float f = std::max(11.0f, H * 0.03f);
-		const auto  sig = SignalText();
-		const int   sw = TextWidth(sig.c_str(), f);
 		const int   y = a_y - int(H * 0.012f);
 		Rect(c, pad, y, c.w - 2 * pad, int(f * 1.6f), kPanel, 0.8f);
-		Text(c, pad + int(f * 0.5f), y + int(f * 0.25f), Fit(a_address, f, c.w - 2 * pad - sw - int(f * 2.0f)).c_str(), f, kDim);
-		Text(c, c.w - pad - int(f * 0.5f) - sw, y + int(f * 0.25f), sig.c_str(), f, Online() ? kText : kWarn);
+		Text(c, pad + int(f * 0.5f), y + int(f * 0.25f), Fit(a_address, f, c.w - 2 * pad - int(f)).c_str(), f, kDim);
 		return y + int(f * 1.6f) + int(H * 0.018f);
 	}
 
