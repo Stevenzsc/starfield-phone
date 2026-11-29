@@ -2311,15 +2311,6 @@ namespace
 		return y + int(f * 1.6f) + int(H * 0.018f);
 	}
 
-	// first character of a UTF-8 string (icon fallback)
-	std::string FirstChar(const std::string& a_text)
-	{
-		if (a_text.empty()) return {};
-		const auto c0 = static_cast<unsigned char>(a_text[0]);
-		const std::size_t n = c0 < 0x80 ? 1 : (c0 >> 5) == 0x6 ? 2 : (c0 >> 4) == 0xE ? 3 : 4;
-		return a_text.substr(0, std::min(n, a_text.size()));
-	}
-
 	void DrawWebBookmarks(Canvas& c, const State&, int a_y)
 	{
 		const float H = float(c.h), W = float(c.w);
