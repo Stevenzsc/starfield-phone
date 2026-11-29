@@ -127,7 +127,7 @@ namespace
 			{ "搜索物品：", "Items: " },
 			{ "搜索：", "Search: " },
 			{ "重新搜索…", "Search again..." },
-			{ "支持中文、英文和拼音首字母", "Words or pinyin initials" },
+			{ "英文按整词，拼音输全部首字母或完整拼音", "Whole English words, or pinyin initials / syllables" },
 			{ "搜索结果", "Results" },
 			{ "你身上没有符合的物品。", "Nothing you carry matches." },
 			{ "搜索物品…", "Search your items..." },

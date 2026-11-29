@@ -15,6 +15,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <utility>
 
 namespace
 {
@@ -448,6 +449,60 @@ namespace
 	{
 		return std::all_of(a_s.begin(), a_s.end(), [](char a_c) { return static_cast<unsigned char>(a_c) < 0x80; });
 	}
+
+	bool Han(wchar_t a_ch) { return a_ch >= 0x4E00 && a_ch <= 0x9FFF; }
+
+	std::wstring Wide(const std::string& a_utf8)
+	{
+		const int    n = MultiByteToWideChar(CP_UTF8, 0, a_utf8.c_str(), int(a_utf8.size()), nullptr, 0);
+		std::wstring w(std::size_t(std::max(n, 0)), L'\0');
+		if (n > 0) MultiByteToWideChar(CP_UTF8, 0, a_utf8.c_str(), int(a_utf8.size()), w.data(), n);
+		return w;
+	}
+
+	// Full pinyin of a Han character ("tie" for 铁), from the ICU that ships with Windows 10 1903+ (icu.dll,
+	// transliterator "Han-Latin; Latin-ASCII; Lower"); "" when there is no icu.dll. Game thread only.
+	std::string PinyinOf(wchar_t a_ch)
+	{
+		using open_t = void* (__cdecl*)(const wchar_t*, std::int32_t, int, const wchar_t*, std::int32_t, void*, int*);
+		using trans_t = void(__cdecl*)(const void*, wchar_t*, std::int32_t*, std::int32_t, std::int32_t, std::int32_t*, int*);
+		static void*   trans = nullptr;
+		static trans_t transU = nullptr;
+		static bool    tried = false;
+		if (!tried) {
+			tried = true;
+			if (HMODULE icu = LoadLibraryW(L"icu.dll")) {
+				const auto openU = reinterpret_cast<open_t>(GetProcAddress(icu, "utrans_openU"));
+				transU = reinterpret_cast<trans_t>(GetProcAddress(icu, "utrans_transUChars"));
+				if (openU && transU) {
+					const wchar_t id[] = L"Han-Latin; Latin-ASCII; Lower";
+					int           err = 0;
+					trans = openU(id, std::int32_t(std::size(id) - 1), 0, nullptr, -1, nullptr, &err);
+					if (err > 0) trans = nullptr;
+				}
+			}
+			Log(trans ? "net: pinyin from icu.dll" : "net: no icu.dll, search by initials only");
+		}
+		if (!trans || !Han(a_ch)) return {};
+		static std::map<wchar_t, std::string> cache;
+		if (const auto it = cache.find(a_ch); it != cache.end()) return it->second;
+		wchar_t      buf[32] = { a_ch };
+		std::int32_t len = 1, limit = 1;
+		int          err = 0;
+		transU(trans, buf, &len, std::int32_t(std::size(buf)), 0, &limit, &err);
+		std::string out;
+		for (std::int32_t i = 0; err <= 0 && i < len && i < 31; ++i) {
+			if (buf[i] >= L'a' && buf[i] <= L'z') out += char(buf[i]);
+		}
+		cache[a_ch] = out;
+		return out;
+	}
+
+	char Initial(wchar_t a_ch)
+	{
+		const auto py = PinyinOf(a_ch);
+		return py.empty() ? InitialOf(a_ch) : py[0];
+	}
 }
 
 namespace Net
@@ -692,23 +747,67 @@ namespace Net
 			if ((ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9')) out += char(ch);
 			else if (ch >= L'A' && ch <= L'Z') out += char(ch - L'A' + L'a');
 			else if (ch >= 0x4E00 && ch <= 0x9FFF) {
-				if (const char c = InitialOf(ch)) out += c;
+				if (const char c = Initial(ch)) out += c;
 			}
 		}
 		return out;
 	}
 
+	// Every word of the query must match: an English word or number of the text as a whole word, the initials of all
+	// the Chinese characters of the text or of one run of them ("ylb" = 医疗包), or the full pinyin of one or more
+	// characters in a row ("tie" = 铁, "yiliao" = 医疗). A Chinese query matches as a substring.
 	bool Matches(const std::string& a_text, const std::string& a_query)
 	{
 		if (a_query.empty() || a_text.empty()) return false;
 		const auto q = Lower(a_query);
-		if (Lower(a_text).find(q) != std::string::npos) return true;
-		if (!Latin(q)) return false;
-		std::string compact;
-		for (const char ch : q) {
-			if (ch != ' ') compact += ch;
+		if (!Latin(q)) return Lower(a_text).find(q) != std::string::npos;
+		const auto w = Wide(a_text);
+		// the text's words (ASCII letters and digits) and its runs of Chinese characters
+		std::set<std::string>     words;
+		std::vector<std::wstring> runs;
+		std::string               word;
+		std::wstring              run;
+		for (std::size_t i = 0; i <= w.size(); ++i) {
+			const wchar_t ch = i < w.size() ? w[i] : L' ';
+			if ((ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9')) word += char(ch);
+			else if (ch >= L'A' && ch <= L'Z') word += char(ch - L'A' + L'a');
+			else if (!word.empty()) words.insert(std::exchange(word, {}));
+			if (Han(ch)) run += ch;
+			else if (!run.empty()) runs.push_back(std::exchange(run, {}));
 		}
-		return !compact.empty() && Initials(a_text).find(compact) != std::string::npos;
+		std::string all;  // initials of every Chinese character
+		for (const auto& r : runs) {
+			for (const wchar_t ch : r) {
+				if (const char c = Initial(ch)) all += c;
+			}
+		}
+		auto token = [&](const std::string& a_t) {
+			if (words.count(a_t) || a_t == all) return true;
+			for (const auto& r : runs) {
+				std::string initials;
+				for (const wchar_t ch : r) {
+					if (const char c = Initial(ch)) initials += c;
+				}
+				if (a_t == initials) return true;
+				for (std::size_t i = 0; i < r.size(); ++i) {  // full pinyin of characters i.. in a row
+					std::string py;
+					for (std::size_t k = i; k < r.size() && py.size() < a_t.size(); ++k) {
+						const auto one = PinyinOf(r[k]);
+						if (one.empty()) break;
+						py += one;
+						if (py == a_t) return true;
+					}
+				}
+			}
+			return false;
+		};
+		std::istringstream in(q);
+		bool               any = false;
+		for (std::string t; in >> t;) {
+			if (!token(t)) return false;
+			any = true;
+		}
+		return any;
 	}
 
 	std::vector<Web::Block> Search(const std::string& a_query, const std::vector<Item>& a_extra, double a_maxHours)

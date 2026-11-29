@@ -317,7 +317,7 @@ namespace
  "icon": "E721",
  "pages": {
   "home": { "title": { "zh": "星搜", "en": "SolSearch" }, "blocks": [
-   { "link": { "zh": "输入关键词…", "en": "Type to search..." }, "to": "#search", "sub": { "zh": "支持中文、英文和拼音首字母（如 yl = 医疗）", "en": "Words or pinyin initials (yl = 医疗)" } },
+   { "link": { "zh": "输入关键词…", "en": "Type to search..." }, "to": "#search", "sub": { "zh": "英文按整词，拼音输全部首字母或完整拼音（如 ylb 或 yiliao = 医疗包）", "en": "Whole English words, or pinyin: all initials or full syllables (ylb or yiliao = 医疗包)" } },
    { "h": { "zh": "热搜榜", "en": "Trending" } },
    { "include": "@trending" }
   ] }

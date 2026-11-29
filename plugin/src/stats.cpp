@@ -2201,7 +2201,7 @@ namespace Stats
                 Fill(Tr("商店收购价 {p} 信用点 / 件"), { { "p", Grouped(a_h.price) } }));
 		};
 		if (!a_query.empty()) {  // "@sell:<query>": the items whose name matches
-			out.push_back(Web::Link(Tr("重新搜索…"), "#kbd:market:@sell:", Tr("支持中文、英文和拼音首字母")));
+			out.push_back(Web::Link(Tr("重新搜索…"), "#kbd:market:@sell:", Tr("英文按整词，拼音输全部首字母或完整拼音")));
 			int found = 0;
 			for (const auto& h : Holdings()) {
 				if (!Net::Matches(h.name, a_query) || found >= 80) continue;
@@ -2243,7 +2243,7 @@ namespace Stats
 			out.push_back(Web::Paragraph(Tr("你身上没有可以出售的物品。")));
 			return out;
 		}
-		out.push_back(Web::Link(Tr("搜索物品…"), "#kbd:market:@sell:", Tr("支持中文、英文和拼音首字母")));
+		out.push_back(Web::Link(Tr("搜索物品…"), "#kbd:market:@sell:", Tr("英文按整词，拼音输全部首字母或完整拼音")));
 		// by category (biggest lots first inside each); a long category shows its first 25, the search finds the rest
 		for (int cat = 0; cat < kCatCount; ++cat) {
 			int total = 0;
