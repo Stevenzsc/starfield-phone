@@ -14,6 +14,7 @@ namespace Apps
 	OS::App& MapApp();
 	OS::App& CalendarApp();
 	OS::App& ContactsApp();
+	OS::App& MusicApp();
 	OS::App& ScannerApp();
 	OS::App& SettingsApp();
 	OS::App& ChargeApp();

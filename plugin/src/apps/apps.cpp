@@ -10,6 +10,7 @@ namespace Apps
 		OS::Register(ProfileApp());
 		OS::Register(MapApp());
 		OS::Register(CalendarApp());
+		OS::Register(MusicApp());
 		OS::Register(ContactsApp());
 		OS::Register(ScannerApp());
 		OS::Register(SettingsApp());
