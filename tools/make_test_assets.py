@@ -196,11 +196,24 @@ def transform_offset(data, block_off):
     return block_off + 4 + 4 + 4 * n_extra + 4 + 4  # name, extra count, extra refs, controller, flags
 
 
+HIDDEN_MAT = b"Materials\\Common\\Utility\\Decal_Blank_Off01.mat"  # vanilla, Invisible shader model
+
+
+def hide_textgen(out):
+    """The vanilla slate's TextGen part draws the generated note text over the screen; with a dimmer screen material it
+    shows through the UI as faint text. Give it the vanilla invisible material (header string swap)."""
+    old = b"Materials\\Items\\Dataslate\\DataSlate_TextGen01.mat"
+    needle = struct.pack("<I", len(old)) + old
+    if out.count(needle) != 1:
+        raise SystemExit(f"nif: expected one header string {old!r}")
+    return out.replace(needle, struct.pack("<I", len(HIDDEN_MAT)) + HIDDEN_MAT)
+
+
 def make_nif(src_nif, rot_deg, trans, post=None):
-    out = open(src_nif, "rb").read()
+    out = hide_textgen(open(src_nif, "rb").read())
     # header strings are <uint32 len><chars>; nothing points at their byte offsets, so lengths may change.
-    # Screen face -> our material; sides, back and the generated-text part stay vanilla. (Up to v2 the TextGen part
-    # used our material too: it showed a mirrored slice of the UI on the strip by the hinge.)
+    # Screen face -> our material; sides and back stay vanilla, the generated-text part is hidden (hide_textgen).
+    # (Up to v2 the TextGen part used our material too: it showed a mirrored slice of the UI on the strip by the hinge.)
     new = SCREEN_MAT_REL.encode()
     for old in (b"Materials\\Items\\DataSlate\\Dataslatescreen_01.mat",):
         needle = struct.pack("<I", len(old)) + old
@@ -277,8 +290,10 @@ def main():
     placed = placement_post()
     if placed:
         # tuned placement first (one F11 press reaches it); transposed = verified convention (round 4)
-        # v3 = v1 placement, emissive screen, vanilla TextGen part (new name: the game caches NIFs by path)
-        jobs.append(("v3", RY, (0, 0, 0), (placed[0], placed[1], True)))
+        # v4 = v3 (v1 placement, emissive screen) with the TextGen part hidden (new name: the game caches NIFs by path)
+        # v5 (2026-11-29, Nexus feedback "it looks like it is floating"): v4 moved further into the hand; the
+        # numpad tuner's offset on top of v4 was a pure translation (+5.9, -3.4, +10.0 mm), added into placement.txt
+        jobs.append(("v5", RY, (0, 0, 0), (placed[0], placed[1], True)))
     jobs += [(name, rot, trans, None) for name, (rot, trans) in VARIANTS.items()]
     for name, rot, trans, post in jobs:
         # file names change with the transform method: the game caches a loaded NIF by path for the session
