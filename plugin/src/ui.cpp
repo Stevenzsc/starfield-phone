@@ -3391,10 +3391,10 @@ namespace
 		std::snprintf(pct, sizeof(pct), "%d%%", std::clamp(g_battery, 0, 100));
 		y = by + bh + int(H * (dark ? 0.04f : 0.02f));
 		TextCentered(c, c.w / 2, y, dark ? Tr("电量耗尽") : pct, f * (dark ? 1.6f : 1.3f), dark ? kWarn : kText);
-		y += int(f * (dark ? 2.6f : 2.0f));
+		y += int(f * (dark ? 2.6f : 1.75f));
 		if (g_canCharge) {
 			TextCentered(c, c.w / 2, y, Tr("已找到充电器"), f, kText);
-			y += int(f * 1.3f);
+			y += int(f * 1.1f);
 		} else {
 			TextCentered(c, c.w / 2, y, Tr("附近没有充电器"), f, kDim);
 			TextCentered(c, c.w / 2, y + int(f * 1.6f), Tr("仅限前哨站、家园飞船和房产"), f * 0.85f, kDim);
@@ -3404,11 +3404,20 @@ namespace
 		// usage since the last full charge, biggest first: name, bar, percent on one row
 		const int   pad = Pad(c);
 		const float sf = f * 0.82f;
-		y += int(f * 0.9f);
+		y += int(f * 0.6f);
 		const int limit = bottom - int(H * 0.01f);
-		Text(c, pad, y, Tr("自上次充满"), sf * 0.92f, kStripe[1]);
-		const int gw = TextWidth(Tr("自上次充满"), sf * 0.92f) + int(sf * 0.6f);
-		Rect(c, pad + gw, y + int(sf * 0.6f), c.w - 2 * pad - gw, 1, kLine);
+		// heading, a line, and the screen-on time on the right
+		char buf[48];
+		const int mins = int(g_screenSeconds / 60.0);
+		if (mins >= 60) std::snprintf(buf, sizeof(buf), "%d h %d min", mins / 60, mins % 60);
+		else std::snprintf(buf, sizeof(buf), "%d min", mins);
+		const std::string screenOn = std::string(Tr("亮屏")) + " " + buf;
+		const float       hf = sf * 0.92f;
+		Text(c, pad, y, Tr("自上次充满"), hf, kStripe[1]);
+		const int gw = TextWidth(Tr("自上次充满"), hf) + int(sf * 0.6f);
+		const int sw = g_drainOff ? 0 : TextWidth(screenOn.c_str(), hf);
+		if (sw) Text(c, c.w - pad - sw, y, screenOn.c_str(), hf, kDim);
+		Rect(c, pad + gw, y + int(sf * 0.6f), std::max(0, c.w - 2 * pad - gw - (sw ? sw + int(sf * 0.6f) : 0)), 1, kLine);
 		y += int(sf * 1.6f);
 		if (g_drainOff) {
 			Text(c, pad, y, Tr("电池消耗已关闭（设置）"), sf, kDim);
@@ -3423,24 +3432,12 @@ namespace
 			Text(c, pad, y, Tr("还没有用过电"), sf, kDim);
 			return;
 		}
-		// summary: used on the left, screen-on time on the right
-		char buf[48];
-		std::snprintf(buf, sizeof(buf), "%.1f%%", total);
-		Text(c, pad, y, Tr("已用电量"), sf, kDim);
-		Text(c, pad + TextWidth(Tr("已用电量"), sf) + int(sf * 0.5f), y, buf, sf, kText);
-		const int mins = int(g_screenSeconds / 60.0);
-		if (mins >= 60) std::snprintf(buf, sizeof(buf), "%d h %d min", mins / 60, mins % 60);
-		else std::snprintf(buf, sizeof(buf), "%d min", mins);
-		const int tw = TextWidth(buf, sf);
-		Text(c, c.w - pad - tw, y, buf, sf, kText);
-		Text(c, c.w - pad - tw - int(sf * 0.5f) - TextWidth(Tr("亮屏时间"), sf), y, Tr("亮屏时间"), sf, kDim);
-		y += int(sf * 1.7f);
 		int nameW = 0;
 		for (const auto& u : uses) nameW = std::max(nameW, TextWidth(Tr(u.first.c_str()), sf));
 		const int pctW = TextWidth("100.0%", sf);
 		const int x0 = pad + nameW + int(sf * 0.7f), x1 = c.w - pad - pctW - int(sf * 0.7f);
 		const int barH = std::max(4, int(sf * 0.32f));
-		const int rowH = int(sf * 1.5f);
+		const int rowH = int(sf * 1.38f);
 		for (const auto& [name, used] : uses) {
 			if (y + int(sf * 1.2f) > limit) break;
 			std::snprintf(buf, sizeof(buf), "%.1f%%", used);
