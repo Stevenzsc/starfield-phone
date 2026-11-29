@@ -358,9 +358,17 @@ namespace
 			std::string ch(reinterpret_cast<const char*>(p), std::min<std::size_t>(len, std::strlen(reinterpret_cast<const char*>(p))));
 			p += ch.size();
 			if (!line.empty() && TextWidth((line + ch).c_str(), a_px) > a_maxW) {
-				lines.push_back(line);
-				line.clear();
-				if (ch == " ") continue;
+				// inside a Latin word: break at the line's last space and carry the word over (CJK breaks anywhere)
+				const auto sp = line.rfind(' ');
+				const bool latin = ch.size() == 1 && ch != " " && static_cast<unsigned char>(line.back()) < 0x80;
+				if (latin && sp != std::string::npos && sp > 0) {
+					lines.push_back(line.substr(0, sp));
+					line.erase(0, sp + 1);
+				} else {
+					lines.push_back(line);
+					line.clear();
+					if (ch == " ") continue;
+				}
 			}
 			line += ch;
 		}
