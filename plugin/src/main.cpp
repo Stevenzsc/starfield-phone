@@ -32,6 +32,7 @@
 #include "ui.h"
 #include "quests.h"
 #include "stats.h"
+#include "ledger.h"
 #include "viewprobe.h"
 
 #include <algorithm>
@@ -672,6 +673,8 @@ namespace
 		}
 		if (a_id == "@me") return Stats::Blocks(Stats::Character());
 		if (a_id == "@bank") return Stats::Bank();
+		if (a_id == "@timeline") return Stats::Timeline();
+		if (a_id.rfind("@history:", 0) == 0) return Stats::History(std::size_t(std::strtoul(a_id.c_str() + 9, nullptr, 10)));
 		if (a_id.rfind("@buy:", 0) == 0) return Stats::ShopOrder(a_id);
 		if (a_id.rfind("@pay:", 0) == 0) return Stats::ShopPay(a_id);
 		if (a_id == "@social") return Stats::Social(Quests::Topic());
@@ -1048,6 +1051,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 128 });
 	REX::INFO("PhoneTest loaded; PerformAction ptr at Starfield.exe+0x{:X}", kPerformActionPtr.offset());
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Ledger::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Screen::Install(kScreenWidth, kScreenHeight, [](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Screen::WatchViewTarget(ViewProbe::kTargetWidth, ViewProbe::kTargetHeight);

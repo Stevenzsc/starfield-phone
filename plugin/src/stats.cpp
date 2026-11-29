@@ -17,6 +17,7 @@
 #include "pch.h"
 #include "lang.h"
 #include "stats.h"
+#include "ledger.h"
 
 #include <algorithm>
 #include <cmath>
@@ -833,112 +834,56 @@ namespace
 		return buf;
 	}
 
-	// ---- bank ledger: Documents\My Games\Starfield\PhoneBank.tsv, one line per balance change ----
-	//   character \t game date \t delta \t balance \t place \t what \t load (1 = changed by loading a save)
-	struct Entry
-	{
-		std::string date, place, what;
-		long long   delta = 0, balance = 0;
-		bool        load = false;
-	};
-	std::vector<Entry> g_ledger;
-	std::string        g_ledgerName;
-	long long          g_lastCredits = -1;
-	std::string        g_pendingWhat;  // label for the next drop of g_pendingAmount (a shop purchase)
-	long long          g_pendingAmount = 0;
+	// ---- bank ledger (ledger.cpp): Documents\My Games\Starfield\PhoneBank\<character ID>\ ----
+	// BGSSaveLoadManager (singleton ID 883588) +0x108: the current character's ID, the 8 hex digits in save names
+	// ("Save12_2CE2B0E9_0_..."). Found in the save name builder FUN_14184EEC0: sprintf("%s%u_%08X%s%s_...", kind,
+	// number, *(u32*)(manager + 0x108), flags, name in hex, ...). Loading a save sets it to that save's character.
+	constexpr REL::ID kSaveLoadManager{ 883588 };
+
+	std::string g_bankKey;        // folder of the open ledger
+	long long   g_seenCredits = -1;  // balance at the last BankTick
+	std::string g_pendingWhat;    // label for the next drop of g_pendingAmount (a shop purchase)
+	long long   g_pendingAmount = 0;
 	std::chrono::steady_clock::time_point g_pendingUntil{};  // the label is dropped after this
 
-	std::filesystem::path LedgerPath()
+	std::uint32_t CharacterId()
+	{
+		const auto* mgr = *reinterpret_cast<const std::uint8_t* const*>(kSaveLoadManager.address());
+		return mgr ? At<std::uint32_t>(mgr, 0x108) : 0;
+	}
+
+	// game time in hours (months counted as 31 days: only the order matters)
+	double GameHours()
+	{
+		auto* cal = RE::Calendar::GetSingleton();
+		return cal ? ((double(cal->GetYear()) * 12 + cal->GetMonth()) * 31 + cal->GetDay()) * 24 + cal->GetHour() : -1;
+	}
+
+	std::filesystem::path BankRoot()
 	{
 		const auto dir = Gallery::Dir();  // ...\My Games\Starfield\PhoneCamera
-		return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir).parent_path() / L"PhoneBank.tsv";
+		return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir).parent_path();
 	}
 
-	std::vector<std::string> SplitTabs(const std::string& a_line)
+	std::string NameHex(const std::string& a_name)
 	{
-		std::vector<std::string> out(1);
-		for (char ch : a_line) {
-			if (ch == '\t') out.emplace_back();
-			else if (ch != '\r') out.back() += ch;
+		std::string out;
+		char        buf[4];
+		for (unsigned char c : a_name) {
+			std::snprintf(buf, sizeof(buf), "%02X", c);
+			out += buf;
 		}
-		return out;
+		return out.substr(0, 32);
 	}
 
-	std::string NoTabs(std::string a_s)
+	// "2330年11月28日 14:30 · 网购：…" / "= 12,450" rows of the ledger
+	Web::Block LedgerRow(const Ledger::Entry& a_e)
 	{
-		for (auto& ch : a_s) {
-			if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
-		}
-		return a_s;
-	}
-
-	constexpr std::size_t kKeepPerName = 400;  // ledger lines kept per character
-
-	// past 4000 lines, rewrite the file with the last kKeepPerName lines of every character
-	void TrimLedgerFile(const std::filesystem::path& a_path)
-	{
-		std::vector<std::string> lines;
-		{
-			std::ifstream in(a_path, std::ios::binary);
-			for (std::string line; std::getline(in, line);) {
-				if (!line.empty()) lines.push_back(std::move(line));
-			}
-		}
-		if (lines.size() <= 4000) return;
-		std::map<std::string, std::size_t> left;  // lines still to skip per character
-		for (const auto& l : lines) ++left[l.substr(0, l.find('\t'))];
-		for (auto& [name, n] : left) n = n > kKeepPerName ? n - kKeepPerName : 0;
-		auto tmp = a_path;
-		tmp += L".tmp";
-		{
-			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-			for (const auto& l : lines) {
-				auto& skip = left[l.substr(0, l.find('\t'))];
-				if (skip) {
-					--skip;
-					continue;
-				}
-				out << l << '\n';
-			}
-		}
-		std::error_code ec;
-		std::filesystem::rename(tmp, a_path, ec);
-		REX::INFO("bank: ledger file trimmed from {} lines ({})", lines.size(), ec ? ec.message() : "ok");
-	}
-
-	void LoadLedger(const std::string& a_name)
-	{
-		g_ledger.clear();
-		const auto path = LedgerPath();
-		if (path.empty()) return;
-		TrimLedgerFile(path);
-		std::ifstream in(path, std::ios::binary);
-		std::string   line;
-		while (std::getline(in, line)) {
-			const auto f = SplitTabs(line);
-			if (f.size() < 7 || f[0] != a_name) continue;
-			Entry e;
-			e.date = f[1];
-			e.delta = std::atoll(f[2].c_str());
-			e.balance = std::atoll(f[3].c_str());
-			e.place = f[4];
-			e.what = f[5];
-			e.load = f[6] == "1";
-			g_ledger.push_back(std::move(e));
-		}
-		if (g_ledger.size() > kKeepPerName) g_ledger.erase(g_ledger.begin(), g_ledger.end() - kKeepPerName);
-		REX::INFO("bank: {} ledger entries for '{}'", g_ledger.size(), a_name);
-	}
-
-	void AddEntry(Entry a_e)
-	{
-		if (const auto path = LedgerPath(); !path.empty()) {
-			std::ofstream out(path, std::ios::binary | std::ios::app);
-			out << NoTabs(g_ledgerName) << '\t' << NoTabs(a_e.date) << '\t' << a_e.delta << '\t' << a_e.balance << '\t'
-				<< NoTabs(a_e.place) << '\t' << NoTabs(a_e.what) << '\t' << (a_e.load ? 1 : 0) << '\n';
-		}
-		g_ledger.push_back(std::move(a_e));
-		if (g_ledger.size() > 400) g_ledger.erase(g_ledger.begin());
+		std::string       label = a_e.date;
+		const std::string what = a_e.load ? std::string(Tr("读取存档")) : !a_e.what.empty() ? std::string(Tr(a_e.what.c_str())) : a_e.place;
+		if (!what.empty()) label += (label.empty() ? "" : " · ") + what;
+		std::string value = a_e.load ? "= " + Grouped(a_e.balance) : (a_e.delta > 0 ? "+" : "") + Grouped(a_e.delta);
+		return Web::Pair(std::move(label), std::move(value));
 	}
 
 	// ---- shop ----
@@ -1052,74 +997,110 @@ namespace Stats
 		if (!p || !At<void*>(p, 0xB0) || !At<void*>(p, 0x98)) return;
 		const auto name = RefName(p);
 		if (name.empty()) return;
-		if (name != g_ledgerName) {
-			g_ledgerName = name;
-			LoadLedger(name);
-			g_lastCredits = -1;
+		const auto id = CharacterId();
+		const auto key = id ? Hex8(id) : "name-" + NameHex(name);
+		bool       jump = a_silent;
+		if (key != g_bankKey) {
+			const auto root = BankRoot();
+			if (root.empty()) return;
+			g_bankKey = key;
+			Ledger::Open(root / L"PhoneBank" / std::filesystem::path(key), root / L"PhoneBank.tsv", name);
+			REX::INFO("bank: character {} '{}' -> {}", key, name, Ledger::Folder());
+			g_seenCredits = -1;
+			jump = true;
 		}
+		if (!Ledger::IsOpen()) return;
 		const long long credits = Credits(p);
-		if (credits == g_lastCredits) return;
-		const auto geo = CurrentGeo();
-		Entry      e;
-		e.date = geo.date;
-		e.place = !geo.place.empty() ? geo.place : geo.planet;
-		e.balance = credits;
-		if (g_lastCredits < 0) {  // first look this session
-			g_lastCredits = credits;
-			if (g_ledger.empty()) {
-				e.what = Tr("开户");
-				AddEntry(std::move(e));
-			} else if (g_ledger.back().balance != credits) {
-				e.load = true;  // a different save than the last record
-				e.delta = credits - g_ledger.back().balance;
-				AddEntry(std::move(e));
-			}
-			return;
-		}
-		e.delta = credits - g_lastCredits;
-		e.load = a_silent;
+		if (!jump && credits == g_seenCredits) return;
+		if (g_seenCredits < 0) jump = true;  // first look this session
 		if (g_pendingAmount > 0 && std::chrono::steady_clock::now() > g_pendingUntil) {
 			g_pendingAmount = 0;  // too late: whatever changes now is something else
 		}
-		if (!a_silent && g_pendingAmount > 0 && e.delta == -g_pendingAmount) {
-			e.what = g_pendingWhat;
+		std::string what;
+		if (!jump && g_pendingAmount > 0 && credits - g_seenCredits == -g_pendingAmount) {
+			what = g_pendingWhat;
 			g_pendingAmount = 0;
 		}
-		g_lastCredits = credits;
-		AddEntry(std::move(e));
+		const auto geo = CurrentGeo();
+		Ledger::Observe(GameHours(), credits, jump, geo.date, !geo.place.empty() ? geo.place : geo.planet, what);
+		g_seenCredits = credits;
 	}
 
 	std::vector<Web::Block> Bank()
 	{
 		std::vector<Web::Block> out;
 		auto*                   p = Player();
-		if (!p || !At<void*>(p, 0xB0)) {
+		if (!p || !At<void*>(p, 0xB0) || !Ledger::IsOpen()) {
 			out.push_back(Web::Paragraph(Tr("请先读取存档。")));
 			return out;
 		}
 		out.push_back(Web::Heading(Tr("账户")));
 		out.push_back(Web::Pair(Tr("户名"), RefName(p)));
+		out.push_back(Web::Pair(Tr("账号"), g_bankKey));
 		out.push_back(Web::Pair(Tr("余额"), Grouped(Credits(p)) + Tr(" 信用点")));
-		long long in = 0, outSum = 0;
+		const auto recent = Ledger::Recent(0, 40);
 		std::vector<float> series;
-		for (const auto& e : g_ledger) {
-			if (!e.load) (e.delta > 0 ? in : outSum) += e.delta;
-		}
-		const std::size_t from = g_ledger.size() > 40 ? g_ledger.size() - 40 : 0;
-		for (std::size_t i = from; i < g_ledger.size(); ++i) series.push_back(float(g_ledger[i].balance));
+		for (auto it = recent.rbegin(); it != recent.rend(); ++it) series.push_back(float(it->balance));
 		out.push_back(Web::Chart(Tr("余额走势（最近 ") + std::to_string(series.size()) + Tr(" 笔）"), std::move(series)));
-		out.push_back(Web::Pair(Tr("总收入"), "+" + Grouped(in)));
-		out.push_back(Web::Pair(Tr("总支出"), Grouped(outSum)));
+		const auto t = Ledger::Sum();
+		out.push_back(Web::Pair(Tr("总收入"), "+" + Grouped(t.in)));
+		out.push_back(Web::Pair(Tr("总支出"), Grouped(t.out)));
+		const auto branches = Ledger::Branches();
+		out.push_back(Web::Link(Tr("时间线"), "@timeline",
+			Tr("当前：分支 ") + std::to_string(Ledger::CurrentBranch()) + Tr("，共 ") + std::to_string(branches.size()) + Tr(" 条")));
 		out.push_back(Web::Heading(Tr("收支明细")));
-		int n = 0;
-		for (auto it = g_ledger.rbegin(); it != g_ledger.rend() && n < 30; ++it, ++n) {
-			std::string label = it->date;
-			const std::string what = it->load ? std::string(Tr("读取存档")) : !it->what.empty() ? it->what : it->place;
-			if (!what.empty()) label += " · " + what;
-			std::string value = it->load ? "= " + Grouped(it->balance) : (it->delta > 0 ? "+" : "") + Grouped(it->delta);
-			out.push_back(Web::Pair(std::move(label), std::move(value)));
+		for (std::size_t i = 0; i < recent.size() && i < 20; ++i) out.push_back(LedgerRow(recent[i]));
+		if (recent.empty()) out.push_back(Web::Paragraph(Tr("还没有记录。")));
+		if (t.count > 20) out.push_back(Web::Link(Tr("全部记录"), "@history:0", std::to_string(t.count) + Tr(" 笔")));
+		return out;
+	}
+
+	std::vector<Web::Block> History(std::size_t a_page)
+	{
+		constexpr std::size_t   kPage = 30;
+		std::vector<Web::Block> out;
+		const auto              rows = Ledger::Recent(a_page * kPage, kPage + 1);  // one more: is there a next page
+		const auto              total = Ledger::Sum().count;
+		char                    head[64];
+		std::snprintf(head, sizeof(head), Tr("第 %zu 页 / 共 %zu 页"), a_page + 1, std::max<std::size_t>(1, (total + kPage - 1) / kPage));
+		out.push_back(Web::Note(head));
+		for (std::size_t i = 0; i < rows.size() && i < kPage; ++i) out.push_back(LedgerRow(rows[i]));
+		if (rows.empty()) out.push_back(Web::Paragraph(Tr("还没有记录。")));
+		out.push_back(Web::Rule());
+		if (rows.size() > kPage) out.push_back(Web::Link(Tr("更早的记录"), "@history:" + std::to_string(a_page + 1)));
+		if (a_page > 0) out.push_back(Web::Link(Tr("较新的记录"), "@history:" + std::to_string(a_page - 1)));
+		out.push_back(Web::Link(Tr("返回账户"), "bank:"));
+		return out;
+	}
+
+	std::vector<Web::Block> Timeline()
+	{
+		std::vector<Web::Block> out;
+		if (!Ledger::IsOpen()) {
+			out.push_back(Web::Paragraph(Tr("请先读取存档。")));
+			return out;
 		}
-		if (g_ledger.empty()) out.push_back(Web::Paragraph(Tr("还没有记录。")));
+		out.push_back(Web::Paragraph(Tr("读取较早的存档时，余额会回到过去，之后的收支记在新的分支上。当前时间线 = 当前分支 + 它的祖先分支（到分叉点为止）。")));
+		const auto branches = Ledger::Branches();
+		const auto cur = Ledger::CurrentBranch();
+		std::vector<std::uint32_t> line;  // the current branch and its ancestors
+		for (std::uint32_t b = cur; b && b <= branches.size() && line.size() < 4096; b = branches[b - 1].parent) line.push_back(b);
+		for (auto it = branches.rbegin(); it != branches.rend(); ++it) {
+			const auto& b = *it;
+			const bool  onLine = std::find(line.begin(), line.end(), b.id) != line.end();
+			std::string title = Tr("分支 ") + std::to_string(b.id);
+			if (b.id == cur) title += Tr("（当前）");
+			else if (onLine) title += Tr("（当前时间线的祖先）");
+			out.push_back(Web::Heading(title));
+			out.push_back(Web::Pair(Tr("开始于"), b.date.empty() ? "—" : b.date));
+			out.push_back(Web::Pair(Tr("来源"), b.parent ? Tr("分支 ") + std::to_string(b.parent) + " #" + std::to_string(b.forkSeq) :
+			                                         std::string(Tr(b.note.empty() ? "新游戏" : b.note.c_str()))));
+			if (b.parent && !b.note.empty()) out.push_back(Web::Note(Tr(b.note.c_str())));
+			const auto tip = Ledger::Tip(b.id);
+			out.push_back(Web::Pair(Tr("最后余额"), tip.seq ? Grouped(tip.balance) : Grouped(b.balance)));
+		}
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("返回账户"), "bank:"));
 		return out;
 	}
 
@@ -1186,17 +1167,11 @@ namespace Stats
 		RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(o.price));
 		RunNative(kExecuteConsole, to + ".additem " + Hex8(o.item) + " " + std::to_string(o.count));
 		const long long after = Credits(p);
-		if (after == before - o.price && g_lastCredits == before && !g_ledgerName.empty()) {
+		if (after == before - o.price && g_seenCredits == before && Ledger::IsOpen()) {
 			// the console ran at once: write the purchase into the ledger here, labelled
-			Entry e;
 			const auto geo = CurrentGeo();
-			e.date = geo.date;
-			e.place = !geo.place.empty() ? geo.place : geo.planet;
-			e.what = what;
-			e.delta = -o.price;
-			e.balance = after;
-			g_lastCredits = after;
-			AddEntry(std::move(e));
+			Ledger::Observe(GameHours(), after, false, geo.date, !geo.place.empty() ? geo.place : geo.planet, what);
+			g_seenCredits = after;
 		} else {
 			// the change shows up later: label the matching drop within the next few seconds
 			g_pendingWhat = what;

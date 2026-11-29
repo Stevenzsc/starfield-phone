@@ -45,6 +45,8 @@ namespace Stats
 	// bank ledger: record credit changes (a_silent: a save was loaded, not a transaction); once a second
 	void                    BankTick(bool a_silent);
 	std::vector<Web::Block> Bank();                                // "@bank"
+	std::vector<Web::Block> History(std::size_t a_page);           // "@history:<page>", 30 entries a page
+	std::vector<Web::Block> Timeline();                            // "@timeline": the ledger's branches
 	std::vector<Web::Block> ShopOrder(const std::string& a_id);    // "@buy:<item>:<count>:<price>"
 	std::vector<Web::Block> ShopPay(const std::string& a_id);      // "@pay:...:<token>", pays once per token
 	std::vector<Web::Block> Social(const std::string& a_quest);    // "@social"; a_quest: a quest companions talk about
