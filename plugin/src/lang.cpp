@@ -334,6 +334,10 @@ namespace
 			{ "正在接取…收起手机后会弹出确认框。", "Accepting… the confirmation box appears once the phone is away." },
 			{ "接取后，目标会显示在这里。", "Its objectives show up here once accepted." },
 			{ "远程接取", "Accept remotely" },
+			{ "订单已过期。", "This order has expired." },
+			{ "搜索中…", "Searching…" },
+			{ "正在搜索信号…", "Looking for a signal…" },
+			{ "图片加载中…", "Loading image…" },
 			{ "收起手机后，游戏会弹出确认框", "The game asks to confirm once the phone is away" },
 			{ "可远程接取", "Can be accepted remotely" },
 		};

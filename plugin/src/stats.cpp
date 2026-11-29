@@ -846,6 +846,7 @@ namespace
 	long long          g_lastCredits = -1;
 	std::string        g_pendingWhat;  // label for the next drop of g_pendingAmount (a shop purchase)
 	long long          g_pendingAmount = 0;
+	std::chrono::steady_clock::time_point g_pendingUntil{};  // the label is dropped after this
 
 	std::filesystem::path LedgerPath()
 	{
@@ -871,11 +872,46 @@ namespace
 		return a_s;
 	}
 
+	constexpr std::size_t kKeepPerName = 400;  // ledger lines kept per character
+
+	// past 4000 lines, rewrite the file with the last kKeepPerName lines of every character
+	void TrimLedgerFile(const std::filesystem::path& a_path)
+	{
+		std::vector<std::string> lines;
+		{
+			std::ifstream in(a_path, std::ios::binary);
+			for (std::string line; std::getline(in, line);) {
+				if (!line.empty()) lines.push_back(std::move(line));
+			}
+		}
+		if (lines.size() <= 4000) return;
+		std::map<std::string, std::size_t> left;  // lines still to skip per character
+		for (const auto& l : lines) ++left[l.substr(0, l.find('\t'))];
+		for (auto& [name, n] : left) n = n > kKeepPerName ? n - kKeepPerName : 0;
+		auto tmp = a_path;
+		tmp += L".tmp";
+		{
+			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+			for (const auto& l : lines) {
+				auto& skip = left[l.substr(0, l.find('\t'))];
+				if (skip) {
+					--skip;
+					continue;
+				}
+				out << l << '\n';
+			}
+		}
+		std::error_code ec;
+		std::filesystem::rename(tmp, a_path, ec);
+		REX::INFO("bank: ledger file trimmed from {} lines ({})", lines.size(), ec ? ec.message() : "ok");
+	}
+
 	void LoadLedger(const std::string& a_name)
 	{
 		g_ledger.clear();
 		const auto path = LedgerPath();
 		if (path.empty()) return;
+		TrimLedgerFile(path);
 		std::ifstream in(path, std::ios::binary);
 		std::string   line;
 		while (std::getline(in, line)) {
@@ -890,7 +926,7 @@ namespace
 			e.load = f[6] == "1";
 			g_ledger.push_back(std::move(e));
 		}
-		if (g_ledger.size() > 400) g_ledger.erase(g_ledger.begin(), g_ledger.end() - 400);
+		if (g_ledger.size() > kKeepPerName) g_ledger.erase(g_ledger.begin(), g_ledger.end() - kKeepPerName);
 		REX::INFO("bank: {} ledger entries for '{}'", g_ledger.size(), a_name);
 	}
 
@@ -928,6 +964,14 @@ namespace
 		if (end && *end == ':') o.token = std::uint32_t(std::strtoul(end + 1, &end, 10));
 		return o;
 	}
+
+	// a sellable order: a real item other than credits, 1..1000 of it, for at least 1 credit
+	constexpr std::uint32_t kCredits = 0x0000000F;
+	bool ValidOrder(const Order& a_o, const RE::TESForm* a_item, const std::string& a_name)
+	{
+		return a_item && !a_name.empty() && a_o.item != kCredits && a_o.count >= 1 && a_o.count <= 1000 && a_o.price >= 1;
+	}
+	std::uint32_t g_minToken = 1;  // tokens below this were dropped from g_receipts: expired
 
 	// ---- companion feed ----
 	const char* LevelName(int a_level)
@@ -1034,6 +1078,9 @@ namespace Stats
 		}
 		e.delta = credits - g_lastCredits;
 		e.load = a_silent;
+		if (g_pendingAmount > 0 && std::chrono::steady_clock::now() > g_pendingUntil) {
+			g_pendingAmount = 0;  // too late: whatever changes now is something else
+		}
 		if (!a_silent && g_pendingAmount > 0 && e.delta == -g_pendingAmount) {
 			e.what = g_pendingWhat;
 			g_pendingAmount = 0;
@@ -1083,7 +1130,7 @@ namespace Stats
 		auto*                   item = RE::TESForm::LookupByID(o.item);
 		const auto              name = Name(item);
 		auto*                   p = Player();
-		if (!item || name.empty() || o.count <= 0 || o.price < 0 || !p) {
+		if (!ValidOrder(o, item, name) || !p) {
 			out.push_back(Web::Paragraph(Tr("商品已下架。")));
 			out.push_back(Web::Link(Tr("返回商城"), "shop:"));
 			return out;
@@ -1116,10 +1163,15 @@ namespace Stats
 		auto*                   item = RE::TESForm::LookupByID(o.item);
 		const auto              name = Name(item);
 		auto*                   p = Player();
-		if (!o.token || o.token > g_payToken || !item || name.empty() || o.count <= 0 || o.price < 0 || !p) {
-			out.push_back(Web::Paragraph(Tr("订单无效。")));
+		if (!o.token || o.token > g_payToken || o.token < g_minToken || !ValidOrder(o, item, name) || !p) {
+			out.push_back(Web::Paragraph(Tr(o.token && o.token < g_minToken ? "订单已过期。" : "订单无效。")));
 			out.push_back(Web::Link(Tr("返回商城"), "shop:"));
 			return out;
+		}
+		// keep the last 50 receipts; older tokens can no longer pay
+		while (g_receipts.size() >= 50) {
+			g_minToken = g_receipts.begin()->first + 1;
+			g_receipts.erase(g_receipts.begin());
 		}
 		if (Credits(p) < o.price) {
 			out.push_back(Web::Paragraph(Tr("余额不足。")));
@@ -1130,10 +1182,27 @@ namespace Stats
 		HomeShip    ship;
 		const auto  to = ship.ref ? Hex8(FormID(ship.ref)) : std::string("player");
 		const auto  what = Tr("网购：") + name + " ×" + std::to_string(o.count);
-		g_pendingWhat = what;
-		g_pendingAmount = o.price;
-		if (o.price > 0) RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(o.price));
+		const long long before = Credits(p);
+		RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(o.price));
 		RunNative(kExecuteConsole, to + ".additem " + Hex8(o.item) + " " + std::to_string(o.count));
+		const long long after = Credits(p);
+		if (after == before - o.price && g_lastCredits == before && !g_ledgerName.empty()) {
+			// the console ran at once: write the purchase into the ledger here, labelled
+			Entry e;
+			const auto geo = CurrentGeo();
+			e.date = geo.date;
+			e.place = !geo.place.empty() ? geo.place : geo.planet;
+			e.what = what;
+			e.delta = -o.price;
+			e.balance = after;
+			g_lastCredits = after;
+			AddEntry(std::move(e));
+		} else {
+			// the change shows up later: label the matching drop within the next few seconds
+			g_pendingWhat = what;
+			g_pendingAmount = o.price;
+			g_pendingUntil = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+		}
 		REX::INFO("shop: bought {:08X} x{} for {} -> {}", o.item, o.count, o.price, to);
 		const auto shipName = ship.ref ? RefName(ship.ref) : std::string{};
 		const std::string where = ship.ref ? (shipName.empty() ? std::string(Tr("家园飞船")) : shipName) + Tr(" 货舱") : std::string(Tr("背包"));

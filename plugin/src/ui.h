@@ -150,9 +150,9 @@ namespace Ui
 	// ---- SolNet browser (sites: web.h) ----
 	void LoadWeb(const char* a_folder);                // built-in sites + a_folder\*.json; call before the phone opens
 	void SetSignal(int a_bars, std::string a_source);  // 0..4 bars; a_source = Chinese source text ("飞船中继")
-	// the live page shown or included by the open browser page ("@news", "@story:0001ABCD", "@here", ...), "" if none
-	// or no signal; feed it with SetWeb
-	std::string WantsWeb();
+	// the live pages shown or included by the open browser page ("@news", "@story:0001ABCD", "@here", ...); empty if
+	// none or no signal; feed each with SetWeb
+	std::vector<std::string> WantsWeb();
 	void        SetWeb(const std::string& a_id, std::vector<Web::Block> a_blocks);
 	void        SetWebVars(std::map<std::string, std::string> a_vars);  // {name}, {credits}, ...
 

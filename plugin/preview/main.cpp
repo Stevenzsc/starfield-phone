@@ -172,12 +172,14 @@ int main(int argc, char** argv)
 	}
 	Ui::LoadWeb("defaults/web");  // built-in sites; CI runs this from the repo root (the news banner is there)
 	Ui::SetGameTime(330, 10, 28, 14.5f);
+	Ui::SetSignal(4, "城市网络");
 	Ui::SetOrientation(0, false, 1332.0f / 756.0f);
 	Ui::SetInsets(0.02f, 0.06f, 0.02f, 0.02f);
 
 	Ui::OnOpen();
 	Sheet(out + "/1-wake.png", 18, 40);
 
+	Ui::SetSignal(4, "城市网络");  // OnOpen resets the signal to "searching"
 	Ui::Input(Ui::Key::kRight);  // select Quests: the selection box slides
 	Sheet(out + "/0-select.png", 12, 40);
 	Ui::Input(Ui::Key::kEnter);

@@ -599,7 +599,8 @@ namespace
 		int                       w = 0, h = 0;
 	};
 	std::map<std::wstring, Thumb> g_thumbs;
-	std::map<std::wstring, Thumb> g_webImages;  // SolNet pictures by path (render thread, g_lock)
+	std::map<std::wstring, Thumb> g_webImages;        // SolNet pictures by path (g_lock)
+	std::set<std::wstring>        g_webImagePending;  // being decoded by a worker thread (g_lock)
 	std::deque<std::wstring>      g_thumbQueue;
 	std::set<std::wstring>        g_thumbPending;
 	int                           g_thumbWidth = 0;  // tile width the cache was decoded for
@@ -937,12 +938,12 @@ namespace
 		Rect(c, bx + 4, by + 4, int((bw - 8) * 0.8f), bh - 8, kText);
 		Rect(c, bx + bw, by + bh / 4, 3, bh / 2, kText);
 		const int sx = bx - int(f * 1.7f);
-		const int bars = g_signal < 0 ? 4 : g_signal;
+		const int bars = std::max(0, g_signal);
 		for (int i = 0; i < 4; ++i) {
 			const int h = int(bh * (0.3f + 0.233f * i));
 			Rect(c, sx + i * int(f * 0.3f), by + bh - h, std::max(2, int(f * 0.17f)), h, i < bars ? kText : kLine);
 		}
-		const char* net = bars == 0 ? Tr("无服务") : Tr("星联");
+		const char* net = g_signal < 0 ? Tr("搜索中…") : bars == 0 ? Tr("无服务") : Tr("星联");
 		const int   netX = sx - TextWidth(net, f * 0.85f) - int(f * 0.45f);
 		Text(c, netX, y + int(f * 0.06f), net, f * 0.85f, kDim);
 
@@ -2245,7 +2246,7 @@ namespace
 		return a_loc.site < 0 || a_loc.site >= int(sites.size()) ? std::string{} : sites[a_loc.site].id + "/" + a_loc.page;
 	}
 
-	bool Online() { return g_signal != 0; }
+	bool Online() { return g_signal > 0; }  // -1 (not measured since the phone came out) is not online
 
 	const Web::Page* WebPageOf(const WebLoc& a_loc)
 	{
@@ -2275,17 +2276,19 @@ namespace
 		return true;
 	}
 
-	// the live page a location shows or includes ("" if none)
-	std::string WebLiveId(const WebLoc& a_loc)
+	// the live pages a location shows or includes
+	std::vector<std::string> WebLiveIds(const WebLoc& a_loc)
 	{
-		if (a_loc.site < 0) return {};
-		if (!a_loc.page.empty() && a_loc.page[0] == '@') return a_loc.page;
-		if (const auto* p = WebPageOf(a_loc)) {
+		std::vector<std::string> ids;
+		if (a_loc.site < 0) return ids;
+		if (!a_loc.page.empty() && a_loc.page[0] == '@') {
+			ids.push_back(a_loc.page);
+		} else if (const auto* p = WebPageOf(a_loc)) {
 			for (const auto& b : p->blocks) {
-				if (b.kind == Web::Kind::kInclude) return b.target;
+				if (b.kind == Web::Kind::kInclude && std::find(ids.begin(), ids.end(), b.target) == ids.end()) ids.push_back(b.target);
 			}
 		}
-		return {};
+		return ids;
 	}
 
 	std::string WebTitle(const WebLoc& a_loc)
@@ -2375,20 +2378,28 @@ namespace
 		int                      link = -1;
 	};
 
+	// the decoded picture (px empty: it could not be loaded), or nullptr while a worker thread decodes it (g_lock held)
 	const Thumb* WebImage(const Web::Site& a_site, const std::string& a_file, int a_maxW, int a_maxH)
 	{
-		const std::string u8 = a_site.dir.empty() ? a_file : a_site.dir + "\\" + a_file;
+		const std::string  u8 = a_site.dir.empty() ? a_file : a_site.dir + "\\" + a_file;
 		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
-		auto it = g_webImages.find(path);
-		if (it == g_webImages.end() || (!it->second.px.empty() && it->second.w > a_maxW)) {
-			Thumb t;
-			if (!Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h)) {
-				t = {};
-				Log("web: image '%s' could not be loaded", u8.c_str());
-			}
-			it = g_webImages.insert_or_assign(path, std::move(t)).first;
+		const auto         it = g_webImages.find(path);
+		if (it != g_webImages.end() && (it->second.px.empty() || it->second.w <= a_maxW)) return &it->second;
+		if (g_webImagePending.insert(path).second) {
+			std::thread([path, u8, a_maxW, a_maxH]() {
+				Thumb      t;
+				const bool ok = Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h);
+				std::lock_guard lk(g_lock);
+				if (!ok) {
+					t = {};
+					Log("web: image '%s' could not be loaded", u8.c_str());
+				}
+				g_webImages.insert_or_assign(path, std::move(t));
+				g_webImagePending.erase(path);
+				++g_version;
+			}).detach();
 		}
-		return &it->second;
+		return nullptr;
 	}
 
 	void DrawWebSite(Canvas& c, const State&, int a_y)
@@ -2415,6 +2426,10 @@ namespace
 		g_webLinks.clear();
 		g_webViewH = std::max(1, limit - top);
 		g_webContentH = 0;
+		if (g_signal < 0 && !g_webVisited.count(key)) {
+			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("正在搜索信号…"), f, kDim);
+			return;
+		}
 		if (!Online() && !g_webVisited.count(key)) {
 			if (HasIcon(0xE871)) Icon(c, c.w / 2, top + int(H * 0.12f), 0xE871, H * 0.08f, kDim);
 			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("无法连接到星网"), std::max(16.0f, H * 0.05f), kText);
@@ -2496,7 +2511,7 @@ namespace
 				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
 				break;
 			case Web::Kind::kImage:
-				if (!site.dir.empty()) it.image = WebImage(site, b.target, avail, int(H * 0.45f));
+				it.image = WebImage(site, b.target, avail, int(H * 0.45f));
 				it.h = (it.image && !it.image->px.empty() ? it.image->h : int(f * 2.4f)) + int(f * 0.5f);
 				break;
 			default: it.h = 0; break;
@@ -2653,7 +2668,7 @@ namespace
 				} else {
 					const int bh = int(f * 2.4f);
 					Frame(c, pad + inner, iy, avail, bh, 1, kLine);
-					TextCentered(c, c.w / 2, iy + bh / 2 - int(f * 0.45f), Tr("图片无法加载"), f * 0.75f, kDim);
+					TextCentered(c, c.w / 2, iy + bh / 2 - int(f * 0.45f), it.image ? Tr("图片无法加载") : Tr("图片加载中…"), f * 0.75f, kDim);
 				}
 				break;
 			}
@@ -3380,6 +3395,7 @@ namespace Ui
 		std::lock_guard lk(g_lock);
 		g_state.page = kHome;
 		g_camOpen = false;
+		g_signal = -1;  // measured again by the game thread (the player may have moved since)
 		g_anim.kind = Anim::kNone;
 		g_pending = Anim::kWake;
 		g_animating = true;
@@ -3535,17 +3551,28 @@ namespace Ui
 		++g_version;
 	}
 
-	std::string WantsWeb()
+	std::vector<std::string> WantsWeb()
 	{
 		std::lock_guard lk(g_lock);
-		return g_state.page == kWebPage && Online() ? WebLiveId(g_webCur) : std::string{};
+		return g_state.page == kWebPage && Online() ? WebLiveIds(g_webCur) : std::vector<std::string>{};
 	}
 
 	void SetWeb(const std::string& a_id, std::vector<Web::Block> a_blocks)
 	{
 		std::lock_guard lk(g_lock);
 		g_webLive[a_id] = std::move(a_blocks);
-		if (g_state.page == kWebPage && WebLiveId(g_webCur) == a_id) ++g_version;
+		const auto shown = WebLiveIds(g_webCur);
+		if (g_state.page == kWebPage && std::find(shown.begin(), shown.end(), a_id) != shown.end()) ++g_version;
+		// 7. keep only live pages the current page or the history can show again
+		if (g_webLive.size() > 32) {
+			std::set<std::string> keep(shown.begin(), shown.end());
+			for (const auto& loc : g_webBack) {
+				for (auto& id : WebLiveIds(loc)) keep.insert(std::move(id));
+			}
+			for (auto it = g_webLive.begin(); it != g_webLive.end();) {
+				it = keep.count(it->first) ? std::next(it) : g_webLive.erase(it);
+			}
+		}
 	}
 
 	void SetWebVars(std::map<std::string, std::string> a_vars)

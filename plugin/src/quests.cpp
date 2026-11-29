@@ -527,7 +527,9 @@ namespace Quests
 			const auto* type = TypeOf(q);
 			if (!type || type->keyword != 0x001E2D30) continue;  // QuestTypeMission
 			const auto t = TallyOf(q);
-			auto       name = Clean(Resolve(QuestName(q), q).c_str());
+			// the game's text replacement needs a running quest's aliases; stopped ones show their raw name
+			const bool running = (Read<std::uint32_t>(q, kQuestFlags) & 1) != 0;
+			auto       name = running ? Clean(Resolve(QuestName(q), q).c_str()) : Clean(QuestName(q));
 			if (name.empty() || name.find("…") != std::string::npos) continue;
 			if (!t.open.empty()) {
 				taken.push_back({ std::move(name), t.open.front(), q->GetFormID() });

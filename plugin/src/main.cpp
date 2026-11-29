@@ -43,6 +43,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <set>
 #include <fstream>
 #include <iterator>
@@ -680,8 +681,13 @@ namespace
 			// remote accept: put the phone away, then send the mission board's accept event; the mission's script
 			// shows the game's own confirmation box
 			const auto id = std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16));
-			static std::set<std::uint32_t> sent;
-			if (!sent.insert(id).second) return { Web::Paragraph(Tr("已经发送过接取请求。")) };
+			// one request per mission at a time; after 10 s it can be sent again (the player may have said No)
+			static std::map<std::uint32_t, std::chrono::steady_clock::time_point> sent;
+			const auto now = std::chrono::steady_clock::now();
+			if (auto it = sent.find(id); it != sent.end() && now - it->second < std::chrono::seconds(10)) {
+				return { Web::Paragraph(Tr("已经发送过接取请求。")) };
+			}
+			sent[id] = now;
 			g_acceptQuest = id;
 			Perform(kBindings[1]);
 			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1500), kStepAcceptMission });
@@ -896,7 +902,9 @@ namespace
 		// SolNet: signal and page variables once a second while the phone is out; the shown live page every second
 		// (news and stories every 5 s: they scan every quest)
 		static auto nextSignal = std::chrono::steady_clock::now();
-		if (g_open && std::chrono::steady_clock::now() >= nextSignal) {
+		if (!g_open) {
+			nextSignal = std::chrono::steady_clock::now();  // taken out: compute the signal on the first tick
+		} else if (std::chrono::steady_clock::now() >= nextSignal) {
 			nextSignal = std::chrono::steady_clock::now() + std::chrono::seconds(1);
 			const auto sig = Stats::NetSignal();
 			static int lastBars = -1;
@@ -907,22 +915,27 @@ namespace
 			Ui::SetSignal(sig.bars, sig.source);
 			Ui::SetWebVars(Stats::WebVars());
 		}
-		static auto        nextWeb = std::chrono::steady_clock::now();
-		static std::string lastWeb;
-		if (const auto id = g_open ? Ui::WantsWeb() : std::string{}; !id.empty()) {
-			if (id != lastWeb || std::chrono::steady_clock::now() >= nextWeb) {
-				// quest scans every 5 s; an order page keeps its pay token for a while; a payment page is made once
+		// every live page the shown browser page needs, each on its own schedule; a page that leaves the screen and
+		// comes back is fed again at once
+		static std::map<std::string, std::chrono::steady_clock::time_point> nextWeb;
+		{
+			const auto ids = g_open ? Ui::WantsWeb() : std::vector<std::string>{};
+			const auto now = std::chrono::steady_clock::now();
+			for (auto it = nextWeb.begin(); it != nextWeb.end();) {
+				it = std::find(ids.begin(), ids.end(), it->first) == ids.end() ? nextWeb.erase(it) : std::next(it);
+			}
+			for (const auto& id : ids) {
+				auto [it, added] = nextWeb.try_emplace(id, now);
+				if (!added && now < it->second) continue;
+				// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
 				const bool slow = id == "@news" || id == "@missions" || id == "@social" || id.rfind("@story:", 0) == 0 ||
 				                  id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
 				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0;
 				const bool order = id.rfind("@buy:", 0) == 0;
-				nextWeb = std::chrono::steady_clock::now() + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
-				if (id != lastWeb) REX::INFO("web: live page {}", id);
-				lastWeb = id;
+				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
+				if (added) REX::INFO("web: live page {}", id);
 				Ui::SetWeb(id, LivePage(id));
 			}
-		} else {
-			lastWeb.clear();
 		}
 
 		// photo "GPS": keep the current location for photo tags; tag photo mode photos as they appear
