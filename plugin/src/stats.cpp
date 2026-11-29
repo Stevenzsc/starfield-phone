@@ -778,25 +778,34 @@ namespace Stats
 	// Stand up (or crouch) like a tap of the sneak key: PlayerControls::SneakHandler (FUN_1412BDF50, ID 82273) sends
 	// an event {vtable ID 433618, bool* was sneaking, source} to the sneak event source (FUN_1412BE010, ID 82274)
 	// through FUN_1422C9300 (ID 123824)(source, &event).
+	struct SneakEvent
+	{
+		void* vtable;
+		bool* was;
+		void* source;
+	};
+	using SneakSource_t = void* (*)();
+	using SneakSend_t = void (*)(void*, void*);
+
+	// the calls alone, guarded (no objects to unwind here)
+	bool SendSneak(SneakSource_t a_source, SneakSend_t a_send, void* a_vtable, bool* a_was)
+	{
+		__try {
+			void* src = a_source();
+			if (!src) return false;
+			SneakEvent ev{ a_vtable, a_was, src };
+			a_send(src, &ev);
+			return true;
+		} __except (1) {
+			return false;
+		}
+	}
+
 	void ToggleSneak()
 	{
-		using source_t = void* (*)();
-		using send_t = void (*)(void*, void*);
-		static const REL::Relocation<source_t> source{ REL::ID(82274) };
-		static const REL::Relocation<send_t>   send{ REL::ID(123824) };
-		static const REL::Relocation<void*>    vtable{ REL::ID(433618) };
 		bool was = IsSneaking();
-		struct Event
-		{
-			void* vtable;
-			bool* was;
-			void* source;
-		};
-		__try {
-			void* src = source();
-			Event ev{ reinterpret_cast<void*>(vtable.address()), &was, src };
-			if (src) send(src, &ev);
-		} __except (1) {
+		if (!SendSneak(reinterpret_cast<SneakSource_t>(REL::ID(82274).address()), reinterpret_cast<SneakSend_t>(REL::ID(123824).address()),
+				reinterpret_cast<void*>(REL::ID(433618).address()), &was)) {
 			REX::WARN("sneak: toggle failed");
 		}
 	}
