@@ -10,6 +10,7 @@
 #include "os/svc/settings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <iterator>
 #include <string>
