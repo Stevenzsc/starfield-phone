@@ -1000,7 +1000,8 @@ namespace
 		while (f > 8.0f && width(f) > c.w - 2 * pad) f *= 0.94f;
 		const int   barH = int(H * 0.08f);
 		const bool  atTop = a_top >= 0;
-		const int   top = atTop ? a_top : c.h - barH;
+		const int   lift = int(H * 0.015f);  // bottom bar sits slightly above the screen edge
+		const int   top = atTop ? a_top : c.h - barH - lift;
 		Rect(c, pad, atTop ? top + barH - 1 : top, c.w - 2 * pad, 1, kLine);
 		const int boxH = int(f * 1.45f);
 		const int by = top + (barH - boxH) / 2;
