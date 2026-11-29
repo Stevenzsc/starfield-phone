@@ -334,6 +334,22 @@ namespace
 	std::atomic_bool                   g_ready{ false };
 	bool                               g_open = false;
 	bool                               g_preloaded = false;  // current model shown once (see QueuePreloadOpen)
+	// AnimObjectDataSlate is shared with every NPC that reads a data slate. Its model is the phone only from the
+	// player's open until the engine attached it (or kSlateSwapMax), then the vanilla slate again.
+	bool                                  g_slateSwapped = false;
+	std::uint32_t                         g_slateAttachBase = 0;
+	std::chrono::steady_clock::time_point g_slateRestoreAt{};
+	constexpr auto                        kSlateSwapMax = std::chrono::seconds(6);
+
+	// the ANIO's model: the phone (models[g_model]) for the player's open, else the vanilla slate (models[0])
+	void SetSlateModel(bool a_phone)
+	{
+		auto* anio = RE::TESForm::LookupByID<RE::TESObjectANIO>(kSlateANIO);
+		if (!anio) return;
+		const auto models = LoadModels();
+		const auto& want = a_phone ? models[std::min(g_model, models.size() - 1)] : models[0];
+		if (!anio->model.c_str() || want != anio->model.c_str()) anio->model = want.c_str();
+	}
 	bool                               g_openKeyDown = false;
 	std::array<bool, 6>                g_navDown{};
 	constexpr std::size_t              kStepPhotoMode = 99;  // Step::binding value: open the game's photo mode
@@ -388,9 +404,7 @@ namespace
 		}
 		const auto models = LoadModels();
 		g_model = (g_model + 1) % models.size();
-		const std::string before{ anio->model.c_str() ? anio->model.c_str() : "" };
-		anio->model = models[g_model].c_str();
-		REX::INFO("cycle: model {}/{} '{}' -> '{}'", g_model + 1, models.size(), before, anio->model.c_str());
+		REX::INFO("cycle: model {}/{} '{}' (set on the next open)", g_model + 1, models.size(), models[g_model]);
 		Screen::SetMarker(static_cast<std::uint32_t>(g_model + 1));
 		QueuePreloadOpen();
 		g_preloaded = true;
@@ -420,7 +434,29 @@ namespace
 		data.source = player;
 		data.action = form;
 
-		return fn(&data);
+		const bool open = a_b.formID == 0x0001901F;
+		if (open) {  // the phone model only for this open (NPCs keep the vanilla slate)
+			SetSlateModel(true);
+			g_slateSwapped = true;
+			g_slateAttachBase = Tuner::PhoneAttaches();
+			g_slateRestoreAt = std::chrono::steady_clock::now() + kSlateSwapMax;
+		}
+		const bool ok = fn(&data);
+		if (open && !ok) {
+			SetSlateModel(false);
+			g_slateSwapped = false;
+		}
+		return ok;
+	}
+
+	// after the player's open: the vanilla slate again once our model is attached
+	void SlateModelTick()
+	{
+		if (!g_slateSwapped) return;
+		if (Tuner::PhoneAttaches() != g_slateAttachBase || std::chrono::steady_clock::now() >= g_slateRestoreAt) {
+			SetSlateModel(false);
+			g_slateSwapped = false;
+		}
 	}
 
 	// Returns true when the engine performed the action.
@@ -601,7 +637,7 @@ namespace
 		}
 		if (auto* anio = RE::TESForm::LookupByID<RE::TESObjectANIO>(kSlateANIO)) {
 			g_model = 1;
-			anio->model = models[1].c_str();
+			anio->model = models[0].c_str();  // the phone only while the player opens it (SetSlateModel)
 			Screen::SetMarker(2);
 			REX::INFO("model: using '{}'", models[1]);
 			// cached already: skip the open/close/open preload sequence on the first open
@@ -960,6 +996,7 @@ namespace
 			}
 		}
 
+		SlateModelTick();
 		if (!g_steps.empty() && std::chrono::steady_clock::now() >= g_steps.front().at) {
 			const auto b = g_steps.front().binding;
 			g_steps.pop_front();

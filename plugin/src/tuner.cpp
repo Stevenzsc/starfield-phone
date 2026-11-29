@@ -192,6 +192,7 @@ namespace
 	RE::NiPointer<RE::NiAVObject> g_captured;  // newest attached object with our root name
 
 	std::atomic_uint32_t g_attachCalls{ 0 };
+	std::atomic_uint32_t g_phoneAttaches{ 0 };  // attaches of our root name
 
 	bool Attach_Hook(void* a_ctx, void** a_model)
 	{
@@ -203,6 +204,7 @@ namespace
 			if (n && std::strcmp(n, kRootName) == 0) {
 				std::lock_guard lk(g_captureLock);
 				g_captured = RE::NiPointer<RE::NiAVObject>(obj);
+				++g_phoneAttaches;
 			}
 		}
 		return result;
@@ -1323,6 +1325,8 @@ namespace
 
 namespace Tuner
 {
+	std::uint32_t PhoneAttaches() { return g_phoneAttaches.load(); }
+
 	// Setting the cull bit (NiAVObject flags +0x118) on the 1st-person [Root] did not hide anything in game: the renderer keeps
 	// its own instance tables. Use the engine's Papyrus native Game.ShowFirstPersonGeometry(bool) instead
 	// (FUN_142009D70: sets player +0x112A bit 4 = hide 1st-person geometry); its VM arguments are unused.

@@ -15,6 +15,9 @@ namespace Tuner
 	// The phone's own camera offset applies either way.
 	void SetArmOffsets(bool a_on);
 
+	// how many times the engine attached our phone model (root PhoneAnimObjectRoot) so far
+	std::uint32_t PhoneAttaches();
+
 	// Hide / show the 1st-person body and the phone (for photos). Returns false if the branch was not found.
 	bool SetFirstPersonHidden(bool a_hide);
 }
