@@ -486,6 +486,8 @@ namespace
 		lock->UnlockRead();
 		return out;
 	}
+
+	bool IsHuman(void* a_actor);  // below, with the other keyword checks
 }
 
 namespace Stats
@@ -693,14 +695,21 @@ namespace Stats
 		if (reinterpret_cast<ship_t>(kGetSpaceship.address())(p, true)) {
 			return sig.bars >= 3 ? sig : Signal{ 3, "飞船中继" };
 		}
-		// friendly living people within 150 m
+		// friendly living people within 150 m: humans only (ActorTypeHuman, a keyword of HumanRace and
+		// HumanCrowdRace), not creatures or robots
 		const auto me = PosOf(p);
-		int        people = 0;
+		int        people = 0, actors = 0;
 		for (const auto h : HighActors()) {
 			RefPtr a(h);
 			if (!a.ref || a.ref == p || At<std::uint8_t>(a.ref, 0x2E) != kTypeACHR) continue;
 			if (!(Distance(PosOf(a.ref), me) <= 150.0f) || IsDead(a.ref) || IsHostile(a.ref, p)) continue;
-			++people;
+			++actors;
+			if (IsHuman(a.ref)) ++people;
+		}
+		static int lastLogged = -1;
+		if (actors >= 3 && people * 100 + actors != lastLogged) {
+			lastLogged = people * 100 + actors;
+			REX::INFO("web: {} friendly actors within 150 m, {} of them human", actors, people);
 		}
 		const Signal mesh = people >= 12 ? Signal{ 4, "城市网络" } : people >= 5 ? Signal{ 3, "定居点网络" } : people >= 2 ? Signal{ 1, "附近设备" } : Signal{};
 		if (mesh.bars > sig.bars) sig = mesh;
@@ -824,6 +833,10 @@ namespace
 		using fn_t = bool (*)(void*, std::uint32_t, void*, void*);
 		return reinterpret_cast<fn_t>(kHasKeyword.address())(nullptr, 0, a_form, kw);
 	}
+
+	// ActorTypeHuman (0025E194) is on HumanRace and HumanCrowdRace; an actor reference answers for its race's
+	// keywords like Papyrus "akActor.HasKeyword(ActorTypeHuman)"
+	bool IsHuman(void* a_actor) { return HasKeyword(a_actor, 0x0025E194); }
 
 	// the best network the player's location chain offers
 	Stats::Signal LocationSignal(void* a_player)
