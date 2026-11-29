@@ -3416,9 +3416,14 @@ namespace
 		Text(c, pad, y, Tr("自上次充满"), hf, kStripe[1]);
 		const int gw = TextWidth(Tr("自上次充满"), hf) + int(sf * 0.6f);
 		const int sw = g_drainOff ? 0 : TextWidth(screenOn.c_str(), hf);
-		if (sw) Text(c, c.w - pad - sw, y, screenOn.c_str(), hf, kDim);
-		Rect(c, pad + gw, y + int(sf * 0.6f), std::max(0, c.w - 2 * pad - gw - (sw ? sw + int(sf * 0.6f) : 0)), 1, kLine);
+		const bool below = sw && gw + sw + int(sf * 0.6f) > c.w - 2 * pad;  // no room beside the heading
+		if (sw && !below) Text(c, c.w - pad - sw, y, screenOn.c_str(), hf, kDim);
+		Rect(c, pad + gw, y + int(sf * 0.6f), std::max(0, c.w - 2 * pad - gw - (sw && !below ? sw + int(sf * 0.6f) : 0)), 1, kLine);
 		y += int(sf * 1.6f);
+		if (below) {
+			Text(c, pad, y, screenOn.c_str(), hf, kDim);
+			y += int(sf * 1.4f);
+		}
 		if (g_drainOff) {
 			Text(c, pad, y, Tr("电池消耗已关闭（设置）"), sf, kDim);
 			return;

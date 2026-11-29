@@ -392,7 +392,7 @@ namespace
 			{ "把 mp3 / wav / wma 文件放进这个文件夹，再打开音乐：", "Put mp3 / wav / wma files in this folder, then reopen Music:" },
 			{ "把 mp3 / m4a / flac / wav / wma 文件放进这个文件夹，再打开音乐：", "Put mp3 / m4a / flac / wav / wma files in this folder, then reopen Music:" },
 			{ "%d 首", "%d tracks" },
-			{ "自上次充满", "Since the last full charge" },
+			{ "自上次充满", "Since full charge" },
 			{ "屏幕", "Screen" },
 			{ "待机", "Standby" },
 			{ "亮屏", "Screen on" },
