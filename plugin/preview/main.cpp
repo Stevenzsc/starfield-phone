@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <thread>
@@ -161,6 +162,42 @@ namespace
 		std::this_thread::sleep_for(std::chrono::milliseconds(700));
 		Frame();
 	}
+
+	// ---- a stand-in external app (StarPhoneAPI.h goes through api.cpp in game; here Ui::Ext* directly) ----
+	std::string g_extLog;  // the events it got
+	int         g_extApp = -1, g_extCount = 0, g_extVolume = 60;
+	bool        g_extAbout = false;
+
+	void ExtShow()
+	{
+		std::string page;
+		if (g_extAbout) {
+			page = R"({ "id": "about", "back": "home", "title": { "zh": "关于", "en": "About" }, "blocks": [
+				{ "p": "退格回到上一页。" }, { "hr": true }, { "note": "StarPhoneAPI v1" } ] })";
+		} else {
+			page = R"({ "id": "home", "blocks": [
+				{ "h": "外部应用示例" },
+				{ "p": "这个页面来自另一个 SFSE 插件。" },
+				{ "kv": [ "计数", ")" + std::to_string(g_extCount) + R"(" ] },
+				{ "link": "加一", "to": "add" },
+				{ "slider": "音量", "to": "vol:{n}", "sub": "Enter 确认 {n}%", "min": 0, "max": 100, "start": )" + std::to_string(g_extVolume) + R"( },
+				{ "kv": [ "已设音量", ")" + std::to_string(g_extVolume) + R"(%", )" + std::to_string(g_extVolume / 100.0) + R"( ] },
+				{ "link": "关于", "to": "about", "sub": "第二个页面" } ] })";
+		}
+		if (!Ui::ExtSetPage(g_extApp, page)) std::printf("external app: page refused\n");
+	}
+
+	void ExtEvent(int a_type, int, const std::string& a_target)
+	{
+		g_extLog += std::to_string(a_type) + (a_target.empty() ? "" : ":" + a_target) + " ";
+		if (a_type == Ui::kExtOpen) g_extAbout = false;
+		if (a_type != Ui::kExtLink && a_type != Ui::kExtOpen) return;
+		if (a_target == "add") ++g_extCount;
+		else if (a_target.rfind("vol:", 0) == 0) g_extVolume = std::atoi(a_target.c_str() + 4);
+		else if (a_target == "about") g_extAbout = true;
+		else if (a_target == "home") g_extAbout = false;
+		ExtShow();
+	}
 }
 
 int main(int argc, char** argv)
@@ -169,6 +206,15 @@ int main(int argc, char** argv)
 	if (!Ui::Init([](const char* a_msg) { std::printf("%s\n", a_msg); })) {
 		std::printf("no font\n");
 		return 1;
+	}
+	{
+		Ui::ExtAppDesc d;
+		d.id = "preview.hello";
+		d.nameZh = "示例";
+		d.nameEn = "Hello";
+		d.icon = 0xE8BB;
+		d.onEvent = ExtEvent;
+		g_extApp = Ui::ExtRegister(d);
 	}
 	Ui::LoadWeb("defaults/web");  // built-in sites; CI runs this from the repo root (the news banner is there)
 	Ui::SetGameTime(330, 10, 28, 14.5f);
@@ -354,5 +400,35 @@ int main(int argc, char** argv)
 	Sheet(out + "/u-charge.png", 12, 40);
 	Ui::SetBattery(0, false);
 	Sheet(out + "/v-charge-empty.png", 6, 40);
+
+	// external app (StarPhoneAPI.h, registered at the start: tile 14): its page, a link event, a slider, a second page
+	// with "back"
+	Ui::SetBattery(100, true);
+	Ui::Input(Ui::Key::kBack);  // Charge -> home (Charge selected)
+	Settle();
+	Ui::Input(Ui::Key::kRight);  // the external app's tile
+	Settle();
+	Ui::Input(Ui::Key::kEnter);
+	Ui::ExtPump(true);  // open event: the app gives its page
+	Sheet(out + "/w-ext-open.png", 12, 40);
+	Ui::Input(Ui::Key::kDown);  // "Add one"
+	Ui::Input(Ui::Key::kEnter);
+	Ui::ExtPump(true);
+	Ui::Input(Ui::Key::kDown);  // the slider
+	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kRight);
+	Sheet(out + "/w1-ext-slider.png", 6, 40);
+	Ui::Input(Ui::Key::kEnter);
+	Ui::ExtPump(true);
+	Ui::Input(Ui::Key::kDown);  // "About"
+	Ui::Input(Ui::Key::kEnter);
+	Ui::ExtPump(true);
+	Sheet(out + "/w2-ext-about.png", 6, 40);
+	Ui::Input(Ui::Key::kBack);  // the page's "back": the app shows its first page again
+	Ui::ExtPump(true);
+	Sheet(out + "/w3-ext-back.png", 6, 40);
+	Ui::Input(Ui::Key::kBack);  // leaves the app
+	Ui::ExtPump(true);
+	Sheet(out + "/w4-ext-home.png", 12, 40);
+	std::printf("external app events: %s\n", g_extLog.c_str());
 	return 0;
 }

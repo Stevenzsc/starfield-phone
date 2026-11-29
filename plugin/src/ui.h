@@ -3,6 +3,7 @@
 #include "web.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -175,6 +176,25 @@ namespace Ui
 	std::vector<std::string> WantsWeb();
 	void        SetWeb(const std::string& a_id, std::vector<Web::Block> a_blocks);
 	void        SetWebVars(std::map<std::string, std::string> a_vars);  // {name}, {credits}, ...
+
+	// ---- external apps (plugin/include/StarPhoneAPI.h, wrapped by api.cpp) ----
+	// tiles after the built-in apps; their pages are SolNet blocks (Web::ParsePage). Any thread unless noted.
+	constexpr int kExtOpen = 1, kExtClose = 2, kExtLink = 3;  // event types, same values as STARPHONE_EVENT_*
+	struct ExtAppDesc
+	{
+		std::string id, nameZh, nameEn;
+		int         icon = 0;      // Segoe Fluent / MDL2 code point, 0 = the name's first character
+		float       drain = 0.1f;  // battery drain while shown (App::drain)
+		std::string dir;           // folder for relative picture paths (UTF-8)
+		std::function<void(int a_type, int a_app, const std::string& a_target)> onEvent;  // on the game thread
+	};
+	int  ExtRegister(const ExtAppDesc& a_desc);                // app handle (slot), -1 if refused; same id = update
+	bool ExtSetPage(int a_app, const std::string& a_json);     // false: unknown app or bad JSON (logged)
+	bool ExtShown(int a_app);                                  // its page is on screen (as of the last ExtPump)
+	void ExtNotify(int a_app, std::string a_title, std::string a_text);  // a message; empty title = the app's name
+	// game thread, every tick: sends the queued events (open / close / links) to the apps; a_phoneOut = phone shown
+	void ExtPump(bool a_phoneOut);
+	void ExtLog(const char* a_text);  // a line in PhoneTest.log
 
 	// ---- Camera app (fed from the Present hook, see camera.cpp) ----
 	// true while the Camera page is shown; a_w x a_h = viewfinder size in canvas pixels (its aspect sets the crop)

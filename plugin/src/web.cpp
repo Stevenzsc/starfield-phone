@@ -90,6 +90,18 @@ namespace
 				if (v.is_number()) b.series.push_back(v.get<float>());
 			}
 			if (auto t = a_j.find("title"); t != a_j.end()) b.text = TextOf(*t);
+		} else if (auto it9 = a_j.find("slider"); it9 != a_j.end()) {
+			// number picker: { "slider": label, "to": target, "sub": line, "min", "max", "start", "unit" }
+			auto num = [&](const char* a_key, int a_default) {
+				const auto n = a_j.find(a_key);
+				return n != a_j.end() && n->is_number() ? int(n->get<double>()) : a_default;
+			};
+			const int lo = num("min", 0), hi = std::max(lo, num("max", 100));
+			b.kind = Web::Kind::kSlider;
+			b.text = TextOf(*it9);
+			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
+			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
+			b.series = { float(lo), float(hi), float(std::clamp(num("start", lo), lo, hi)), float(num("unit", 0)) };
 		} else {
 			b.kind = Web::Kind::kNote;
 			b.text.zh = "?";
@@ -575,6 +587,40 @@ namespace Web
 	}
 
 	const std::vector<Site>& Sites() { return g_sites; }
+
+	bool ParsePage(const std::string& a_json, Page& a_page, PageExtra& a_extra, std::string& a_error)
+	{
+		const json j = json::parse(a_json, nullptr, false);
+		if (j.is_discarded()) {
+			a_error = "not valid JSON";
+			return false;
+		}
+		const json* blocks = &j;
+		Page        page;
+		PageExtra   extra;
+		if (j.is_object()) {
+			if (auto it = j.find("title"); it != j.end()) page.title = TextOf(*it);
+			if (auto it = j.find("id"); it != j.end() && it->is_string()) extra.id = it->get<std::string>();
+			if (auto it = j.find("back"); it != j.end() && it->is_string()) extra.back = it->get<std::string>();
+			const auto it = j.find("blocks");
+			if (it == j.end() || !it->is_array()) {
+				a_error = "needs \"blocks\" (array)";
+				return false;
+			}
+			blocks = &*it;
+		} else if (!j.is_array()) {
+			a_error = "needs an object with \"blocks\", or a block array";
+			return false;
+		}
+		for (const auto& bj : *blocks) {
+			auto b = BlockOf(bj);
+			if (b.kind == Kind::kInclude) continue;  // live pages are the browser's
+			page.blocks.push_back(std::move(b));
+		}
+		a_page = std::move(page);
+		a_extra = std::move(extra);
+		return true;
+	}
 
 	int Find(const std::string& a_id)
 	{

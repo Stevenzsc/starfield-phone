@@ -23,6 +23,10 @@ namespace Lang
 	std::string Year(unsigned a_year);                                // "2330年" / "2330"
 	const char* WeekdayShort(int a_wd);                               // 0 = Sunday: "日" / "Su"
 	const char* WeekdayLong(int a_wd);                                // "星期日" / "Sunday"
+
+	// add a translation at runtime (names of external apps, StarPhoneAPI.h); any thread. A Chinese text that already
+	// has one keeps it (Tr hands out pointers into the stored strings)
+	void AddRuntime(const std::string& a_zh, const std::string& a_en);
 }
 
 // translate a phone UI string (Chinese source text); unknown strings are returned unchanged

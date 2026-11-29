@@ -4,6 +4,10 @@
 
 #include <atomic>
 #include <cstdio>
+#include <deque>
+#include <map>
+#include <mutex>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 
@@ -11,6 +15,11 @@ namespace
 {
 	std::atomic_int  g_mode{ 2 };  // English unless the ini says otherwise
 	std::atomic_bool g_gameEnglish{ false };
+
+	// runtime translations (Lang::AddRuntime): never removed, so Tr's pointers stay valid
+	std::mutex                                       g_runtimeLock;
+	std::deque<std::string>                          g_runtimeText;
+	std::map<std::string, const char*, std::less<>> g_runtime;
 
 	const std::unordered_map<std::string_view, const char*>& Table()
 	{
@@ -262,6 +271,7 @@ namespace
 			{ "星联", "SolNet" },
 			{ "读取中…", "Loading…" },
 			{ "加载中…", "Loading…" },
+			{ "应用出错，已停止响应。", "The app ran into an error and stopped responding." },
 			{ "即将推出", "Coming soon" },
 			{ "暂无数据", "No data" },
 			{ "开", "On" },
@@ -765,5 +775,16 @@ const char* Tr(const char* a_zh)
 	}
 	const auto& t = Table();
 	const auto  it = t.find(a_zh);
-	return it == t.end() ? a_zh : it->second;
+	if (it != t.end()) return it->second;
+	std::lock_guard lk(g_runtimeLock);
+	const auto      rt = g_runtime.find(std::string_view(a_zh));
+	return rt == g_runtime.end() ? a_zh : rt->second;
+}
+
+void Lang::AddRuntime(const std::string& a_zh, const std::string& a_en)
+{
+	if (a_zh.empty() || a_en.empty() || a_zh == a_en) return;
+	std::lock_guard lk(g_runtimeLock);
+	if (g_runtime.count(a_zh)) return;
+	g_runtime.emplace(a_zh, g_runtimeText.emplace_back(a_en).c_str());
 }

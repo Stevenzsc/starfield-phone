@@ -79,6 +79,15 @@ namespace Web
 	const std::vector<Site>& Sites();
 	int                      Find(const std::string& a_id);  // index in Sites(), -1 if none
 
+	// one page from JSON (a site page's format: { "title", "blocks": [...] } or just the block array), for the pages
+	// of external apps (StarPhoneAPI.h); "include" blocks are dropped
+	struct PageExtra
+	{
+		std::string id;    // "id": a new id resets the scroll position
+		std::string back;  // "back": link target sent on Back instead of leaving the app
+	};
+	bool ParsePage(const std::string& a_json, Page& a_page, PageExtra& a_extra, std::string& a_error);
+
 	// "{name}" etc. -> a_vars values; unknown names stay as they are; "{{" is a literal "{"
 	std::string Expand(const std::string& a_text, const std::map<std::string, std::string>& a_vars);
 

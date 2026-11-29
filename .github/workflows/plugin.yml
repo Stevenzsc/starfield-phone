@@ -54,12 +54,21 @@ jobs:
           Get-ChildItem plugin/build -Recurse -Include PhoneTest.dll,PhoneTest.pdb | Copy-Item -Destination out
           Copy-Item defaults/PhoneTest_arm_pose.txt,defaults/PhoneTest_camera_offset.txt -Destination out
           Get-ChildItem out
+          New-Item -ItemType Directory -Force out-hello | Out-Null
+          Get-ChildItem plugin/build -Recurse -Include StarPhoneHello.dll | Copy-Item -Destination out-hello
+          Copy-Item plugin/include/StarPhoneAPI.h -Destination out-hello
 
       - name: upload
         uses: actions/upload-artifact@v4
         with:
           name: PhoneTest
           path: out/*
+
+      - name: upload example app
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarPhoneHello
+          path: out-hello/*
 
       - name: ui preview
         shell: pwsh

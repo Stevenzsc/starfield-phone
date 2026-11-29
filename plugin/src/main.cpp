@@ -888,6 +888,8 @@ namespace
 		if (!g_ready.load()) {
 			return;
 		}
+		// external apps (StarPhoneAPI.h): open / close / link events from the last tick's keys
+		Ui::ExtPump(g_open);
 		// a game menu has the controls: keys and buttons are its own (edges are still consumed)
 		const bool menu = GameMenuOpen();
 		// open key (Settings app; default F7) toggles the phone; F8 also puts it away
