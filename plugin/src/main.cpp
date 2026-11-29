@@ -43,6 +43,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <set>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -322,6 +323,8 @@ namespace
 	bool                               g_openKeyDown = false;
 	std::array<bool, 6>                g_navDown{};
 	constexpr std::size_t              kStepPhotoMode = 99;  // Step::binding value: open the game's photo mode
+	constexpr std::size_t              kStepAcceptMission = 98;  // Step::binding value: accept g_acceptQuest
+	std::uint32_t                      g_acceptQuest = 0;
 
 	// Timed follow-up actions (preload: a model that is not loaded yet is missing on its first open, so after a
 	// model change we open, close and open again).
@@ -673,6 +676,17 @@ namespace
 		if (a_id == "@social") return Stats::Social(Quests::Topic());
 		if (a_id.rfind("@friend:", 0) == 0) return Stats::Friend(std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16)), Quests::Topic());
 		if (a_id == "@missions") return Quests::Missions();
+		if (a_id.rfind("@accept:", 0) == 0) {
+			// remote accept: put the phone away, then send the mission board's accept event; the mission's script
+			// shows the game's own confirmation box
+			const auto id = std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16));
+			static std::set<std::uint32_t> sent;
+			if (!sent.insert(id).second) return { Web::Paragraph(Tr("已经发送过接取请求。")) };
+			g_acceptQuest = id;
+			Perform(kBindings[1]);
+			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1500), kStepAcceptMission });
+			return { Web::Paragraph(Tr("正在接取…收起手机后会弹出确认框。")) };
+		}
 		if (a_id.rfind("@mission:", 0) == 0) return Quests::Mission(std::uint32_t(std::strtoul(a_id.c_str() + 9, nullptr, 16)));
 		return { Web::Heading("404"), Web::Paragraph(Tr("页面不存在。")) };
 	}
@@ -818,6 +832,8 @@ namespace
 			g_steps.pop_front();
 			if (b == kStepPhotoMode) {
 				OpenPhotoMode();
+			} else if (b == kStepAcceptMission) {
+				Quests::AcceptMission(g_acceptQuest);
 			} else {
 				Perform(kBindings[b]);
 			}
@@ -898,7 +914,7 @@ namespace
 				// quest scans every 5 s; an order page keeps its pay token for a while; a payment page is made once
 				const bool slow = id == "@news" || id == "@missions" || id == "@social" || id.rfind("@story:", 0) == 0 ||
 				                  id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
-				const bool once = id.rfind("@pay:", 0) == 0;
+				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0;
 				const bool order = id.rfind("@buy:", 0) == 0;
 				nextWeb = std::chrono::steady_clock::now() + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
 				if (id != lastWeb) REX::INFO("web: live page {}", id);

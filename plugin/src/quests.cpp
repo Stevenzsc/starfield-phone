@@ -532,7 +532,7 @@ namespace Quests
 			if (!t.open.empty()) {
 				taken.push_back({ std::move(name), t.open.front(), q->GetFormID() });
 			} else if (t.done.empty() && t.failed.empty() && (Read<std::uint32_t>(q, kQuestFlags) & 1)) {
-				open.push_back({ std::move(name), Tr("到任务终端接取"), q->GetFormID() });  // running, nothing shown yet
+				open.push_back({ std::move(name), Tr("可远程接取"), q->GetFormID() });  // running, nothing shown yet
 			}
 		}
 		static bool logged = false;
@@ -570,10 +570,39 @@ namespace Quests
 			out.push_back(Web::Heading(Tr("已完成")));
 			for (const auto& d : t.done) out.push_back(Web::Paragraph("· " + d));
 		}
-		if (t.open.empty() && t.done.empty()) out.push_back(Web::Paragraph(Tr("到任务终端接取这个任务后，目标会显示在这里。")));
+		if (t.open.empty() && t.done.empty()) {
+			out.push_back(Web::Paragraph(Tr("接取后，目标会显示在这里。")));
+			out.push_back(Web::Link(Tr("远程接取"), "@accept:" + Hex(a_formID), Tr("收起手机后，游戏会弹出确认框")));
+		}
 		out.push_back(Web::Rule());
 		out.push_back(Web::Link(Tr("返回任务板"), "jobs:"));
 		return out;
+	}
+
+	// The mission board menu accepts a mission in FUN_1415F0160 (ID 91763), called with {menu, quest form ID}: unless
+	// the menu's byte +0x428 is set it looks the form up, checks it is a quest (type 0x5B) and sends
+	// TESMissionAcceptedEvent{form ID} through its event source (FUN_140B9A650); Papyrus turns that into the quest's
+	// OnMissionAccepted, and MissionQuestScript shows MissionBoardAcceptMessage and sets AcceptStage. The menu itself
+	// is only read for that byte, so a zeroed buffer stands in for it.
+	bool AcceptMission(std::uint32_t a_formID)
+	{
+		constexpr REL::ID kSendMissionAccepted{ 91763 };
+		auto*             q = RE::TESForm::LookupByID(a_formID);
+		if (!q || Read<std::uint8_t>(q, 0x2E) != kQuestType) {
+			REX::WARN("missions: {:08X} is not a quest", a_formID);
+			return false;
+		}
+		alignas(16) static std::uint8_t menu[0x440];
+		std::memset(menu, 0, sizeof(menu));
+		struct Args
+		{
+			void*         menu;
+			std::uint64_t formID;
+		} args{ menu, a_formID };
+		using fn_t = void (*)(Args*);
+		reinterpret_cast<fn_t>(kSendMissionAccepted.address())(&args);
+		REX::INFO("missions: accept event sent for {:08X} '{}' (sent flag {})", a_formID, Clean(QuestName(q)), menu[0x428]);
+		return menu[0x428] != 0;
 	}
 
 	bool SetTracked(std::uint32_t a_formID, bool a_tracked)

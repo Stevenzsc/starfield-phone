@@ -304,7 +304,7 @@ namespace
   "home": { "title": { "zh": "任务板", "en": "Job Board" }, "blocks": [
    { "include": "@missions" },
    { "rule": 1 },
-   { "note": { "zh": "可接任务需要到任务终端接取。已接任务可以在“任务”应用里追踪。", "en": "Open missions are accepted at a mission terminal. Track accepted ones in the Quests app." } }
+   { "note": { "zh": "打开可接任务可以远程接取，游戏会弹出确认框。已接任务可以在“任务”应用里追踪。", "en": "Open a mission to accept it remotely; the game asks you to confirm. Track accepted ones in the Quests app." } }
   ] }
  }
 })JSON";

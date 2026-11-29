@@ -330,6 +330,12 @@ namespace
 			{ "目标", "Objectives" },
 			{ "到任务终端接取这个任务后，目标会显示在这里。", "Accept this mission at a mission terminal and its objectives show up here." },
 			{ "返回任务板", "Back to the job board" },
+			{ "已经发送过接取请求。", "The accept request was already sent." },
+			{ "正在接取…收起手机后会弹出确认框。", "Accepting… the confirmation box appears once the phone is away." },
+			{ "接取后，目标会显示在这里。", "Its objectives show up here once accepted." },
+			{ "远程接取", "Accept remotely" },
+			{ "收起手机后，游戏会弹出确认框", "The game asks to confirm once the phone is away" },
+			{ "可远程接取", "Can be accepted remotely" },
 		};
 		return t;
 	}

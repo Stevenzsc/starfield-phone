@@ -32,6 +32,9 @@ namespace Quests
 	// SolNet "@missions": mission-board quests, accepted (shown objectives) and open (running, nothing shown yet)
 	std::vector<Web::Block> Missions();
 	std::vector<Web::Block> Mission(std::uint32_t a_formID);  // "@mission:<id>"
+	// accept a mission-board mission like the board's menu does (TESMissionAcceptedEvent; the quest's script asks for
+	// confirmation and sets its accept stage)
+	bool AcceptMission(std::uint32_t a_formID);
 	// the main / faction quest in progress with the highest priority ("" if none): companions talk about it
 	std::string Topic();
 }
