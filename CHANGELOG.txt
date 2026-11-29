@@ -1,0 +1,26 @@
+Version x.x.x
+
+New: SolNet browser app with a portal start page, favourites and recent pages
+New: SolNet signal from nearby allies, your ship and settled locations; pages stay readable offline
+New: SSNN news from the game, unlocked as the story progresses
+New: SolSearch for pages, forum, mail, quests, items, homes and factions (pinyin search for Chinese)
+New: Forum and SolMail, written from game events
+New: Stellar Bank credits ledger with chart and history, per character and per save timeline
+New: SolMart shop, items delivered to your ship's cargo
+New: Used Market to sell up to 5 items at the trader's price, with quality, rarity and legendary stars
+New: Bounty lookup with online fines, planet weather and real estate pages
+New: Crewline feed with posts from people you know
+New: Profile app replaces Character, Ship and Outposts
+New: Hold Back (B / Backspace) to return to the app's first page
+New: Messages app keeps the latest 100 messages per character
+New: Extra SolNet sites can be added as JSON files in Data/SFSE/Plugins/PhoneTest/web
+Changed: Phone model held deeper in the hand so it no longer looks like it's floating
+Changed: Bigger home screen icons, button prompt bar raised slightly
+Changed: Better text wrapping for English and Chinese
+Changed: Controller open gesture only takes the phone out, B puts it away
+Changed: The phone can't be taken out while crouched
+Fixed: NPCs reading data slates no longer hold the phone
+Fixed: Battery no longer drains while sleeping, waiting, fast travelling or loading
+Fixed: Bank no longer records false entries during menus, loads or transitions
+Fixed: Level-up messages are no longer sent twice after loading an older save
+Note: Your old PhoneBank.tsv is imported into the new bank ledger automatically
