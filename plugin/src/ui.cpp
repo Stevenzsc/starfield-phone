@@ -358,7 +358,10 @@ namespace
 			else if ((*p >> 3) == 0x1E) len = 4;
 			std::string ch(reinterpret_cast<const char*>(p), std::min<std::size_t>(len, std::strlen(reinterpret_cast<const char*>(p))));
 			p += ch.size();
-			if (!line.empty() && TextWidth((line + ch).c_str(), a_px) > a_maxW) {
+			// closing punctuation never starts a line (it may overhang the edge a little instead)
+			static const std::string_view kNoStart[] = { "。", "，", "、", "！", "？", "；", "：", "）", "」", "』", "…", ".", ",", "!", "?", ";", ":", ")" };
+			const bool closing = std::find(std::begin(kNoStart), std::end(kNoStart), std::string_view(ch)) != std::end(kNoStart);
+			if (!line.empty() && !closing && TextWidth((line + ch).c_str(), a_px) > a_maxW) {
 				// inside a Latin word: break at the line's last space and carry the word over (CJK breaks anywhere)
 				const auto sp = line.rfind(' ');
 				const bool latin = ch.size() == 1 && ch != " " && static_cast<unsigned char>(line.back()) < 0x80;
