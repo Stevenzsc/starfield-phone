@@ -32,3 +32,10 @@ target("UiPreview")
     add_includedirs("src")
     add_packages("stb", "nlohmann_json")
     add_cxflags("/utf-8")
+
+-- LedgerTest: the bank ledger's branch and segment logic (src/ledger.cpp) on scripted save loads; run by CI
+target("LedgerTest")
+    set_kind("binary")
+    add_files("src/ledger.cpp", "test/ledger_test.cpp")
+    add_includedirs("src")
+    add_cxflags("/utf-8")

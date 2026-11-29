@@ -13,6 +13,7 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <optional>
 
 namespace
 {
@@ -217,14 +218,30 @@ namespace
 		return false;
 	}
 
-	// entries a jump can attach to: every branch tip, the open segment and the last sealed one
+	// entries a jump at game time a_hours can attach to: every branch tip, the last entry of every index row, the open
+	// segment, and for each branch the first sealed segment whose part of it reaches past a_hours (game time grows
+	// along a branch, so the newest entry at or before a_hours is there or at the end of the row before it)
 	template <class F>
-	void ForCandidates(F&& a_f)
+	void ForCandidates(double a_hours, F&& a_f)
 	{
 		for (const auto& [b, e] : g_tips) a_f(e);
 		for (const auto& e : g_seg) a_f(e);
-		if (g_segment > 1) {
-			for (const auto& e : Segment(g_segment - 1)) a_f(e);
+		std::map<std::uint32_t, std::uint32_t> spanning;  // branch -> segment
+		for (const auto& r : g_index) {
+			Entry e;
+			e.seq = r.last;
+			e.branch = r.branch;
+			e.hours = r.lastHours;
+			e.balance = r.lastBalance;
+			a_f(e);
+			if (r.lastHours >= a_hours) spanning.try_emplace(r.branch, r.segment);
+		}
+		std::vector<std::uint32_t> segs;
+		for (const auto& [b, seg] : spanning) {
+			if (std::find(segs.begin(), segs.end(), seg) == segs.end()) segs.push_back(seg);
+		}
+		for (const auto seg : segs) {
+			for (const auto& e : Segment(seg)) a_f(e);
 		}
 	}
 
@@ -359,21 +376,23 @@ namespace Ledger
 			return true;
 		}
 		// a jump: find where this game state continues
-		const Entry* exact = nullptr;   // newest entry at or before now with this balance
-		const Entry* earlier = nullptr; // newest entry at or before now
-		const Entry* legacy = nullptr;  // newest imported entry (no game time)
-		auto newer = [](const Entry* a_have, const Entry& a_e) {
-			return !a_have || a_e.hours > a_have->hours || (a_e.hours == a_have->hours && a_e.seq > a_have->seq);
+		// copies: the candidates are partly temporaries, and appending moves the open segment
+		std::optional<Entry> exactE, earlierE, legacyE;
+		auto                 newer = [](const std::optional<Entry>& a_have, const Entry& a_e) {
+            return !a_have || a_e.hours > a_have->hours || (a_e.hours == a_have->hours && a_e.seq > a_have->seq);
 		};
-		ForCandidates([&](const Entry& a_e) {
+		ForCandidates(a_hours, [&](const Entry& a_e) {
 			if (a_e.hours < 0) {
-				if (!legacy || a_e.seq > legacy->seq) legacy = &a_e;
+				if (!legacyE || a_e.seq > legacyE->seq) legacyE = a_e;
 				return;
 			}
 			if (a_e.hours > a_hours + 1e-3) return;
-			if (newer(earlier, a_e)) earlier = &a_e;
-			if (a_e.balance == a_credits && newer(exact, a_e)) exact = &a_e;
+			if (newer(earlierE, a_e)) earlierE = a_e;
+			if (a_e.balance == a_credits && newer(exactE, a_e)) exactE = a_e;
 		});
+		const Entry* exact = exactE ? &*exactE : nullptr;        // newest entry at or before now with this balance
+		const Entry* earlier = earlierE ? &*earlierE : nullptr;  // newest entry at or before now
+		const Entry* legacy = legacyE ? &*legacyE : nullptr;     // newest imported entry (no game time)
 		g_last = a_credits;
 		const std::uint32_t was = g_cur;
 		if (exact && g_tips[exact->branch].seq == exact->seq) {

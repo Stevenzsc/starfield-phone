@@ -33,6 +33,13 @@ jobs:
         working-directory: plugin
         run: xmake build -y -vD
 
+      - name: ledger test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter LedgerTest.exe | Select-Object -First 1
+          & $exe.FullName ledger-scratch
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: collect
         shell: pwsh
         run: |
