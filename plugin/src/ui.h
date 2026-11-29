@@ -38,7 +38,6 @@ namespace Ui
 		kOpenPhotoMode,    // camera app: put the phone away, then open the game's photo mode
 		kTakePhoto,        // camera app: save the viewfinder picture (Camera::RequestPhoto)
 		kToggleTrack,      // Quests page: track / untrack SelectedQuest()
-		kSummonContact,    // call screen: bring SelectedContact() to the player
 		kStartCharge,      // Charge app: fade the game to black (the next key press fills the battery)
 		kFinishCharge,     // a key during the black screen: fill the battery, fade back in, put the phone away
 		kPutAway,          // empty battery: Back puts the phone away
@@ -114,9 +113,7 @@ namespace Ui
 		float         distance = -1.0f;  // metres when loaded near the player, else -1
 		bool          dead = false;
 	};
-	bool    WantsContacts();                          // Contacts page (or a call) is shown
 	void    SetContacts(std::vector<Contact> a_list);  // from the game's task thread
-	Contact SelectedContact();                        // formID 0 if none
 	void    SetCallResult(std::string a_text);         // line shown on the call screen
 
 	// ---- Scanner app ----
@@ -127,7 +124,6 @@ namespace Ui
 		float       distance = 0;
 		int         kind = 0;  // 0 neutral, 1 hostile, 2 crew, 3 dead
 	};
-	bool WantsRadar(float& a_range);            // Scanner page shown; a_range = radius in metres
 	void SetRadar(std::vector<Blip> a_blips);  // nearest first
 
 	// ---- battery (status bar, Charge app) ----

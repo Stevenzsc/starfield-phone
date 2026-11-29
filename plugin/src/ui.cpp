@@ -173,16 +173,11 @@ namespace
 		bool galConfirm = false;   // Enter pressed once: the next Enter deletes
 		int  albumSel = 0;         // selected album on the album list
 		int  galFilter = 0;        // 0 all, 1 phone, 2 photo mode
-		// contacts / scanner
-		int  contactSel = 0;
-		int  radarRange = 1;       // index into kRadarRanges
 		// music track list
 		int  musicSel = 0;
 		// info pages / messages
 		int  infoScroll = 0;       // first row shown
 		int  infoTab = 0;          // Profile app: 0 character, 1 ship, 2 outposts
-		int  msgScroll = 0;        // first message shown
-		bool msgConfirm = false;   // Enter pressed once: the next Enter clears all
 		// safe area (fractions of the upright screen)
 		float insetL = 0, insetT = 0, insetR = 0, insetB = 0;
 	};
@@ -197,11 +192,7 @@ namespace
 		kQuestDetailPage,
 		kInfoPage,
 		kAppPage,  // a ConstellationOS app (OS::App): it draws and handles its own page
-		kMessagesPage,
 		kPhotoPage,      // one album's photos (kGalleryPage is the album list)
-		kContactsPage,
-		kCallPage,
-		kRadarPage,
 		kMusicPage,
 		kGridPage,  // one album as a masonry grid, newest first, by day (between the album list and kPhotoPage)
 		kWebPage,   // SolNet browser: bookmarks (g_webCur.site < 0) or a site page
@@ -210,7 +201,6 @@ namespace
 		kExtPage,        // an external app's page (StarPhoneAPI.h)
 	};
 
-	constexpr float kRadarRanges[] = { 25.0f, 50.0f, 100.0f, 200.0f };
 
 	// built-in apps already moved to OS::App (apps/*.cpp), by tile index; the rest are still drawn here
 	OS::App* g_native[kBuiltinApps]{};
@@ -222,12 +212,9 @@ namespace
 		if (a_app >= kBuiltinApps) return kExtPage;
 		if (g_native[a_app]) return kAppPage;
 		switch (a_app) {
-		case kAppMessages: return kMessagesPage;
 		case kAppQuests: return kQuestsPage;
 		case kAppProfile:
 		case kAppMap: return kInfoPage;
-		case kAppContacts: return kContactsPage;
-		case kAppScanner: return kRadarPage;
 		case kAppCamera: return kCameraPage;
 		case kAppGallery: return kGalleryPage;
 		case kAppMusic: return kMusicListPage;
@@ -287,13 +274,6 @@ namespace
 	std::atomic_bool          g_camOpen{ false };
 	std::atomic_int           g_camW{ 0 }, g_camH{ 0 };
 
-	// contacts / scanner (g_lock)
-	std::vector<Ui::Contact> g_contacts;
-	bool                     g_contactsLoaded = false;
-	Ui::Contact              g_callee;       // the contact on the call screen
-	std::string              g_callResult;  // Tr("已呼叫，正在赶来") etc.
-	std::vector<Ui::Blip>    g_blips;
-	bool                     g_radarLoaded = false;
 
 	// gallery: photo list and albums (g_lock); the decoded photo comes from a worker thread (g_camLock, bumps g_camSeq)
 	struct Album
@@ -1581,53 +1561,6 @@ namespace
 	}
 
 
-	void DrawMessages(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const int   n = int(Svc::Notify::Messages().size());
-		const int   bottom = n ? Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", s.msgConfirm ? Tr("确认清除") : Tr("全部清除") }, { Tr("退格"), Tr("返回") } }) :
-		                         Prompts(c, { { Tr("退格"), Tr("返回") } });
-		char note[16] = "";
-		if (n) {
-			std::snprintf(note, sizeof(note), Tr("%d 条"), n);
-		}
-		int         y = Header(c, a_y, Tr("消息"), n ? note : nullptr);
-		const float textF = std::max(12.0f, H * 0.038f);
-		const float titleF = textF * 0.82f;
-		if (!n) {
-			TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("没有消息"), std::max(16.0f, H * 0.05f), kText);
-			TextCentered(c, c.w / 2, y + int(H * 0.12f) + int(H * 0.08f), Tr("任务目标更新、升级会出现在这里"), textF * 0.9f, kDim);
-			return;
-		}
-		const int limit = bottom - int(H * 0.01f);
-		const int inner = int(W * 0.03f);
-		const int gap = int(H * 0.015f);
-		int       shown = 0;
-		ListArea(y, limit);
-		for (int i = std::clamp(s.msgScroll, 0, n - 1); i < n; ++i) {
-			const auto& m = Svc::Notify::Messages()[i];
-			RowMark(i, y);
-			const auto  lines = Wrap(m.text, textF, c.w - 2 * pad - 2 * inner);
-			const int   h = int(titleF * 1.7f) + int(textF * 1.3f) * int(lines.size()) + int(textF * 0.5f);
-			if (shown > 0 && y + h > limit) break;
-			Rect(c, pad, y, c.w - 2 * pad, std::min(h, limit - y), kPanel, 0.9f);
-			Rect(c, pad, y, 3, std::min(h, limit - y), kStripe[1]);
-			const int sw = TextWidth(m.stamp.c_str(), titleF);
-			Text(c, pad + inner, y + int(titleF * 0.4f), Fit(m.title, titleF, c.w - 2 * pad - 3 * inner - sw).c_str(), titleF, kStripe[1]);
-			Text(c, c.w - pad - inner - sw, y + int(titleF * 0.4f), m.stamp.c_str(), titleF, kDim);
-			int ty = y + int(titleF * 1.7f);
-			for (const auto& l : lines) {
-				if (ty + int(textF * 1.3f) > limit) break;
-				Text(c, pad + inner, ty, l.c_str(), textF, kText);
-				ty += int(textF * 1.3f);
-			}
-			y += h + gap;
-			++shown;
-			if (y > limit) break;
-		}
-	}
-
 	// new-message banner under the status bar (any page)
 	void DrawBanner(Canvas& c, int a_y)
 	{
@@ -1643,182 +1576,6 @@ namespace
 		Text(c, pad + inner, y + int(f * 1.45f), Fit(Svc::Notify::LastBanner().text, f, c.w - 2 * pad - 2 * inner).c_str(), f, kText);
 	}
 
-	// filled anti-aliased disc / ring
-	void Disc(Canvas& c, float a_cx, float a_cy, float a_r, Rgb a_col, float a_alpha = 1.0f)
-	{
-		for (int y = int(a_cy - a_r - 1); y <= int(a_cy + a_r + 1); ++y)
-			for (int x = int(a_cx - a_r - 1); x <= int(a_cx + a_r + 1); ++x) {
-				const float d = std::hypot(x + 0.5f - a_cx, y + 0.5f - a_cy) - a_r;
-				c.Blend(x, y, a_col, std::clamp(0.5f - d, 0.0f, 1.0f) * a_alpha);
-			}
-	}
-
-	void Ring(Canvas& c, float a_cx, float a_cy, float a_r, float a_t, Rgb a_col, float a_alpha = 1.0f)
-	{
-		for (int y = int(a_cy - a_r - a_t); y <= int(a_cy + a_r + a_t); ++y)
-			for (int x = int(a_cx - a_r - a_t); x <= int(a_cx + a_r + a_t); ++x) {
-				const float d = std::fabs(std::hypot(x + 0.5f - a_cx, y + 0.5f - a_cy) - a_r) - a_t / 2;
-				c.Blend(x, y, a_col, std::clamp(0.5f - d, 0.0f, 1.0f) * a_alpha);
-			}
-	}
-
-	std::string FirstChar(const std::string& a_utf8)
-	{
-		if (a_utf8.empty()) return "?";
-		const auto b = static_cast<unsigned char>(a_utf8[0]);
-		const int  len = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : 4;
-		return a_utf8.substr(0, std::min<std::size_t>(len, a_utf8.size()));
-	}
-
-	void DrawContacts(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const int   n = int(g_contacts.size());
-		const int   bottom = n ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("呼叫") }, { Tr("退格"), Tr("返回") } }) : Prompts(c, { { Tr("退格"), Tr("返回") } });
-		char        note[16] = "";
-		if (n) std::snprintf(note, sizeof(note), Tr("%d 人"), n);
-		int         y = Header(c, a_y, Tr("联系人"), n ? note : nullptr);
-		const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f;
-		if (!g_contactsLoaded) {
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("读取中…"), f, kDim);
-			return;
-		}
-		if (!n) {
-			TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("没有船员"), std::max(16.0f, H * 0.05f), kText);
-			TextCentered(c, c.w / 2, y + int(H * 0.12f) + int(H * 0.08f), Tr("分配到家园飞船的船员会出现在这里"), sf, kDim);
-			return;
-		}
-		const int limit = bottom - int(H * 0.01f);
-		const int inner = int(W * 0.03f);
-		const int rowH = int(f * 1.35f + sf * 1.35f + H * 0.02f);
-		const int av = int(rowH * 0.7f);  // avatar size
-		const int sel = std::clamp(s.contactSel, 0, n - 1);
-		const int visible = std::max(1, (limit - y) / rowH);
-		const int first = std::clamp(sel - visible + 1, 0, std::max(0, n - visible));
-		ListArea(y, limit + 2);
-		const FRect box = SelBox(kContactsPage, { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
-		for (int i = first, yy = y; i < n && yy + rowH <= limit + 2; ++i, yy += rowH) {
-			if (!Covered(box, pad, yy, c.w - 2 * pad, rowH - 4)) Rect(c, pad, yy + rowH - 3, c.w - 2 * pad, 1, kLine, 0.7f);
-		}
-		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		for (int i = first; i < n && y + rowH <= limit + 2; ++i) {
-			const auto& ct = g_contacts[i];
-			const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
-			RowMark(i, y);
-			const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
-			const int ax = pad + inner, ay = y + (rowH - 4 - av) / 2;
-			Disc(c, ax + av / 2.0f, ay + av / 2.0f, av / 2.0f, ct.dead ? kDim : (ct.distance >= 0 ? kStripe[3] : kPanel));
-			const auto ini = FirstChar(ct.name);
-			TextCentered(c, ax + av / 2, ay + int(av * 0.18f), ini.c_str(), av * 0.55f, kText);
-			const int tx = ax + av + inner;
-			Text(c, tx, y + int(H * 0.008f), Fit(ct.name, f, c.w - pad - inner - tx).c_str(), f, fg);
-			const std::string where = ct.dead ? Tr("已阵亡") : ct.where;
-			Text(c, tx, y + int(H * 0.008f) + int(f * 1.35f), Fit(where, sf, c.w - pad - inner - tx).c_str(), sf,
-				ct.distance >= 0 && !on ? kStripe[3] : dim);
-			y += rowH;
-		}
-	}
-
-	void DrawCall(Canvas& c, const State&, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const auto& ct = g_callee;
-		Prompts(c, { { "Enter", ct.dead ? "—" : Tr("叫过来") }, { Tr("退格"), Tr("挂断") } });
-		const float big = std::max(18.0f, H * 0.065f), f = std::max(13.0f, H * 0.04f);
-		const int   av = int(std::min(W * 0.4f, H * 0.2f));
-		const int   cy = a_y + int(H * 0.1f) + av / 2;
-		Ring(c, c.w / 2.0f, float(cy), av / 2.0f + av * 0.12f, 3, kStripe[1], 0.8f);
-		Disc(c, c.w / 2.0f, float(cy), av / 2.0f, ct.dead ? kDim : kStripe[3]);
-		const auto ini = FirstChar(ct.name);
-		TextCentered(c, c.w / 2, cy - int(av * 0.3f), ini.c_str(), av * 0.55f, kText);
-		int y = cy + av / 2 + int(av * 0.25f);
-		TextCentered(c, c.w / 2, y, Fit(ct.name, big, c.w - 2 * Pad(c)).c_str(), big, kText);
-		y += int(big * 1.5f);
-		TextCentered(c, c.w / 2, y, Fit(ct.dead ? Tr("已阵亡") : ct.where, f, c.w - 2 * Pad(c)).c_str(), f, kDim);
-		y += int(f * 2.2f);
-		const std::string status = ct.dead ? Tr("无法接通") : (g_callResult.empty() ? Tr("通话中…") : g_callResult);
-		TextCentered(c, c.w / 2, y, status.c_str(), f, ct.dead ? kWarn : kGold);
-		// connected, not yet summoned: a button that says what Enter does (the prompt bar alone was missed)
-		if (!ct.dead && g_callResult.empty()) {
-			y += int(f * 2.4f);
-			const std::string label = std::string(PromptKey("Enter")) + "   " + Tr("叫过来");
-			const float       bf = f * 1.1f;
-			const int         bw = std::max(int(W * 0.6f), TextWidth(label.c_str(), bf) + int(bf * 2.0f)), bh = int(bf * 2.2f);
-			Rect(c, c.w / 2 - bw / 2, y, bw, bh, kSelBg);
-			TextCentered(c, c.w / 2, y + (bh - int(bf * 1.3f)) / 2, label.c_str(), bf, kSelText);
-			y += bh + int(f * 0.7f);
-			TextCentered(c, c.w / 2, y, Tr("让对方传送到你身边"), f * 0.85f, kDim);
-		}
-	}
-
-	const char* Direction(float a_right, float a_forward)
-	{
-		constexpr const char* dirs[] = { "前方", "右前", "右侧", "右后", "后方", "左后", "左侧", "左前" };
-		float deg = std::atan2(a_right, a_forward) * 57.2957795f;  // 0 = ahead, clockwise
-		if (deg < 0) deg += 360.0f;
-		return Tr(dirs[int((deg + 22.5f) / 45.0f) % 8]);
-	}
-
-	void DrawRadar(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const float range = kRadarRanges[std::clamp(s.radarRange, 0, int(std::size(kRadarRanges)) - 1)];
-		char        rangeLabel[32];
-		std::snprintf(rangeLabel, sizeof(rangeLabel), Tr("范围 %.0f m"), range);
-		const int bottom = Prompts(c, { { "←→", rangeLabel }, { Tr("退格"), Tr("返回") } });
-		int       hostile = 0;
-		for (const auto& b : g_blips) hostile += b.kind == 1;
-		char note[32] = "";
-		if (hostile) std::snprintf(note, sizeof(note), Tr("敌对 %d"), hostile);
-		int         y = Header(c, a_y, Tr("扫描仪"), hostile ? note : nullptr);
-		const float f = std::max(12.0f, H * 0.036f);
-		// radar disc
-		const float R = std::min((c.w - 2 * pad) * 0.48f, (bottom - y) * 0.3f);
-		const float cx = c.w / 2.0f, cy = y + R + H * 0.01f;
-		Disc(c, cx, cy, R, kPanel, 0.85f);
-		for (int k = 1; k <= 3; ++k) Ring(c, cx, cy, R * k / 3.0f, 1.2f, kLine);
-		Rect(c, int(cx - R), int(cy), int(2 * R), 1, kLine, 0.7f);
-		Rect(c, int(cx), int(cy - R), 1, int(2 * R), kLine, 0.7f);
-		auto colorOf = [](int a_kind) { return a_kind == 1 ? kWarn : a_kind == 2 ? kStripe[3] : a_kind == 3 ? kDim : kText; };
-		for (auto it = g_blips.rbegin(); it != g_blips.rend(); ++it) {  // nearest drawn last (on top)
-			const float bx = cx + std::clamp(it->right / range, -1.0f, 1.0f) * R;
-			const float by = cy - std::clamp(it->forward / range, -1.0f, 1.0f) * R;
-			Disc(c, bx, by, std::max(3.0f, R * 0.035f), colorOf(it->kind));
-		}
-		// the player: a small arrow pointing up (forward)
-		const float a = std::max(5.0f, R * 0.06f);
-		for (int yy = 0; yy < int(a * 1.6f); ++yy) {
-			const float half = a * 0.6f * yy / (a * 1.6f);
-			Rect(c, int(cx - half), int(cy - a + yy), std::max(1, int(2 * half)), 1, kGold);
-		}
-		char rl[16];
-		std::snprintf(rl, sizeof(rl), "%.0f m", range);
-		Text(c, int(cx + R * 0.72f), int(cy - R), rl, f * 0.75f, kDim);
-		y = int(cy + R + H * 0.02f);
-		if (!g_radarLoaded) {
-			TextCentered(c, c.w / 2, y, Tr("扫描中…"), f, kDim);
-			return;
-		}
-		if (g_blips.empty()) {
-			TextCentered(c, c.w / 2, y, Tr("附近没有发现生命体"), f, kDim);
-			return;
-		}
-		// nearest contacts
-		const int limit = bottom - int(H * 0.01f);
-		const int rowH = int(f * 1.55f);
-		for (const auto& b : g_blips) {
-			if (y + rowH > limit) break;
-			Disc(c, pad + f * 0.4f, y + f * 0.65f, f * 0.3f, colorOf(b.kind));
-			char dist[48];
-			std::snprintf(dist, sizeof(dist), "%s %.0f m", Direction(b.right, b.forward), b.distance);
-			const int dw = TextWidth(dist, f);
-			Text(c, pad + int(f * 1.2f), y, Fit(b.name, f, c.w - 2 * pad - int(f * 1.6f) - dw).c_str(), f, b.kind == 3 ? kDim : kText);
-			Text(c, c.w - pad - dw, y, dist, f, b.kind == 1 ? kWarn : kDim);
-			y += rowH;
-		}
-	}
 
 	std::string MinSec(int a_ms)
 	{
@@ -3023,7 +2780,6 @@ namespace
 		case kHome: return 0;
 		case kQuestDetailPage:
 		case kGridPage:
-		case kCallPage: return 2;
 		case kPhotoPage: return 3;
 		default: return 1;
 		}
@@ -3147,14 +2903,10 @@ namespace
 		case kGalleryPage: DrawAlbums(c, s, y); break;
 		case kPhotoPage: DrawPhoto(c, s, y); break;
 		case kGridPage: DrawGrid(c, s, y); break;
-		case kContactsPage: DrawContacts(c, s, y); break;
-		case kCallPage: DrawCall(c, s, y); break;
-		case kRadarPage: DrawRadar(c, s, y); break;
 		case kQuestsPage: DrawQuests(c, s, y); break;
 		case kQuestDetailPage: DrawQuestDetail(c, s, y); break;
 		case kInfoPage: DrawInfo(c, s, y); break;
 		case kAppPage: g_native[s.openedApp]->Draw(c, y); break;
-		case kMessagesPage: DrawMessages(c, s, y); break;
 		case kMusicPage: DrawMusic(c, s, y); break;
 		case kMusicListPage: DrawMusicList(c, s, y); break;
 		case kWebPage: DrawWeb(c, s, y); break;
@@ -3271,7 +3023,10 @@ namespace Ui
 		OS::SetLog(a_log);
 		g_fontOk = LoadFont();
 		Apps::RegisterAll();
+		g_native[kAppMessages] = OS::Find("messages");
 		g_native[kAppCalendar] = OS::Find("calendar");
+		g_native[kAppContacts] = OS::Find("contacts");
+		g_native[kAppScanner] = OS::Find("scanner");
 		g_native[kAppSettings] = OS::Find("settings");
 		return g_fontOk;
 	}
@@ -3400,8 +3155,6 @@ namespace Ui
 				st.questScroll = 0;
 				st.detailScroll = 0;
 				st.infoScroll = 0;
-				st.msgScroll = 0;
-				st.msgConfirm = false;
 				if (st.page == kQuestsPage) {
 					g_questsLoaded = false;
 					g_questFirst = 0;
@@ -3410,21 +3163,11 @@ namespace Ui
 					g_infoPage = Ui::Info::kNone;  // "loading" until the game thread fills it
 					g_infoRows.clear();
 				}
-				if (st.page == kMessagesPage) {
-					Svc::Notify::MarkRead();
-				}
 				if (st.page == kGalleryPage) {
 					ReloadPhotos(st.galFilter);
 					st.albumSel = 0;
 					st.galIndex = 0;
 					st.galConfirm = false;
-				}
-				if (st.page == kContactsPage) {
-					g_contactsLoaded = false;
-					st.contactSel = 0;
-				}
-				if (st.page == kRadarPage) {
-					g_radarLoaded = false;
 				}
 				if (st.page == kMusicListPage) {
 					Music::Rescan();
@@ -3489,28 +3232,6 @@ namespace Ui
 			default: return Action::kNone;
 			}
 			break;
-		case kMessagesPage: {
-			const bool confirm = st.msgConfirm;
-			st.msgConfirm = false;
-			switch (a_key) {
-			case Key::kUp: st.msgScroll = std::max(0, st.msgScroll - 1); break;
-			case Key::kDown: st.msgScroll = std::min(std::max(0, int(Svc::Notify::Messages().size()) - 1), st.msgScroll + 1); break;
-			case Key::kEnter:
-				if (Svc::Notify::Messages().empty()) {
-					return Action::kNone;
-				}
-				if (!confirm) {
-					st.msgConfirm = true;
-				} else {
-					Svc::Notify::Clear();
-					st.msgScroll = 0;
-				}
-				break;
-			case Key::kBack: st.page = kHome; break;
-			default: return Action::kNone;
-			}
-			break;
-		}
 		case kCameraPage:
 			if (a_key == Key::kEnter) {
 				act = Action::kTakePhoto;
@@ -3672,41 +3393,6 @@ namespace Ui
 			}
 			break;
 		}
-		case kContactsPage: {
-			const int n = int(g_contacts.size());
-			switch (a_key) {
-			case Key::kUp:
-				if (n) st.contactSel = (st.contactSel + n - 1) % n;
-				break;
-			case Key::kDown:
-				if (n) st.contactSel = (st.contactSel + 1) % n;
-				break;
-			case Key::kEnter:
-				if (!n) {
-					return Action::kNone;
-				}
-				g_callee = g_contacts[std::clamp(st.contactSel, 0, n - 1)];
-				g_callResult.clear();
-				st.page = kCallPage;
-				break;
-			case Key::kBack: st.page = kHome; break;
-			default: return Action::kNone;
-			}
-			break;
-		}
-		case kCallPage:
-			if (a_key == Key::kEnter) {
-				if (g_callee.dead || !g_callee.formID) {
-					return Action::kNone;
-				}
-				act = Action::kSummonContact;
-				g_callResult = Tr("正在请求…");
-			} else if (a_key == Key::kBack) {
-				st.page = kContactsPage;
-			} else {
-				return Action::kNone;
-			}
-			break;
 		case kMusicPage:
 			switch (a_key) {
 			case Key::kLeft: Music::Prev(); break;
@@ -4096,14 +3782,6 @@ namespace Ui
 			default: return Action::kNone;
 			}
 			break;
-		case kRadarPage:
-			switch (a_key) {
-			case Key::kLeft: st.radarRange = std::max(0, st.radarRange - 1); break;
-			case Key::kRight: st.radarRange = std::min(int(std::size(kRadarRanges)) - 1, st.radarRange + 1); break;
-			case Key::kBack: st.page = kHome; break;
-			default: return Action::kNone;
-			}
-			break;
 		default:
 			if (a_key != Key::kBack) {
 				return Action::kNone;
@@ -4140,7 +3818,6 @@ namespace Ui
 			g_openApp = shown;
 		}
 		g_camOpen = st.page == kCameraPage;
-		Svc::Notify::SetReading(st.page == kMessagesPage);  // new messages arrive read while the list is open
 		++g_version;
 		return act;
 	}
@@ -4157,7 +3834,6 @@ namespace Ui
 		g_state.chargeStep = 0;
 		g_camOpen = false;
 		Svc::Signal::Reset();  // measured again by the game thread (the player may have moved since)
-		Svc::Notify::SetReading(false);
 		g_anim.kind = Anim::kNone;
 		g_pending = Anim::kWake;
 		g_animating = true;
@@ -4437,49 +4113,6 @@ namespace Ui
 		return g_state.page == kQuestsPage || g_state.page == kQuestDetailPage;
 	}
 
-	bool WantsContacts()
-	{
-		std::lock_guard lk(g_lock);
-		return g_state.page == kContactsPage;
-	}
-
-	void SetContacts(std::vector<Contact> a_list)
-	{
-		std::lock_guard lk(g_lock);
-		g_contacts = std::move(a_list);
-		g_contactsLoaded = true;
-		g_state.contactSel = std::clamp(g_state.contactSel, 0, std::max(0, int(g_contacts.size()) - 1));
-		++g_version;
-	}
-
-	Contact SelectedContact()
-	{
-		std::lock_guard lk(g_lock);
-		return g_state.page == kCallPage ? g_callee : Contact{};
-	}
-
-	void SetCallResult(std::string a_text)
-	{
-		std::lock_guard lk(g_lock);
-		g_callResult = std::move(a_text);
-		++g_version;
-	}
-
-	bool WantsRadar(float& a_range)
-	{
-		std::lock_guard lk(g_lock);
-		a_range = kRadarRanges[std::clamp(g_state.radarRange, 0, int(std::size(kRadarRanges)) - 1)];
-		return g_state.page == kRadarPage;
-	}
-
-	void SetRadar(std::vector<Blip> a_blips)
-	{
-		std::lock_guard lk(g_lock);
-		g_blips = std::move(a_blips);
-		g_radarLoaded = true;
-		++g_version;
-	}
-
 	Info WantsInfo()
 	{
 		std::lock_guard lk(g_lock);
@@ -4556,7 +4189,6 @@ namespace Ui
 	{
 		std::lock_guard lk(g_lock);
 		Svc::Notify::Push(std::move(a_title), std::move(a_text));
-		if (g_state.page == kMessagesPage) g_state.msgScroll = 0;  // the reader jumps to the new one
 		++g_version;
 	}
 
@@ -4572,7 +4204,6 @@ namespace Ui
 	{
 		std::lock_guard lk(g_lock);
 		Svc::Notify::SetFile(a_file);
-		g_state.msgScroll = 0;
 		++g_version;
 	}
 
@@ -4732,7 +4363,7 @@ namespace Ui
 			g_drawnVersion = g_version;
 			compose = true;
 		}
-		const float bannerPos = s.page == kMessagesPage ? -1.0f : BannerPos(now);
+		const float bannerPos = s.page == kAppPage && s.openedApp == kAppMessages ? -1.0f : BannerPos(now);  // no banner over the list
 		const bool  bannerOn = bannerPos >= 0.0f;
 		if (g_anim.kind != Anim::kNone || g_scroll.active || bannerOn || bannerOn != g_bannerWasOn || g_canvas.w != cw ||
 			g_canvas.h != ch) {
@@ -4822,6 +4453,10 @@ namespace OS
 		if (a_phoneOut) {
 			topics.reserve(8);
 			topics.emplace_back("signal");  // status bar, SolNet: while the phone is out
+			{
+				std::lock_guard lk(g_lock);
+				if (g_openApp) g_openApp->Wants(topics);
+			}
 			if (Ui::WantsQuests()) topics.emplace_back("quests");
 			switch (Ui::WantsInfo()) {
 			case Ui::Info::kCharacter: topics.emplace_back("info:character"); break;
@@ -4830,10 +4465,9 @@ namespace OS
 			case Ui::Info::kOutposts: topics.emplace_back("info:outposts"); break;
 			default: break;
 			}
-			if (Ui::WantsContacts()) topics.emplace_back("contacts");
-			if (float range = 0; Ui::WantsRadar(range)) topics.emplace_back("radar:" + std::to_string(int(range)));
 			for (auto& id : Ui::WantsWeb()) topics.push_back(std::move(id));  // live pages: "@news", ...
 		}
 		Feed(topics);
+		RunCommands();
 	}
 }

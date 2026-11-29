@@ -318,4 +318,30 @@ namespace Gfx
 	{
 		Text(c, a_cx - TextWidth(a_utf8, a_px) / 2, a_y, a_utf8, a_px, a_color, a_alpha);
 	}
+
+	void Disc(Canvas& c, float a_cx, float a_cy, float a_r, Rgb a_col, float a_alpha)
+	{
+		for (int y = int(a_cy - a_r - 1); y <= int(a_cy + a_r + 1); ++y)
+			for (int x = int(a_cx - a_r - 1); x <= int(a_cx + a_r + 1); ++x) {
+				const float d = std::hypot(x + 0.5f - a_cx, y + 0.5f - a_cy) - a_r;
+				c.Blend(x, y, a_col, std::clamp(0.5f - d, 0.0f, 1.0f) * a_alpha);
+			}
+	}
+
+	void Ring(Canvas& c, float a_cx, float a_cy, float a_r, float a_t, Rgb a_col, float a_alpha)
+	{
+		for (int y = int(a_cy - a_r - a_t); y <= int(a_cy + a_r + a_t); ++y)
+			for (int x = int(a_cx - a_r - a_t); x <= int(a_cx + a_r + a_t); ++x) {
+				const float d = std::fabs(std::hypot(x + 0.5f - a_cx, y + 0.5f - a_cy) - a_r) - a_t / 2;
+				c.Blend(x, y, a_col, std::clamp(0.5f - d, 0.0f, 1.0f) * a_alpha);
+			}
+	}
+
+	std::string FirstChar(const std::string& a_utf8)
+	{
+		if (a_utf8.empty()) return "?";
+		const auto b = static_cast<unsigned char>(a_utf8[0]);
+		const int  len = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : 4;
+		return a_utf8.substr(0, std::min<std::size_t>(len, a_utf8.size()));
+	}
 }

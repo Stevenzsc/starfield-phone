@@ -74,4 +74,9 @@ namespace Gfx
 	void TextCentered(Canvas& c, int a_cx, int a_y, const char* a_utf8, float a_px, Rgb a_color, float a_alpha = 1.0f);
 	void Icon(Canvas& c, int a_cx, int a_cy, int a_cp, float a_px, Rgb a_color);  // centred by its own bitmap box
 	std::vector<std::string> Wrap(const std::string& a_utf8, float a_px, int a_maxW);
+
+	// anti-aliased filled disc / ring (ring: line width a_t)
+	void Disc(Canvas& c, float a_cx, float a_cy, float a_r, Rgb a_col, float a_alpha = 1.0f);
+	void Ring(Canvas& c, float a_cx, float a_cy, float a_r, float a_t, Rgb a_col, float a_alpha = 1.0f);
+	std::string FirstChar(const std::string& a_utf8);  // first UTF-8 character ("?" for empty), avatars
 }

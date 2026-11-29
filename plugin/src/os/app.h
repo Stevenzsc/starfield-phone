@@ -4,6 +4,8 @@
 #include "os/input.h"
 
 #include <span>
+#include <string>
+#include <vector>
 
 // ConstellationOS apps.
 //
@@ -43,6 +45,9 @@ namespace OS
 		virtual bool OnKey(Key) { return false; }
 		virtual void Draw(Gfx::Canvas& c, int a_top) = 0;
 		virtual void Tick() {}
+		// game data the app shows right now, as data-feed topics (os/events.h); asked every tick while it is on
+		// screen, OS lock held
+		virtual void Wants(std::vector<std::string>&) const {}
 
 		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
 		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system

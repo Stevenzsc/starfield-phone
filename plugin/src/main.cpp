@@ -843,14 +843,6 @@ namespace
 			}
 			break;
 		}
-		case Ui::Action::kSummonContact: {
-			const auto who = Ui::SelectedContact();
-			if (who.formID && Stats::Summon(who.formID)) {
-				Ui::SetCallResult(Tr("“收到，马上到。”"));
-				Buzz(0.3f, 0.3f, 0.2f);
-			}
-			break;
-		}
 		case Ui::Action::kTakePhoto:
 			// the photo comes from the same source as the viewfinder (the second view once it renders)
 			Camera::RequestPhoto();
@@ -1211,6 +1203,14 @@ namespace
 	// screen; the return value is the delay until the next refresh (ms)
 	void InstallProviders()
 	{
+		// Contacts app: a call brings the crew member to the player
+		OS::Handle("summon:", [](const std::string& a_cmd) {
+			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 7, nullptr, 16));
+			if (id && Stats::Summon(id)) {
+				Ui::SetCallResult(Tr("“收到，马上到。”"));
+				Buzz(0.3f, 0.3f, 0.2f);
+			}
+		});
 		OS::Provide("quests", [](const std::string&) {
 			auto list = Quests::CollectActive(40);
 			REX::INFO("quests: {} active with displayed objectives", list.size());

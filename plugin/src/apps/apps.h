@@ -8,7 +8,10 @@ namespace OS
 // The built-in ConstellationOS apps, one file each (apps/<name>.cpp). Registered in tile order by Apps::RegisterAll.
 namespace Apps
 {
+	OS::App& MessagesApp();
 	OS::App& CalendarApp();
+	OS::App& ContactsApp();
+	OS::App& ScannerApp();
 	OS::App& SettingsApp();
 
 	void RegisterAll();  // once at startup

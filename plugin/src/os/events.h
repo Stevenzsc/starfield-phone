@@ -19,4 +19,12 @@ namespace OS
 
 	// OS::Pump: feed the topics wanted now (game thread, without the OS lock)
 	void Feed(const std::vector<std::string>& a_topics);
+
+	// ---- commands: an app asks the game side to do something ("summon:0001ABCD") ----
+	// Send from any thread (also with the OS lock held); the handler with the longest matching prefix runs in
+	// OS::Pump on the game thread without the OS lock, in the order sent.
+	using Handler = std::function<void(const std::string& a_command)>;
+	void Handle(std::string a_prefix, Handler a_handler);  // game side, startup
+	void Send(std::string a_command);
+	void RunCommands();  // OS::Pump
 }

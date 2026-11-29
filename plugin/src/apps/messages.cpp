@@ -1,0 +1,120 @@
+// Messages app: what the notification service collected (objective updates, level-ups, battery warnings, apps),
+// newest first. Enter twice clears them all.
+
+#include "apps/apps.h"
+#include "lang.h"
+#include "os/app.h"
+#include "os/kit.h"
+#include "os/svc/notify.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace
+{
+	using namespace Gfx;
+	using namespace Kit;
+
+	class Messages final : public OS::App
+	{
+	public:
+		Messages() : App({ "messages", "消息", "信", 0xE8BD, 0.10f }) {}  // Message icon
+
+		void OnOpen() override
+		{
+			m_scroll = 0;
+			m_confirm = false;
+			m_seq = Svc::Notify::Seq();
+			Svc::Notify::MarkRead();
+			Svc::Notify::SetReading(true);  // new ones arrive read while the list is open
+		}
+
+		void OnClose() override { Svc::Notify::SetReading(false); }
+
+		bool OnKey(OS::Key a_key) override
+		{
+			const bool confirm = m_confirm;
+			m_confirm = false;
+			const int n = int(Svc::Notify::Messages().size());
+			switch (a_key) {
+			case OS::Key::kUp: m_scroll = std::max(0, m_scroll - 1); return true;
+			case OS::Key::kDown: m_scroll = std::min(std::max(0, n - 1), m_scroll + 1); return true;
+			case OS::Key::kEnter:
+				if (!n) return false;
+				if (confirm) {
+					Svc::Notify::Clear();
+					m_scroll = 0;
+				} else {
+					m_confirm = true;  // the next Enter clears
+				}
+				return true;
+			default: return false;
+			}
+		}
+
+		void Draw(Canvas& c, int a_y) override
+		{
+			if (Svc::Notify::Seq() != m_seq) {  // a new message (or another character's list): back to the top
+				m_seq = Svc::Notify::Seq();
+				m_scroll = 0;
+			}
+			const float H = float(c.h), W = float(c.w);
+			const int   pad = Pad(c);
+			const int   n = int(Svc::Notify::Messages().size());
+			const int   bottom = n ? Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", m_confirm ? Tr("确认清除") : Tr("全部清除") }, { Tr("退格"), Tr("返回") } }) :
+			                         Prompts(c, { { Tr("退格"), Tr("返回") } });
+			char note[16] = "";
+			if (n) {
+				std::snprintf(note, sizeof(note), Tr("%d 条"), n);
+			}
+			int         y = Header(c, a_y, Tr("消息"), n ? note : nullptr);
+			const float textF = std::max(12.0f, H * 0.038f);
+			const float titleF = textF * 0.82f;
+			if (!n) {
+				TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("没有消息"), std::max(16.0f, H * 0.05f), kText);
+				TextCentered(c, c.w / 2, y + int(H * 0.12f) + int(H * 0.08f), Tr("任务目标更新、升级会出现在这里"), textF * 0.9f, kDim);
+				return;
+			}
+			const int limit = bottom - int(H * 0.01f);
+			const int inner = int(W * 0.03f);
+			const int gap = int(H * 0.015f);
+			int       shown = 0;
+			ListArea(y, limit);
+			for (int i = std::clamp(m_scroll, 0, n - 1); i < n; ++i) {
+				const auto& m = Svc::Notify::Messages()[i];
+				RowMark(i, y);
+				const auto  lines = Wrap(m.text, textF, c.w - 2 * pad - 2 * inner);
+				const int   h = int(titleF * 1.7f) + int(textF * 1.3f) * int(lines.size()) + int(textF * 0.5f);
+				if (shown > 0 && y + h > limit) break;
+				Rect(c, pad, y, c.w - 2 * pad, std::min(h, limit - y), kPanel, 0.9f);
+				Rect(c, pad, y, 3, std::min(h, limit - y), kStripe[1]);
+				const int sw = TextWidth(m.stamp.c_str(), titleF);
+				Text(c, pad + inner, y + int(titleF * 0.4f), Fit(m.title, titleF, c.w - 2 * pad - 3 * inner - sw).c_str(), titleF, kStripe[1]);
+				Text(c, c.w - pad - inner - sw, y + int(titleF * 0.4f), m.stamp.c_str(), titleF, kDim);
+				int ty = y + int(titleF * 1.7f);
+				for (const auto& l : lines) {
+					if (ty + int(textF * 1.3f) > limit) break;
+					Text(c, pad + inner, ty, l.c_str(), textF, kText);
+					ty += int(textF * 1.3f);
+				}
+				y += h + gap;
+				++shown;
+				if (y > limit) break;
+			}
+		}
+
+	private:
+		int      m_scroll = 0;  // first message shown
+		bool     m_confirm = false;
+		unsigned m_seq = 0;
+	};
+}
+
+namespace Apps
+{
+	OS::App& MessagesApp()
+	{
+		static Messages app;
+		return app;
+	}
+}
