@@ -96,8 +96,7 @@ namespace Gallery
 			int   w = 0, h = 0, n = 0;
 			auto* px = stbi_load(std::filesystem::path(a_path).string().c_str(), &w, &h, &n, 4);
 			if (!px) {
-				std::printf("preview: %ls: %s
-", a_path.c_str(), stbi_failure_reason());
+				std::printf("preview: %ls: %s\n", a_path.c_str(), stbi_failure_reason());
 				return false;
 			}
 			const float k = std::min({ 1.0f, float(a_maxW) / w, float(a_maxH) / h });
