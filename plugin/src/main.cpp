@@ -417,7 +417,7 @@ namespace
 		const auto models = LoadModels();
 		g_model = (g_model + 1) % models.size();
 		REX::INFO("cycle: model {}/{} '{}'", g_model + 1, models.size(), models[g_model]);
-		Tuner::SetPlayerSlateModel(anio, models[g_model]);  // the player's slate only; NPCs keep the form's model
+		Tuner::SetPlayerSlateModel(anio, models[g_model]);  // NPCs' loads still get the vanilla model
 		Screen::SetMarker(static_cast<std::uint32_t>(g_model + 1));
 		QueuePreloadOpen();
 		g_preloaded = true;
@@ -648,7 +648,7 @@ namespace
 		}
 		if (auto* anio = RE::TESForm::LookupByID<RE::TESObjectANIO>(kSlateANIO)) {
 			g_model = 1;
-			Tuner::SetPlayerSlateModel(anio, models[1]);  // the form keeps its vanilla model for NPCs
+			Tuner::SetPlayerSlateModel(anio, models[1]);  // NPCs' loads still get the vanilla model
 			Screen::SetMarker(2);
 			REX::INFO("model: using '{}'", models[1]);
 			// cached already: skip the open/close/open preload sequence on the first open

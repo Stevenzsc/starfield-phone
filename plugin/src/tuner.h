@@ -15,7 +15,7 @@ namespace Tuner
 	// The phone's own camera offset applies either way.
 	void SetArmOffsets(bool a_on);
 
-	// The data slate AnimObject (a_anio, its form) loads a_model for the player only; NPCs keep the form's own model.
+	// The data slate AnimObject (a_anio, its form) gets a_model as its model; NPCs' loads keep the form's original model.
 	// Call again to change the model (F11 cycle). Hooks the engine's AnimObject load, see tuner.cpp.
 	void SetPlayerSlateModel(RE::TESObjectANIO* a_anio, const std::string& a_model);
 
