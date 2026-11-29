@@ -873,6 +873,11 @@ namespace
 	std::string g_pendingWhat;    // label for the next drop of g_pendingAmount (a shop purchase)
 	long long   g_pendingAmount = 0;  // the expected drop (a payment), negative for a rise (a sale)
 	std::chrono::steady_clock::time_point g_pendingUntil{};  // the label is dropped after this
+	// a new balance waits here until it holds: menus and loads briefly read 0 credits and then the old balance again
+	long long                             g_candCredits = -1;  // balance seen but not in the ledger yet
+	double                                g_candHours = -1;    // game time when it was first seen
+	std::chrono::steady_clock::time_point g_candSince{};       // real time when it was first seen
+	constexpr auto                        kSettle = std::chrono::seconds(2);
 
 	std::uint32_t CharacterId()
 	{
@@ -1159,11 +1164,30 @@ namespace Stats
 		}
 		if (!Ledger::IsOpen()) return;
 		const long long credits = Credits(p);
-		if (!jump && credits == g_seenCredits) return;
+		const auto      now = std::chrono::steady_clock::now();
 		if (g_seenCredits < 0) jump = true;  // first look this session
-		if (g_pendingAmount != 0 && std::chrono::steady_clock::now() > g_pendingUntil) {
+		if (g_pendingAmount != 0 && now > g_pendingUntil) {
 			g_pendingAmount = 0;  // too late: whatever changes now is something else
 		}
+		if (!jump) {
+			if (credits == g_seenCredits) {
+				g_candCredits = -1;  // back to the recorded balance: the change never happened
+				return;
+			}
+			const double hours = GameHours();
+			if (credits != g_candCredits) {  // a new value: wait until it holds
+				g_candCredits = credits;
+				g_candHours = hours;
+				g_candSince = now;
+				return;
+			}
+			if (now - g_candSince < kSettle) return;
+			const bool labelled = g_pendingAmount != 0 && credits - g_seenCredits == -g_pendingAmount;
+			// the game clock stands still (a menu, a load): record nothing until it runs again, unless the phone
+			// itself expects this change
+			if (!labelled && hours <= g_candHours) return;
+		}
+		g_candCredits = -1;
 		std::string what;
 		if (!jump && g_pendingAmount != 0 && credits - g_seenCredits == -g_pendingAmount) {
 			what = g_pendingWhat;
@@ -1324,7 +1348,7 @@ namespace Stats
 			// the change shows up later: label the matching drop within the next few seconds
 			g_pendingWhat = what;
 			g_pendingAmount = o.price;
-			g_pendingUntil = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+			g_pendingUntil = std::chrono::steady_clock::now() + std::chrono::seconds(30);  // the ledger waits kSettle first
 		}
 		REX::INFO("shop: bought {:08X} x{} for {} -> {}", o.item, o.count, o.price, to);
 		const auto shipName = ship.ref ? RefName(ship.ref) : std::string{};
@@ -1810,7 +1834,7 @@ namespace
 	{
 		g_pendingWhat = a_what;
 		g_pendingAmount = -a_delta;
-		g_pendingUntil = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+		g_pendingUntil = std::chrono::steady_clock::now() + std::chrono::seconds(30);  // the ledger waits kSettle first
 	}
 
 	// ---- market ----
