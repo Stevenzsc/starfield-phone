@@ -309,6 +309,107 @@ namespace
  }
 })JSON";
 
+	// SolNet Search: "#search" opens the on-screen keyboard; results are "@search:<query>" (Net::Search).
+	constexpr const char* kSearch = R"JSON({
+ "id": "search",
+ "title": { "zh": "星搜", "en": "SolSearch" },
+ "sub": { "zh": "搜索网页、论坛、邮件和你的物品", "en": "Search pages, the forum, mail and your items" },
+ "icon": "E721",
+ "pages": {
+  "home": { "title": { "zh": "星搜", "en": "SolSearch" }, "blocks": [
+   { "link": { "zh": "输入关键词…", "en": "Type to search..." }, "to": "#search", "sub": { "zh": "支持中文、英文和拼音首字母（如 yl = 医疗）", "en": "Words or pinyin initials (yl = 医疗)" } },
+   { "h": { "zh": "热搜榜", "en": "Trending" } },
+   { "include": "@trending" }
+  ] }
+ }
+})JSON";
+
+	// Forum: boards and threads written from game events (Net::Forum).
+	constexpr const char* kForum = R"JSON({
+ "id": "forum",
+ "title": { "zh": "星际论坛", "en": "Starboard Forum" },
+ "sub": { "zh": "旅行者们的讨论区", "en": "Where spacers talk" },
+ "icon": "E8F2",
+ "pages": {
+  "home": { "title": { "zh": "星际论坛", "en": "Starboard Forum" }, "blocks": [
+   { "include": "@forum" }
+  ] }
+ }
+})JSON";
+
+	// Mail (Net::Inbox).
+	constexpr const char* kMail = R"JSON({
+ "id": "mail",
+ "title": { "zh": "星邮", "en": "SolMail" },
+ "sub": { "zh": "订单、收据和来信", "en": "Orders, receipts and letters" },
+ "icon": "E715",
+ "pages": {
+  "home": { "title": { "zh": "收件箱", "en": "Inbox" }, "blocks": [
+   { "include": "@mail" }
+  ] }
+ }
+})JSON";
+
+	// Second-hand market: sell what the player carries (Stats::Market).
+	constexpr const char* kMarket = R"JSON({
+ "id": "market",
+ "title": { "zh": "二手市场", "en": "Second-hand Market" },
+ "sub": { "zh": "把背包里的东西卖给全星系的买家", "en": "Sell what you carry to buyers across the systems" },
+ "icon": "E8C8",
+ "pages": {
+  "home": { "title": { "zh": "二手市场", "en": "Second-hand Market" }, "blocks": [
+   { "p": { "zh": "你的余额：{credits} 信用点", "en": "Your balance: {credits} credits" } },
+   { "include": "@sell" },
+   { "rule": 1 },
+   { "note": { "zh": "买家按物品价值的六成收购，信用点当场到账。只列出资源、杂物、补给和弹药。", "en": "Buyers pay 60% of an item's value, paid at once. Only resources, misc items, aid and ammo are listed." } }
+  ] }
+ }
+})JSON";
+
+	// Bounties: crime gold per faction, paid online (Stats::Bounty).
+	constexpr const char* kBounty = R"JSON({
+ "id": "bounty",
+ "title": { "zh": "星联执法", "en": "Settled Systems Law" },
+ "sub": { "zh": "通缉查询与在线缴罚款", "en": "Bounty lookup and online fines" },
+ "icon": "E83D",
+ "pages": {
+  "home": { "title": { "zh": "通缉查询", "en": "Bounty Lookup" }, "blocks": [
+   { "include": "@bounty" },
+   { "rule": 1 },
+   { "note": { "zh": "在线缴纳罚款后，相应势力的通缉会被清除，不需要坐牢。赃物不会被没收。", "en": "Paying online clears that faction's bounty without jail. Stolen items are not confiscated." } }
+  ] }
+ }
+})JSON";
+
+	// Planet weather (Stats::Planet).
+	constexpr const char* kWeather = R"JSON({
+ "id": "weather",
+ "title": { "zh": "星球天气", "en": "Planet Weather" },
+ "sub": { "zh": "当前星球的环境和预报", "en": "Conditions and forecast where you are" },
+ "icon": "E9CA",
+ "pages": {
+  "home": { "title": { "zh": "星球天气", "en": "Planet Weather" }, "blocks": [
+   { "include": "@planet" }
+  ] }
+ }
+})JSON";
+
+	// Real estate (Stats::Homes).
+	constexpr const char* kHomes = R"JSON({
+ "id": "homes",
+ "title": { "zh": "星际地产", "en": "Settled Realty" },
+ "sub": { "zh": "可购买的住宅和你的房产", "en": "Homes for sale and the ones you own" },
+ "icon": "E80F",
+ "pages": {
+  "home": { "title": { "zh": "星际地产", "en": "Settled Realty" }, "blocks": [
+   { "p": { "zh": "你的余额：{credits} 信用点", "en": "Your balance: {credits} credits" } },
+   { "include": "@homes" },
+   { "rule": 1 },
+   { "note": { "zh": "房屋需要在当地向房东或中介当面购买。持有房门钥匙即视为已拥有。", "en": "Homes are bought in person from the local landlord or agent. Holding the key counts as owning it." } }
+  ] }
+ }
+})JSON";
+
 	std::string g_folder;  // the web folder (UTF-8); built-in sites take their images from it
 
 	void AddBuiltIn(const char* a_json)
@@ -341,12 +442,19 @@ namespace Web
 		g_log = a_log;
 		g_sites.clear();
 		g_folder = a_folder ? a_folder : "";
+		AddBuiltIn(kSearch);
 		AddBuiltIn(kNews);
+		AddBuiltIn(kMail);
+		AddBuiltIn(kForum);
 		AddBuiltIn(kWiki);
 		AddBuiltIn(kBank);
 		AddBuiltIn(kShop);
 		AddBuiltIn(kSocial);
 		AddBuiltIn(kJobs);
+		AddBuiltIn(kMarket);
+		AddBuiltIn(kBounty);
+		AddBuiltIn(kWeather);
+		AddBuiltIn(kHomes);
 		if (!a_folder || !*a_folder) return;
 		namespace fs = std::filesystem;
 		std::error_code ec;
@@ -376,6 +484,23 @@ namespace Web
 				Log("web: " + f.filename().string() + ": " + e.what());
 			}
 		}
+	}
+
+	const std::vector<Ad>& Ads()
+	{
+		static const std::vector<Ad> ads = {
+			{ { "Oishi 拉面：深夜也营业", "Oishi Noodles: open late" }, { "Neon 和新亚特兰蒂斯均有门店", "In Neon and New Atlantis" }, "search:@search:Oishi" },
+			{ { "Nova Galactic：为探索而造", "Nova Galactic: built to explore" }, { "新船体现已上市，去船坞看看", "New hulls now at your shipyard" }, "forum:@board:ships" },
+			{ { "Taiyo 航天：更远，更快", "Taiyo Astroneering: further, faster" }, { "跃迁驱动限时九折", "Grav drives 10% off for a limited time" }, "shop:" },
+			{ { "Deimos 船坞：军规品质", "Deimos Staryard: military grade" }, { "火星原厂零件", "Factory parts from Mars" }, "forum:@board:ships" },
+			{ { "Stroud-Eklund：奢华之选", "Stroud-Eklund: the luxury choice" }, { "你的下一艘船，应该更舒适", "Your next ship should be comfier" }, "forum:@board:ships" },
+			{ { "星际地产：在城市里安个家", "Settled Realty: a home in the city" }, { "新亚特兰蒂斯、阿基拉、Neon 房源", "Listings in New Atlantis, Akila City, Neon" }, "homes:" },
+			{ { "货舱太满？二手市场一键出货", "Hold too full? Sell in one tap" }, { "六成价当场到账", "60% of value, paid at once" }, "market:" },
+			{ { "Trident 豪华航线", "Trident Luxury Lines" }, { "在星辰间度个假", "A holiday among the stars" }, "weather:" },
+			{ { "Chunks：一块就够", "Chunks: one is enough" }, { "营养均衡，形状可疑", "Balanced nutrition, questionable shape" }, "shop:" },
+			{ { "星联执法提醒您", "A message from Settled Systems Law" }, { "有通缉？在线缴罚款，免坐牢", "Wanted? Pay online, skip jail" }, "bounty:" },
+		};
+		return ads;
 	}
 
 	const std::vector<Site>& Sites() { return g_sites; }

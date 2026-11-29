@@ -395,15 +395,13 @@ namespace
 	constexpr App kApps[] = {
 		{ "消息", "信", 0xE8BD },    // Message
 		{ "任务", "务", 0xE7C1 },    // Flag
-		{ "角色", "角", 0xE77B },    // Contact
-		{ "飞船", "船", 0xE709 },    // Airplane
+		{ "档案", "档", 0xE77B },    // Contact: character / ship / outposts tabs
 		{ "星图", "星", 0xE774 },    // Globe
 		{ "日历", "历", 0xE787 },    // Calendar
 		{ "相机", "相", 0xE722 },    // Camera
 		{ "相册", "册", 0xE8B9 },    // Picture
 		{ "音乐", "乐", 0xE8D6 },    // Audio
 		{ "联系人", "人", 0xE716 },  // People
-		{ "前哨站", "哨", 0xE80F },  // Home
 		{ "扫描仪", "扫", 0xE721 },  // Search
 		{ "星网", "网", 0xE909 },    // World
 		{ "设置", "设", 0xE713 },    // Settings
@@ -412,15 +410,13 @@ namespace
 	{
 		kAppMessages,
 		kAppQuests,
-		kAppCharacter,
-		kAppShip,
+		kAppProfile,
 		kAppMap,
 		kAppCalendar,
 		kAppCamera,
 		kAppGallery,
 		kAppMusic,
 		kAppContacts,
-		kAppOutposts,
 		kAppScanner,
 		kAppWeb,
 		kAppSettings,
@@ -459,6 +455,7 @@ namespace
 		int  radarRange = 1;       // index into kRadarRanges
 		// info pages / messages
 		int  infoScroll = 0;       // first row shown
+		int  infoTab = 0;          // Profile app: 0 character, 1 ship, 2 outposts
 		int  msgScroll = 0;        // first message shown
 		bool msgConfirm = false;   // Enter pressed once: the next Enter clears all
 		// safe area (fractions of the upright screen)
@@ -494,10 +491,8 @@ namespace
 		switch (a_app) {
 		case kAppMessages: return kMessagesPage;
 		case kAppQuests: return kQuestsPage;
-		case kAppCharacter:
-		case kAppShip:
-		case kAppMap:
-		case kAppOutposts: return kInfoPage;
+		case kAppProfile:
+		case kAppMap: return kInfoPage;
 		case kAppContacts: return kContactsPage;
 		case kAppScanner: return kRadarPage;
 		case kAppCalendar: return kCalendarPage;
@@ -510,13 +505,20 @@ namespace
 		}
 	}
 
-	Ui::Info InfoFor(int a_app)
+	// Profile app tabs (Left / Right)
+	constexpr const char* kProfileTabs[] = { "角色", "飞船", "前哨站" };
+	constexpr int         kProfileTabCount = int(std::size(kProfileTabs));
+
+	Ui::Info InfoFor(int a_app, int a_tab)
 	{
 		switch (a_app) {
-		case kAppCharacter: return Ui::Info::kCharacter;
-		case kAppShip: return Ui::Info::kShip;
+		case kAppProfile:
+			switch (a_tab) {
+			case 1: return Ui::Info::kShip;
+			case 2: return Ui::Info::kOutposts;
+			default: return Ui::Info::kCharacter;
+			}
 		case kAppMap: return Ui::Info::kMap;
-		case kAppOutposts: return Ui::Info::kOutposts;
 		default: return Ui::Info::kNone;
 		}
 	}
@@ -647,6 +649,25 @@ namespace
 	std::vector<WebLinkPos> g_webLinks;
 	int                     g_webContentH = 0, g_webViewH = 1;
 	std::string             g_webDrawnKey;  // page g_webLinks belongs to
+	// start page: favourites (favorites.tsv next to the web folder) and the pages opened this session
+	struct WebFav
+	{
+		WebLoc      loc;
+		std::string title;
+	};
+	std::vector<WebFav> g_webFavs;
+	std::vector<WebFav> g_webRecent;   // newest first
+	std::string         g_webFavFile;  // UTF-8 path
+	// SolSearch on-screen keyboard
+	struct Kbd
+	{
+		bool        open = false;
+		std::string text;
+		int         row = 1, col = 0;
+	};
+	Kbd g_kbd;
+	int g_webPopup = -1;  // index in Web::Ads() shown as a pop-up, -1 none
+	int g_webOpens = 0;   // pages opened: every sixth shows a pop-up
 
 	// ---- transitions (iOS-like) ----
 	// A page change snapshots what is on screen (g_shown), draws the new page once into g_inner, and then only
@@ -1773,15 +1794,31 @@ namespace
 	{
 		const float H = float(c.h), W = float(c.w);
 		const int   pad = Pad(c);
-		const int   bottom = Prompts(c, { { "↑↓", Tr("滚动") }, { Tr("退格"), Tr("返回") } });
+		const bool  tabs = s.openedApp == kAppProfile;
+		const int   bottom = tabs ? Prompts(c, { { "←→", Tr("切换") }, { "↑↓", Tr("滚动") }, { Tr("退格"), Tr("返回") } }) :
+		                            Prompts(c, { { "↑↓", Tr("滚动") }, { Tr("退格"), Tr("返回") } });
 		int         y = Header(c, a_y, Tr(kApps[s.openedApp].label));
 		const float f = std::max(13.0f, H * 0.042f);
-		if (g_infoPage != InfoFor(s.openedApp)) {
+		if (tabs) {
+			// tab strip: Character | Ship | Outposts, the open one filled
+			const float tf = f * 0.85f;
+			const int   th = int(tf * 1.9f);
+			const int   tw = (c.w - 2 * pad) / kProfileTabCount;
+			for (int i = 0; i < kProfileTabCount; ++i) {
+				const int  tx = pad + i * tw;
+				const bool on = i == s.infoTab;
+				Rect(c, tx + 2, y, tw - 4, th, on ? kSelBg : kPanel, on ? 1.0f : 0.75f);
+				TextCentered(c, tx + tw / 2, y + int((th - tf * 1.2f) / 2), Tr(kProfileTabs[i]), tf, on ? kSelText : kDim);
+			}
+			y += th + int(H * 0.02f);
+		}
+		const auto want = InfoFor(s.openedApp, s.infoTab);
+		if (g_infoPage != want) {
 			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("读取中…"), f, kDim);
 			return;
 		}
 		if (g_infoRows.empty()) {
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), s.openedApp == kAppShip ? Tr("没有家园飞船") : s.openedApp == kAppOutposts ? Tr("没有找到前哨站") : Tr("暂无数据"), f, kDim);
+			TextCentered(c, c.w / 2, y + int(H * 0.1f), want == Ui::Info::kShip ? Tr("没有家园飞船") : want == Ui::Info::kOutposts ? Tr("没有找到前哨站") : Tr("暂无数据"), f, kDim);
 			return;
 		}
 		const int limit = bottom - int(H * 0.01f);
@@ -2302,16 +2339,23 @@ namespace
 		return a_loc.site >= 0 && a_loc.site < int(sites.size()) ? sites[std::size_t(a_loc.site)].title.Get() : std::string(Tr("星网"));
 	}
 
-	// address line under the page header (the signal shows in the status bar); returns the y under it
-	int AddressBar(Canvas& c, int a_y, const std::string& a_address)
+	// address line under the page header (the signal shows in the status bar); returns the y under it. a_fav: the page
+	// is in the favourites (a star at the right end)
+	int AddressBar(Canvas& c, int a_y, const std::string& a_address, bool a_fav = false)
 	{
 		const float H = float(c.h);
 		const int   pad = Pad(c);
 		const float f = std::max(11.0f, H * 0.03f);
 		const int   y = a_y - int(H * 0.012f);
-		Rect(c, pad, y, c.w - 2 * pad, int(f * 1.6f), kPanel, 0.8f);
-		Text(c, pad + int(f * 0.5f), y + int(f * 0.25f), Fit(a_address, f, c.w - 2 * pad - int(f)).c_str(), f, kDim);
-		return y + int(f * 1.6f) + int(H * 0.018f);
+		const int   bh = int(f * 1.6f);
+		Rect(c, pad, y, c.w - 2 * pad, bh, kPanel, 0.8f);
+		const int star = a_fav ? int(f * 1.6f) : 0;
+		Text(c, pad + int(f * 0.5f), y + int(f * 0.25f), Fit(a_address, f, c.w - 2 * pad - int(f) - star).c_str(), f, kDim);
+		if (a_fav) {
+			if (HasIcon(0xE735)) Icon(c, c.w - pad - star / 2 - int(f * 0.2f), y + bh / 2, 0xE735, f * 0.95f, kGold);
+			else Text(c, c.w - pad - star, y + int(f * 0.25f), "*", f, kGold);
+		}
+		return y + bh + int(H * 0.018f);
 	}
 
 	// scroll bar in the right margin of a list: a_view of a_content pixels shown from a_offset
@@ -2327,49 +2371,321 @@ namespace
 		RoundRect(c, x, ty, w, th, w / 2, kText, kText, 0.95f);
 	}
 
+	bool WebIsFav(const std::string& a_key)
+	{
+		return std::any_of(g_webFavs.begin(), g_webFavs.end(), [&](const WebFav& a_f) { return WebKey(a_f.loc) == a_key; });
+	}
+
+	void SaveFavs()
+	{
+		if (g_webFavFile.empty()) return;
+		std::ofstream out(std::filesystem::path(std::u8string(g_webFavFile.begin(), g_webFavFile.end())), std::ios::binary | std::ios::trunc);
+		const auto&   sites = Web::Sites();
+		for (const auto& f : g_webFavs) {
+			if (f.loc.site < 0 || f.loc.site >= int(sites.size())) continue;
+			out << sites[std::size_t(f.loc.site)].id << '\t' << f.loc.page << '\t' << f.title << '\n';
+		}
+	}
+
+	void LoadFavs()
+	{
+		g_webFavs.clear();
+		if (g_webFavFile.empty()) return;
+		std::ifstream in(std::filesystem::path(std::u8string(g_webFavFile.begin(), g_webFavFile.end())), std::ios::binary);
+		std::string   line;
+		while (std::getline(in, line)) {
+			if (!line.empty() && line.back() == '\r') line.pop_back();
+			const auto t1 = line.find('\t');
+			const auto t2 = t1 == std::string::npos ? std::string::npos : line.find('\t', t1 + 1);
+			if (t2 == std::string::npos) continue;
+			WebFav f;
+			f.loc.site = Web::Find(line.substr(0, t1));
+			f.loc.page = line.substr(t1 + 1, t2 - t1 - 1);
+			f.title = line.substr(t2 + 1);
+			if (f.loc.site < 0 || f.loc.page.empty()) continue;
+			if (f.loc.page[0] == '@') f.loc.title = f.title;
+			g_webFavs.push_back(std::move(f));
+		}
+	}
+
+	// rows of the start page: the search box, favourites, recent pages, every site; section headings are rows too
+	struct StartRow
+	{
+		int         kind = 0;  // 0 search box, 1 favourite, 2 recent, 3 site, 4 heading
+		std::string title, sub;
+		int         icon = 0;
+		WebLoc      loc;
+		int         index = -1;  // favourite index (kind 1)
+	};
+
+	std::vector<StartRow> StartRows()
+	{
+		std::vector<StartRow> rows;
+		const auto&           sites = Web::Sites();
+		rows.push_back({ 0, Tr("搜索星网…"), Tr("支持拼音首字母"), 0xE721 });
+		auto siteName = [&](const WebLoc& a_l) {
+			return a_l.site >= 0 && a_l.site < int(sites.size()) ? sites[std::size_t(a_l.site)].title.Get() : std::string{};
+		};
+		if (!g_webFavs.empty()) {
+			rows.push_back({ 4, Tr("收藏夹") });
+			for (std::size_t i = 0; i < g_webFavs.size(); ++i) {
+				const auto& f = g_webFavs[i];
+				rows.push_back({ 1, f.title, siteName(f.loc), 0xE734, f.loc, int(i) });
+			}
+		}
+		if (!g_webRecent.empty()) {
+			rows.push_back({ 4, Tr("最近访问") });
+			for (std::size_t i = 0; i < g_webRecent.size() && i < 5; ++i) {
+				const auto& r = g_webRecent[i];
+				rows.push_back({ 2, r.title, siteName(r.loc), 0xE81C, r.loc });
+			}
+		}
+		rows.push_back({ 4, Tr("网站") });
+		for (std::size_t i = 0; i < sites.size(); ++i) {
+			WebLoc l;
+			l.site = int(i);
+			l.page = sites[i].home;
+			rows.push_back({ 3, sites[i].title.Get(), sites[i].sub.Get(), sites[i].icon, l });
+		}
+		return rows;
+	}
+
+	// next selectable row from a_from in direction a_dir (wraps); a_from itself if none
+	int StartStep(const std::vector<StartRow>& a_rows, int a_from, int a_dir)
+	{
+		const int n = int(a_rows.size());
+		for (int k = 1; k <= n; ++k) {
+			const int i = ((a_from + a_dir * k) % n + n) % n;
+			if (a_rows[std::size_t(i)].kind != 4) return i;
+		}
+		return a_from;
+	}
+
 	void DrawWebBookmarks(Canvas& c, const State&, int a_y)
 	{
 		const float H = float(c.h), W = float(c.w);
 		const int   pad = Pad(c);
-		const int   bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+		const auto  rows = StartRows();
+		const int   n = int(rows.size());
+		int         sel = std::clamp(g_webBookmark, 0, n - 1);
+		if (rows[std::size_t(sel)].kind == 4) sel = StartStep(rows, sel, 1);
+		g_webBookmark = sel;
+		const bool  favSel = rows[std::size_t(sel)].kind == 1;
+		const int   bottom = favSel ? Prompts(c, { { "↑↓", Tr("选择") }, { "→", Tr("移除") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
+		                              Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 		int         y = Header(c, a_y, Tr("星网"));
 		y = AddressBar(c, y, "sn://");
-		const auto& sites = Web::Sites();
-		const int   n = int(sites.size());
 		const float f = std::max(13.0f, H * 0.042f);
-		if (!n) {
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("没有网站"), f, kDim);
-			return;
+		const int   rowH = int(H * 0.105f), headH = int(f * 1.7f);
+		auto        height = [&](int a_i) { return rows[std::size_t(a_i)].kind == 4 ? headH : rowH; };
+		const int   limit = bottom - int(H * 0.01f);
+		const int   view = limit - y;
+		// first row: the selection (with the heading above it) must be visible
+		int first = sel;
+		if (first > 0 && rows[std::size_t(first - 1)].kind == 4) --first;
+		for (int used = 0, i = sel; i >= 0; --i) {
+			used += height(i);
+			if (used > view) break;
+			first = i;
 		}
-		const int rowH = int(H * 0.105f);
-		const int limit = bottom - int(H * 0.01f);
-		const int fits = std::max(1, (limit - y) / rowH);
-		const int sel = std::clamp(g_webBookmark, 0, n - 1);
-		const int first = std::clamp(sel - fits + 1, 0, std::max(0, n - fits));
+		if (first <= 1) first = 0;
+		int content = 0, before = 0;
+		for (int i = 0; i < n; ++i) {
+			if (i < first) before += height(i);
+			content += height(i);
+		}
 		ListArea(y, limit);
-		ScrollBar(c, y, fits * rowH, n * rowH, first * rowH);
-		const FRect box = SelBox(kWebPage, { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
+		ScrollBar(c, y, view, content, before);
+		// the selection box
+		int sy = y;
+		for (int i = first; i < sel; ++i) sy += height(i);
+		const FRect box = SelBox(kWebPage, { pad, sy, c.w - 2 * pad, rowH - 4 });
 		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		for (int i = first; i < n && i < first + fits; ++i) {
-			const auto& site = sites[std::size_t(i)];
-			const int   ry = y + (i - first) * rowH;
+		int ry = y;
+		for (int i = first; i < n; ++i) {
+			const auto& r = rows[std::size_t(i)];
+			const int   h = height(i);
+			if (ry + h > limit) break;
 			RowMark(i, ry);
+			if (r.kind == 4) {
+				const float hf = f * 0.75f;
+				const int   ty = ry + int(f * 0.55f);
+				Text(c, pad, ty, r.title.c_str(), hf, kStripe[1]);
+				const int gw = TextWidth(r.title.c_str(), hf) + int(hf * 0.6f);
+				Rect(c, pad + gw, ty + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
+				ry += h;
+				continue;
+			}
 			const bool on = Covered(box, pad, ry, c.w - 2 * pad, rowH - 4);
-			const int  tile = rowH - int(H * 0.025f);
-			const int  tx = pad + int(W * 0.02f), ty = ry + (rowH - 4 - tile) / 2;
+			if (r.kind == 0) {  // search box
+				if (!on) {
+					Rect(c, pad, ry, c.w - 2 * pad, rowH - 4, kPanel, 0.9f);
+					Frame(c, pad, ry, c.w - 2 * pad, rowH - 4, 1, kLine);
+				}
+				const int ix = pad + int(W * 0.06f);
+				if (HasIcon(0xE721)) Icon(c, ix, ry + (rowH - 4) / 2, 0xE721, f, on ? kSelText : kDim);
+				Text(c, ix + int(f * 1.1f), ry + (rowH - 4) / 2 - int(f * 0.62f), r.title.c_str(), f, on ? kSelText : kDim);
+				ry += h;
+				continue;
+			}
+			const int tile = rowH - int(H * 0.025f);
+			const int tx = pad + int(W * 0.02f), ty = ry + (rowH - 4 - tile) / 2;
 			Rect(c, tx, ty, tile, tile, on ? kSelText : kPanel, on ? 1.0f : 0.9f);
 			Frame(c, tx, ty, tile, tile, 1, kLine);
-			if (HasIcon(site.icon)) {
-				Icon(c, tx + tile / 2, ty + tile / 2, site.icon, tile * 0.5f, on ? kSelBg : kText);
+			if (HasIcon(r.icon)) {
+				Icon(c, tx + tile / 2, ty + tile / 2, r.icon, tile * 0.5f, on ? kSelBg : r.kind == 1 ? kGold : kText);
 			} else {
-				TextCentered(c, tx + tile / 2, ty + tile / 2 - int(tile * 0.26f), FirstChar(site.title.Get()).c_str(), tile * 0.45f, on ? kSelBg : kText);
+				TextCentered(c, tx + tile / 2, ty + tile / 2 - int(tile * 0.26f), FirstChar(r.title).c_str(), tile * 0.45f, on ? kSelBg : kText);
 			}
 			const int   lx = tx + tile + int(W * 0.04f);
 			const int   lw = c.w - pad - lx - int(W * 0.03f);
 			const float sf = f * 0.75f;
-			Text(c, lx, ry + int(rowH * 0.14f), Fit(site.title.Get(), f, lw).c_str(), f, on ? kSelText : kText);
-			Text(c, lx, ry + int(rowH * 0.14f) + int(f * 1.3f), Fit(site.sub.Get(), sf, lw).c_str(), sf, on ? kSelText : kDim);
+			Text(c, lx, ry + int(rowH * 0.14f), Fit(r.title, f, lw).c_str(), f, on ? kSelText : kText);
+			Text(c, lx, ry + int(rowH * 0.14f) + int(f * 1.3f), Fit(r.sub, sf, lw).c_str(), sf, on ? kSelText : kDim);
+			ry += h;
 		}
+	}
+
+	// ---- on-screen keyboard (SolSearch) ----
+	struct KbdKey
+	{
+		const char* label;  // shown ("" = the value)
+		char        value;  // typed character; '\b' delete, ' ' space, '\n' search
+		int         span;   // width in key units (10 per row)
+	};
+	const std::vector<std::vector<KbdKey>>& KbdRows()
+	{
+		static const std::vector<std::vector<KbdKey>> rows = {
+			{ { "", '1', 1 }, { "", '2', 1 }, { "", '3', 1 }, { "", '4', 1 }, { "", '5', 1 }, { "", '6', 1 }, { "", '7', 1 }, { "", '8', 1 }, { "", '9', 1 }, { "", '0', 1 } },
+			{ { "", 'Q', 1 }, { "", 'W', 1 }, { "", 'E', 1 }, { "", 'R', 1 }, { "", 'T', 1 }, { "", 'Y', 1 }, { "", 'U', 1 }, { "", 'I', 1 }, { "", 'O', 1 }, { "", 'P', 1 } },
+			{ { "", 'A', 1 }, { "", 'S', 1 }, { "", 'D', 1 }, { "", 'F', 1 }, { "", 'G', 1 }, { "", 'H', 1 }, { "", 'J', 1 }, { "", 'K', 1 }, { "", 'L', 1 }, { "DEL", '\b', 1 } },
+			{ { "", 'Z', 1 }, { "", 'X', 1 }, { "", 'C', 1 }, { "", 'V', 1 }, { "", 'B', 1 }, { "", 'N', 1 }, { "", 'M', 1 }, { "空格", ' ', 1 }, { "搜索", '\n', 2 } },
+		};
+		return rows;
+	}
+
+	int KbdUnit(const std::vector<KbdKey>& a_row, int a_key)
+	{
+		int u = 0;
+		for (int i = 0; i < a_key && i < int(a_row.size()); ++i) u += a_row[std::size_t(i)].span;
+		return u;
+	}
+
+	int KbdKeyAt(const std::vector<KbdKey>& a_row, int a_unit)
+	{
+		int u = 0;
+		for (int i = 0; i < int(a_row.size()); ++i) {
+			u += a_row[std::size_t(i)].span;
+			if (a_unit < u) return i;
+		}
+		return int(a_row.size()) - 1;
+	}
+
+	void DrawKeyboard(Canvas& c)
+	{
+		const float H = float(c.h);
+		const int   pad = Pad(c);
+		const auto& rows = KbdRows();
+		const float f = std::max(12.0f, H * 0.036f);
+		const int   keyH = int(H * 0.068f), gap = std::max(3, int(H * 0.008f));
+		const int   fieldH = int(f * 2.0f);
+		const int   promptH = int(H * 0.08f);
+		const int   kbH = fieldH + gap * 3 + int(rows.size()) * (keyH + gap);
+		const int   top = c.h - promptH - int(H * 0.015f) - kbH - gap;
+		Rect(c, 0, top - gap, c.w, c.h - top + gap, kBgBottom, 0.97f);
+		Rect(c, 0, top - gap, c.w, 1, kLine);
+		// the query field
+		const int fx = pad, fw = c.w - 2 * pad;
+		Rect(c, fx, top, fw, fieldH, kPanel);
+		Frame(c, fx, top, fw, fieldH, 1, kGold);
+		const std::string shown = g_kbd.text.empty() ? std::string(Tr("输入关键词或拼音首字母")) : g_kbd.text;
+		const int         tw = TextWidth(shown.c_str(), f);
+		Text(c, fx + int(f * 0.5f), top + (fieldH - int(f * 1.25f)) / 2, Fit(shown, f, fw - int(f * 1.5f)).c_str(), f, g_kbd.text.empty() ? kDim : kText);
+		if (!g_kbd.text.empty() && tw < fw - int(f * 1.5f)) {
+			Rect(c, fx + int(f * 0.55f) + tw, top + int(fieldH * 0.2f), 2, int(fieldH * 0.6f), kText);  // cursor
+		}
+		// keys
+		const int   unitW = (c.w - 2 * pad - 9 * gap) / 10;
+		int         ky = top + fieldH + gap * 2;
+		const float kf = f * 0.9f;
+		for (int r = 0; r < int(rows.size()); ++r) {
+			const auto& row = rows[std::size_t(r)];
+			int         kx = pad;
+			for (int k = 0; k < int(row.size()); ++k) {
+				const auto& key = row[std::size_t(k)];
+				const int   kw = unitW * key.span + gap * (key.span - 1);
+				const bool  on = r == g_kbd.row && k == g_kbd.col;
+				Rect(c, kx, ky, kw, keyH, on ? kSelBg : kPanel, on ? 1.0f : 0.95f);
+				if (!on) Frame(c, kx, ky, kw, keyH, 1, kLine, 0.6f);
+				char        one[2] = { key.value, 0 };
+				const char* label = *key.label ? Tr(key.label) : one;
+				const float lf = *key.label ? kf * 0.8f : kf;
+				TextCentered(c, kx + kw / 2, ky + (keyH - int(lf * 1.25f)) / 2, label, lf, on ? kSelText : key.value == '\n' ? kGold : kText);
+				kx += kw + gap;
+			}
+			ky += keyH + gap;
+		}
+		Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr("输入") }, { Tr("退格"), Tr("删除") } });
+	}
+
+	// ---- sponsored content ----
+	// pages without ads: money, mail and the browser's own pages
+	bool ShowsAds(const WebLoc& a_loc)
+	{
+		const auto& sites = Web::Sites();
+		if (a_loc.site < 0 || a_loc.site >= int(sites.size()) || Web::Ads().empty()) return false;
+		const auto& id = sites[std::size_t(a_loc.site)].id;
+		if (id == "bank" || id == "mail") return false;
+		for (const char* p : { "@pay:", "@buy:", "@sellitem:", "@sellpay:", "@paybounty:", "@accept:", "@refresh:" }) {
+			if (a_loc.page.rfind(p, 0) == 0) return false;
+		}
+		return true;
+	}
+
+	std::size_t AdFor(const std::string& a_key)
+	{
+		std::uint64_t h = 1469598103934665603ull;
+		for (const unsigned char ch : a_key) h = (h ^ ch) * 1099511628211ull;
+		return std::size_t(h % Web::Ads().size());
+	}
+
+	void DrawPopup(Canvas& c)
+	{
+		const auto& ads = Web::Ads();
+		if (g_webPopup < 0 || g_webPopup >= int(ads.size())) return;
+		const auto& ad = ads[std::size_t(g_webPopup)];
+		const float H = float(c.h);
+		const int   pad = Pad(c);
+		Rect(c, 0, 0, c.w, c.h, { 0, 0, 0 }, 0.6f);
+		const float f = std::max(14.0f, H * 0.045f);
+		const int   cw = c.w - 4 * pad;
+		const auto  title = Wrap(ad.title.Get(), f * 1.1f, cw - 2 * pad);
+		const auto  sub = Wrap(ad.sub.Get(), f * 0.8f, cw - 2 * pad);
+		const int   ch = int(f * 2.2f) + int(title.size()) * int(f * 1.5f) + int(sub.size()) * int(f * 1.15f) + int(f * 3.2f);
+		const int   cx = 2 * pad, cy = (c.h - ch) / 2;
+		Rect(c, 0, c.h - int(H * 0.1f), c.w, int(H * 0.1f), kBgBottom);  // under the pop-up's own prompts
+		RoundRect(c, cx, cy, cw, ch, int(f * 0.4f), kPanel, kBgBottom);
+		Frame(c, cx, cy, cw, ch, 2, kGold);
+		Rect(c, cx, cy, cw, int(f * 0.25f), kGold);
+		int y = cy + int(f * 0.8f);
+		Text(c, cx + pad, y, Tr("广告"), f * 0.65f, kGold);
+		Text(c, cx + cw - pad - TextWidth("×", f), y - int(f * 0.2f), "×", f, kDim);
+		y += int(f * 1.3f);
+		for (const auto& l : title) {
+			Text(c, cx + pad, y, l.c_str(), f * 1.1f, kText);
+			y += int(f * 1.5f);
+		}
+		for (const auto& l : sub) {
+			Text(c, cx + pad, y, l.c_str(), f * 0.8f, kDim);
+			y += int(f * 1.15f);
+		}
+		y += int(f * 0.6f);
+		const int bw = (cw - 3 * pad) / 2, bh = int(f * 1.6f);
+		Rect(c, cx + pad, y, bw, bh, kSelBg);
+		TextCentered(c, cx + pad + bw / 2, y + (bh - int(f * 0.9f)) / 2, Tr("查看"), f * 0.75f, kSelText);
+		Frame(c, cx + 2 * pad + bw, y, bw, bh, 1, kLine);
+		TextCentered(c, cx + 2 * pad + bw + bw / 2, y + (bh - int(f * 0.9f)) / 2, Tr("关闭"), f * 0.75f, kText);
+		Prompts(c, { { "Enter", Tr("查看") }, { Tr("退格"), Tr("关闭") } });
 	}
 
 	// one laid-out block of a site page (content coordinates: y = 0 at the top of the scrolled area)
@@ -2414,7 +2730,8 @@ namespace
 		auto&       cur = g_webCur;
 		const auto& site = Web::Sites()[std::size_t(cur.site)];
 		const auto  key = WebKey(cur);
-		const int   bottom = Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+		const bool  fav = WebIsFav(key);
+		const int   bottom = Prompts(c, { { "←", Tr("后退") }, { "→", fav ? Tr("取消收藏") : Tr("收藏") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 		const float tf = std::max(18.0f, H * 0.062f);
 		int         y = Header(c, a_y, Fit(WebTitle(cur), tf, c.w - 2 * pad - int(tf * 1.2f)).c_str());
 		std::string path = cur.page;
@@ -2424,7 +2741,7 @@ namespace
 				if (ch == ':') ch = '/';
 			}
 		}
-		y = AddressBar(c, y, "sn://" + site.id + "/" + path);
+		y = AddressBar(c, y, "sn://" + site.id + "/" + path, fav);
 		const int   top = y, limit = bottom - int(H * 0.01f);
 		const float f = std::max(13.0f, H * 0.04f);
 		g_webDrawnKey = key;
@@ -2467,6 +2784,11 @@ namespace
 			blocks.push_back(Web::Heading("404"));
 			blocks.push_back(Web::Paragraph(Tr("页面不存在。")));
 		}
+		// one sponsored link per page
+		if (ShowsAds(cur) && blocks.size() >= 2) {
+			const auto& ad = Web::Ads()[AdFor(key)];
+			blocks.insert(blocks.begin() + std::ptrdiff_t(std::min<std::size_t>(blocks.size(), 4)), Web::Block{ Web::Kind::kAd, ad.title, ad.sub, ad.target });
+		}
 		// layout
 		const int   inner = int(W * 0.025f);
 		const int   avail = c.w - 2 * pad - 2 * inner;
@@ -2497,10 +2819,12 @@ namespace
 				it.h = int(f * 1.5f) + int(f * 1.3f) * int(it.sub.size()) + (b.fraction >= 0 ? barH + int(f * 0.4f) : 0) + int(f * 0.35f);
 				break;
 			}
-			case Web::Kind::kLink: {
+			case Web::Kind::kLink:
+			case Web::Kind::kAd: {
 				it.link = int(g_webLinks.size());
 				it.lines = Wrap(text, f, avail - int(f * 1.4f));
-				if (const auto sub = Web::Expand(b.value.Get(), g_webVars); !sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
+				const auto sub = (b.kind == Web::Kind::kAd ? std::string(Tr("广告")) + " · " : std::string{}) + Web::Expand(b.value.Get(), g_webVars);
+				if (!sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
 				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
 				g_webLinks.push_back({ cy, rowH, b.target, text });
 				it.h = rowH + int(f * 0.3f);  // gap under the row
@@ -2591,12 +2915,13 @@ namespace
 				Rect(c, pad, iy + it.h - int(f * 0.2f), c.w - 2 * pad, 1, kLine, 0.5f);
 				break;
 			}
-			case Web::Kind::kLink: {
+			case Web::Kind::kLink:
+			case Web::Kind::kAd: {
 				const auto& l = g_webLinks[std::size_t(it.link)];
 				const bool  on = cur.sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
 				if (!on) {
 					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
-					Rect(c, pad, iy, 3, l.h, kStripe[3]);
+					Rect(c, pad, iy, 3, l.h, b.kind == Web::Kind::kAd ? kGold : kStripe[3]);
 				}
 				int ty = iy + int(f * 0.55f);
 				for (const auto& t : it.lines) {
@@ -2693,6 +3018,8 @@ namespace
 		} else {
 			DrawWebSite(c, s, a_y);
 		}
+		if (g_kbd.open) DrawKeyboard(c);
+		else if (g_webPopup >= 0) DrawPopup(c);
 	}
 
 	void DrawPlaceholder(Canvas& c, const State& s, int a_y)
@@ -2930,6 +3257,8 @@ namespace Ui
 				if (st.page == kWebPage) {
 					g_webCur = {};
 					g_webBack.clear();
+					g_kbd = {};
+					g_webPopup = -1;
 					g_webBookmark = 0;
 				}
 				break;
@@ -3001,6 +3330,14 @@ namespace Ui
 			switch (a_key) {
 			case Key::kUp: st.infoScroll = std::max(0, st.infoScroll - 1); break;
 			case Key::kDown: st.infoScroll = std::min(std::max(0, int(g_infoRows.size()) - 1), st.infoScroll + 1); break;
+			case Key::kLeft:
+			case Key::kRight:
+				if (st.openedApp != kAppProfile) return Action::kNone;
+				st.infoTab = (st.infoTab + (a_key == Key::kRight ? 1 : kProfileTabCount - 1)) % kProfileTabCount;
+				st.infoScroll = 0;
+				g_infoPage = Ui::Info::kNone;  // "loading" until the game thread fills the new tab
+				g_infoRows.clear();
+				break;
 			case Key::kBack: st.page = kHome; break;
 			default: return Action::kNone;
 			}
@@ -3248,25 +3585,125 @@ namespace Ui
 				if (Online()) g_webVisited.insert(WebKey(w));
 				g_sel.page = -1;
 				webMove = 1;
+				// recent pages (newest first, one entry per page)
+				const auto key = WebKey(w);
+				std::erase_if(g_webRecent, [&](const WebFav& a_f) { return WebKey(a_f.loc) == key; });
+				WebFav r;
+				r.loc = w;
+				r.loc.sel = -1;
+				r.loc.scroll = 0;
+				r.title = WebTitle(w);
+				g_webRecent.insert(g_webRecent.begin(), std::move(r));
+				if (g_webRecent.size() > 20) g_webRecent.pop_back();
+				// every sixth page opened shows a pop-up ad
+				if (++g_webOpens % 6 == 0 && ShowsAds(w)) g_webPopup = int((g_webOpens / 6) % Web::Ads().size());
 			};
-			if (w.site < 0) {  // bookmarks
-				const int ns = int(sites.size());
+			auto search = [&](const std::string& a_query) {
+				const int site = Web::Find("search");
+				if (site < 0) return;
+				WebLoc to;
+				to.site = site;
+				to.page = "@search:" + a_query;
+				to.title = std::string(Tr("星搜：")) + a_query;
+				go(std::move(to));
+			};
+			if (g_kbd.open) {  // on-screen keyboard
+				const auto& rows = KbdRows();
+				auto&       k = g_kbd;
 				switch (a_key) {
+				case Key::kLeft: k.col = (k.col + int(rows[std::size_t(k.row)].size()) - 1) % int(rows[std::size_t(k.row)].size()); break;
+				case Key::kRight: k.col = (k.col + 1) % int(rows[std::size_t(k.row)].size()); break;
 				case Key::kUp:
-					if (ns) g_webBookmark = (g_webBookmark + ns - 1) % ns;
+				case Key::kDown: {
+					const int unit = KbdUnit(rows[std::size_t(k.row)], k.col);
+					k.row = (k.row + (a_key == Key::kDown ? 1 : int(rows.size()) - 1)) % int(rows.size());
+					k.col = KbdKeyAt(rows[std::size_t(k.row)], unit);
 					break;
-				case Key::kDown:
-					if (ns) g_webBookmark = (g_webBookmark + 1) % ns;
-					break;
+				}
 				case Key::kEnter: {
-					if (!ns) return Action::kNone;
+					const char v = rows[std::size_t(k.row)][std::size_t(k.col)].value;
+					if (v == '\b') {
+						if (!k.text.empty()) k.text.pop_back();
+					} else if (v == '\n') {
+						std::string q = k.text;
+						while (!q.empty() && q.back() == ' ') q.pop_back();
+						while (!q.empty() && q.front() == ' ') q.erase(0, 1);
+						if (q.empty()) return Action::kNone;
+						for (auto& ch : q) {
+							if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
+						}
+						k.open = false;
+						search(q);
+						if (a_feedback) *a_feedback = Feedback::kOpen;
+						break;
+					} else if (k.text.size() < 24 && !(v == ' ' && (k.text.empty() || k.text.back() == ' '))) {
+						k.text += v;
+					}
+					if (a_feedback) *a_feedback = Feedback::kAction;
+					break;
+				}
+				case Key::kBack:
+					if (!k.text.empty()) {
+						k.text.pop_back();
+					} else {
+						k.open = false;
+						if (a_feedback) *a_feedback = Feedback::kBack;
+					}
+					break;
+				default: return Action::kNone;
+				}
+				break;
+			}
+			if (g_webPopup >= 0) {  // pop-up ad: Enter opens it, any other key closes it
+				const auto& ads = Web::Ads();
+				const int   ad = g_webPopup;
+				g_webPopup = -1;
+				if (a_key == Key::kEnter && ad < int(ads.size())) {
 					WebLoc to;
-					to.site = std::clamp(g_webBookmark, 0, ns - 1);
-					to.page = sites[std::size_t(to.site)].home;
+					WebLoc from = w;
+					if (from.site < 0) from.site = 0;
+					if (WebResolve(from, ads[std::size_t(ad)].target, to)) {
+						if (!to.page.empty() && to.page[0] == '@') to.title = ads[std::size_t(ad)].title.Get();
+						go(std::move(to));
+						g_webPopup = -1;  // never two in a row
+						break;
+					}
+				}
+				if (a_feedback) *a_feedback = Feedback::kBack;
+				break;
+			}
+			if (w.site < 0) {  // start page
+				const auto rows = StartRows();
+				const int  nr = int(rows.size());
+				int        sel = std::clamp(g_webBookmark, 0, nr - 1);
+				if (rows[std::size_t(sel)].kind == 4) sel = StartStep(rows, sel, 1);
+				switch (a_key) {
+				case Key::kUp: g_webBookmark = StartStep(rows, sel, -1); break;
+				case Key::kDown: g_webBookmark = StartStep(rows, sel, 1); break;
+				case Key::kRight: {
+					const auto& r = rows[std::size_t(sel)];
+					if (r.kind != 1 || r.index < 0 || r.index >= int(g_webFavs.size())) return Action::kNone;
+					g_webFavs.erase(g_webFavs.begin() + r.index);
+					SaveFavs();
+					if (a_feedback) *a_feedback = Feedback::kAction;
+					break;
+				}
+				case Key::kEnter: {
+					const auto& r = rows[std::size_t(sel)];
+					if (r.kind == 0) {
+						g_kbd = {};
+						g_kbd.open = true;
+						if (a_feedback) *a_feedback = Feedback::kOpen;
+						break;
+					}
+					if (r.loc.site < 0 || r.loc.site >= int(sites.size())) return Action::kNone;
+					WebLoc to = r.loc;
+					to.sel = -1;
+					to.scroll = 0;
 					go(std::move(to));
 					break;
 				}
-				case Key::kBack:  // the bookmarks are the top of the browser
+				case Key::kBack:  // the start page is the top of the browser
 					g_webBack.clear();
 					st.page = kHome;
 					break;
@@ -3321,17 +3758,49 @@ namespace Ui
 			}
 			case Key::kEnter: {
 				if (w.sel < 0 || w.sel >= nl) return Action::kNone;
+				const auto& link = g_webLinks[std::size_t(w.sel)];
+				if (link.target == "#search") {  // SolSearch box: the on-screen keyboard
+					g_kbd = {};
+					g_kbd.open = true;
+					if (a_feedback) *a_feedback = Feedback::kOpen;
+					break;
+				}
 				WebLoc to;
-				if (!WebResolve(w, g_webLinks[std::size_t(w.sel)].target, to)) {
-					Log("web: link target '%s' not found", g_webLinks[std::size_t(w.sel)].target.c_str());
+				if (!WebResolve(w, link.target, to)) {
+					Log("web: link target '%s' not found", link.target.c_str());
 					return Action::kNone;
 				}
-				if (!to.page.empty() && to.page[0] == '@') to.title = g_webLinks[std::size_t(w.sel)].label;
+				if (!to.page.empty() && to.page[0] == '@') to.title = link.label;
 				go(std::move(to));
 				break;
 			}
+			case Key::kLeft: {  // browser back: the previous page in the history
+				if (g_webBack.empty()) return Action::kNone;
+				w = g_webBack.back();
+				g_webBack.pop_back();
+				g_sel.page = -1;
+				webMove = -1;
+				break;
+			}
+			case Key::kRight: {  // add to / remove from the favourites
+				const auto key = WebKey(w);
+				const auto it = std::find_if(g_webFavs.begin(), g_webFavs.end(), [&](const WebFav& a_f) { return WebKey(a_f.loc) == key; });
+				if (it != g_webFavs.end()) {
+					g_webFavs.erase(it);
+				} else {
+					WebFav f;
+					f.loc = w;
+					f.loc.sel = -1;
+					f.loc.scroll = 0;
+					f.title = WebTitle(w);
+					g_webFavs.push_back(std::move(f));
+				}
+				SaveFavs();
+				if (a_feedback) *a_feedback = Feedback::kAction;
+				break;
+			}
 			case Key::kBack: {
-				// up one level: a page -> its site's home -> the bookmarks; the place on that page comes back when it
+				// up one level: a page -> its site's home -> the start page; the place on that page comes back when it
 				// is in the history
 				WebLoc up;
 				if (w.page != sites[std::size_t(w.site)].home) {
@@ -3523,13 +3992,13 @@ namespace Ui
 	Info WantsInfo()
 	{
 		std::lock_guard lk(g_lock);
-		return g_state.page == kInfoPage ? InfoFor(g_state.openedApp) : Info::kNone;
+		return g_state.page == kInfoPage ? InfoFor(g_state.openedApp, g_state.infoTab) : Info::kNone;
 	}
 
 	void SetInfo(Info a_page, std::vector<InfoRow> a_rows)
 	{
 		std::lock_guard lk(g_lock);
-		if (g_state.page != kInfoPage || InfoFor(g_state.openedApp) != a_page) {
+		if (g_state.page != kInfoPage || InfoFor(g_state.openedApp, g_state.infoTab) != a_page) {
 			return;  // the page changed meanwhile
 		}
 		g_infoPage = a_page;
@@ -3543,6 +4012,13 @@ namespace Ui
 		std::lock_guard lk(g_lock);
 		Web::Load(a_folder, g_log);
 		Log("web: %d sites", int(Web::Sites().size()));
+		if (a_folder && *a_folder) {
+			const std::string folder = a_folder;
+			const auto        file = std::filesystem::path(std::u8string(folder.begin(), folder.end())).parent_path() / "favorites.tsv";
+			const auto        u8 = file.u8string();
+			g_webFavFile.assign(u8.begin(), u8.end());
+			LoadFavs();
+		}
 	}
 
 	void SetSignal(int a_bars, std::string a_source)

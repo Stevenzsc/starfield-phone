@@ -34,6 +34,7 @@
 #include "stats.h"
 #include "ledger.h"
 #include "feed.h"
+#include "net.h"
 #include "ssnn.h"
 #include "viewprobe.h"
 
@@ -715,6 +716,22 @@ namespace
 			return { Web::Paragraph(Tr("已连接终端，正在生成任务。几秒后回到任务板查看。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
 		}
 		if (a_id.rfind("@mission:", 0) == 0) return Quests::Mission(std::uint32_t(std::strtoul(a_id.c_str() + 9, nullptr, 16)));
+		// forum, mail, search
+		if (a_id == "@forum") return Net::Forum(Stats::NetHours());
+		if (a_id.rfind("@board:", 0) == 0) return Net::Board(a_id.substr(7), Stats::NetHours());
+		if (a_id.rfind("@thread:", 0) == 0) return Net::Thread(a_id.substr(8), Stats::NetHours());
+		if (a_id == "@mail") return Net::Inbox(Stats::NetHours());
+		if (a_id.rfind("@mail:", 0) == 0) return Net::Message(std::strtoull(a_id.c_str() + 6, nullptr, 10), Stats::NetHours());
+		if (a_id.rfind("@search:", 0) == 0) return Stats::Search(a_id.substr(8));
+		if (a_id == "@trending") return Stats::Trending();
+		// market, bounties, weather, homes
+		if (a_id == "@sell") return Stats::Market();
+		if (a_id.rfind("@sellitem:", 0) == 0) return Stats::MarketItem(std::uint32_t(std::strtoul(a_id.c_str() + 10, nullptr, 16)));
+		if (a_id.rfind("@sellpay:", 0) == 0) return Stats::MarketSell(a_id);
+		if (a_id == "@bounty") return Stats::Bounty();
+		if (a_id.rfind("@paybounty:", 0) == 0) return Stats::PayBounty(a_id);
+		if (a_id == "@planet") return Stats::Planet();
+		if (a_id == "@homes") return Stats::Homes();
 		return { Web::Heading("404"), Web::Paragraph(Tr("页面不存在。")) };
 	}
 
@@ -954,9 +971,13 @@ namespace
 				if (!added && now < it->second) continue;
 				// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
 				const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
-				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
-				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0;
-				const bool order = id.rfind("@buy:", 0) == 0;
+				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
+				                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
+				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@sell" || id == "@bounty" || id == "@homes";
+				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
+				                  id.rfind("@sellpay:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
+				// pages that hand out pay tokens keep them for a while
+				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty";
 				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
 				if (added) REX::INFO("web: live page {}", id);
 				Ui::SetWeb(id, LivePage(id));
@@ -1091,6 +1112,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ledger::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Feed::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Net::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Screen::Install(kScreenWidth, kScreenHeight, [](const char* a_msg) { REX::INFO("{}", a_msg); });

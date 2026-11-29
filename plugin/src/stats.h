@@ -57,6 +57,17 @@ namespace Stats
 	void FeedEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b);
 	void MeetTalker();               // a conversation started: the nearest named person becomes someone the player knows
 	void FeedTick(bool a_silent);    // once a second: crew sync, places reached, SSNN stories going on the air
+	// SolNet game pages
+	std::vector<Web::Block> Market();                               // "@sell": what the player can sell
+	std::vector<Web::Block> MarketItem(std::uint32_t a_id);         // "@sellitem:<id>"
+	std::vector<Web::Block> MarketSell(const std::string& a_id);    // "@sellpay:<id>:<count>:<price>:<token>"
+	std::vector<Web::Block> Bounty();                               // "@bounty": crime gold per faction
+	std::vector<Web::Block> PayBounty(const std::string& a_id);     // "@paybounty:<faction>:<token>"
+	std::vector<Web::Block> Planet();                               // "@planet": conditions and forecast
+	std::vector<Web::Block> Homes();                                // "@homes"
+	std::vector<Web::Block> Search(const std::string& a_query);     // "@search:<query>"
+	std::vector<Web::Block> Trending();                             // "@trending"
+	double                  NetHours();                             // game time for Net pages (hides later entries)
 	// info rows (Character / Ship / Star map) as SolNet blocks
 	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows);
 

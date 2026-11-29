@@ -206,13 +206,13 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kBack);  // home
 	Sheet(out + "/5-close.png", 18, 40);
 
-	for (int i = 0; i < 7; ++i) Ui::Input(Ui::Key::kRight);  // Music app
+	for (int i = 0; i < 6; ++i) Ui::Input(Ui::Key::kRight);  // Music app (app 7)
 	Settle();
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/8-music.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);
 	Settle();
-	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kRight);  // Settings app
+	for (int i = 0; i < 4; ++i) Ui::Input(Ui::Key::kRight);  // Settings app (app 11)
 	Ui::Input(Ui::Key::kEnter);
 	Settle();
 	Ui::Input(Ui::Key::kDown);
@@ -221,76 +221,85 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kBack);
 	Settle();
 
-	// SolNet (Settings is selected: app 13, SolNet is app 12): bookmarks -> news (live headlines) -> a story -> back
-	Ui::Input(Ui::Key::kLeft);
+	// Profile (app 2): Character / Ship / Outposts tabs
+	for (int i = 0; i < 9; ++i) Ui::Input(Ui::Key::kLeft);
+	Ui::Input(Ui::Key::kEnter);
+	Ui::SetInfo(Ui::Info::kCharacter, { { "等级", "23" }, { "经验", "12,400 / 15,000", 0.83f }, { "生命", "380 / 410", 0.92f }, { "信用点", "12,450" } });
+	Sheet(out + "/pa-profile.png", 12, 40);
+	Ui::Input(Ui::Key::kRight);
+	Ui::SetInfo(Ui::Info::kShip, { { "飞船", "边疆号" }, { "船体", "1,020 / 1,020", 1.0f }, { "跃迁距离", "17 光年" } });
+	Sheet(out + "/pb-profile-ship.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+
+	// SolNet (app 10): start page -> keyboard -> search results -> favourite -> forum -> thread -> mail -> weather
+	// -> pop-up ad -> start page with favourites and recent pages
+	for (int i = 0; i < 8; ++i) Ui::Input(Ui::Key::kRight);
 	Ui::SetSignal(3, "飞船中继");
 	Ui::SetWebVars({ { "name", "Alex" }, { "credits", "12450" }, { "place", "新亚特兰蒂斯" }, { "date", "2330年11月28日 14:30" } });
-	// made-up stand-ins (the real stories come from the game's localization files at runtime)
-	Ui::SetWeb("@ssnn", { Web::Note("这里是星联新闻网。"), Web::Heading("头条"), Web::Link("新亚特兰蒂斯港口今日恢复通航。", "@ssnn:00000001", "SSNN · 2330年11月28日"),
-		Web::Link("自由星系议会就新航线展开辩论。", "@ssnn:00000002", "SSNN · 早前"), Web::Heading("滚动新闻"),
-		Web::Link("一家船坞发布了新款货船。", "@ssnn:00000003", "SSNN") });
 	Ui::Input(Ui::Key::kEnter);
-	Settle();
-	Ui::Input(Ui::Key::kEnter);  // Settled News
-	Sheet(out + "/d-web-news.png", 12, 40);
-	Ui::Input(Ui::Key::kDown);
-	Ui::Input(Ui::Key::kDown);
-	Sheet(out + "/e-web-select.png", 12, 40);
-	Ui::SetWeb("@ssnn:00000002", { Web::Note("SSNN · 2330年11月28日"), Web::Paragraph("自由星系议会就新航线展开辩论。议员们意见不一。"),
-		Web::Paragraph("一位发言人表示，最终方案将在下个月公布。"), Web::Rule(), Web::Link("返回 SSNN", "news:") });
+	Sheet(out + "/l-web-start.png", 12, 40);
+	Ui::Input(Ui::Key::kEnter);  // the search box: on-screen keyboard (Q selected)
+	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kRight);  // Y
 	Ui::Input(Ui::Key::kEnter);
-	Sheet(out + "/f-web-story.png", 12, 40);
-	Ui::Input(Ui::Key::kBack);
-	Settle();
-	for (int i = 0; i < 6; ++i) Ui::Input(Ui::Key::kDown);  // scroll to the columns
-	Sheet(out + "/g-web-scroll.png", 12, 40);
-	Ui::Input(Ui::Key::kBack);  // bookmarks
-	Settle();
-	// bank (bookmark index 2): balance chart and transactions
-	Ui::Input(Ui::Key::kDown);
-	Ui::Input(Ui::Key::kDown);
-	Ui::SetWeb("@bank", { Web::Heading("账户"), Web::Pair("户名", "Alex"), Web::Pair("余额", "12,450 信用点"),
-		Web::Chart("余额走势（最近 8 笔）", { 3000, 5200, 4800, 9100, 8700, 8300, 13050, 12450 }), Web::Pair("总收入", "+11,550"),
-		Web::Pair("总支出", "-2,100"), Web::Heading("收支明细"), Web::Pair("2330年11月28日 14:30 · 网购：医疗包 ×5", "-400") });
+	Ui::Input(Ui::Key::kDown);  // H
+	for (int i = 0; i < 3; ++i) Ui::Input(Ui::Key::kRight);  // L
 	Ui::Input(Ui::Key::kEnter);
-	Sheet(out + "/i-web-bank.png", 12, 40);
-	Ui::Input(Ui::Key::kBack);
+	Ui::Input(Ui::Key::kDown);  // the search key
 	Settle();
-	// shop (bookmark index 3): an order page
+	Sheet(out + "/m-web-keyboard.png", 6, 40);
+	Ui::SetWeb("@search:yl", { Web::Note("找到 4 条与“yl”相关的结果"), Web::Link("医疗包 ×5", "shop:@buy:0000ABF9:5:400", "星网商城 · 400 信用点"),
+		Web::Link("星际论坛", "forum:", "旅行者们的讨论区"), Web::Link("星邮", "mail:", "订单、收据和来信"), Web::Link("星球天气", "weather:", "当前星球的环境和预报"),
+		Web::Rule(), Web::Link("重新搜索", "#search") });
+	Ui::Input(Ui::Key::kEnter);  // search
+	Sheet(out + "/n-web-search.png", 12, 40);
+	Ui::Input(Ui::Key::kRight);  // favourite
+	Settle();
 	Ui::Input(Ui::Key::kDown);
+	Ui::Input(Ui::Key::kDown);  // the forum link
+	Ui::SetWeb("@forum", { Web::Heading("版块"), Web::Link("新闻讨论", "@board:news", "SSNN 报道和各地传闻 · 3 个帖子"),
+		Web::Link("探索与旅行", "@board:explore", "星球、城市、景点和生存技巧 · 4 个帖子"), Web::Heading("最新帖子"),
+		Web::Link("刚到新亚特兰蒂斯，有什么推荐的？", "@thread:e1", "探索与旅行 · 星尘旅人42 · 2330年11月28日") });
 	Ui::Input(Ui::Key::kEnter);
-	Settle();
-	Ui::Input(Ui::Key::kDown);  // Med Pack x5
-	Ui::SetWeb("@buy:0000ABF9:5:400", { Web::Heading("医疗包"), Web::Pair("数量", "×5"), Web::Pair("价格", "400 信用点"),
-		Web::Pair("你的余额", "12,450 信用点"), Web::Pair("送货地址", "边疆号 货舱"), Web::Rule(), Web::Link("确认付款", "@pay:0000ABF9:5:400:1", "400 信用点"),
-		Web::Link("返回商城", "shop:") });
+	Sheet(out + "/o-web-forum.png", 12, 40);
+	for (int i = 0; i < 4; ++i) Ui::Input(Ui::Key::kDown);  // past the ad to the thread
+	Ui::SetWeb("@thread:e1", { Web::Heading("刚到新亚特兰蒂斯，有什么推荐的？"), Web::Note("星尘旅人42 · 2330年11月28日 · 新亚特兰蒂斯 · 87 赞"),
+		Web::Paragraph("第一次来，想知道哪里值得去、哪里别去。"), Web::Heading("回复（3）"), Web::Pair("霓虹夜猫17", "当地的面条一定要尝。"),
+		Web::Pair("UC老兵63", "注意当地的执法。"), Web::Pair("慢慢飞29", "带够氧气。"), Web::Rule(), Web::Link("返回版块", "@board:explore") });
 	Ui::Input(Ui::Key::kEnter);
-	Sheet(out + "/j-web-order.png", 12, 40);
-	Ui::Input(Ui::Key::kBack);
+	Sheet(out + "/p-web-thread.png", 12, 40);
+	Ui::Input(Ui::Key::kLeft);  // browser back: forum
 	Settle();
-	Ui::Input(Ui::Key::kBack);
+	Ui::Input(Ui::Key::kLeft);  // search results
 	Settle();
-	// Crewline (bookmark index 4)
-	Ui::Input(Ui::Key::kDown);
-	Ui::SetWeb("@social", { Web::Heading("动态"), Web::Link("Sam：和{name}一起在{planet}跑了一圈，靴子里全是土。", "@friend:00000001", "今天 · 附近 12 m"),
-		Web::Link("Andreja：{name}，谢谢你。", "@friend:00000002", "今天 · 新亚特兰蒂斯"), Web::Heading("好感度"),
-		Web::Pair("Sam", "友谊 · 260", 0.26f), Web::Pair("Andreja", "承诺 · 830", 0.83f) });
+	Ui::Input(Ui::Key::kDown);  // mail
+	Ui::SetWeb("@mail", { Web::Note("2 封未读"), Web::Link("● 订单确认：医疗包 ×5", "@mail:2", "星网商城 · 2330年11月28日"),
+		Web::Link("● 恭喜！你中了 1,000,000 信用点！！！", "@mail:1", "幸运星抽奖中心 · 2330年11月27日 · 可能是垃圾邮件"),
+		Web::Link("欢迎使用星邮", "@mail:0", "星网") });
 	Ui::Input(Ui::Key::kEnter);
-	Sheet(out + "/k-web-social.png", 12, 40);
-	Ui::Input(Ui::Key::kBack);
+	Sheet(out + "/q-web-mail.png", 12, 40);
+	Ui::Input(Ui::Key::kLeft);
 	Settle();
-	for (int i = 0; i < 3; ++i) Ui::Input(Ui::Key::kUp);  // back to Settled Wiki (bookmark index 1)
-	Ui::SetSignal(0, "无服务");
-	Ui::Input(Ui::Key::kEnter);  // not visited yet and no signal: the offline page
-	Sheet(out + "/h-web-offline.png", 12, 40);
-	Ui::SetSignal(3, "飞船中继");
-	Ui::Input(Ui::Key::kBack);
+	Ui::Input(Ui::Key::kDown);  // the ad
+	Ui::Input(Ui::Key::kDown);  // weather
+	Ui::SetWeb("@planet", { Web::Heading("杰米森"), Web::Note("阿尔法半人马座 · 新亚特兰蒂斯"), Web::Pair("气温", "18 °C"), Web::Pair("重力", "0.94 g"),
+		Web::Pair("气压", "1.00 atm"), Web::Pair("一天长度", "28.5 小时"), Web::Pair("勘察进度", "40%", 0.4f), Web::Heading("未来三天"),
+		Web::Pair("今天", "多云  16 ~ 21 °C"), Web::Pair("明天", "小雨  15 ~ 19 °C"), Web::Pair("后天", "晴  17 ~ 23 °C") });
+	Ui::Input(Ui::Key::kEnter);
+	Sheet(out + "/r-web-weather.png", 12, 40);
+	Ui::Input(Ui::Key::kLeft);
 	Settle();
+	Ui::Input(Ui::Key::kEnter);  // weather again: the sixth page opened shows a pop-up ad
+	Sheet(out + "/s-web-popup.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);  // close the pop-up
+	Settle();
+	Ui::Input(Ui::Key::kBack);  // up: the start page
+	Sheet(out + "/t-web-start-again.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);  // home
 	Settle();
 
-	// Gallery (SolNet is selected: app 12, Gallery is app 7): album list -> grid -> move down -> viewer -> back
-	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kLeft);
+	// Gallery (SolNet is selected: app 10, Gallery is app 6): album list -> grid -> move down -> viewer -> back
+	for (int i = 0; i < 4; ++i) Ui::Input(Ui::Key::kLeft);
 	Ui::Input(Ui::Key::kEnter);
 	Settle();
 	Ui::Input(Ui::Key::kEnter);  // "All photos" -> grid

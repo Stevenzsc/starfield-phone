@@ -20,6 +20,8 @@
 #include "ledger.h"
 #include "feed.h"
 #include "ssnn.h"
+#include "net.h"
+#include "quests.h"
 
 #include <algorithm>
 #include <cmath>
@@ -858,7 +860,7 @@ namespace
 	std::string g_bankKey;        // folder of the open ledger
 	long long   g_seenCredits = -1;  // balance at the last BankTick
 	std::string g_pendingWhat;    // label for the next drop of g_pendingAmount (a shop purchase)
-	long long   g_pendingAmount = 0;
+	long long   g_pendingAmount = 0;  // the expected drop (a payment), negative for a rise (a sale)
 	std::chrono::steady_clock::time_point g_pendingUntil{};  // the label is dropped after this
 
 	std::uint32_t CharacterId()
@@ -1094,6 +1096,7 @@ namespace Stats
 			Ledger::Open(root / L"PhoneBank" / std::filesystem::path(key), root / L"PhoneBank.tsv", name);
 			g_charDir = root / L"PhoneBank" / std::filesystem::path(key);
 			Feed::Open(g_charDir);
+			Net::Open(g_charDir);
 			LoadSeen();
 			REX::INFO("bank: character {} '{}' -> {}", key, name, Ledger::Folder());
 			g_seenCredits = -1;
@@ -1103,11 +1106,11 @@ namespace Stats
 		const long long credits = Credits(p);
 		if (!jump && credits == g_seenCredits) return;
 		if (g_seenCredits < 0) jump = true;  // first look this session
-		if (g_pendingAmount > 0 && std::chrono::steady_clock::now() > g_pendingUntil) {
+		if (g_pendingAmount != 0 && std::chrono::steady_clock::now() > g_pendingUntil) {
 			g_pendingAmount = 0;  // too late: whatever changes now is something else
 		}
 		std::string what;
-		if (!jump && g_pendingAmount > 0 && credits - g_seenCredits == -g_pendingAmount) {
+		if (!jump && g_pendingAmount != 0 && credits - g_seenCredits == -g_pendingAmount) {
 			what = g_pendingWhat;
 			g_pendingAmount = 0;
 		}
@@ -1320,6 +1323,15 @@ namespace
 
 	void FeedEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b)
 	{
+		if (Net::IsOpen()) {  // SolNet forum threads and mails
+			const auto geo = Stats::CurrentGeo();
+			std::string a = a_a;
+			if (a_kind == "ssnn") {
+				const auto* story = TextReady() ? Ssnn::Find(std::uint32_t(std::strtoul(a_a.c_str(), nullptr, 16))) : nullptr;
+				a = story ? Ssnn::Headline(*story) : std::string{};
+			}
+			Net::OnEvent(a_kind, a, a_b, { GameHours(), geo.date, !geo.place.empty() ? geo.place : geo.planet });
+		}
 		if (!Feed::IsOpen() || Templates(a_kind).empty()) return;
 		auto mates = KnownAlive();
 		if (a_kind == "meet") {  // nobody posts about meeting themselves
@@ -1414,7 +1426,11 @@ namespace
 				Feed::Meet(person);
 			}
 		}
-		if (tick % 10 == 2 && !a_silent) DailyPosts();
+		if (tick % 10 == 2 && !a_silent) {
+			DailyPosts();
+			const auto geo = Stats::CurrentGeo();
+			Net::Daily({ GameHours(), geo.date, !geo.place.empty() ? geo.place : geo.planet });
+		}
 		// places reached
 		static std::string lastPlace;
 		if (tick % 5 == 0) {
@@ -1681,4 +1697,485 @@ namespace Stats
 		REX::W32::VirtualProtect(slot, sizeof(*slot), old, &old);
 		REX::INFO("photomode: shutter hook installed (original {:X})", reinterpret_cast<std::uintptr_t>(g_origSnapshot));
 	}
+}
+
+// ---- SolNet: second-hand market, bounties, planet weather, real estate, search ----
+// Natives (Starfield.exe 1.16.244, Ghidra; every one ignores its VM / stack arguments):
+//   ObjectReference.GetItemCount  ID 118304  int (vm, stack, ref, form)     -> FUN_14205F0C0(ref, form, 0, vm, stack)
+//   Form.GetGoldValue             ID 117986  int (vm, stack, form)
+//   Faction.GetCrimeGold          ID 117930  int (vm, stack, faction): the player's bounty with the faction
+//   Faction.PlayerPayCrimeGold    ID 117940  (vm, stack, faction, bool removeStolenItems, bool goToJail)
+//   Planet.GetGravity 114884, GetPressure 114886, GetDayLength 114883, GetSurveyPercent 114887 (component lookups),
+//   Planet.GetTemperature 114894 (planet +0x44): all float (vm, stack, planet)
+namespace
+{
+	constexpr REL::ID kGetItemCount{ 118304 };
+	constexpr REL::ID kGetGoldValue{ 117986 };
+	constexpr REL::ID kGetCrimeGold{ 117930 };
+	constexpr REL::ID kPayCrimeGold{ 117940 };
+	constexpr REL::ID kPlanetGravity{ 114884 };
+	constexpr REL::ID kPlanetPressure{ 114886 };
+	constexpr REL::ID kPlanetDayLength{ 114883 };
+	constexpr REL::ID kPlanetSurvey{ 114887 };
+	constexpr REL::ID kPlanetTemperature{ 114894 };
+
+	constexpr std::uint8_t kTypeMISC = 0x28, kTypeAMMO = 0x31, kTypeKEYM = 0x35, kTypeALCH = 0x36;
+
+	int ItemCount(void* a_ref, RE::TESForm* a_item)
+	{
+		if (!a_ref || !a_item) return 0;
+		const auto type = At<std::uint8_t>(a_item, 0x2E);
+		// only item types: the native reports bad items through the VM, which is not passed
+		if (type != kTypeMISC && type != kTypeAMMO && type != kTypeKEYM && type != kTypeALCH) return 0;
+		using fn_t = int (*)(void*, std::uint32_t, void*, RE::TESForm*);
+		return reinterpret_cast<fn_t>(kGetItemCount.address())(nullptr, 0, a_ref, a_item);
+	}
+
+	int GoldValue(RE::TESForm* a_form)
+	{
+		using fn_t = int (*)(void*, std::uint32_t, RE::TESForm*);
+		return a_form ? reinterpret_cast<fn_t>(kGetGoldValue.address())(nullptr, 0, a_form) : 0;
+	}
+
+	float PlanetFloat(const REL::ID& a_id, void* a_planet)
+	{
+		using fn_t = float (*)(void*, std::uint32_t, void*);
+		return a_planet ? reinterpret_cast<fn_t>(a_id.address())(nullptr, 0, a_planet) : NAN;
+	}
+
+	Net::Ctx NetCtx()
+	{
+		const auto geo = Stats::CurrentGeo();
+		return { GameHours(), geo.date, !geo.place.empty() ? geo.place : geo.planet };
+	}
+
+	// label the next credit change of a_delta in the ledger (a sale: +, a payment: -)
+	void ExpectCredits(long long a_delta, const std::string& a_what)
+	{
+		g_pendingWhat = a_what;
+		g_pendingAmount = -a_delta;
+		g_pendingUntil = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+	}
+
+	// ---- market ----
+	struct Ware
+	{
+		std::uint32_t id = 0;
+		int           value = 0;
+	};
+	std::vector<Ware> g_wares;  // every sellable item form, built once
+	bool              g_waresBuilt = false;
+
+	const std::vector<Ware>& Wares()
+	{
+		if (g_waresBuilt) return g_wares;
+		auto* map = *reinterpret_cast<std::uint8_t**>(kAllForms.address());
+		if (!map) return g_wares;
+		g_waresBuilt = true;
+		std::vector<RE::TESForm*> forms;
+		auto*                     lock = reinterpret_cast<RE::BSReadWriteLock*>(map + 0x30);
+		lock->LockRead();
+		const auto* entries = *reinterpret_cast<const std::uint8_t* const*>(map + 0x10);
+		const auto  capacity = *reinterpret_cast<const std::uint64_t*>(map + 0x18);
+		for (std::uint64_t i = 0; entries && i < capacity && i < (1ull << 26); ++i) {
+			const auto* e = entries + i * 0x18;
+			auto*       form = *reinterpret_cast<RE::TESForm* const*>(e + 8);
+			if (!form || *reinterpret_cast<const std::uint32_t*>(e) != form->GetFormID()) continue;
+			const auto type = At<std::uint8_t>(form, 0x2E);
+			if (type == kTypeMISC || type == kTypeAMMO || type == kTypeALCH) forms.push_back(form);
+		}
+		lock->UnlockRead();
+		for (auto* f : forms) {
+			if (f->GetFormID() == kCredits) continue;
+			const int v = GoldValue(f);
+			if (v > 0 && !Name(f).empty()) g_wares.push_back({ f->GetFormID(), v });
+		}
+		REX::INFO("market: {} sellable item forms (of {} scanned)", g_wares.size(), forms.size());
+		return g_wares;
+	}
+
+	int SellPrice(int a_value) { return std::max(1, int(std::lround(a_value * 0.6))); }
+
+	struct Held
+	{
+		std::uint32_t id = 0;
+		std::string   name;
+		int           count = 0, price = 0;
+	};
+	std::vector<Held> Holdings()
+	{
+		std::vector<Held> out;
+		auto*             p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return out;
+		for (const auto& w : Wares()) {
+			auto*     f = RE::TESForm::LookupByID(w.id);
+			const int n = ItemCount(p, f);
+			if (n > 0) out.push_back({ w.id, Name(f), n, SellPrice(w.value) });
+		}
+		std::sort(out.begin(), out.end(), [](const Held& a_l, const Held& a_r) {
+			return (long long)a_l.count * a_l.price > (long long)a_r.count * a_r.price;
+		});
+		return out;
+	}
+
+	std::map<std::uint32_t, std::vector<Web::Block>> g_saleReceipts;  // token -> receipt
+}
+
+namespace Stats
+{
+	std::vector<Web::Block> Market()
+	{
+		std::vector<Web::Block> out;
+		const auto              held = Holdings();
+		if (held.empty()) {
+			out.push_back(Web::Paragraph(Tr("你身上没有可以出售的物品。")));
+			return out;
+		}
+		long long total = 0;
+		for (const auto& h : held) total += (long long)h.count * h.price;
+		out.push_back(Web::Pair(Tr("全部估价"), Grouped(total) + Tr(" 信用点")));
+		out.push_back(Web::Heading(Tr("你的物品")));
+		for (std::size_t i = 0; i < held.size() && i < 80; ++i) {
+			const auto& h = held[i];
+			out.push_back(Web::Link(h.name + " ×" + std::to_string(h.count), "@sellitem:" + Hex8(h.id),
+				Fill(Tr("每件 {p} 信用点 · 共 {t}"), { { "p", Grouped(h.price) }, { "t", Grouped((long long)h.count * h.price) } })));
+		}
+		return out;
+	}
+
+	std::vector<Web::Block> MarketItem(std::uint32_t a_id)
+	{
+		std::vector<Web::Block> out;
+		auto*                   f = RE::TESForm::LookupByID(a_id);
+		const int               n = ItemCount(Player(), f);
+		const int               value = f ? GoldValue(f) : 0;
+		if (!f || n <= 0 || value <= 0 || a_id == kCredits) {
+			out.push_back(Web::Paragraph(Tr("你已经没有这件物品了。")));
+			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+			return out;
+		}
+		const int price = SellPrice(value);
+		out.push_back(Web::Heading(Name(f)));
+		out.push_back(Web::Pair(Tr("持有"), "×" + std::to_string(n)));
+		out.push_back(Web::Pair(Tr("物品价值"), Grouped(value) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("买家出价"), Grouped(price) + Tr(" 信用点 / 件")));
+		out.push_back(Web::Rule());
+		auto offer = [&](int a_count, const char* a_label) {
+			char target[80];
+			std::snprintf(target, sizeof(target), "@sellpay:%08X:%d:%d:%u", a_id, a_count, price * a_count, ++g_payToken);
+			out.push_back(Web::Link(std::string(Tr(a_label)) + " ×" + std::to_string(a_count), target, "+" + Grouped((long long)price * a_count) + Tr(" 信用点")));
+		};
+		offer(1, "出售");
+		if (n >= 4) offer(n / 2, "出售一半");
+		if (n >= 2) offer(n, "全部出售");
+		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+		return out;
+	}
+
+	std::vector<Web::Block> MarketSell(const std::string& a_id)
+	{
+		const auto o = ParseOrder(a_id);
+		if (auto it = g_saleReceipts.find(o.token); it != g_saleReceipts.end()) return it->second;
+		std::vector<Web::Block> out;
+		auto*                   f = RE::TESForm::LookupByID(o.item);
+		auto*                   p = Player();
+		const auto              name = Name(f);
+		if (!o.token || o.token > g_payToken || !ValidOrder(o, f, name) || !p) {
+			out.push_back(Web::Paragraph(Tr("订单无效。")));
+			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+			return out;
+		}
+		while (g_saleReceipts.size() >= 50) g_saleReceipts.erase(g_saleReceipts.begin());
+		if (ItemCount(p, f) < o.count || o.price > SellPrice(GoldValue(f)) * o.count) {
+			out.push_back(Web::Paragraph(Tr("你身上的数量不够了。")));
+			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+			g_saleReceipts[o.token] = out;
+			return out;
+		}
+		const auto what = Tr("二手市场：") + name + " ×" + std::to_string(o.count);
+		ExpectCredits(o.price, what);
+		RunNative(kExecuteConsole, "player.removeitem " + Hex8(o.item) + " " + std::to_string(o.count));
+		RunNative(kExecuteConsole, "player.additem 0000000F " + std::to_string(o.price));
+		REX::INFO("market: sold {:08X} x{} for {}", o.item, o.count, o.price);
+		HudNotify(what + " +" + Grouped(o.price));
+		Net::SendMail("sell", name + " ×" + std::to_string(o.count), Grouped(o.price), NetCtx());
+		Net::OnEvent("sell", name + " ×" + std::to_string(o.count), "", NetCtx());
+		out.push_back(Web::Heading(Tr("成交")));
+		out.push_back(Web::Pair(Tr("物品"), name + " ×" + std::to_string(o.count)));
+		out.push_back(Web::Pair(Tr("到账"), "+" + Grouped(o.price) + Tr(" 信用点")));
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("继续出售"), "market:"));
+		out.push_back(Web::Link(Tr("查看账户"), "bank:"));
+		g_saleReceipts[o.token] = out;
+		return out;
+	}
+}
+
+namespace
+{
+	// ---- bounties ----
+	struct CrimeFaction
+	{
+		std::uint32_t id;
+		const char*   zh;
+		const char*   en;
+	};
+	constexpr CrimeFaction kCrimeFactions[] = {
+		{ 0x0005BD93, "联合殖民地", "United Colonies" }, { 0x000638E5, "自由星系", "Freestar Collective" }, { 0x0026FDEA, "Neon", "Neon" },
+		{ 0x002758C5, "瓦鲁恩家族", "House Va'ruun" }, { 0x00010B30, "深红舰队", "Crimson Fleet" }, { 0x0026310C, "Paradiso", "Paradiso" },
+		{ 0x0028B926, "Eleos 疗养院", "Eleos Retreat" }, { 0x002B209D, "红里", "Red Mile" }, { 0x0028B3AE, "ECS Constant", "ECS Constant" },
+		{ 0x00299F72, "Crucible", "Crucible" },
+	};
+
+	std::string FactionName(const CrimeFaction& a_f)
+	{
+		auto name = Name(RE::TESForm::LookupByID(a_f.id));
+		return name.empty() ? std::string(Lang::English() ? a_f.en : a_f.zh) : name;
+	}
+
+	int CrimeGold(std::uint32_t a_faction)
+	{
+		auto* f = RE::TESForm::LookupByID(a_faction);
+		if (!f || At<std::uint8_t>(f, 0x2E) != 0x0D) return 0;  // FACT
+		using fn_t = int (*)(void*, std::uint32_t, RE::TESForm*);
+		return reinterpret_cast<fn_t>(kGetCrimeGold.address())(nullptr, 0, f);
+	}
+
+	std::map<std::uint32_t, std::vector<Web::Block>> g_fineReceipts;  // token -> receipt
+}
+
+namespace Stats
+{
+	std::vector<Web::Block> Bounty()
+	{
+		std::vector<Web::Block> out;
+		const int               credits = Credits(Player());
+		int                     wanted = 0;
+		out.push_back(Web::Pair(Tr("你的余额"), Grouped(credits) + Tr(" 信用点")));
+		out.push_back(Web::Heading(Tr("通缉记录")));
+		for (const auto& f : kCrimeFactions) {
+			const int gold = CrimeGold(f.id);
+			if (gold <= 0) continue;
+			++wanted;
+			char target[64];
+			std::snprintf(target, sizeof(target), "@paybounty:%08X:%u", f.id, ++g_payToken);
+			if (credits >= gold) out.push_back(Web::Link(FactionName(f), target, Fill(Tr("悬赏 {n} 信用点 · 在线缴清"), { { "n", Grouped(gold) } })));
+			else out.push_back(Web::Pair(FactionName(f), Fill(Tr("悬赏 {n} 信用点（余额不足）"), { { "n", Grouped(gold) } })));
+		}
+		if (!wanted) out.push_back(Web::Paragraph(Tr("你目前没有被任何势力通缉。保持下去。")));
+		out.push_back(Web::Heading(Tr("各地执法")));
+		for (const auto& f : kCrimeFactions) {
+			if (CrimeGold(f.id) <= 0) out.push_back(Web::Pair(FactionName(f), Tr("无记录")));
+		}
+		return out;
+	}
+
+	std::vector<Web::Block> PayBounty(const std::string& a_id)
+	{
+		const auto  colon = a_id.find(':');
+		const char* p = colon == std::string::npos ? "" : a_id.c_str() + colon + 1;
+		char*       end = nullptr;
+		const auto  faction = std::uint32_t(std::strtoul(p, &end, 16));
+		const auto  token = end && *end == ':' ? std::uint32_t(std::strtoul(end + 1, nullptr, 10)) : 0u;
+		if (auto it = g_fineReceipts.find(token); it != g_fineReceipts.end()) return it->second;
+		std::vector<Web::Block> out;
+		const CrimeFaction*     def = nullptr;
+		for (const auto& f : kCrimeFactions) {
+			if (f.id == faction) def = &f;
+		}
+		auto* player = Player();
+		if (!def || !token || token > g_payToken || !player) {
+			out.push_back(Web::Paragraph(Tr("请求无效。")));
+			out.push_back(Web::Link(Tr("返回通缉查询"), "bounty:"));
+			return out;
+		}
+		while (g_fineReceipts.size() >= 50) g_fineReceipts.erase(g_fineReceipts.begin());
+		const int gold = CrimeGold(faction);
+		const int before = Credits(player);
+		if (gold <= 0 || before < gold) {
+			out.push_back(Web::Paragraph(Tr(gold <= 0 ? "没有需要缴纳的罚款。" : "余额不足。")));
+			out.push_back(Web::Link(Tr("返回通缉查询"), "bounty:"));
+			g_fineReceipts[token] = out;
+			return out;
+		}
+		const auto name = FactionName(*def);
+		const auto what = Tr("罚款：") + name;
+		ExpectCredits(-gold, what);
+		using pay_t = void (*)(void*, std::uint32_t, RE::TESForm*, bool, bool);
+		reinterpret_cast<pay_t>(kPayCrimeGold.address())(nullptr, 0, RE::TESForm::LookupByID(faction), false, false);
+		const int after = Credits(player);
+		const int left = CrimeGold(faction);
+		if (after == before && left == 0) {
+			// the bounty was cleared without taking the credits: take them here
+			RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(gold));
+		}
+		REX::INFO("bounty: paid {} to {:08X} (credits {} -> {}, bounty left {})", gold, faction, before, Credits(player), left);
+		if (left == 0) {
+			HudNotify(what + " -" + Grouped(gold));
+			Net::SendMail("bounty", name, Grouped(gold), NetCtx());
+		}
+		out.push_back(Web::Heading(left == 0 ? Tr("罚款已缴清") : Tr("缴款未完成")));
+		out.push_back(Web::Pair(Tr("势力"), name));
+		out.push_back(Web::Pair(Tr("金额"), Grouped(gold) + Tr(" 信用点")));
+		if (left > 0) out.push_back(Web::Paragraph(Tr("执法系统没有接受这笔付款，请稍后再试，或者当面缴纳。")));
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("返回通缉查询"), "bounty:"));
+		g_fineReceipts[token] = out;
+		return out;
+	}
+
+	std::vector<Web::Block> Planet()
+	{
+		std::vector<Web::Block> out;
+		auto*                   p = Player();
+		const auto              geo = CurrentGeo();
+		void*                   planet = p && At<void*>(p, 0xB0) ? PlanetOf(p) : nullptr;
+		if (!planet) {
+			out.push_back(Web::Paragraph(Tr("你在太空中，这里没有天气。")));
+			if (!geo.system.empty()) out.push_back(Web::Pair(Tr("星系"), geo.system));
+			return out;
+		}
+		const float gravity = PlanetFloat(kPlanetGravity, planet);
+		const float rawTemp = PlanetFloat(kPlanetTemperature, planet);
+		const float pressure = PlanetFloat(kPlanetPressure, planet);
+		const float day = PlanetFloat(kPlanetDayLength, planet);
+		float       survey = PlanetFloat(kPlanetSurvey, planet);
+		static std::uint32_t logged = 0;
+		if (logged != FormID(planet)) {
+			logged = FormID(planet);
+			REX::INFO("weather: planet {:08X} '{}' gravity {} temperature {} pressure {} day {} survey {}", logged, Name(planet), gravity, rawTemp, pressure, day, survey);
+		}
+		// assumed kelvin when above 150 (checked in the log line above)
+		const float temp = std::isfinite(rawTemp) ? (rawTemp > 150.0f ? rawTemp - 273.15f : rawTemp) : NAN;
+		if (std::isfinite(survey) && survey <= 1.0f) survey *= 100.0f;
+		out.push_back(Web::Heading(Name(planet)));
+		if (!geo.system.empty()) out.push_back(Web::Note(geo.system + (geo.place.empty() ? "" : " · " + geo.place)));
+		const bool air = std::isfinite(pressure) && pressure > 0.01f;
+		if (std::isfinite(temp)) out.push_back(Web::Pair(Tr("气温"), Fmt("%.0f °C", temp)));
+		if (std::isfinite(gravity)) out.push_back(Web::Pair(Tr("重力"), Fmt("%.2f g", gravity)));
+		if (std::isfinite(pressure)) out.push_back(Web::Pair(Tr("气压"), air ? Fmt("%.2f atm", pressure) : std::string(Tr("无大气"))));
+		const double hours = GameHours();
+		if (std::isfinite(day) && day > 0) {
+			out.push_back(Web::Pair(Tr("一天长度"), Fmt(Tr("%.1f 小时"), day)));
+			if (hours >= 0) {
+				const double local = std::fmod(hours, double(day)) / double(day) * 24.0;
+				char         buf[32];
+				std::snprintf(buf, sizeof(buf), "%02d:%02d", int(local) % 24, int((local - std::floor(local)) * 60.0) % 60);
+				out.push_back(Web::Pair(Tr("当地时间（估算）"), buf));
+			}
+		}
+		if (std::isfinite(survey) && survey >= 0) out.push_back(Web::Pair(Tr("勘察进度"), Fmt("%.0f%%", survey), std::clamp(survey / 100.0f, 0.0f, 1.0f)));
+		// forecast: picked per planet and game day from conditions that fit the temperature and the air
+		out.push_back(Web::Heading(Tr("未来三天")));
+		if (!air) {
+			out.push_back(Web::Paragraph(Tr("没有大气，也就没有天气。注意辐射和温差。")));
+			return out;
+		}
+		static const char* kCold[] = { "暴风雪", "冰晶雾", "晴，极寒", "大风，极寒" };
+		static const char* kHot[] = { "酷热", "沙尘暴", "晴，高温", "热浪" };
+		static const char* kMild[] = { "晴", "多云", "小雨", "大风", "雾", "雷阵雨" };
+		static const char* kDays[] = { "今天", "明天", "后天" };
+		const auto         today = std::uint64_t(std::max(0.0, hours) / 24.0);
+		for (int d = 0; d < 3; ++d) {
+			const auto  h = Mix(FormID(planet), today + std::uint64_t(d));
+			const char* sky = !std::isfinite(temp) ? kMild[h % std::size(kMild)] :
+			                  temp < -30.0f        ? kCold[h % std::size(kCold)] :
+			                  temp > 45.0f         ? kHot[h % std::size(kHot)] :
+			                                         kMild[h % std::size(kMild)];
+			std::string t;
+			if (std::isfinite(temp)) {
+				const float swing = std::max(3.0f, std::abs(temp) * 0.15f);
+				const float lo = temp - swing * float((h >> 8) % 100) / 100.0f, hi = temp + swing * float((h >> 16) % 100) / 100.0f;
+				t = Fmt("  %.0f", lo) + Fmt(" ~ %.0f °C", hi);
+			}
+			out.push_back(Web::Pair(Tr(kDays[d]), std::string(Tr(sky)) + t));
+		}
+		out.push_back(Web::Note(Tr("预报由星网气象站根据星球环境推算，仅供参考。")));
+		return out;
+	}
+}
+
+namespace
+{
+	// ---- real estate: Starfield.esm player homes (door key KEYM; price from the GLOB named in the comment) ----
+	struct HomeDef
+	{
+		const char*   zh;
+		const char*   en;
+		const char*   cityZh;
+		const char*   cityEn;
+		std::uint32_t key;
+		int           price;  // 0: not for sale (a quest reward)
+	};
+	constexpr HomeDef kHomeList[] = {
+		{ "井区公寓", "The Well apartment", "新亚特兰蒂斯", "New Atlantis", 0x00119AA8, 30000 },  // PlayerHouse_NA_WellCost
+		{ "顶层公寓", "Penthouse", "新亚特兰蒂斯", "New Atlantis", 0x000C368B, 0 },
+		{ "核心区住宅", "Core house", "阿基拉城", "Akila City", 0x000C368D, 78000 },  // PlayerHouse_AC_CoreCost
+		{ "中城住宅", "Midtown house", "阿基拉城", "Akila City", 0x000C3690, 45000 },  // PlayerHouse_AC_MidtownCost
+		{ "贸易塔公寓", "Trade Tower apartment", "Neon", "Neon", 0x00370988, 235000 },  // FCNeon_TradeTowerHomeGlobal
+		{ "睡眠舱", "Sleepcrate", "Neon", "Neon", 0x00370989, 6500 },  // FCNeon_SleepcrateHomeGlobal
+		{ "Bayu 顶层公寓", "Bayu's penthouse", "Neon", "Neon", 0x0003586B, 0 },
+	};
+}
+
+namespace Stats
+{
+	std::vector<Web::Block> Homes()
+	{
+		std::vector<Web::Block>     out;
+		auto*                       p = Player();
+		const int                   credits = Credits(p);
+		std::vector<const HomeDef*> owned, sale;
+		for (const auto& h : kHomeList) {
+			(ItemCount(p, RE::TESForm::LookupByID(h.key)) > 0 ? owned : sale).push_back(&h);
+		}
+		auto name = [](const HomeDef& a_h) { return std::string(Lang::English() ? a_h.en : a_h.zh); };
+		auto city = [](const HomeDef& a_h) { return std::string(Lang::English() ? a_h.cityEn : a_h.cityZh); };
+		out.push_back(Web::Heading(Tr("我的房产")));
+		if (owned.empty()) out.push_back(Web::Paragraph(Tr("你还没有自己的房子。")));
+		for (const auto* h : owned) out.push_back(Web::Pair(name(*h), city(*h) + " · " + Tr("已拥有")));
+		out.push_back(Web::Heading(Tr("在售房源")));
+		for (const auto* h : sale) {
+			if (!h->price) {
+				out.push_back(Web::Pair(name(*h) + " · " + city(*h), Tr("非卖品，完成当地任务获得")));
+				continue;
+			}
+			std::string value = Grouped(h->price) + Tr(" 信用点");
+			if (credits < h->price) value += std::string(" · ") + Tr("差 ") + Grouped(h->price - credits);
+			out.push_back(Web::Pair(name(*h) + " · " + city(*h), value, std::clamp(float(credits) / float(h->price), 0.0f, 1.0f)));
+		}
+		return out;
+	}
+
+	std::vector<Web::Block> Search(const std::string& a_query)
+	{
+		std::vector<Net::Item> extra;
+		for (const auto& q : Quests::CollectActive(60)) {
+			std::string goals;
+			for (const auto& o : q.objectives) goals += o + " ";
+			extra.push_back({ q.name, std::string(Tr("任务")) + " · " + Tr(q.group.c_str()), "jobs:@mission:" + Hex8(q.formID), goals });
+		}
+		for (const auto& h : Holdings()) {
+			extra.push_back({ h.name, Fill(Tr("二手市场 · 持有 {n}"), { { "n", std::to_string(h.count) } }), "market:@sellitem:" + Hex8(h.id), "" });
+		}
+		for (const auto& h : kHomeList) {
+			extra.push_back({ std::string(Lang::English() ? h.en : h.zh), std::string(Tr("星际地产")) + " · " + (Lang::English() ? h.cityEn : h.cityZh), "homes:",
+				std::string(h.zh) + " " + h.en + " " + h.cityZh + " " + h.cityEn });
+		}
+		for (const auto& f : kCrimeFactions) {
+			extra.push_back({ FactionName(f), Tr("星联执法 · 通缉查询"), "bounty:", std::string(f.zh) + " " + f.en });
+		}
+		for (const auto& c : Contacts()) extra.push_back({ c.name, std::string(Tr("船员")) + " · " + c.where, "social:", "" });
+		const auto geo = CurrentGeo();
+		if (!geo.planet.empty()) extra.push_back({ geo.planet, Tr("星球天气"), "weather:", geo.system + " " + geo.place });
+		return Net::Search(a_query, extra, GameHours());
+	}
+
+	std::vector<Web::Block> Trending()
+	{
+		const auto geo = CurrentGeo();
+		return Net::Trending(News({}), !geo.place.empty() ? geo.place : geo.planet, GameHours());
+	}
+
+	double NetHours() { return GameHours(); }
 }

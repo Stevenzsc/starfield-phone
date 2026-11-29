@@ -30,6 +30,7 @@ namespace Web
 		kNote,       // small dim text
 		kInclude,    // replaced by the live page named in target ("@news")
 		kChart,      // line chart of series (text = caption)
+		kAd,         // sponsored link (text, value = sub line, target), drawn with a tag; inserted by the browser
 	};
 
 	struct Block
@@ -57,6 +58,14 @@ namespace Web
 		std::string                 dir;  // folder of the site's JSON (images; built-in sites: the web folder), UTF-8
 		std::map<std::string, Page> pages;
 	};
+
+	// sponsored content shown on pages and in pop-ups (in-game brands)
+	struct Ad
+	{
+		Text        title, sub;
+		std::string target;  // link target like a site page link ("shop:", "homes:")
+	};
+	const std::vector<Ad>& Ads();
 
 	// built-in sites, then every *.json in a_folder (a file whose id matches a built-in site replaces it)
 	void Load(const char* a_folder, void (*a_log)(const char*));
