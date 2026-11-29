@@ -1,0 +1,48 @@
+# mission quest 	 board 	 type, made by tools/make_mission_table.py
+0013F2C8	ri	
+0013F727	ri	
+0013F73D	ri	
+0014AFC0	fc	bounty
+0014CF4A	fc	rescue
+0014D4A3	fc	bounty
+0014E95A	fc	bounty
+0014E95F	fc	bounty
+001611B3	cf	steal
+001611BA	cf	piracy
+001611BB	cf	piracy
+00184574	con	survey
+001953F3	con	survey
+001953F4	con	survey
+001953F5	con	survey
+001953F6	con	survey
+001953F7	con	survey
+001953F8	con	survey
+001953F9	con	survey
+001953FA	con	survey
+001953FB	con	survey
+001953FC	con	survey
+001953FD	con	survey
+001953FE	con	survey
+001953FF	con	survey
+00195400	con	survey
+00195401	con	survey
+00195402	con	survey
+00195403	con	survey
+00195404	con	survey
+00195405	con	survey
+00195406	con	survey
+00195407	con	survey
+00195408	con	survey
+0019B984	cf	steal
+001A6C4E	cf	piracy
+001B39B7	cf	smuggle
+0021C202	con	survey
+0021C203	con	survey
+0021C204	con	survey
+0021FD37	con	survey
+0022607A	con	survey
+002BCBED	cf	smuggle
+002BCBF4	cf	smuggle
+003303A5	uc	bounty
+003303A6	uc	bounty
+003303A7	uc	bounty

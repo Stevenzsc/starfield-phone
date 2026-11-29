@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <fstream>
 #include <map>
 #include <unordered_map>
 
@@ -440,9 +441,36 @@ namespace Quests
 			{ 0x003514C4, "狩猎" }, { 0x003514C2, "本地" },
 		};
 
+		// quest -> board id from web\missions.tsv (tools/make_mission_table.py: the quests' KWDA in Starfield.esm)
+		const std::map<std::uint32_t, std::string>& BoardTable()
+		{
+			static std::map<std::uint32_t, std::string> table;
+			static bool                                 loaded = false;
+			if (!loaded) {
+				loaded = true;
+				std::ifstream in("Data\\SFSE\\Plugins\\PhoneTest\\web\\missions.tsv", std::ios::binary);
+				for (std::string line; std::getline(in, line);) {
+					if (line.empty() || line[0] == '#') continue;
+					const auto tab = line.find('\t');
+					if (tab == std::string::npos) continue;
+					auto board = line.substr(tab + 1, line.find('\t', tab + 1) - tab - 1);
+					if (!board.empty() && board.back() == '\r') board.pop_back();
+					table[std::uint32_t(std::strtoul(line.c_str(), nullptr, 16))] = std::move(board);
+				}
+				REX::INFO("missions: board table with {} faction missions", table.size());
+			}
+			return table;
+		}
+
 		const Board* BoardOf(const RE::TESForm* a_quest)
 		{
-			for (const auto& b : kBoards) {
+			const auto& table = BoardTable();
+			if (const auto it = table.find(a_quest->GetFormID()); it != table.end()) {
+				for (const auto& b : kBoards) {
+					if (it->second == b.id) return &b;
+				}
+			}
+			for (const auto& b : kBoards) {  // missions of plugins not in the table
 				if (b.keyword && HasKeyword(a_quest, b.keyword)) return &b;
 			}
 			return &kBoards[std::size(kBoards) - 1];
@@ -525,6 +553,27 @@ namespace Quests
 			if (name.empty() || name.find("…") != std::string::npos) continue;
 			auto& c = counts[BoardOf(q)];
 			(t.open.empty() ? c.second : c.first)++;
+		}
+		// diagnostics, once a session: do the faction missions run at all, and does the keyword check see them
+		static bool logged = false;
+		if (!logged) {
+			logged = true;
+			int running = 0, shown = 0, kwSeen = 0;
+			for (const auto& [id, board] : BoardTable()) {
+				auto* q = RE::TESForm::LookupByID(id);
+				if (!q) continue;
+				running += (Read<std::uint32_t>(q, kQuestFlags) & 1) ? 1 : 0;
+				shown += TallyOf(q).open.empty() ? 0 : 1;
+				for (const auto& b : kBoards) {
+					if (b.id == board && b.keyword && HasKeyword(q, b.keyword)) ++kwSeen;
+				}
+			}
+			REX::INFO("missions: faction missions: {} running, {} accepted; keyword check sees {} of {}", running, shown, kwSeen,
+				BoardTable().size());
+			for (const auto& b : kBoards) {
+				const auto c = counts[&b];
+				REX::INFO("missions:   board {}: {} accepted, {} open", b.id, c.first, c.second);
+			}
 		}
 		std::vector<Web::Block> out;
 		out.push_back(Web::Heading(Tr("任务板")));

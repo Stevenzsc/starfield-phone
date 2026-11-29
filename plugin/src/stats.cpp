@@ -867,17 +867,6 @@ namespace
 		return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir).parent_path();
 	}
 
-	std::string NameHex(const std::string& a_name)
-	{
-		std::string out;
-		char        buf[4];
-		for (unsigned char c : a_name) {
-			std::snprintf(buf, sizeof(buf), "%02X", c);
-			out += buf;
-		}
-		return out.substr(0, 32);
-	}
-
 	// "2330年11月28日 14:30 · 网购：…" / "= 12,450" rows of the ledger
 	Web::Block LedgerRow(const Ledger::Entry& a_e)
 	{
@@ -1080,8 +1069,10 @@ namespace Stats
 		if (!p || !At<void*>(p, 0xB0) || !At<void*>(p, 0x98)) return;
 		const auto name = RefName(p);
 		if (name.empty()) return;
+		// while a save loads the player is briefly the default "Player" without a character ID: wait for the ID
 		const auto id = CharacterId();
-		const auto key = id ? Hex8(id) : "name-" + NameHex(name);
+		if (!id) return;
+		const auto key = Hex8(id);
 		bool       jump = a_silent;
 		if (key != g_bankKey) {
 			const auto root = BankRoot();
