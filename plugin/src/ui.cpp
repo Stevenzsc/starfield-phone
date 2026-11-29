@@ -2526,7 +2526,7 @@ namespace
 		int         y = Header(c, a_y, Tr("星网"));
 		y = AddressBar(c, y, "sn://");
 		const float f = std::max(13.0f, H * 0.042f);
-		const int   rowH = int(H * 0.095f), headH = int(f * 1.7f), tileH = int(H * 0.15f), searchH = int(H * 0.08f);
+		const int   rowH = int(H * 0.095f), headH = int(f * 1.7f), tileH = int(H * 0.17f), searchH = int(H * 0.08f);
 		auto        height = [&](int a_i) {
             const int k = rows[std::size_t(a_i)].kind;
             return k == 4 ? headH : k == 5 ? tileH : k == 0 ? searchH + int(H * 0.01f) : rowH;
@@ -2594,8 +2594,16 @@ namespace
 					} else {
 						TextCentered(c, ix + icon / 2, iy + icon / 2 - int(icon * 0.26f), FirstChar(cell.title).c_str(), icon * 0.45f, on ? kSelBg : kText);
 					}
-					const auto name = Fit(cell.title, nf, tileW - 8);
-					TextCentered(c, tx + tileW / 2, iy + icon + int(tileH * 0.07f), name.c_str(), nf, on ? kSelText : kText);
+					auto lines = Wrap(cell.title, nf, tileW - 8);  // the name in up to two lines
+					if (lines.size() > 2) {
+						lines[1] = Fit(lines[1] + lines[2], nf, tileW - 8);
+						lines.resize(2);
+					}
+					int ly = iy + icon + int(tileH * 0.05f);
+					for (const auto& l : lines) {
+						TextCentered(c, tx + tileW / 2, ly, l.c_str(), nf, on ? kSelText : kText);
+						ly += int(nf * 1.2f);
+					}
 				}
 			} else {  // favourite / recent page
 				const auto& cell = r.cells[0];
