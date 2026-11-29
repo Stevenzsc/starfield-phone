@@ -417,13 +417,15 @@ namespace Quests
 			const char*   fallback;  // board name when the faction has no name
 			std::uint32_t location;  // where the faction's terminal stands (missions are made for it); 0: the player's
 		};
-		// terminal locations: the LCTN (XLCN) of the cell of each faction's MissionBoardConsole_* reference
+		// terminal locations as MissionBoardActivatorScript.ResetMissions picks them: the first settlement
+		// (LocTypeSettlement 00022611) above the location of the cell holding the faction's MissionBoardConsole_*
+		// reference, else that location itself (the consoles set no OverrideLocation)
 		constexpr Board kBoards[] = {
-			{ "uc", 0x003303A3, 0, "联合殖民地", 0x002BF36E },               // MissionBoardFaction_UC, LC082VigilanceLocation
-			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体", 0x00016563 },   // _FC / FreestarFaction, CityAkilaCityTheRockLocation
-			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业", 0x0029B71E },         // _RI / RyujinIndustriesFaction, LC044RyujinHQLocation
-			{ "cf", 0x001B39B8, 0, "猩红舰队", 0x0001535A },                 // _CF, StationTheKeyInteriorLocation
-			{ "con", 0x0013757A, 0x000191DC, "星座", 0x0027C8ED },           // _Constellation / ConstellationFaction, Lodge
+			{ "uc", 0x003303A3, 0, "联合殖民地", 0x002BF36E },               // MissionBoardFaction_UC, LC082VigilanceLocation (no settlement)
+			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体", 0x00010DFB },   // _FC / FreestarFaction, CityAkilaCityLocation (The Rock's)
+			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业", 0x0017CFC9 },         // _RI / RyujinIndustriesFaction, CityNeonRyujinTowerLocation
+			{ "cf", 0x001B39B8, 0, "猩红舰队", 0x0001535A },                 // _CF, StationTheKeyInteriorLocation (a settlement)
+			{ "con", 0x0013757A, 0x000191DC, "星座", 0x0001295A },           // _Constellation / ConstellationFaction, CityNewAtlantisLocation (the Lodge's)
 			{ "all", 0, 0, "通用", 0 },
 		};
 
@@ -537,20 +539,72 @@ namespace Quests
 		}
 	}
 
-	// What a mission terminal does when activated (MissionBoardActivatorScript.OnActivate): the mission parent quest
-	// MB_Parent (00015300, MissionParentScript) resets the board's missions for the terminal's location
-	// (ResetMissions(bool shutDownUnstarted, bool shutDownAll, Location, bool locationOverride)) and starts new ones
-	// (UpdateMissions()); the terminal then opens the game's menu, the phone lists them instead. Run through the console (cqf).
-	std::vector<std::string> RefreshCommands(const std::string& a_board, std::uint32_t a_playerLocation)
+	// What a mission terminal does when it loads (MissionBoardActivatorScript.ResetMissions -> MissionParentScript.
+	// ResetMissions on MB_Parent 00015300): every mission type's story manager keyword gets SendStoryEvent(akLoc =
+	// the terminal's location), and the story manager starts the missions that fit. The console route (cqf) passed
+	// the location as text, which the call did not turn into a Location: nothing started. So the keywords (MB_Parent's
+	// MissionTypes property, read from Starfield.esm) are sent here directly through the native Keyword.SendStoryEvent
+	// (FUN_141FE5D80, ID 117066: (vm, stack, keyword, location, ref1, ref2, int, int); the VM is only used for an
+	// error when the story manager is not up, flag byte +0x100 of the object at ID 938103).
+	constexpr std::uint32_t kMissionStoryKeywords[] = {
+		0x00015301, 0x0005BD85, 0x0005BD86, 0x0007031C, 0x0021FD35, 0x0021C77A, 0x001B1DD3, 0x001A6C4D, 0x0019B986, 0x0017E660,
+		0x0014D4A6, 0x0014D4A5, 0x0014D4A4, 0x0014D49B, 0x0013F734, 0x0013F733, 0x0013F732, 0x0013732A, 0x003514C3,
+	};
+
+	namespace
 	{
-		std::vector<std::string> out;
-		std::uint32_t            loc = a_playerLocation;
+		using SendStoryEvent_t = void (*)(void*, std::uint32_t, const void*, const void*, const void*, const void*, std::int32_t, std::int32_t);
+
+		bool SendStoryEvent(SendStoryEvent_t a_fn, const void* a_keyword, const void* a_location)
+		{
+			__try {
+				a_fn(nullptr, 0, a_keyword, a_location, nullptr, nullptr, 0, 0);
+				return true;
+			} __except (1) {
+				return false;
+			}
+		}
+	}
+
+	int RefreshBoard(const std::string& a_board, std::uint32_t a_playerLocation)
+	{
+		std::uint32_t loc = a_playerLocation;
 		for (const auto& b : kBoards) {
 			if (a_board == b.id && b.location) loc = b.location;
 		}
-		if (loc) out.push_back("cqf 00015300 \"MissionParentScript.ResetMissions\" 1 0 " + Hex(loc) + " 1");
-		out.push_back("cqf 00015300 \"MissionParentScript.UpdateMissions\"");
-		return out;
+		auto* location = loc ? RE::TESForm::LookupByID(loc) : nullptr;
+		if (!location) {
+			REX::WARN("missions: refresh '{}': no location", a_board);
+			return 0;
+		}
+		const auto* sm = *reinterpret_cast<const std::uint8_t* const*>(REL::ID(938103).address());
+		if (!sm || !sm[0x100]) {
+			REX::WARN("missions: refresh '{}': the story manager is not ready", a_board);
+			return 0;
+		}
+		LogBoards("before refresh");
+		const auto fn = reinterpret_cast<SendStoryEvent_t>(REL::ID(117066).address());
+		int        sent = 0;
+		for (const auto id : kMissionStoryKeywords) {
+			if (auto* kw = RE::TESForm::LookupByID(id); kw && SendStoryEvent(fn, kw, location)) ++sent;
+		}
+		REX::INFO("missions: refresh '{}': {} story events sent for location {:08X}", a_board, sent, loc);
+		return sent;
+	}
+
+	void LogBoards(const char* a_when)
+	{
+		if (!g_scanned) ScanQuests();
+		std::map<const Board*, std::pair<int, int>> counts;  // accepted, open
+		for (const RE::TESForm* q : g_quests) {
+			if (!IsMission(q) || !(Read<std::uint32_t>(q, kQuestFlags) & 1)) continue;
+			const auto t = TallyOf(q);
+			auto&      c = counts[BoardOf(q)];
+			(t.open.empty() ? c.second : c.first)++;
+		}
+		std::string line;
+		for (const auto& b : kBoards) line += std::string(" ") + b.id + " " + std::to_string(counts[&b].first) + "/" + std::to_string(counts[&b].second);
+		REX::INFO("missions: {} (running missions accepted/open per board):{}", a_when, line);
 	}
 
 	std::string Name(std::uint32_t a_formID)

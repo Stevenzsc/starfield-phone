@@ -171,7 +171,7 @@ namespace
 				{ { "送货到船上确实方便，就是贵了点。", "Delivery to the ship is handy, just pricey." }, { "下单五秒，到货五秒。", "Five seconds to order, five to deliver." } } },
 			{ "sell", "trade", 35, false,
 				{ { "二手市场收货价太低了吧", "Second-hand market pays too little" }, { "刚卖了{a}", "Just sold {a}" } },
-				{ { "只有六折，但懒得找商人了。", "Only 60%, but I can't be bothered to find a trader." }, { "清货舱真舒服。", "Clearing the hold feels great." } } },
+				{ { "价格和商店一样，就是要等几个小时。", "Same price as a trader, you just wait a few hours." }, { "清货舱真舒服。", "Clearing the hold feels great." } } },
 		};
 		return d;
 	}
@@ -237,6 +237,14 @@ namespace
 				"shop:", { "继续购物", "Keep shopping" } },
 			{ "sell", { "二手市场", "Second-hand Market" }, { "成交通知：{a}", "Sold: {a}" },
 				{ "你出售的物品已被买家收走，{b} 信用点已到账。", "Your items were picked up by the buyer. {b} credits have been paid in." }, "market:", { "回到二手市场", "Back to the market" } },
+			{ "sellfail", { "二手市场", "Second-hand Market" }, { "交易失败：{a}", "Sale failed: {a}" },
+				{ "买家来取货时，你的背包里没有足够的物品（只找到 {b} 件），这笔交易已取消。物品需要一直留在背包里，直到成交。",
+					"When the buyer came to collect, your pack did not hold enough (only {b} found), so the sale was called off. Listed items must stay in your pack until they sell." },
+				"market:", { "回到二手市场", "Back to the market" } },
+			{ "sellfailv", { "二手市场", "Second-hand Market" }, { "交易失败：{a}", "Sale failed: {a}" },
+				{ "买家来取货时，你的背包里有这件物品的多个不同版本，无法确定该交出哪一件，这笔交易已取消。",
+					"When the buyer came to collect, your pack held several versions of this item and it was unclear which one to hand over, so the sale was called off." },
+				"market:", { "回到二手市场", "Back to the market" } },
 			{ "bounty", { "星联执法", "Settled Systems Law" }, { "罚款已缴清：{a}", "Fine paid: {a}" },
 				{ "我们已收到你缴纳的 {b} 信用点罚款，你在{a}的通缉记录已清除。请遵守当地法律。",
 					"We received your fine of {b} credits. Your record with {a} is clear. Please obey local laws." }, "bounty:", { "查看通缉记录", "Check your record" } },
@@ -808,6 +816,39 @@ namespace Net
 			any = true;
 		}
 		return any;
+	}
+
+	bool LooseMatches(const std::string& a_text, const std::string& a_query)
+	{
+		if (a_query.empty() || a_text.empty()) return false;
+		const auto q0 = Lower(a_query);
+		if (!Latin(q0)) return Lower(a_text).find(q0) != std::string::npos;
+		std::string q;
+		for (const char ch : q0) {
+			if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) q += ch;
+		}
+		if (q.empty()) return false;
+		// the text three ways: its ASCII letters and digits, its initials, its full pinyin (Latin parts kept)
+		std::string plain, initials, pinyin;
+		for (const wchar_t ch : Wide(a_text)) {
+			if ((ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9')) {
+				plain += char(ch), initials += char(ch), pinyin += char(ch);
+			} else if (ch >= L'A' && ch <= L'Z') {
+				const char c = char(ch - L'A' + L'a');
+				plain += c, initials += c, pinyin += c;
+			} else if (Han(ch)) {
+				if (const char c = Initial(ch)) initials += c;
+				pinyin += PinyinOf(ch);
+			}
+		}
+		auto subsequence = [&](const std::string& a_s) {
+			std::size_t i = 0;
+			for (const char ch : a_s) {
+				if (i < q.size() && ch == q[i]) ++i;
+			}
+			return i == q.size();
+		};
+		return subsequence(plain) || subsequence(initials) || subsequence(pinyin);
 	}
 
 	std::vector<Web::Block> Search(const std::string& a_query, const std::vector<Item>& a_extra, double a_maxHours)

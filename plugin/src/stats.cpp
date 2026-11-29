@@ -775,41 +775,6 @@ namespace Stats
 		return isSneaking(p);
 	}
 
-	// Stand up (or crouch) like a tap of the sneak key: PlayerControls::SneakHandler (FUN_1412BDF50, ID 82273) sends
-	// an event {vtable ID 433618, bool* was sneaking, source} to the sneak event source (FUN_1412BE010, ID 82274)
-	// through FUN_1422C9300 (ID 123824)(source, &event).
-	struct SneakEvent
-	{
-		void* vtable;
-		bool* was;
-		void* source;
-	};
-	using SneakSource_t = void* (*)();
-	using SneakSend_t = void (*)(void*, void*);
-
-	// the calls alone, guarded (no objects to unwind here)
-	bool SendSneak(SneakSource_t a_source, SneakSend_t a_send, void* a_vtable, bool* a_was)
-	{
-		__try {
-			void* src = a_source();
-			if (!src) return false;
-			SneakEvent ev{ a_vtable, a_was, src };
-			a_send(src, &ev);
-			return true;
-		} __except (1) {
-			return false;
-		}
-	}
-
-	void ToggleSneak()
-	{
-		bool was = IsSneaking();
-		if (!SendSneak(reinterpret_cast<SneakSource_t>(REL::ID(82274).address()), reinterpret_cast<SneakSend_t>(REL::ID(123824).address()),
-				reinterpret_cast<void*>(REL::ID(433618).address()), &was)) {
-			REX::WARN("sneak: toggle failed");
-		}
-	}
-
 	void SheatheWeapon()
 	{
 		auto* p = Player();
@@ -1810,7 +1775,7 @@ namespace
 	constexpr REL::ID kPlanetTemperature{ 114894 };
 
 	constexpr std::uint8_t kTypeMISC = 0x28, kTypeAMMO = 0x31, kTypeKEYM = 0x35, kTypeALCH = 0x36;
-	constexpr std::uint8_t kTypeARMO = 0x22, kTypeWEAP = 0x30;
+	constexpr std::uint8_t kTypeARMO = 0x22, kTypeWEAP = 0x30, kTypeOMOD = 0x98;
 
 	int ItemCount(void* a_ref, RE::TESForm* a_item)
 	{
@@ -1849,24 +1814,102 @@ namespace
 	}
 
 	// ---- market ----
+	// ---- item mods: rarity and quality of weapons and apparel ----
+	// web\omods.tsv (tools/make_omod_table.py): OMOD form ID -> L<rank> (a legendary effect; 1 / 2 / 3+ of them make an
+	// item Rare / Epic / Legendary) or Q<level> (quality: 2-5 are the game's Calibrated / Refined / Advanced / Superior)
+	struct ModKind
+	{
+		char kind = 0;  // 'L' or 'Q'
+		int  level = 0;
+	};
+	const std::map<std::uint32_t, ModKind>& ModTable()
+	{
+		static std::map<std::uint32_t, ModKind> table;
+		static bool                             loaded = false;
+		if (!loaded) {
+			loaded = true;
+			std::ifstream in("Data\\SFSE\\Plugins\\PhoneTest\\web\\omods.tsv", std::ios::binary);
+			for (std::string line; std::getline(in, line);) {
+				if (line.empty() || line[0] == '#') continue;
+				const auto tab = line.find('\t');
+				if (tab == std::string::npos || tab + 2 >= line.size()) continue;
+				const char kind = line[tab + 1];
+				const int  level = line[tab + 2] - '0';
+				if ((kind == 'L' || kind == 'Q') && level >= 1 && level <= 9) {
+					table[std::uint32_t(std::strtoul(line.c_str(), nullptr, 16))] = { kind, level };
+				}
+			}
+			REX::INFO("market: {} item mods (rarity / quality)", table.size());
+		}
+		return table;
+	}
+
+	// The mods on one inventory stack: BGSObjectInstanceExtra (extra data type 0x33; its destructor FUN_140400DE0 and
+	// clear FUN_140401A60: u32 count at +0x18, entries of 0x10 bytes at +0x20, each starting with the mod form) in the
+	// stack's ExtraDataList (BaseExtraList at +0x08, first extra at +0x08; an extra: next at +0x08, type byte at +0x12).
+	// Read under SEH: a wrong guess reads no mods instead of crashing.
+	struct StackMods
+	{
+		std::uint32_t ids[16];
+		int           n;
+		int           types;  // extra data entries seen (diagnostics)
+	};
+	bool ReadStackMods(const void* a_extraList, StackMods* a_out)
+	{
+		a_out->n = 0;
+		a_out->types = 0;
+		__try {
+			const auto* node = *reinterpret_cast<const std::uint8_t* const*>(reinterpret_cast<const std::uint8_t*>(a_extraList) + 0x08);
+			for (int guard = 0; node && guard < 256; ++guard) {
+				++a_out->types;
+				if (node[0x12] == 0x33) {
+					const auto  count = *reinterpret_cast<const std::uint32_t*>(node + 0x18);
+					const auto* entries = *reinterpret_cast<const std::uint8_t* const*>(node + 0x20);
+					for (std::uint32_t i = 0; entries && i < count && i < 64 && a_out->n < 16; ++i) {
+						const auto* mod = *reinterpret_cast<const RE::TESForm* const*>(entries + std::size_t(i) * 0x10);
+						if (mod && reinterpret_cast<const std::uint8_t*>(mod)[0x2E] == kTypeOMOD) a_out->ids[a_out->n++] = mod->GetFormID();
+					}
+					return true;
+				}
+				node = *reinterpret_cast<const std::uint8_t* const*>(node + 0x08);
+			}
+		} __except (1) {
+			a_out->n = 0;
+			return false;
+		}
+		return true;
+	}
+
+	// One version of an item in the pack: the same base item with the same quality and legendary effects
+	struct Variant
+	{
+		std::string                key;  // "" plain; else "q<quality>" and the legendary mod IDs
+		int                        quality = 0;
+		std::vector<std::uint32_t> effects;  // legendary mods
+		int                        count = 0;
+		bool                       quest = false;  // quest items: the market leaves them alone
+	};
+
 	// The player's inventory, walked like FUN_140B63D40 (the item count behind GetItemCount) does: ref +0xA0 = item
 	// list, read lock at ref +0xA8 (BSReadWriteLock); list +0x28 u32 count, +0x30 entries of 0x28 bytes (+0x00 form,
 	// +0x10 u32 stack count, +0x18 stacks of 0x10 bytes: +0x00 ExtraDataList*, +0x08 int count). A stack is a quest
 	// item when FUN_14052B3B0 (ID 45044, the test behind ObjectReference.IsQuestItem) finds a quest-object alias in
-	// its extra data.
+	// its extra data. Weapons and apparel are split into their versions (mods above).
 	constexpr REL::ID kIsQuestExtra{ 45044 };
 
 	struct Carried
 	{
-		int  count = 0;
-		bool quest = false;  // some of them are quest items: the market leaves the item alone
+		int                  count = 0;
+		std::vector<Variant> variants;
 	};
 	std::map<std::uint32_t, Carried> Inventory(void* a_ref)
 	{
 		std::map<std::uint32_t, Carried> out;
 		if (!a_ref) return out;
-		auto* base = reinterpret_cast<std::uint8_t*>(a_ref);
-		auto* lock = reinterpret_cast<RE::BSReadWriteLock*>(base + 0xA8);
+		const auto& mods = ModTable();
+		static bool logged = false;
+		auto*       base = reinterpret_cast<std::uint8_t*>(a_ref);
+		auto*       lock = reinterpret_cast<RE::BSReadWriteLock*>(base + 0xA8);
 		lock->LockRead();
 		const auto* list = *reinterpret_cast<const std::uint8_t* const*>(base + 0xA0);
 		if (list) {
@@ -1876,15 +1919,44 @@ namespace
 				const auto* e = entries + std::size_t(i) * 0x28;
 				const auto* form = *reinterpret_cast<const RE::TESForm* const*>(e);
 				if (!form) continue;
+				const auto  type = At<std::uint8_t>(form, 0x2E);
+				const bool  gear = type == kTypeWEAP || type == kTypeARMO;
 				auto&       c = out[form->GetFormID()];
 				const auto  stacks = *reinterpret_cast<const std::uint32_t*>(e + 0x10);
 				const auto* s = *reinterpret_cast<const std::uint8_t* const*>(e + 0x18);
 				for (std::uint32_t k = 0; s && k < stacks && k < 10000; ++k) {
 					const auto* st = s + std::size_t(k) * 0x10;
-					c.count += *reinterpret_cast<const int*>(st + 8);
-					void* extra = *reinterpret_cast<void* const*>(st);
+					const int   count = *reinterpret_cast<const int*>(st + 8);
+					void*       extra = *reinterpret_cast<void* const*>(st);
 					using fn_t = bool (*)(void*, void*, void*, void*);
-					if (extra && reinterpret_cast<fn_t>(kIsQuestExtra.address())(extra, nullptr, nullptr, nullptr)) c.quest = true;
+					const bool quest = extra && reinterpret_cast<fn_t>(kIsQuestExtra.address())(extra, nullptr, nullptr, nullptr);
+					Variant    v;
+					if (gear && extra) {
+						StackMods sm{};
+						const bool ok = ReadStackMods(extra, &sm);
+						for (int m = 0; m < sm.n; ++m) {
+							const auto it = mods.find(sm.ids[m]);
+							if (it == mods.end()) continue;
+							if (it->second.kind == 'Q') v.quality = std::max(v.quality, it->second.level);
+							else v.effects.push_back(sm.ids[m]);
+						}
+						if (!logged) {
+							logged = true;
+							REX::INFO("market: first gear stack {:08X}: extra list read {}, {} extras, {} mods, quality {}, {} legendary", form->GetFormID(), ok,
+								sm.types, sm.n, v.quality, v.effects.size());
+						}
+					}
+					std::sort(v.effects.begin(), v.effects.end());
+					if (v.quality > 1 || !v.effects.empty()) {
+						v.key = "q" + std::to_string(v.quality);
+						for (const auto id : v.effects) v.key += ":" + Hex8(id);
+					}
+					v.count = count;
+					v.quest = quest;
+					c.count += count;
+					auto found = std::find_if(c.variants.begin(), c.variants.end(), [&](const Variant& a_v) { return a_v.key == v.key && a_v.quest == v.quest; });
+					if (found != c.variants.end()) found->count += count;
+					else c.variants.push_back(std::move(v));
 				}
 			}
 		}
@@ -1952,19 +2024,6 @@ namespace
 		return kCatMisc;
 	}
 
-	// how many of an item the market may take: 0 for quest items; the weapon or suit the player wears stays
-	int SellableCount(void* a_ref, std::uint32_t a_item)
-	{
-		const auto inv = Inventory(a_ref);
-		const auto it = inv.find(a_item);
-		if (it == inv.end() || it->second.quest) return 0;
-		int n = std::max(0, it->second.count);
-		auto* f = RE::TESForm::LookupByID(a_item);
-		const auto type = f ? At<std::uint8_t>(f, 0x2E) : 0;
-		if ((type == kTypeWEAP || type == kTypeARMO) && Worn(a_ref, f)) --n;
-		return std::max(0, n);
-	}
-
 	// What a trader pays the player for one item, like the game's barter menu (FUN_140D834A0, ID 69504, seller /
 	// buyer handles): the value, through the seller's perk entry point 0x3C ("modify sell price", the Commerce skill;
 	// BGSEntryPoint handler FUN_140C94060, ID 67378: (entry point, perk owner, { other actor, ... }, float* value)),
@@ -2004,18 +2063,96 @@ namespace
 		return std::max(1, int(std::lround(price * mult)));
 	}
 
+	// display names: the game's quality prefixes (instance naming rules dn_CommonGun / dn_CommonArmor) and rarities
+	std::string QualityName(int a_level)
+	{
+		switch (a_level) {
+		case 2: return Lang::English() ? "Calibrated" : "校准型";
+		case 3: return Lang::English() ? "Refined" : "优选型";
+		case 4: return Lang::English() ? "Advanced" : "改进型";
+		case 5: return Lang::English() ? "Superior" : "卓越型";
+		default: return {};
+		}
+	}
+
+	// weapons and apparel: by legendary effects; resources: by their ResourceRarity keyword (KYWD 0006FDB4-0006FDB8)
+	std::string RarityOf(const RE::TESForm* a_form, const Variant& a_v)
+	{
+		const auto type = At<std::uint8_t>(a_form, 0x2E);
+		if (type == kTypeWEAP || type == kTypeARMO) {
+			static const char* const zh[] = { "普通", "稀有", "史诗", "传奇" };
+			static const char* const en[] = { "Common", "Rare", "Epic", "Legendary" };
+			const auto i = std::min<std::size_t>(a_v.effects.size(), 3);
+			return Lang::English() ? en[i] : zh[i];
+		}
+		static const char* const zh[] = { "普通", "罕见", "稀有", "奇异", "独特" };
+		static const char* const en[] = { "Common", "Uncommon", "Rare", "Exotic", "Unique" };
+		for (std::uint32_t k = 0; k < 5; ++k) {
+			if (FormHasKeyword(a_form, 0x0006FDB4 + k)) return Lang::English() ? en[k] : zh[k];
+		}
+		return {};
+	}
+
+	std::string FullName(const RE::TESForm* a_form, const Variant& a_v)
+	{
+		auto       name = Name(a_form);
+		const auto q = QualityName(a_v.quality);
+		return q.empty() ? name : q + " " + name;
+	}
+
+	std::string Effects(const Variant& a_v)
+	{
+		std::string out;
+		for (const auto id : a_v.effects) {
+			const auto n = Name(RE::TESForm::LookupByID(id));
+			if (n.empty()) continue;
+			out += (out.empty() ? "" : " · ") + n;
+		}
+		return out;
+	}
+
+	std::uint32_t KeyHash(const std::string& a_key)
+	{
+		std::uint32_t h = 2166136261u;
+		for (const unsigned char ch : a_key) h = (h ^ ch) * 16777619u;
+		return h;
+	}
+
+	// one row of the market: a version of an item the player carries
 	struct Held
 	{
 		std::uint32_t id = 0;
-		std::string   name;
+		std::string   key, name, rarity, effects;
 		int           count = 0, price = 0;
 		int           cat = kCatMisc;
+		bool          single = true;  // the only version of this item in the pack (a sale takes "any" of the item)
+		std::string   Link() const
+		{
+			char buf[40];
+			std::snprintf(buf, sizeof(buf), "@sellitem:%08X:%08X", id, KeyHash(key));
+			return buf;
+		}
 	};
 	// sellable items the player carries, biggest lots first; cached for a few seconds (the search page asks too)
 	std::vector<Held>                     g_held;
 	std::chrono::steady_clock::time_point g_heldUntil{};
 
 	void ForgetHoldings() { g_heldUntil = {}; }
+
+	// the versions of a_form the market may sell: quest items left out; the weapon or suit the player wears stays (when
+	// it is the only version, one fewer; with several versions the worn one is unknown and none can be sold)
+	std::vector<Variant> SellableVariants(void* a_ref, const RE::TESForm* a_form, const Carried& a_c)
+	{
+		std::vector<Variant> out;
+		for (const auto& v : a_c.variants) {
+			if (!v.quest && v.count > 0) out.push_back(v);
+		}
+		const auto type = At<std::uint8_t>(a_form, 0x2E);
+		if ((type == kTypeWEAP || type == kTypeARMO) && out.size() == 1 && Worn(a_ref, a_form)) {
+			if (--out[0].count <= 0) out.clear();
+		}
+		return out;
+	}
 
 	const std::vector<Held>& Holdings()
 	{
@@ -2026,14 +2163,16 @@ namespace
 		auto* p = Player();
 		if (!p || !At<void*>(p, 0xB0)) return g_held;
 		for (const auto& [id, c] : Inventory(p)) {
-			if (c.quest || c.count <= 0) continue;
 			auto* f = RE::TESForm::LookupByID(id);
 			if (!Sellable(f)) continue;
-			const auto type = At<std::uint8_t>(f, 0x2E);
-			const int  count = c.count - ((type == kTypeWEAP || type == kTypeARMO) && Worn(p, f) ? 1 : 0);
-			const int  value = GoldValue(f);
-			auto       name = Name(f);
-			if (count > 0 && value > 0 && !name.empty()) g_held.push_back({ id, std::move(name), count, SellPrice(value), CategoryOf(f) });
+			const int value = GoldValue(f);
+			if (value <= 0 || Name(f).empty()) continue;
+			const auto vs = SellableVariants(p, f, c);
+			const int  cat = CategoryOf(f);
+			const int  price = SellPrice(value);
+			for (const auto& v : vs) {
+				g_held.push_back({ id, v.key, FullName(f, v), RarityOf(f, v), Effects(v), v.count, price, cat, vs.size() == 1 });
+			}
 		}
 		std::sort(g_held.begin(), g_held.end(), [](const Held& a_l, const Held& a_r) {
 			return (long long)a_l.count * a_l.price > (long long)a_r.count * a_r.price;
@@ -2041,25 +2180,63 @@ namespace
 		return g_held;
 	}
 
-	// ---- listings: the items leave the player when listed and a buyer pays after some game hours ----
-	// Stored in market.tsv of the character's folder. A save from before an event undoes it: a listing made after
-	// the loaded game time disappears (the items are still in that save), a sale or a cancellation after it is
-	// pending again.
+	// the current count of one version (0 when gone or no longer the only version of a weapon / suit)
+	struct Now
+	{
+		int  count = 0;
+		bool single = true;
+	};
+	Now VariantNow(void* a_ref, std::uint32_t a_item, const std::string& a_key)
+	{
+		auto* f = RE::TESForm::LookupByID(a_item);
+		if (!a_ref || !Sellable(f)) return {};
+		const auto inv = Inventory(a_ref);
+		const auto it = inv.find(a_item);
+		if (it == inv.end()) return {};
+		const auto vs = SellableVariants(a_ref, f, it->second);
+		Now        n;
+		n.single = vs.size() <= 1;
+		for (const auto& v : vs) {
+			if (v.key == a_key) n.count = v.count;
+		}
+		return n;
+	}
+
+	// ---- listings: the items stay in the pack until a buyer pays (after some game hours); then they are taken ----
+	// Stored in market.tsv of the character's folder ("v2" lines; older lines without the version key still load).
+	// A save from before an event undoes it: a listing made after the loaded game time disappears, a sale, failure or
+	// withdrawal after it is pending again.
 	struct Listing
 	{
 		std::uint64_t n = 0;
 		std::uint32_t item = 0;
 		int           count = 0, price = 0;  // price: the whole lot
-		double        listed = 0, sellAt = 0, paid = -1, cancelled = -1;
-		std::string   name;
+		double        listed = 0, sellAt = 0, paid = -1, cancelled = -1, failed = -1;
+		std::string   key, name;
+		bool          Open() const { return paid < 0 && cancelled < 0 && failed < 0; }
 	};
 	std::vector<Listing>                             g_listings;
 	std::string                                      g_listingsKey;  // character folder they belong to
 	std::map<std::uint32_t, std::vector<Web::Block>> g_saleReceipts;  // token -> receipt
+	struct Offer
+	{
+		std::uint32_t item = 0;
+		std::string   key, name;
+		int           unit = 0;
+	};
+	std::map<std::uint32_t, Offer> g_offers;  // token of an item page's slider -> what it lists
 
 	constexpr int kMaxListings = 5;  // items on sale at the same time
 
 	std::filesystem::path ListingFile() { return g_charDir / L"market.tsv"; }
+
+	std::string NoTabs(std::string a_s)
+	{
+		for (auto& ch : a_s) {
+			if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+		}
+		return a_s;
+	}
 
 	void SaveListings()
 	{
@@ -2067,13 +2244,9 @@ namespace
 		std::ofstream out(ListingFile(), std::ios::binary | std::ios::trunc);
 		for (const auto& l : g_listings) {
 			char line[256];
-			std::snprintf(line, sizeof(line), "%llu\t%08X\t%d\t%d\t%.4f\t%.4f\t%.4f\t%.4f\t", static_cast<unsigned long long>(l.n), l.item, l.count, l.price,
-				l.listed, l.sellAt, l.paid, l.cancelled);
-			std::string name = l.name;
-			for (auto& ch : name) {
-				if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
-			}
-			out << line << name << '\n';
+			std::snprintf(line, sizeof(line), "v2\t%llu\t%08X\t%d\t%d\t%.4f\t%.4f\t%.4f\t%.4f\t%.4f\t", static_cast<unsigned long long>(l.n), l.item, l.count,
+				l.price, l.listed, l.sellAt, l.paid, l.cancelled, l.failed);
+			out << line << NoTabs(l.key) << '\t' << NoTabs(l.name) << '\n';
 		}
 	}
 
@@ -2085,15 +2258,29 @@ namespace
 		std::string   line;
 		while (std::getline(in, line)) {
 			if (!line.empty() && line.back() == '\r') line.pop_back();
-			Listing     l;
-			char        name[200] = {};
+			Listing            l;
 			unsigned long long n = 0;
-			if (std::sscanf(line.c_str(), "%llu\t%X\t%d\t%d\t%lf\t%lf\t%lf\t%lf\t%199[^\n]", &n, &l.item, &l.count, &l.price, &l.listed, &l.sellAt, &l.paid,
-					&l.cancelled, name) >= 8) {
-				l.n = n;
+			if (line.rfind("v2\t", 0) == 0) {
+				int used = 0;
+				if (std::sscanf(line.c_str() + 3, "%llu\t%X\t%d\t%d\t%lf\t%lf\t%lf\t%lf\t%lf\t%n", &n, &l.item, &l.count, &l.price, &l.listed, &l.sellAt, &l.paid,
+						&l.cancelled, &l.failed, &used) < 9 || !used) {
+					continue;
+				}
+				const auto rest = line.substr(3 + std::size_t(used));
+				const auto tab = rest.find('\t');
+				l.key = rest.substr(0, tab);
+				l.name = tab == std::string::npos ? std::string{} : rest.substr(tab + 1);
+			} else {  // the first format: listed items had already left the pack
+				char name[200] = {};
+				if (std::sscanf(line.c_str(), "%llu\t%X\t%d\t%d\t%lf\t%lf\t%lf\t%lf\t%199[^\n]", &n, &l.item, &l.count, &l.price, &l.listed, &l.sellAt, &l.paid,
+						&l.cancelled, name) < 8) {
+					continue;
+				}
 				l.name = name;
-				g_listings.push_back(std::move(l));
+				l.key = "#taken";  // nothing to take at the sale
 			}
+			l.n = n;
+			g_listings.push_back(std::move(l));
 		}
 	}
 
@@ -2107,7 +2294,17 @@ namespace
 	int OpenListings()
 	{
 		int n = 0;
-		for (const auto& l : Listings()) n += l.paid < 0 && l.cancelled < 0;
+		for (const auto& l : Listings()) n += l.Open();
+		return n;
+	}
+
+	// how many of one version open listings already promise
+	int Promised(std::uint32_t a_item, const std::string& a_key)
+	{
+		int n = 0;
+		for (const auto& l : Listings()) {
+			if (l.Open() && l.item == a_item && l.key == a_key) n += l.count;
+		}
 		return n;
 	}
 
@@ -2140,7 +2337,8 @@ namespace
 
 namespace Stats
 {
-	// once a second: undo listings a loaded save does not know yet, pay the ones whose buyer arrived
+	// once a second: undo listings a loaded save does not know yet; when a buyer arrives, take the items and pay, or
+	// tell the player the sale failed when the pack no longer has them
 	void MarketTick()
 	{
 		FineTick();
@@ -2161,28 +2359,41 @@ namespace Stats
 			}
 			if (it->paid > now + 0.01) it->paid = -1, changed = true;
 			if (it->cancelled > now + 0.01) it->cancelled = -1, changed = true;
+			if (it->failed > now + 0.01) it->failed = -1, changed = true;
 			++it;
 		}
 		for (auto& l : list) {
-			if (l.paid >= 0 || l.cancelled >= 0 || now < l.sellAt) continue;
+			if (!l.Open() || now < l.sellAt) continue;
 			if (g_pendingAmount != 0) break;  // one sale per tick: the ledger labels one credit change at a time
-			l.paid = now;
 			changed = true;
-			const auto what = Tr("二手市场：") + l.name + " ×" + std::to_string(l.count);
-			ExpectCredits(l.price, what);
+			const auto lot = l.name + " ×" + std::to_string(l.count);
+			if (l.key != "#taken") {
+				const auto have = VariantNow(p, l.item, l.key);
+				if (have.count < l.count || !have.single) {
+					l.failed = now;
+					REX::INFO("market: listing {} failed: {:08X} x{} wanted, {} in the pack (single version {})", l.n, l.item, l.count, have.count, have.single);
+					HudNotify(Tr("二手市场交易失败：") + lot);
+					Net::SendMail(have.single ? "sellfail" : "sellfailv", lot, std::to_string(have.count), NetCtx());
+					break;
+				}
+				RunNative(kExecuteConsole, "player.removeitem " + Hex8(l.item) + " " + std::to_string(l.count));
+				ForgetHoldings();
+			}
+			l.paid = now;
+			ExpectCredits(l.price, Tr("二手市场：") + lot);
 			RunNative(kExecuteConsole, "player.additem 0000000F " + std::to_string(l.price));
 			REX::INFO("market: listing {} sold: {:08X} x{} for {}", l.n, l.item, l.count, l.price);
-			HudNotify(Tr("二手市场成交：") + l.name + " ×" + std::to_string(l.count) + " +" + Grouped(l.price));
-			Net::SendMail("sell", l.name + " ×" + std::to_string(l.count), Grouped(l.price), NetCtx());
-			Net::OnEvent("sell", l.name + " ×" + std::to_string(l.count), "", NetCtx());
+			HudNotify(Tr("二手市场成交：") + lot + " +" + Grouped(l.price));
+			Net::SendMail("sell", lot, Grouped(l.price), NetCtx());
+			Net::OnEvent("sell", lot, "", NetCtx());
 			break;
 		}
 		// finished listings stay: an older save may still need them (its sale is pending there). Only a very long
 		// history is trimmed, oldest first.
 		std::size_t finished = 0;
-		for (const auto& l : list) finished += l.paid >= 0 || l.cancelled >= 0;
+		for (const auto& l : list) finished += !l.Open();
 		for (auto it = list.begin(); finished > 500 && it != list.end();) {
-			if (it->paid >= 0 || it->cancelled >= 0) {
+			if (!it->Open()) {
 				it = list.erase(it);
 				--finished;
 				changed = true;
@@ -2197,14 +2408,16 @@ namespace Stats
 	{
 		std::vector<Web::Block> out;
 		const auto              itemLink = [](const Held& a_h) {
-            return Web::Link(a_h.name + " ×" + std::to_string(a_h.count), "@sellitem:" + Hex8(a_h.id),
-                Fill(Tr("商店收购价 {p} 信用点 / 件"), { { "p", Grouped(a_h.price) } }));
+            std::string sub = a_h.rarity.empty() ? std::string{} : a_h.rarity + " · ";
+            sub += Fill(Tr("商店收购价 {p} 信用点 / 件"), { { "p", Grouped(a_h.price) } });
+            if (!a_h.effects.empty()) sub += " · " + a_h.effects;
+            return Web::Link(a_h.name + " ×" + std::to_string(a_h.count), a_h.Link(), sub);
 		};
 		if (!a_query.empty()) {  // "@sell:<query>": the items whose name matches
-			out.push_back(Web::Link(Tr("重新搜索…"), "#kbd:market:@sell:", Tr("英文按整词，拼音输全部首字母或完整拼音")));
+			out.push_back(Web::Link(Tr("重新搜索…"), "#kbd:market:@sell:", Tr("按顺序输入名字、拼音或首字母中的几个字母")));
 			int found = 0;
 			for (const auto& h : Holdings()) {
-				if (!Net::Matches(h.name, a_query) || found >= 80) continue;
+				if (!Net::LooseMatches(h.name + " " + h.effects + " " + h.rarity, a_query) || found >= 80) continue;
 				if (!found) out.push_back(Web::Heading(Tr("搜索结果")));
 				out.push_back(itemLink(h));
 				++found;
@@ -2214,11 +2427,11 @@ namespace Stats
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 			return out;
 		}
-		const double            now = GameHours();
+		const double                now = GameHours();
 		std::vector<const Listing*> open, done;
 		for (const auto& l : Listings()) {
 			if (l.cancelled >= 0) continue;
-			(l.paid >= 0 ? done : open).push_back(&l);
+			(l.Open() ? open : done).push_back(&l);
 		}
 		if (!open.empty()) {
 			out.push_back(Web::Heading(std::string(Tr("挂单中")) + " " + std::to_string(open.size()) + " / " + std::to_string(kMaxListings)));
@@ -2234,7 +2447,8 @@ namespace Stats
 			out.push_back(Web::Heading(Tr("最近成交")));
 			int shown = 0;
 			for (auto it = done.rbegin(); it != done.rend() && shown < 10; ++it, ++shown) {
-				out.push_back(Web::Pair((*it)->name + " ×" + std::to_string((*it)->count), "+" + Grouped((*it)->price)));
+				const auto* l = *it;
+				out.push_back(Web::Pair(l->name + " ×" + std::to_string(l->count), l->paid >= 0 ? "+" + Grouped(l->price) : std::string(Tr("交易失败"))));
 			}
 		}
 		const auto& held = Holdings();
@@ -2243,7 +2457,7 @@ namespace Stats
 			out.push_back(Web::Paragraph(Tr("你身上没有可以出售的物品。")));
 			return out;
 		}
-		out.push_back(Web::Link(Tr("搜索物品…"), "#kbd:market:@sell:", Tr("英文按整词，拼音输全部首字母或完整拼音")));
+		out.push_back(Web::Link(Tr("搜索物品…"), "#kbd:market:@sell:", Tr("按顺序输入名字、拼音或首字母中的几个字母")));
 		// by category (biggest lots first inside each); a long category shows its first 25, the search finds the rest
 		for (int cat = 0; cat < kCatCount; ++cat) {
 			int total = 0;
@@ -2261,40 +2475,63 @@ namespace Stats
 		return out;
 	}
 
-	std::vector<Web::Block> MarketItem(std::uint32_t a_id)
+	// "@sellitem:<item>:<version hash>"
+	std::vector<Web::Block> MarketItem(const std::string& a_arg)
 	{
 		std::vector<Web::Block> out;
-		auto*                   f = RE::TESForm::LookupByID(a_id);
-		const int               n = Sellable(f) ? SellableCount(Player(), a_id) : 0;
-		const int               value = f ? GoldValue(f) : 0;
-		if (!f || n <= 0 || value <= 0) {
+		char*                   end = nullptr;
+		const auto              id = std::uint32_t(std::strtoul(a_arg.c_str(), &end, 16));
+		const auto              hash = end && *end == ':' ? std::uint32_t(std::strtoul(end + 1, nullptr, 16)) : KeyHash({});
+		auto*                   f = RE::TESForm::LookupByID(id);
+		ForgetHoldings();
+		const Held* h = nullptr;
+		for (const auto& x : Holdings()) {
+			if (x.id == id && KeyHash(x.key) == hash) h = &x;
+		}
+		const int value = f ? GoldValue(f) : 0;
+		if (!f || !h || value <= 0) {
 			out.push_back(Web::Paragraph(Tr("你已经没有这件物品了。")));
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 			return out;
 		}
-		const int price = SellPrice(value);
-		out.push_back(Web::Heading(Name(f)));
-		out.push_back(Web::Pair(Tr("持有"), "×" + std::to_string(n)));
+		const bool gear = At<std::uint8_t>(f, 0x2E) == kTypeWEAP || At<std::uint8_t>(f, 0x2E) == kTypeARMO;
+		const int  promised = Promised(id, h->key);
+		const int  free = h->count - promised;
+		out.push_back(Web::Heading(h->name));
+		if (!h->rarity.empty()) out.push_back(Web::Pair(Tr("稀有度"), h->rarity));
+		if (!h->effects.empty()) out.push_back(Web::Pair(Tr("传奇词条"), h->effects));
+		out.push_back(Web::Pair(Tr("持有"), "×" + std::to_string(h->count)));
+		if (promised > 0) out.push_back(Web::Pair(Tr("已挂单"), "×" + std::to_string(promised)));
 		out.push_back(Web::Pair(Tr("物品价值"), Grouped(value) + Tr(" 信用点")));
-		out.push_back(Web::Pair(Tr("挂单价"), Grouped(price) + Tr(" 信用点 / 件")));
-		out.push_back(Web::Note(Tr("挂单价和商店收购价相同（含你的商业技能）。物品挂出后离开背包，买家几小时内（游戏时间）付款；成交前可以撤回。")));
+		out.push_back(Web::Pair(Tr("挂单价"), Grouped(h->price) + Tr(" 信用点 / 件")));
+		out.push_back(Web::Note(Tr("挂单价和商店收购价相同（含你的商业技能）。物品留在背包里，买家几小时内（游戏时间）付款时才扣除；到时背包里不够，交易失败。成交前可以撤回。")));
+		if (gear) out.push_back(Web::Note(Tr("按基础型号计价，改装和传奇词条不计入价格。身上穿戴的那一件不会挂出。")));
 		out.push_back(Web::Rule());
+		if (!h->single) {
+			out.push_back(Web::Paragraph(Tr("你身上有这件物品的多个不同版本，无法确定成交时扣除哪一件，所以暂时不能挂出。先把其他版本放进飞船货舱再来。")));
+			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+			return out;
+		}
+		if (free <= 0) {
+			out.push_back(Web::Paragraph(Tr("这件物品已经全部挂出了。")));
+			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+			return out;
+		}
 		if (OpenListings() >= kMaxListings) {
 			for (auto& b : ListingsFull()) out.push_back(std::move(b));
 			return out;
 		}
 		// one slider: Left / Right pick the count, Enter lists that many ({n} and {total} are filled in by the browser)
 		char target[80];
-		std::snprintf(target, sizeof(target), "@list:%08X:{n}:{total}:%u", a_id, ++g_payToken);
-		out.push_back(Web::Slider(Tr("挂出数量"), target, Tr("挂出 {n} 件 · 共 {total} 信用点 · 确认挂出"), 1, n, n, price));
-		if (At<std::uint8_t>(f, 0x2E) == kTypeWEAP || At<std::uint8_t>(f, 0x2E) == kTypeARMO) {
-			out.push_back(Web::Note(Tr("按基础型号计价，改装和传奇词条不计入价格。身上穿戴的那一件不会挂出。")));
-		}
+		std::snprintf(target, sizeof(target), "@list:%08X:{n}:{total}:%u", id, ++g_payToken);
+		while (g_offers.size() >= 50) g_offers.erase(g_offers.begin());
+		g_offers[g_payToken] = { id, h->key, h->name, h->price };
+		out.push_back(Web::Slider(Tr("挂出数量"), target, Tr("挂出 {n} 件 · 共 {total} 信用点 · 确认挂出"), 1, free, free, h->price));
 		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 		return out;
 	}
 
-	// "@list:<item>:<count>:<price>:<token>": the items leave the player now, the buyer pays later (MarketTick)
+	// "@list:<item>:<count>:<price>:<token>": a listing; the items stay in the pack until the buyer pays (MarketTick)
 	std::vector<Web::Block> MarketSell(const std::string& a_id)
 	{
 		const auto o = ParseOrder(a_id);
@@ -2302,15 +2539,17 @@ namespace Stats
 		std::vector<Web::Block> out;
 		auto*                   f = RE::TESForm::LookupByID(o.item);
 		auto*                   p = Player();
-		const auto              name = Name(f);
 		const double            now = GameHours();
-		if (!o.token || o.token > g_payToken || !ValidOrder(o, f, name) || !p || now < 0 || g_charDir.empty()) {
+		const auto              offer = g_offers.find(o.token);
+		if (offer == g_offers.end() || offer->second.item != o.item || !ValidOrder(o, f, offer->second.name) || !p || now < 0 || g_charDir.empty()) {
 			out.push_back(Web::Paragraph(Tr("订单无效。")));
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 			return out;
 		}
+		const auto of = offer->second;
 		while (g_saleReceipts.size() >= 50) g_saleReceipts.erase(g_saleReceipts.begin());
-		if (!Sellable(f) || SellableCount(p, o.item) < o.count || o.price > SellPrice(GoldValue(f)) * o.count) {
+		const auto have = VariantNow(p, o.item, of.key);
+		if (!have.single || have.count - Promised(o.item, of.key) < o.count || o.price > SellPrice(GoldValue(f)) * o.count) {
 			out.push_back(Web::Paragraph(Tr("你身上的数量不够了。")));
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 			g_saleReceipts[o.token] = out;
@@ -2321,7 +2560,6 @@ namespace Stats
 			g_saleReceipts[o.token] = out;
 			return out;
 		}
-		ForgetHoldings();
 		auto&   list = Listings();
 		Listing l;
 		l.n = list.empty() ? 1 : list.back().n + 1;
@@ -2330,23 +2568,23 @@ namespace Stats
 		l.price = o.price;
 		l.listed = now;
 		l.sellAt = now + WaitHours(o.item, o.price, now);
-		l.name = name;
-		RunNative(kExecuteConsole, "player.removeitem " + Hex8(o.item) + " " + std::to_string(o.count));
+		l.key = of.key;
+		l.name = of.name;
 		list.push_back(l);
 		SaveListings();
-		REX::INFO("market: listed {:08X} x{} for {}, sells at {:.2f} (now {:.2f})", o.item, o.count, o.price, l.sellAt, now);
+		REX::INFO("market: listed {:08X} '{}' x{} for {}, sells at {:.2f} (now {:.2f})", o.item, of.key, o.count, o.price, l.sellAt, now);
 		out.push_back(Web::Heading(Tr("已挂出")));
-		out.push_back(Web::Pair(Tr("物品"), name + " ×" + std::to_string(o.count)));
+		out.push_back(Web::Pair(Tr("物品"), of.name + " ×" + std::to_string(o.count)));
 		out.push_back(Web::Pair(Tr("挂单价"), Grouped(o.price) + Tr(" 信用点")));
 		out.push_back(Web::Pair(Tr("预计成交"), HoursLeft(l.sellAt - now)));
-		out.push_back(Web::Note(Tr("成交后信用点自动到账，并会收到星邮通知。")));
+		out.push_back(Web::Note(Tr("物品留在你的背包里，成交时才扣除，信用点自动到账并会收到星邮通知。到时背包里不够，交易失败。")));
 		out.push_back(Web::Rule());
 		out.push_back(Web::Link(Tr("继续挂单"), "market:"));
 		g_saleReceipts[o.token] = out;
 		return out;
 	}
 
-	// "@unlist:<n>:<token>": take a listing back, the items return to the player
+	// "@unlist:<n>:<token>": withdraw a listing (the items never left the pack)
 	std::vector<Web::Block> MarketCancel(const std::string& a_id)
 	{
 		const auto  colon = a_id.find(':');
@@ -2365,17 +2603,17 @@ namespace Stats
 			out.push_back(Web::Paragraph(Tr("订单无效。")));
 		} else if (l->paid >= 0) {
 			out.push_back(Web::Paragraph(Tr("已经成交，无法撤回。")));
-		} else if (l->cancelled >= 0) {
-			out.push_back(Web::Paragraph(Tr("这笔挂单已经撤回了。")));
+		} else if (l->cancelled >= 0 || l->failed >= 0) {
+			out.push_back(Web::Paragraph(Tr("这笔挂单已经结束了。")));
 		} else {
 			l->cancelled = now;
+			if (l->key == "#taken") RunNative(kExecuteConsole, "player.additem " + Hex8(l->item) + " " + std::to_string(l->count));  // first format
 			ForgetHoldings();
-			RunNative(kExecuteConsole, "player.additem " + Hex8(l->item) + " " + std::to_string(l->count));
 			SaveListings();
-			REX::INFO("market: listing {} cancelled, {:08X} x{} returned", l->n, l->item, l->count);
+			REX::INFO("market: listing {} withdrawn ({:08X} x{})", l->n, l->item, l->count);
 			out.push_back(Web::Heading(Tr("已撤回")));
 			out.push_back(Web::Pair(Tr("物品"), l->name + " ×" + std::to_string(l->count)));
-			out.push_back(Web::Note(Tr("物品已放回你的背包。")));
+			out.push_back(Web::Note(Tr("挂单已撤回，物品在你的背包里。")));
 		}
 		out.push_back(Web::Rule());
 		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
@@ -2658,7 +2896,8 @@ namespace Stats
 			extra.push_back({ q.name, std::string(Tr("任务")) + " · " + Tr(q.group.c_str()), "jobs:@mission:" + Hex8(q.formID), goals });
 		}
 		for (const auto& h : Holdings()) {
-			extra.push_back({ h.name, Fill(Tr("二手市场 · 持有 {n}"), { { "n", std::to_string(h.count) } }), "market:@sellitem:" + Hex8(h.id), "" });
+			extra.push_back({ h.name, Fill(Tr("二手市场 · 持有 {n}"), { { "n", std::to_string(h.count) } }) + (h.rarity.empty() ? "" : " · " + h.rarity),
+				"market:" + h.Link(), h.effects });
 		}
 		for (const auto& h : kHomeList) {
 			extra.push_back({ std::string(Lang::English() ? h.en : h.zh), std::string(Tr("星际地产")) + " · " + (Lang::English() ? h.cityEn : h.cityZh), "homes:",

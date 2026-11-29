@@ -646,20 +646,13 @@ namespace
 	// weapon out when the phone was asked for: holster it first, open once it is away (or after a timeout)
 	std::chrono::steady_clock::time_point g_holsterUntil{};
 	bool                                  g_holstering = false;
-	// crouched when the phone was asked for: stand up first (then holster), open once standing (or after a timeout)
-	std::chrono::steady_clock::time_point g_standUntil{};
-	bool                                  g_standing = false;
-
 	// take the phone out or put it away (open key, controller gesture, B on the home screen)
-	void TogglePhone(bool a_afterHolster = false, bool a_afterStand = false)
+	void TogglePhone(bool a_afterHolster = false)
 	{
 		if (!a_afterHolster && !g_open) {
-			if (g_holstering || g_standing) return;  // already getting ready for the phone
-			if (!a_afterStand && Stats::IsSneaking()) {
-				REX::INFO("phone: crouched, standing up first");
-				Stats::ToggleSneak();
-				g_standing = true;
-				g_standUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
+			if (g_holstering) return;  // already putting the weapon away for the phone
+			if (Stats::IsSneaking()) {  // the hand animation does not play crouched: no phone
+				Stats::HudNotify(Tr("蹲下时无法使用手机"));
 				return;
 			}
 			if (const int state = Stats::WeaponState(); state != 0) {
@@ -685,6 +678,9 @@ namespace
 			Perform(kBindings[0]);
 		}
 	}
+
+	// a job board refresh: count the missions a few seconds later (the story manager starts them on its own time)
+	std::chrono::steady_clock::time_point g_refreshCheck{};
 
 	// SolNet live pages: "@news", "@story:<quest form ID hex>", "@here", "@ship", "@me"
 	std::vector<Web::Block> LivePage(const std::string& a_id)
@@ -734,7 +730,9 @@ namespace
 				return { Web::Paragraph(Tr("刚刚刷新过，请稍后再试。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
 			}
 			last[board] = now;
-			for (const auto& line : Quests::RefreshCommands(board, Stats::CurrentLocationId())) Stats::Console(line);
+			const int sent = Quests::RefreshBoard(board, Stats::CurrentLocationId());
+			if (sent <= 0) return { Web::Paragraph(Tr("无法连接终端：不知道你现在的位置。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
+			g_refreshCheck = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 			return { Web::Paragraph(Tr("已连接终端，正在生成任务。几秒后回到任务板查看。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
 		}
 		if (a_id.rfind("@mission:", 0) == 0) return Quests::Mission(std::uint32_t(std::strtoul(a_id.c_str() + 9, nullptr, 16)));
@@ -749,7 +747,7 @@ namespace
 		// market, bounties, weather, homes
 		if (a_id == "@sell") return Stats::Market();
 		if (a_id.rfind("@sell:", 0) == 0) return Stats::Market(a_id.substr(6));
-		if (a_id.rfind("@sellitem:", 0) == 0) return Stats::MarketItem(std::uint32_t(std::strtoul(a_id.c_str() + 10, nullptr, 16)));
+		if (a_id.rfind("@sellitem:", 0) == 0) return Stats::MarketItem(a_id.substr(10));
 		if (a_id.rfind("@list:", 0) == 0) return Stats::MarketSell(a_id);
 		if (a_id.rfind("@unlist:", 0) == 0) return Stats::MarketCancel(a_id);
 		if (a_id == "@bounty") return Stats::Bounty();
@@ -901,20 +899,9 @@ namespace
 		}
 		g_cycleDown = cycle;
 
-		// standing up for the phone: go on 0.3 s after the player stands (the stand animation); after 1.5 s anyway
-		if (g_standing) {
-			static bool up = false;
-			const auto  now = std::chrono::steady_clock::now();
-			if (!up && !Stats::IsSneaking()) {
-				up = true;
-				g_standUntil = now + std::chrono::milliseconds(300);
-			}
-			if (now >= g_standUntil) {
-				if (!up) REX::INFO("phone: still crouched after 1.5 s, opening anyway");
-				up = false;
-				g_standing = false;
-				TogglePhone(false, true);
-			}
+		if (g_refreshCheck.time_since_epoch().count() && std::chrono::steady_clock::now() >= g_refreshCheck) {
+			g_refreshCheck = {};
+			Quests::LogBoards("after refresh");
 		}
 
 		// the game's quick menu (FavoritesMenu, the D-pad wheel) must not come up over the phone: close it
@@ -945,7 +932,7 @@ namespace
 				if (!away) REX::INFO("phone: weapon still out (state {}) after 2 s, opening anyway", state);
 				away = false;
 				g_holstering = false;
-				TogglePhone(true, true);
+				TogglePhone(true);
 			}
 		}
 

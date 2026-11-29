@@ -55,4 +55,7 @@ namespace Net
 	std::string Initials(const std::string& a_utf8);
 	// a_query (any case) is found in a_text, or (a Latin query) in its pinyin initials
 	bool Matches(const std::string& a_text, const std::string& a_query);
+	// a loose match (the market's item search): the query's letters and digits in order, anywhere in the text, its
+	// pinyin initials or its full pinyin ("gld" finds 格伦德尔); a Chinese query as a substring
+	bool LooseMatches(const std::string& a_text, const std::string& a_query);
 }

@@ -61,7 +61,7 @@ namespace Stats
 	void FeedTick(bool a_silent);    // once a second: crew sync, places reached, SSNN stories going on the air
 	// SolNet game pages
 	std::vector<Web::Block> Market(const std::string& a_query = {});  // "@sell" / "@sell:<query>": what the player can sell
-	std::vector<Web::Block> MarketItem(std::uint32_t a_id);         // "@sellitem:<id>"
+	std::vector<Web::Block> MarketItem(const std::string& a_arg);   // "@sellitem:<id>:<version hash>"
 	std::vector<Web::Block> MarketSell(const std::string& a_id);    // "@list:<id>:<count>:<price>:<token>": list for sale
 	std::vector<Web::Block> MarketCancel(const std::string& a_id);  // "@unlist:<n>:<token>"
 	void                    MarketTick();  // once a second: buyers pay for listings
@@ -94,9 +94,8 @@ namespace Stats
 	int WeaponState();
 	// put the player's weapon away (Papyrus Actor.SheatheWeapon)
 	void SheatheWeapon();
-	// the player crouches (Actor.IsSneaking); stand up / crouch like a tap of the sneak key
+	// the player crouches (Actor.IsSneaking)
 	bool IsSneaking();
-	void ToggleSneak();
 
 	// play a game UI sound by its Wwise event name ("UIMenuGeneralFocus"; Papyrus WwiseEvent.PlayMenuSound)
 	void PlayUiSound(const char* a_id);

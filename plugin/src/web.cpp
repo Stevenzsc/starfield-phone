@@ -361,7 +361,7 @@ namespace
    { "p": { "zh": "你的余额：{credits} 信用点", "en": "Your balance: {credits} credits" } },
    { "include": "@sell" },
    { "rule": 1 },
-   { "note": { "zh": "挂单价和游戏里商店的收购价相同。物品挂出后离开背包，买家在几个小时（游戏时间）内付款，信用点自动到账。可以出售武器、装备、资源、垃圾、杂物、补给和弹药；任务物品和身上穿戴的不会列出。", "en": "Listings are priced like a trader would pay you. Listed items leave your pack; a buyer pays within a few in-game hours. Weapons, apparel, resources, junk, misc items, aid and ammo can be sold; quest items and what you wear are not listed." } }
+   { "note": { "zh": "挂单价和游戏里商店的收购价相同。物品留在背包里，买家在几个小时（游戏时间）内付款时才扣除，信用点自动到账；到时背包里不够，交易失败。可以出售武器、装备、资源、垃圾、杂物、补给和弹药；任务物品和身上穿戴的不会列出。", "en": "Listings are priced like a trader would pay you. Listed items stay in your pack until a buyer pays, within a few in-game hours; if they are gone by then, the sale fails. Weapons, apparel, resources, junk, misc items, aid and ammo can be sold; quest items and what you wear are not listed." } }
   ] }
  }
 })JSON";
