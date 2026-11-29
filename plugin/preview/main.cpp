@@ -284,6 +284,12 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kDown);
 	Ui::Input(Ui::Key::kDown);
 	Sheet(out + "/9-settings.png", 12, 40);
+	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kDown);  // "About phone" (last row)
+	Settle();
+	Ui::Input(Ui::Key::kEnter);  // pushes the About screen
+	Sheet(out + "/9b-settings-about.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);  // pops back to the list
+	Sheet(out + "/9c-settings-pop.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);
 	Settle();
 
