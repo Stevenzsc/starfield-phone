@@ -406,6 +406,7 @@ namespace
 		{ "扫描仪", "扫", 0xE721 },  // Search
 		{ "星网", "网", 0xE909 },    // World
 		{ "设置", "设", 0xE713 },    // Settings
+		{ "充电", "电", 0xE945 },    // LightningBolt
 	};
 	enum AppId
 	{
@@ -421,6 +422,7 @@ namespace
 		kAppScanner,
 		kAppWeb,
 		kAppSettings,
+		kAppCharge,
 	};
 
 	struct State
@@ -443,6 +445,9 @@ namespace
 		int  musicVolume = 60;
 		int  language = 2;  // Lang mode: 0 auto, 1 中文, 2 English (default)
 		int  padOpen = 1;   // Gamepad::Open
+		int  battery = 1;   // Battery::Mode: 0 off, 1 light, 2 real
+		// Charge app: 0 asking, 1 the game is faded out (any key fills the battery)
+		int  chargeStep = 0;
 		// quests
 		int questScroll = 0;  // selected quest (drawn first, highlighted)
 		int detailScroll = 0; // first objective row on the quest details page
@@ -482,6 +487,7 @@ namespace
 		kMusicPage,
 		kGridPage,  // one album as a masonry grid, newest first, by day (between the album list and kPhotoPage)
 		kWebPage,   // SolNet browser: bookmarks (g_webCur.site < 0) or a site page
+		kChargePage,  // Charge app; also the only page while the battery is empty
 	};
 
 	constexpr float kRadarRanges[] = { 25.0f, 50.0f, 100.0f, 200.0f };
@@ -502,6 +508,7 @@ namespace
 		case kAppMusic: return kMusicPage;
 		case kAppWeb: return kWebPage;
 		case kAppSettings: return kSettingsPage;
+		case kAppCharge: return kChargePage;
 		default: return kPlaceholderPage;
 		}
 	}
@@ -533,7 +540,8 @@ namespace
 	constexpr OpenKey kOpenKeys[] = {
 		{ 0x76, "F7" }, { 0x75, "F6" }, { 0x79, "F10" }, { 0x2D, "Insert" }, { 0x24, "Home" }, { 0x23, "End" },
 	};
-	constexpr int kSettingsRows = 6;  // brightness, open key, button sounds, rumble, language, controller open
+	constexpr int kSettingsRows = 7;  // brightness, open key, button sounds, rumble, language, controller open, battery
+	constexpr const char* kBatteryModes[] = { "关闭", "轻度", "真实" };
 
 	std::mutex g_lock;
 	State      g_state;     // latest values (guarded)
@@ -553,6 +561,9 @@ namespace
 		std::string title, text, stamp;
 	};
 	std::vector<Message>                  g_messages;
+	// battery (g_lock), from the game thread
+	int                                   g_battery = 100;     // percent; 0 = empty
+	bool                                  g_canCharge = false;  // at an outpost, aboard the home ship, in a house
 	int                                   g_unread = 0;
 	std::string                           g_bannerTitle, g_bannerText;
 	std::chrono::steady_clock::time_point g_bannerUntil{};
@@ -960,8 +971,9 @@ namespace
 
 		const int bh = int(f * 0.62f), bw = int(bh * 2.1f);
 		const int bx = c.w - pad - bw - 3, by = y + int(f * 0.22f);
+		const Rgb bc = g_battery <= 20 ? kWarn : kText;
 		Frame(c, bx, by, bw, bh, 2, kText);
-		Rect(c, bx + 4, by + 4, int((bw - 8) * 0.8f), bh - 8, kText);
+		Rect(c, bx + 4, by + 4, std::max(g_battery > 0 ? 2 : 0, int((bw - 8) * std::clamp(g_battery, 0, 100) / 100.0f)), bh - 8, bc);
 		Rect(c, bx + bw, by + bh / 4, 3, bh / 2, kText);
 		const int sx = bx - int(f * 1.7f);
 		const int bars = std::max(0, g_signal);
@@ -1172,9 +1184,9 @@ namespace
 		char        bright[16];
 		std::snprintf(bright, sizeof(bright), "%d%%", s.brightness);
 		const char* labels[kSettingsRows] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"), Lang::English() ? "Language" : "语言 / Language",
-			Tr("手柄打开") };
+			Tr("手柄打开"), Tr("电池消耗") };
 		const char* values[kSettingsRows] = { bright, kOpenKeys[s.openKey].name, s.sound ? Tr("开") : Tr("关"), s.vibration ? Tr("开") : Tr("关"),
-			Lang::ModeName(s.language), Tr(Gamepad::OpenName(Gamepad::Open(s.padOpen))) };
+			Lang::ModeName(s.language), Tr(Gamepad::OpenName(Gamepad::Open(s.padOpen))), Tr(kBatteryModes[std::clamp(s.battery, 0, 2)]) };
 		const FRect box = SelBox(kSettingsPage, { pad, y + s.setSel * rowH, c.w - 2 * pad, rowH - 2 });
 		for (int i = 0; i < kSettingsRows; ++i) {
 			if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {
@@ -3123,11 +3135,53 @@ namespace
 		}
 	}
 
+	// Charge app: the battery, whether a charger is here, Enter to connect. Empty battery or charging: a black screen
+	// (the game is faded out while charging, so only the empty-battery screen is really seen)
+	void DrawCharge(Canvas& c, const State& s, int a_y)
+	{
+		const float H = float(c.h);
+		const float f = std::max(13.0f, H * 0.044f);
+		const bool  dark = g_battery <= 0 || s.chargeStep == 1;
+		if (dark) {
+			Rect(c, 0, 0, c.w, c.h, { 0, 0, 0 });
+			if (s.chargeStep == 1) {
+				TextCentered(c, c.w / 2, c.h / 2 - int(f), Tr("充电中…按任意键"), f, kDim);
+				return;
+			}
+		}
+		const char* back = dark ? Tr("收起") : Tr("返回");
+		if (g_canCharge) Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } });
+		else Prompts(c, { { Tr("退格"), back } });
+		int y = dark ? int(H * 0.2f) : Header(c, a_y, Tr("充电"));
+		// big battery outline with the level
+		const int bw = int(c.w * 0.36f), bh = int(bw * 0.5f), bx = c.w / 2 - bw / 2, by = y + int(H * 0.06f);
+		const Rgb col = g_battery <= 20 ? kWarn : kText;
+		Frame(c, bx, by, bw, bh, 3, dark ? kDim : kText);
+		Rect(c, bx + bw, by + bh / 3, std::max(4, bw / 20), bh / 3, dark ? kDim : kText);
+		Rect(c, bx + 7, by + 7, int((bw - 14) * std::clamp(g_battery, 0, 100) / 100.0f), bh - 14, col);
+		char pct[16];
+		std::snprintf(pct, sizeof(pct), "%d%%", std::clamp(g_battery, 0, 100));
+		y = by + bh + int(H * 0.04f);
+		TextCentered(c, c.w / 2, y, dark ? Tr("电量耗尽") : pct, f * 1.6f, dark ? kWarn : kText);
+		y += int(f * 2.6f);
+		if (g_canCharge) {
+			TextCentered(c, c.w / 2, y, Tr("已找到充电器"), f, kText);
+		} else {
+			TextCentered(c, c.w / 2, y, Tr("附近没有充电器"), f, kDim);
+			TextCentered(c, c.w / 2, y + int(f * 1.6f), Tr("仅限前哨站、家园飞船和房产"), f * 0.85f, kDim);
+		}
+	}
+
 	void DrawPage(Canvas& c, const State& s)
 	{
 		g_rows.page = s.page;
 		g_rows.items.clear();
 		g_rows.top = g_rows.bottom = 0;
+		if (s.page == kChargePage && (g_battery <= 0 || s.chargeStep == 1)) {
+			g_statusBottom = 0;
+			DrawCharge(c, s, 0);
+			return;
+		}
 		const int y = StatusBar(c, s);
 		g_statusBottom = y;
 		switch (s.page) {
@@ -3147,6 +3201,7 @@ namespace
 		case kMessagesPage: DrawMessages(c, s, y); break;
 		case kMusicPage: DrawMusic(c, s, y); break;
 		case kWebPage: DrawWeb(c, s, y); break;
+		case kChargePage: DrawCharge(c, s, y); break;
 		default: DrawPlaceholder(c, s, y); break;
 		}
 		// the banner is a separate layer (see Compose / Render) so it can slide
@@ -3287,6 +3342,11 @@ namespace Ui
 		const int       cols = 4;
 		Action          act = Action::kNone;
 		int             webMove = 0;  // browser page change inside the app: 1 forward, -1 back
+		if (g_battery <= 0 && st.page != kChargePage) {  // empty: only the Charge page
+			st.page = kChargePage;
+			st.openedApp = kAppCharge;
+			st.chargeStep = 0;
+		}
 		switch (st.page) {
 		case kHome:
 			switch (a_key) {
@@ -3366,9 +3426,11 @@ namespace Ui
 				} else if (st.setSel == 4) {
 					st.language = (st.language + dir + 3) % 3;  // auto / 中文 / English
 					Lang::SetMode(st.language);
-				} else {
+				} else if (st.setSel == 5) {
 					const int k = int(Gamepad::Open::kCount);
 					st.padOpen = (st.padOpen + dir + k) % k;
+				} else {
+					st.battery = (st.battery + dir + 3) % 3;  // off / light / real
 				}
 				act = Action::kSettingsChanged;
 				break;
@@ -3796,6 +3858,13 @@ namespace Ui
 					if (row.kind != 1 || cell.index < 0 || cell.index >= int(g_webFavs.size())) return Action::kNone;
 					g_webFavs.erase(g_webFavs.begin() + cell.index);
 					SaveFavs();
+					{  // stay on the favourites: the next one moves up into this row, else the row above
+						const auto after = StartRows();
+						int        next = std::clamp(sel, 0, int(after.size()) - 1);
+						if (after[std::size_t(next)].kind != 1) next = StartStep(after, next, -1);
+						g_webBookmark = next;
+						g_webStartCol = 0;
+					}
 					break;
 				}
 				case Key::kEnter: {
@@ -3934,6 +4003,29 @@ namespace Ui
 			}
 			break;
 		}
+		case kChargePage:
+			if (st.chargeStep == 1) {  // faded out: any key fills the battery
+				st.chargeStep = 0;
+				st.page = kHome;
+				act = Action::kFinishCharge;
+				break;
+			}
+			switch (a_key) {
+			case Key::kEnter:
+				if (!g_canCharge) return Action::kNone;
+				st.chargeStep = 1;
+				act = Action::kStartCharge;
+				break;
+			case Key::kBack:
+				if (g_battery <= 0) {
+					act = Action::kPutAway;
+					break;
+				}
+				st.page = kHome;
+				break;
+			default: return Action::kNone;
+			}
+			break;
 		case kRadarPage:
 			switch (a_key) {
 			case Key::kLeft: st.radarRange = std::max(0, st.radarRange - 1); break;
@@ -3976,7 +4068,9 @@ namespace Ui
 	void OnOpen()
 	{
 		std::lock_guard lk(g_lock);
-		g_state.page = kHome;
+		g_state.page = g_battery <= 0 ? kChargePage : kHome;
+		g_state.openedApp = g_battery <= 0 ? int(kAppCharge) : g_state.openedApp;
+		g_state.chargeStep = 0;
 		g_camOpen = false;
 		g_signal = -1;  // measured again by the game thread (the player may have moved since)
 		g_anim.kind = Anim::kNone;
@@ -4233,7 +4327,8 @@ namespace Ui
 	Settings GetSettings()
 	{
 		std::lock_guard lk(g_lock);
-		return { g_state.brightness, g_state.openKey, g_state.sound, g_state.vibration, g_state.musicVolume, g_state.language, g_state.padOpen };
+		return { g_state.brightness, g_state.openKey, g_state.sound, g_state.vibration, g_state.musicVolume, g_state.language, g_state.padOpen,
+			g_state.battery };
 	}
 
 	void SetSettings(const Settings& a_settings)
@@ -4247,7 +4342,24 @@ namespace Ui
 		g_state.language = std::clamp(a_settings.language, 0, 2);
 		Lang::SetMode(g_state.language);
 		g_state.padOpen = std::clamp(a_settings.padOpen, 0, int(Gamepad::Open::kCount) - 1);
+		g_state.battery = std::clamp(a_settings.battery, 0, 2);
 		Music::SetVolume(g_state.musicVolume);
+		++g_version;
+	}
+
+	void SetBattery(int a_percent, bool a_canCharge)
+	{
+		std::lock_guard lk(g_lock);
+		a_percent = std::clamp(a_percent, 0, 100);
+		if (a_percent == g_battery && a_canCharge == g_canCharge) return;
+		if (a_percent <= 0 && g_battery > 0) {  // just ran out: only the Charge page
+			g_state.page = kChargePage;
+			g_state.openedApp = kAppCharge;
+			g_state.chargeStep = 0;
+			g_camOpen = false;
+		}
+		g_battery = a_percent;
+		g_canCharge = a_canCharge;
 		++g_version;
 	}
 

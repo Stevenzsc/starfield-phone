@@ -1078,6 +1078,46 @@ namespace Stats
 		return p && At<void*>(p, 0xB0) ? LocationSignal(p) : Signal{};
 	}
 
+	bool CanCharge()
+	{
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return false;
+		// aboard: only the home ship (not a ship being boarded)
+		using ship_t = void* (*)(void*, bool);
+		if (void* aboard = reinterpret_cast<ship_t>(kGetSpaceship.address())(p, true)) {
+			HomeShip home;
+			if (home.ref && aboard == home.ref) return true;
+		}
+		using fn_t = void* (*)(void*);
+		void* loc = reinterpret_cast<fn_t>(kGetCurrentLocation.address())(p);
+		for (int i = 0; loc && i < 12; ++i, loc = At<void*>(loc, 0xC0)) {
+			if (HasKeyword(loc, kKwOutpost) || HasKeyword(loc, kKwPlayerHouse)) return true;
+		}
+		return false;
+	}
+
+	std::filesystem::path CharacterDir() { return g_charDir; }
+
+	// Game.FadeOutGame(bool abFadingOut, bool abBlackFade, float afSecsBeforeFade, float afFadeDuration,
+	// bool abStayFaded), a global native: (vm, stack, unused, args...) like Game.ShakeController.
+	// TODO: find its Address Library ID for 1.16.244 (tools/re/ghidra/NativeFind.java "FadeOutGame") and confirm the
+	// argument order in the decompile; until then it comes from fade_id= in the ini.
+	std::uint64_t g_fadeId = 0;
+
+	void SetFadeNative(std::uint64_t a_id) { g_fadeId = a_id; }
+
+	bool FadeGame(bool a_out)
+	{
+		if (!g_fadeId) {
+			REX::INFO("fade: no fade_id in the ini, skipped ({})", a_out ? "out" : "in");
+			return false;
+		}
+		using fn_t = void (*)(void*, std::uint32_t, void*, bool, bool, float, float, bool);
+		reinterpret_cast<fn_t>(REL::ID(g_fadeId).address())(nullptr, 0, nullptr, a_out, true, 0.0f, a_out ? 0.6f : 1.0f, a_out);
+		REX::INFO("fade: {} (native ID {})", a_out ? "out" : "in", g_fadeId);
+		return true;
+	}
+
 	void BankTick(bool a_silent)
 	{
 		auto* p = Player();
@@ -1758,40 +1798,62 @@ namespace
 	}
 
 	// ---- market ----
-	struct Ware
-	{
-		std::uint32_t id = 0;
-		int           value = 0;
-	};
-	std::vector<Ware> g_wares;  // every sellable item form, built once
-	bool              g_waresBuilt = false;
+	// The player's inventory, walked like FUN_140B63D40 (the item count behind GetItemCount) does: ref +0xA0 = item
+	// list, read lock at ref +0xA8 (BSReadWriteLock); list +0x28 u32 count, +0x30 entries of 0x28 bytes (+0x00 form,
+	// +0x10 u32 stack count, +0x18 stacks of 0x10 bytes: +0x00 ExtraDataList*, +0x08 int count). A stack is a quest
+	// item when FUN_14052B3B0 (ID 45044, the test behind ObjectReference.IsQuestItem) finds a quest-object alias in
+	// its extra data.
+	constexpr REL::ID kIsQuestExtra{ 45044 };
 
-	const std::vector<Ware>& Wares()
+	struct Carried
 	{
-		if (g_waresBuilt) return g_wares;
-		auto* map = *reinterpret_cast<std::uint8_t**>(kAllForms.address());
-		if (!map) return g_wares;
-		g_waresBuilt = true;
-		std::vector<RE::TESForm*> forms;
-		auto*                     lock = reinterpret_cast<RE::BSReadWriteLock*>(map + 0x30);
+		int  count = 0;
+		bool quest = false;  // some of them are quest items: the market leaves the item alone
+	};
+	std::map<std::uint32_t, Carried> Inventory(void* a_ref)
+	{
+		std::map<std::uint32_t, Carried> out;
+		if (!a_ref) return out;
+		auto* base = reinterpret_cast<std::uint8_t*>(a_ref);
+		auto* lock = reinterpret_cast<RE::BSReadWriteLock*>(base + 0xA8);
 		lock->LockRead();
-		const auto* entries = *reinterpret_cast<const std::uint8_t* const*>(map + 0x10);
-		const auto  capacity = *reinterpret_cast<const std::uint64_t*>(map + 0x18);
-		for (std::uint64_t i = 0; entries && i < capacity && i < (1ull << 26); ++i) {
-			const auto* e = entries + i * 0x18;
-			auto*       form = *reinterpret_cast<RE::TESForm* const*>(e + 8);
-			if (!form || *reinterpret_cast<const std::uint32_t*>(e) != form->GetFormID()) continue;
-			const auto type = At<std::uint8_t>(form, 0x2E);
-			if (type == kTypeMISC || type == kTypeAMMO || type == kTypeALCH) forms.push_back(form);
+		const auto* list = *reinterpret_cast<const std::uint8_t* const*>(base + 0xA0);
+		if (list) {
+			const auto  n = *reinterpret_cast<const std::uint32_t*>(list + 0x28);
+			const auto* entries = *reinterpret_cast<const std::uint8_t* const*>(list + 0x30);
+			for (std::uint32_t i = 0; entries && i < n && i < 100000; ++i) {
+				const auto* e = entries + std::size_t(i) * 0x28;
+				const auto* form = *reinterpret_cast<const RE::TESForm* const*>(e);
+				if (!form) continue;
+				auto&       c = out[form->GetFormID()];
+				const auto  stacks = *reinterpret_cast<const std::uint32_t*>(e + 0x10);
+				const auto* s = *reinterpret_cast<const std::uint8_t* const*>(e + 0x18);
+				for (std::uint32_t k = 0; s && k < stacks && k < 10000; ++k) {
+					const auto* st = s + std::size_t(k) * 0x10;
+					c.count += *reinterpret_cast<const int*>(st + 8);
+					void* extra = *reinterpret_cast<void* const*>(st);
+					using fn_t = bool (*)(void*, void*, void*, void*);
+					if (extra && reinterpret_cast<fn_t>(kIsQuestExtra.address())(extra, nullptr, nullptr, nullptr)) c.quest = true;
+				}
+			}
 		}
 		lock->UnlockRead();
-		for (auto* f : forms) {
-			if (f->GetFormID() == kCredits) continue;
-			const int v = GoldValue(f);
-			if (v > 0 && !Name(f).empty()) g_wares.push_back({ f->GetFormID(), v });
-		}
-		REX::INFO("market: {} sellable item forms (of {} scanned)", g_wares.size(), forms.size());
-		return g_wares;
+		return out;
+	}
+
+	bool Sellable(const RE::TESForm* a_form)
+	{
+		if (!a_form || a_form->GetFormID() == kCredits) return false;
+		const auto type = At<std::uint8_t>(a_form, 0x2E);
+		return type == kTypeMISC || type == kTypeAMMO || type == kTypeALCH;
+	}
+
+	// how many of an item the market may take: 0 for quest items
+	int SellableCount(void* a_ref, std::uint32_t a_item)
+	{
+		const auto inv = Inventory(a_ref);
+		const auto it = inv.find(a_item);
+		return it == inv.end() || it->second.quest ? 0 : std::max(0, it->second.count);
 	}
 
 	// What a trader pays the player for one item, like the game's barter menu (FUN_140D834A0, ID 69504, seller /
@@ -1801,15 +1863,26 @@ namespace
 	constexpr REL::ID kHandleEntryPoint{ 67378 };
 	constexpr REL::ID kVendorSellMult{ 908998 };
 
+	// the perk call alone, guarded: the phone has no vendor, the player stands in as the buyer (the game passes the
+	// buyer and an optional second object, which may be null). A fault leaves the value unchanged.
+	float PerkedSell(float a_value, void* a_player)
+	{
+		void* target[2] = { a_player, nullptr };
+		float v = a_value;
+		__try {
+			reinterpret_cast<void (*)(std::uint32_t, void*, void**, float*)>(kHandleEntryPoint.address())(0x3C, a_player, target, &v);
+		} __except (1) {
+			return a_value;
+		}
+		return v;
+	}
+
 	int SellPrice(int a_value)
 	{
 		auto* p = Player();
 		float price = float(a_value);
 		if (p) {
-			void* target[2] = { p, nullptr };  // the buyer is unknown on the phone: the player stands in
-			using fn_t = void (*)(std::uint32_t, void*, void**, float*);
-			float perked = price;
-			reinterpret_cast<fn_t>(kHandleEntryPoint.address())(0x3C, p, target, &perked);
+			const float perked = PerkedSell(price, p);
 			if (std::isfinite(perked) && perked > 0.0f && perked < price * 4.0f) price = perked;
 		}
 		float mult = *reinterpret_cast<const float*>(kVendorSellMult.address() + 8);
@@ -1828,20 +1901,32 @@ namespace
 		std::string   name;
 		int           count = 0, price = 0;
 	};
-	std::vector<Held> Holdings()
+	// sellable items the player carries, biggest lots first; cached for a few seconds (the search page asks too)
+	std::vector<Held>                     g_held;
+	std::chrono::steady_clock::time_point g_heldUntil{};
+
+	void ForgetHoldings() { g_heldUntil = {}; }
+
+	const std::vector<Held>& Holdings()
 	{
-		std::vector<Held> out;
-		auto*             p = Player();
-		if (!p || !At<void*>(p, 0xB0)) return out;
-		for (const auto& w : Wares()) {
-			auto*     f = RE::TESForm::LookupByID(w.id);
-			const int n = ItemCount(p, f);
-			if (n > 0) out.push_back({ w.id, Name(f), n, SellPrice(w.value) });
+		const auto now = std::chrono::steady_clock::now();
+		if (now < g_heldUntil) return g_held;
+		g_heldUntil = now + std::chrono::seconds(10);
+		g_held.clear();
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return g_held;
+		for (const auto& [id, c] : Inventory(p)) {
+			if (c.quest || c.count <= 0) continue;
+			auto* f = RE::TESForm::LookupByID(id);
+			if (!Sellable(f)) continue;
+			const int value = GoldValue(f);
+			auto      name = Name(f);
+			if (value > 0 && !name.empty()) g_held.push_back({ id, std::move(name), c.count, SellPrice(value) });
 		}
-		std::sort(out.begin(), out.end(), [](const Held& a_l, const Held& a_r) {
+		std::sort(g_held.begin(), g_held.end(), [](const Held& a_l, const Held& a_r) {
 			return (long long)a_l.count * a_l.price > (long long)a_r.count * a_r.price;
 		});
-		return out;
+		return g_held;
 	}
 
 	// ---- listings: the items leave the player when listed and a buyer pays after some game hours ----
@@ -1918,12 +2003,22 @@ namespace
 	}
 }
 
+namespace
+{
+	void FineTick();  // bounties, below
+}
+
 namespace Stats
 {
 	// once a second: undo listings a loaded save does not know yet, pay the ones whose buyer arrived
 	void MarketTick()
 	{
+		FineTick();
 		if (g_bankKey.empty() || g_charDir.empty()) return;
+		// only while the character the listings belong to is in the world: during a load the calendar already shows
+		// the next save's time, which would undo listings of the wrong character
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0) || Hex8(CharacterId()) != g_bankKey) return;
 		const double now = GameHours();
 		if (now < 0) return;
 		auto& list = Listings();
@@ -1940,6 +2035,7 @@ namespace Stats
 		}
 		for (auto& l : list) {
 			if (l.paid >= 0 || l.cancelled >= 0 || now < l.sellAt) continue;
+			if (g_pendingAmount != 0) break;  // one sale per tick: the ledger labels one credit change at a time
 			l.paid = now;
 			changed = true;
 			const auto what = Tr("二手市场：") + l.name + " ×" + std::to_string(l.count);
@@ -1949,14 +2045,22 @@ namespace Stats
 			HudNotify(Tr("二手市场成交：") + l.name + " ×" + std::to_string(l.count) + " +" + Grouped(l.price));
 			Net::SendMail("sell", l.name + " ×" + std::to_string(l.count), Grouped(l.price), NetCtx());
 			Net::OnEvent("sell", l.name + " ×" + std::to_string(l.count), "", NetCtx());
+			break;
 		}
-		// keep finished listings for a few game days
-		const auto before = list.size();
-		std::erase_if(list, [&](const Listing& a_l) {
-			const double done = a_l.paid >= 0 ? a_l.paid : a_l.cancelled;
-			return done >= 0 && now - done > 72.0;
-		});
-		if (changed || list.size() != before) SaveListings();
+		// finished listings stay: an older save may still need them (its sale is pending there). Only a very long
+		// history is trimmed, oldest first.
+		std::size_t finished = 0;
+		for (const auto& l : list) finished += l.paid >= 0 || l.cancelled >= 0;
+		for (auto it = list.begin(); finished > 500 && it != list.end();) {
+			if (it->paid >= 0 || it->cancelled >= 0) {
+				it = list.erase(it);
+				--finished;
+				changed = true;
+			} else {
+				++it;
+			}
+		}
+		if (changed) SaveListings();
 	}
 
 	std::vector<Web::Block> Market()
@@ -1980,7 +2084,8 @@ namespace Stats
 		}
 		if (!done.empty()) {
 			out.push_back(Web::Heading(Tr("最近成交")));
-			for (auto it = done.rbegin(); it != done.rend(); ++it) {
+			int shown = 0;
+			for (auto it = done.rbegin(); it != done.rend() && shown < 10; ++it, ++shown) {
 				out.push_back(Web::Pair((*it)->name + " ×" + std::to_string((*it)->count), "+" + Grouped((*it)->price)));
 			}
 		}
@@ -2002,9 +2107,9 @@ namespace Stats
 	{
 		std::vector<Web::Block> out;
 		auto*                   f = RE::TESForm::LookupByID(a_id);
-		const int               n = ItemCount(Player(), f);
+		const int               n = Sellable(f) ? SellableCount(Player(), a_id) : 0;
 		const int               value = f ? GoldValue(f) : 0;
-		if (!f || n <= 0 || value <= 0 || a_id == kCredits) {
+		if (!f || n <= 0 || value <= 0) {
 			out.push_back(Web::Paragraph(Tr("你已经没有这件物品了。")));
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 			return out;
@@ -2044,12 +2149,13 @@ namespace Stats
 			return out;
 		}
 		while (g_saleReceipts.size() >= 50) g_saleReceipts.erase(g_saleReceipts.begin());
-		if (ItemCount(p, f) < o.count || o.price > SellPrice(GoldValue(f)) * o.count) {
+		if (!Sellable(f) || SellableCount(p, o.item) < o.count || o.price > SellPrice(GoldValue(f)) * o.count) {
 			out.push_back(Web::Paragraph(Tr("你身上的数量不够了。")));
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 			g_saleReceipts[o.token] = out;
 			return out;
 		}
+		ForgetHoldings();
 		auto&   list = Listings();
 		Listing l;
 		l.n = list.empty() ? 1 : list.back().n + 1;
@@ -2097,6 +2203,7 @@ namespace Stats
 			out.push_back(Web::Paragraph(Tr("这笔挂单已经撤回了。")));
 		} else {
 			l->cancelled = now;
+			ForgetHoldings();
 			RunNative(kExecuteConsole, "player.additem " + Hex8(l->item) + " " + std::to_string(l->count));
 			SaveListings();
 			REX::INFO("market: listing {} cancelled, {:08X} x{} returned", l->n, l->item, l->count);
@@ -2143,6 +2250,34 @@ namespace
 	}
 
 	std::map<std::uint32_t, std::vector<Web::Block>> g_fineReceipts;  // token -> receipt
+
+	// a fine whose credits did not leave the balance at once: checked again after a few seconds (FineTick)
+	struct FineCheck
+	{
+		std::uint32_t                         faction = 0;
+		int                                   gold = 0;
+		long long                             before = 0;
+		std::chrono::steady_clock::time_point at{};
+	};
+	std::vector<FineCheck> g_fineChecks;
+
+	// the bounty is clear but the credits never left: take them now (once)
+	void FineTick()
+	{
+		const auto now = std::chrono::steady_clock::now();
+		auto*      p = Player();
+		for (auto it = g_fineChecks.begin(); it != g_fineChecks.end();) {
+			if (now < it->at) {
+				++it;
+				continue;
+			}
+			if (p && Credits(p) == it->before && CrimeGold(it->faction) == 0) {
+				RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(it->gold));
+				REX::INFO("bounty: {:08X} cleared without taking the fine; took {} credits", it->faction, it->gold);
+			}
+			it = g_fineChecks.erase(it);
+		}
+	}
 }
 
 namespace Stats
@@ -2207,8 +2342,8 @@ namespace Stats
 		const int after = Credits(player);
 		const int left = CrimeGold(faction);
 		if (after == before && left == 0) {
-			// the bounty was cleared without taking the credits: take them here
-			RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(gold));
+			// cleared, credits not taken yet: the game may take them a moment later, so look again in a few seconds
+			g_fineChecks.push_back({ faction, gold, before, std::chrono::steady_clock::now() + std::chrono::seconds(3) });
 		}
 		REX::INFO("bounty: paid {} to {:08X} (credits {} -> {}, bounty left {})", gold, faction, before, Credits(player), left);
 		if (left == 0) {

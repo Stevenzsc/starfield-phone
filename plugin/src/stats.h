@@ -1,5 +1,7 @@
 #pragma once
 
+#include <filesystem>
+
 #include "gallery.h"
 #include "ui.h"
 #include "web.h"
@@ -75,6 +77,15 @@ namespace Stats
 
 	void          Console(const std::string& a_line);  // run a console command line (Debug.ExecuteConsole)
 	std::uint32_t CurrentLocationId();                 // the player's location form ID (0 if none)
+
+	// Charge app: the player is at one of their outposts, in a player house, or aboard the home ship
+	bool CanCharge();
+	// the current character's data folder (...\PhoneBank\<character ID>); empty until BankTick opened it
+	std::filesystem::path CharacterDir();
+	// whole-game fade to black (a_out) and back, Papyrus Game.FadeOutGame. The native's Address Library ID comes from
+	// fade_id= in PhoneTest.ini (SetFadeNative); with no ID it does nothing and returns false.
+	void SetFadeNative(std::uint64_t a_id);
+	bool FadeGame(bool a_out);
 
 	// show a line in the game's HUD notification area (Papyrus Debug.Notification)
 	void HudNotify(const std::string& a_utf8);

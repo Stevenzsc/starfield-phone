@@ -45,6 +45,9 @@ namespace Ui
 		kSettingsChanged,  // save GetSettings() to the ini
 		kToggleTrack,      // Quests page: track / untrack SelectedQuest()
 		kSummonContact,    // call screen: bring SelectedContact() to the player
+		kStartCharge,      // Charge app: fade the game to black (the next key press fills the battery)
+		kFinishCharge,     // a key during the black screen: fill the battery, fade back in, put the phone away
+		kPutAway,          // empty battery: Back puts the phone away
 	};
 	// what a key press did, for the button sound / rumble
 	enum class Feedback
@@ -71,6 +74,7 @@ namespace Ui
 		int  musicVolume = 60;   // Music app, percent
 		int  language = 2;       // 0 auto (game text language), 1 中文, 2 English (default)
 		int  padOpen = 1;        // Gamepad::Open: how the controller takes the phone out (0 off)
+		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
 	};
 	Settings    GetSettings();
 	void        SetSettings(const Settings& a_settings);
@@ -141,6 +145,11 @@ namespace Ui
 	};
 	bool WantsRadar(float& a_range);            // Scanner page shown; a_range = radius in metres
 	void SetRadar(std::vector<Blip> a_blips);  // nearest first
+
+	// ---- battery (status bar, Charge app) ----
+	// a_percent 0..100 (0 = empty: the phone only shows the Charge page); a_canCharge: at an outpost, aboard the home
+	// ship or in a player house. From the game's task thread, once a second.
+	void SetBattery(int a_percent, bool a_canCharge);
 
 	// ---- Messages app ----
 	// add a message (stamped with the current game date / time); shows a banner while the phone is open

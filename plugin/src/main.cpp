@@ -37,6 +37,7 @@
 #include "net.h"
 #include "ssnn.h"
 #include "viewprobe.h"
+#include "battery.h"
 
 #include <algorithm>
 #include <array>
@@ -180,6 +181,10 @@ namespace
 				g_devKeys = std::atoi(line.c_str() + 9) != 0;
 			} else if (line.rfind("camera_anim=", 0) == 0) {
 				g_cameraAnim = std::atoi(line.c_str() + 12) != 0;
+			} else if (line.rfind("battery=", 0) == 0) {
+				st.battery = std::atoi(line.c_str() + 8);
+			} else if (line.rfind("fade_id=", 0) == 0) {
+				Stats::SetFadeNative(std::strtoull(line.c_str() + 8, nullptr, 10));  // Game.FadeOutGame, see stats.cpp
 			}
 		}
 		Ui::SetSettings(st);
@@ -222,7 +227,7 @@ namespace
 				}
 				const bool ours = line.rfind("brightness=", 0) == 0 || line.rfind("open_key=", 0) == 0 || line.rfind("sound=", 0) == 0 ||
 				                  line.rfind("vibration=", 0) == 0 || line.rfind("music_volume=", 0) == 0 || line.rfind("language=", 0) == 0 ||
-				                  line.rfind("pad_open=", 0) == 0;
+				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0;
 				if (!ours) {
 					lines.push_back(line);
 				}
@@ -235,6 +240,7 @@ namespace
 		lines.push_back("music_volume=" + std::to_string(st.musicVolume));
 		lines.push_back("language=" + std::to_string(st.language));
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
+		lines.push_back("battery=" + std::to_string(st.battery));
 		std::ofstream out(kIniPath, std::ios::trunc);
 		for (const auto& l : lines) {
 			out << l << '\n';
@@ -332,6 +338,8 @@ namespace
 	std::uint32_t                      g_acceptQuest = 0;
 	std::uint32_t                      g_acceptWatch = 0;  // accepted remotely: track it once its objectives show
 	std::chrono::steady_clock::time_point g_acceptUntil{};
+	bool                               g_charging = false;  // Charge app: the game is faded out, a key fills the battery
+	int                                g_lastBars = 0;      // SolNet signal at the last check (battery load)
 
 	// Timed follow-up actions (preload: a model that is not loaded yet is missing on its first open, so after a
 	// model change we open, close and open again).
@@ -728,8 +736,7 @@ namespace
 		// market, bounties, weather, homes
 		if (a_id == "@sell") return Stats::Market();
 		if (a_id.rfind("@sellitem:", 0) == 0) return Stats::MarketItem(std::uint32_t(std::strtoul(a_id.c_str() + 10, nullptr, 16)));
-		if (a_id.rfind("@list:", 0) == 0) return Stats::MarketSell(a_id);
-		if (a_id.rfind("@unlist:", 0) == 0) return Stats::MarketCancel(a_id);
+		if (a_id.rfind("@sellpay:", 0) == 0) return Stats::MarketSell(a_id);
 		if (a_id == "@bounty") return Stats::Bounty();
 		if (a_id.rfind("@paybounty:", 0) == 0) return Stats::PayBounty(a_id);
 		if (a_id == "@planet") return Stats::Planet();
@@ -768,6 +775,27 @@ namespace
 			Camera::RequestPhoto();
 			Buzz(0.6f, 0.0f, 0.08f);  // shutter click
 			Stats::FeedEvent("photo", "", "");
+			break;
+		case Ui::Action::kStartCharge:
+			// fade the whole game to black; the next key press (kFinishCharge) fills the battery
+			g_charging = true;
+			Stats::FadeGame(true);
+			Buzz(0.2f, 0.0f, 0.1f);
+			REX::INFO("battery: charging at {:.1f}%", Battery::Level());
+			break;
+		case Ui::Action::kFinishCharge:
+			g_charging = false;
+			Battery::Fill();
+			Battery::Save();
+			Ui::SetBattery(100, true);
+			Stats::FadeGame(false);
+			Stats::HudNotify(Tr("手机已充满"));
+			// put the phone away once the picture is back
+			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1100), 1 });
+			REX::INFO("battery: full");
+			break;
+		case Ui::Action::kPutAway:
+			TogglePhone();
 			break;
 		case Ui::Action::kOpenPhotoMode:
 			// put the phone away, then open photo mode once the hand is down
@@ -911,8 +939,11 @@ namespace
 		}
 
 		// Character / Ship / Star map apps: refresh every second while their page is open
-		static auto nextInfo = std::chrono::steady_clock::now();
+		static auto     nextInfo = std::chrono::steady_clock::now();
+		static Ui::Info lastInfo = Ui::Info::kNone;
 		if (const auto info = Ui::WantsInfo(); g_open && info != Ui::Info::kNone) {
+			if (info != lastInfo) nextInfo = std::chrono::steady_clock::now();  // another page or tab: feed it at once
+			lastInfo = info;
 			if (std::chrono::steady_clock::now() >= nextInfo) {
 				nextInfo = std::chrono::steady_clock::now() + std::chrono::seconds(1);
 				switch (info) {
@@ -925,6 +956,7 @@ namespace
 			}
 		} else {
 			nextInfo = std::chrono::steady_clock::now();
+			lastInfo = Ui::Info::kNone;
 		}
 
 		// Contacts app: every 2 s; Scanner app: 4 times a second
@@ -957,6 +989,7 @@ namespace
 				REX::INFO("web: signal {} ({})", sig.bars, sig.source);
 			}
 			Ui::SetSignal(sig.bars, sig.source);
+			g_lastBars = sig.bars;
 			Ui::SetWebVars(Stats::WebVars());
 		}
 		// every live page the shown browser page needs, each on its own schedule; a page that leaves the screen and
@@ -975,15 +1008,60 @@ namespace
 				const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
 				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
 				                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
-				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@bounty" || id == "@homes";
+				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@sell" || id == "@bounty" || id == "@homes";
 				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
-				                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
+				                  id.rfind("@sellpay:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
 				// pages that hand out pay tokens keep them for a while
-				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty" || id == "@sell";
+				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty";
 				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
 				if (added) REX::INFO("web: live page {}", id);
 				Ui::SetWeb(id, LivePage(id));
 			}
+		}
+
+		// battery: drain once a second (screen, camera, scanner, SolNet, music); warnings at 20 % and 5 %
+		static auto nextBattery = std::chrono::steady_clock::now();
+		static auto lastBattery = std::chrono::steady_clock::now();
+		if (std::chrono::steady_clock::now() >= nextBattery) {
+			const auto now = std::chrono::steady_clock::now();
+			nextBattery = now + std::chrono::seconds(1);
+			const double secs = std::min(5.0, std::chrono::duration<double>(now - lastBattery).count());
+			lastBattery = now;
+			// a fade left behind (the phone dropped by a load while charging): bring the picture back
+			if (g_charging && !g_open) {
+				g_charging = false;
+				Stats::FadeGame(false);
+			}
+			if (const auto dir = Stats::CharacterDir(); !dir.empty() && dir != Battery::Dir()) {
+				Battery::Open(dir);
+				REX::INFO("battery: character battery opened at {:.1f}%", Battery::Level());
+			}
+			const int      mode = Ui::GetSettings().battery;
+			Battery::Load  load;
+			int            cw = 0, ch = 0;
+			float          range = 0;
+			load.screenOn = g_open && !g_charging;
+			load.camera = load.screenOn && Ui::CameraTarget(cw, ch);
+			load.radar = load.screenOn && Ui::WantsRadar(range);
+			load.online = load.screenOn && g_lastBars > 0;
+			load.music = Music::Get().playing;
+			load.brightness = Ui::GetSettings().brightness;
+			// the level last shown (the standby drain in the clock poll below also lowers it)
+			static int before = 100;
+			Battery::Drain(secs, load, mode);
+			const int pct = mode == Battery::kOff ? 100 : Battery::Percent();
+			if (pct < before) {
+				if (before > 20 && pct <= 20) Ui::PushMessage(Tr("电量低"), Tr("剩余 20%。到前哨站、家园飞船或房产用“充电”充满。"));
+				if (before > 5 && pct <= 5) Ui::PushMessage(Tr("电量低"), Tr("剩余 5%，手机即将关机。"));
+				if (pct == 0) {
+					REX::INFO("battery: empty");
+					if (Music::Get().playing) Music::Toggle();  // the music stops with the phone
+				}
+			}
+			before = pct;
+			Ui::SetBattery(pct, g_open && Stats::CanCharge());
+			static int saveTick = 0;
+			if (++saveTick % 30 == 0) Battery::Save();
 		}
 
 		// photo "GPS": keep the current location for photo tags; tag photo mode photos as they appear
@@ -1048,10 +1126,12 @@ namespace
 				Camera::SetActive(false);
 				BlockGameInput(false);
 			}
+			// battery standby drain over game time (sleep, waiting and fast travel included; a load going back costs
+			// nothing); a day at most per step
+			if (gameHours >= 0 && hours > gameHours) Battery::Standby(std::min(hours - gameHours, 24.0), Ui::GetSettings().battery);
 			gameHours = hours;
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline
-			Stats::MarketTick();      // second-hand market sales
 			if (g_acceptWatch) {
 				if (Quests::HasShownObjective(g_acceptWatch)) {
 					// the player confirmed: track it like the board does, so its target shows on the HUD and the map

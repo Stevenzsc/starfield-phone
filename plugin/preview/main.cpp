@@ -321,5 +321,14 @@ int main(int argc, char** argv)
 	Sheet(out + "/6-banner-in.png", 18, 40);
 	std::this_thread::sleep_for(std::chrono::milliseconds(3200));
 	Sheet(out + "/7-banner-out.png", 12, 40);
+
+	// Charge app (Gallery is selected: app 6, Charge is app 12): at a charger with a low battery, then empty and
+	// away from a charger
+	for (int i = 0; i < 6; ++i) Ui::Input(Ui::Key::kRight);
+	Ui::SetBattery(14, true);
+	Ui::Input(Ui::Key::kEnter);
+	Sheet(out + "/u-charge.png", 12, 40);
+	Ui::SetBattery(0, false);
+	Sheet(out + "/v-charge-empty.png", 6, 40);
 	return 0;
 }

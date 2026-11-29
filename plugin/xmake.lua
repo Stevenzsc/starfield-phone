@@ -40,3 +40,10 @@ target("LedgerTest")
     add_files("src/ledger.cpp", "test/ledger_test.cpp")
     add_includedirs("src")
     add_cxflags("/utf-8")
+
+-- BatteryTest: phone battery drain, standby and files (src/battery.cpp); run by CI
+target("BatteryTest")
+    set_kind("binary")
+    add_files("src/battery.cpp", "test/battery_test.cpp")
+    add_includedirs("src")
+    add_cxflags("/utf-8")
