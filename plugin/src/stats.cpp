@@ -847,6 +847,16 @@ namespace
 		return a_player ? reinterpret_cast<gold_t>(kGetGoldAmount.address())(nullptr, 0, a_player) : 0;
 	}
 
+	// Credits for the ledger, -1 when the balance can't be read now. GetGoldAmount (FUN_140B7D430) read-locks the
+	// reference's inventory list (ref+0xA0, lock at +0xA8) and adds up the stacks of form 0000000F; when the list is
+	// not there (a load, a cell or ship transition) it falls back to the base form's container, which reads 0 for the
+	// player. That is no balance: skip it.
+	long long LedgerCredits(void* a_player)
+	{
+		if (!a_player || !At<void*>(a_player, 0xA0)) return -1;
+		return Credits(a_player);
+	}
+
 	// 12345 -> "12,345"
 	std::string Grouped(long long a_v)
 	{
@@ -1163,7 +1173,8 @@ namespace Stats
 			jump = true;
 		}
 		if (!Ledger::IsOpen()) return;
-		const long long credits = Credits(p);
+		const long long credits = LedgerCredits(p);
+		if (credits < 0) return;  // no inventory list right now
 		const auto      now = std::chrono::steady_clock::now();
 		if (g_seenCredits < 0) jump = true;  // first look this session
 		if (g_pendingAmount != 0 && now > g_pendingUntil) {
