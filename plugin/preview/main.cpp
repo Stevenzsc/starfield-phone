@@ -170,7 +170,7 @@ int main(int argc, char** argv)
 		std::printf("no font\n");
 		return 1;
 	}
-	Ui::LoadWeb("defaults\web");  // built-in sites; CI runs this from the repo root (the news banner is there)
+	Ui::LoadWeb("defaults/web");  // built-in sites; CI runs this from the repo root (the news banner is there)
 	Ui::SetGameTime(330, 10, 28, 14.5f);
 	Ui::SetOrientation(0, false, 1332.0f / 756.0f);
 	Ui::SetInsets(0.02f, 0.06f, 0.02f, 0.02f);
