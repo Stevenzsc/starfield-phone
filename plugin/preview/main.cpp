@@ -95,7 +95,11 @@ namespace Gallery
 		if (!f) {  // a real picture (SolNet): decode and scale it (nearest)
 			int   w = 0, h = 0, n = 0;
 			auto* px = stbi_load(std::filesystem::path(a_path).string().c_str(), &w, &h, &n, 4);
-			if (!px) return false;
+			if (!px) {
+				std::printf("preview: %ls: %s
+", a_path.c_str(), stbi_failure_reason());
+				return false;
+			}
 			const float k = std::min({ 1.0f, float(a_maxW) / w, float(a_maxH) / h });
 			a_w = std::max(1, int(w * k)), a_h = std::max(1, int(h * k));
 			a_rgba.resize(std::size_t(a_w) * a_h * 4);

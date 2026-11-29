@@ -2382,7 +2382,10 @@ namespace
 		auto it = g_webImages.find(path);
 		if (it == g_webImages.end() || (!it->second.px.empty() && it->second.w > a_maxW)) {
 			Thumb t;
-			if (!Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h)) t = {};
+			if (!Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h)) {
+				t = {};
+				Log("web: image '%s' could not be loaded", u8.c_str());
+			}
 			it = g_webImages.insert_or_assign(path, std::move(t)).first;
 		}
 		return &it->second;
@@ -2624,9 +2627,9 @@ namespace
 				Rect(c, int(px(v.size() - 1)) - 3, int(py(v.back())) - 3, 7, 7, kGold);
 				char buf[32];
 				std::snprintf(buf, sizeof(buf), "%.0f", hi);
-				Text(c, gx + int(noteF * 0.3f), gy + int(noteF * 0.1f), buf, noteF * 0.85f, kDim);
+				Text(c, gx + gw - int(noteF * 0.3f) - TextWidth(buf, noteF * 0.85f), gy + int(noteF * 0.1f), buf, noteF * 0.85f, kDim);
 				std::snprintf(buf, sizeof(buf), "%.0f", lo);
-				Text(c, gx + int(noteF * 0.3f), gy + gh - int(noteF * 1.2f), buf, noteF * 0.85f, kDim);
+				Text(c, gx + gw - int(noteF * 0.3f) - TextWidth(buf, noteF * 0.85f), gy + gh - int(noteF * 1.2f), buf, noteF * 0.85f, kDim);
 				break;
 			}
 			case Web::Kind::kNote: {
