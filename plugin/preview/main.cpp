@@ -262,7 +262,7 @@ int main(int argc, char** argv)
 		Web::Link("刚到新亚特兰蒂斯，有什么推荐的？", "@thread:e1", "探索与旅行 · 星尘旅人42 · 2330年11月28日") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/o-web-forum.png", 12, 40);
-	for (int i = 0; i < 4; ++i) Ui::Input(Ui::Key::kDown);  // past the ad to the thread
+	for (int i = 0; i < 3; ++i) Ui::Input(Ui::Key::kDown);  // the thread
 	Ui::SetWeb("@thread:e1", { Web::Heading("刚到新亚特兰蒂斯，有什么推荐的？"), Web::Note("星尘旅人42 · 2330年11月28日 · 新亚特兰蒂斯 · 87 赞"),
 		Web::Paragraph("第一次来，想知道哪里值得去、哪里别去。"), Web::Heading("回复（3）"), Web::Pair("霓虹夜猫17", "当地的面条一定要尝。"),
 		Web::Pair("UC老兵63", "注意当地的执法。"), Web::Pair("慢慢飞29", "带够氧气。"), Web::Rule(), Web::Link("返回版块", "@board:explore") });
@@ -280,7 +280,6 @@ int main(int argc, char** argv)
 	Sheet(out + "/q-web-mail.png", 12, 40);
 	Ui::Input(Ui::Key::kLeft);
 	Settle();
-	Ui::Input(Ui::Key::kDown);  // the ad
 	Ui::Input(Ui::Key::kDown);  // weather
 	Ui::SetWeb("@planet", { Web::Heading("杰米森"), Web::Note("阿尔法半人马座 · 新亚特兰蒂斯"), Web::Pair("气温", "18 °C"), Web::Pair("重力", "0.94 g"),
 		Web::Pair("气压", "1.00 atm"), Web::Pair("一天长度", "28.5 小时"), Web::Pair("勘察进度", "40%", 0.4f), Web::Heading("未来三天"),

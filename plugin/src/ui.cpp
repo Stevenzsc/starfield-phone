@@ -2619,7 +2619,8 @@ namespace
 				if (!on) Frame(c, kx, ky, kw, keyH, 1, kLine, 0.6f);
 				char        one[2] = { key.value, 0 };
 				const char* label = *key.label ? Tr(key.label) : one;
-				const float lf = *key.label ? kf * 0.8f : kf;
+				float       lf = *key.label ? kf * 0.8f : kf;
+				while (lf > 7.0f && TextWidth(label, lf) > kw - 6) lf *= 0.9f;
 				TextCentered(c, kx + kw / 2, ky + (keyH - int(lf * 1.25f)) / 2, label, lf, on ? kSelText : key.value == '\n' ? kGold : kText);
 				kx += kw + gap;
 			}
@@ -2731,7 +2732,7 @@ namespace
 		const auto& site = Web::Sites()[std::size_t(cur.site)];
 		const auto  key = WebKey(cur);
 		const bool  fav = WebIsFav(key);
-		const int   bottom = Prompts(c, { { "←", Tr("后退") }, { "→", fav ? Tr("取消收藏") : Tr("收藏") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+		const int   bottom = Prompts(c, { { "←→", fav ? Tr("后退 / 取消收藏") : Tr("后退 / 收藏") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 		const float tf = std::max(18.0f, H * 0.062f);
 		int         y = Header(c, a_y, Fit(WebTitle(cur), tf, c.w - 2 * pad - int(tf * 1.2f)).c_str());
 		std::string path = cur.page;
@@ -2784,10 +2785,10 @@ namespace
 			blocks.push_back(Web::Heading("404"));
 			blocks.push_back(Web::Paragraph(Tr("页面不存在。")));
 		}
-		// one sponsored link per page
+		// one sponsored link per page, at the end
 		if (ShowsAds(cur) && blocks.size() >= 2) {
 			const auto& ad = Web::Ads()[AdFor(key)];
-			blocks.insert(blocks.begin() + std::ptrdiff_t(std::min<std::size_t>(blocks.size(), 4)), Web::Block{ Web::Kind::kAd, ad.title, ad.sub, ad.target });
+			blocks.push_back(Web::Block{ Web::Kind::kAd, ad.title, ad.sub, ad.target });
 		}
 		// layout
 		const int   inner = int(W * 0.025f);
