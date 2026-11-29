@@ -743,6 +743,19 @@ namespace Stats
 
 	void HudNotify(const std::string& a_utf8) { RunNative(kNotification, a_utf8); }
 
+	void Console(const std::string& a_line)
+	{
+		REX::INFO("console: {}", a_line);
+		RunNative(kExecuteConsole, a_line);
+	}
+
+	std::uint32_t CurrentLocationId()
+	{
+		auto* p = Player();
+		using fn_t = void* (*)(void*);
+		return p ? FormID(reinterpret_cast<fn_t>(kGetCurrentLocation.address())(p)) : 0;
+	}
+
 	int WeaponState()
 	{
 		const auto* p = Player();

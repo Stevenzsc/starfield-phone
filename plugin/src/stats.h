@@ -60,6 +60,9 @@ namespace Stats
 	// info rows (Character / Ship / Star map) as SolNet blocks
 	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows);
 
+	void          Console(const std::string& a_line);  // run a console command line (Debug.ExecuteConsole)
+	std::uint32_t CurrentLocationId();                 // the player's location form ID (0 if none)
+
 	// show a line in the game's HUD notification area (Papyrus Debug.Notification)
 	void HudNotify(const std::string& a_utf8);
 

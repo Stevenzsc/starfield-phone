@@ -420,14 +420,16 @@ namespace Quests
 			std::uint32_t keyword;   // 0: missions without a faction keyword
 			std::uint32_t faction;   // FACT whose name titles the board (0: none, use the fallback)
 			const char*   fallback;  // board name when the faction has no name
+			std::uint32_t location;  // where the faction's terminal stands (missions are made for it); 0: the player's
 		};
+		// terminal locations: the LCTN (XLCN) of the cell of each faction's MissionBoardConsole_* reference
 		constexpr Board kBoards[] = {
-			{ "uc", 0x003303A3, 0, "联合殖民地" },               // MissionBoardFaction_UC
-			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体" },   // MissionBoardFaction_FC / FreestarFaction
-			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业" },         // MissionBoardFaction_RI / RyujinIndustriesFaction
-			{ "cf", 0x001B39B8, 0, "猩红舰队" },                 // MissionBoardFaction_CF
-			{ "con", 0x0013757A, 0x000191DC, "星座" },           // MissionBoardFaction_Constellation / ConstellationFaction
-			{ "all", 0, 0, "通用" },
+			{ "uc", 0x003303A3, 0, "联合殖民地", 0x002BF36E },               // MissionBoardFaction_UC, LC082VigilanceLocation
+			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体", 0x00016563 },   // _FC / FreestarFaction, CityAkilaCityTheRockLocation
+			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业", 0x0029B71E },         // _RI / RyujinIndustriesFaction, LC044RyujinHQLocation
+			{ "cf", 0x001B39B8, 0, "猩红舰队", 0x0001535A },                 // _CF, StationTheKeyInteriorLocation
+			{ "con", 0x0013757A, 0x000191DC, "星座", 0x0027C8ED },           // _Constellation / ConstellationFaction, Lodge
+			{ "all", 0, 0, "通用", 0 },
 		};
 
 		struct MType
@@ -524,6 +526,22 @@ namespace Quests
 			const bool running = (Read<std::uint32_t>(a_quest, kQuestFlags) & 1) != 0;
 			return running ? Clean(Resolve(QuestName(a_quest), a_quest).c_str()) : Clean(QuestName(a_quest));
 		}
+	}
+
+	// What a mission terminal does when activated (MissionBoardActivatorScript.OnActivate): the mission parent quest
+	// MB_Parent (00015300, MissionParentScript) resets the board's missions for the terminal's location
+	// (ResetMissions(bool shutDownUnstarted, bool shutDownAll, Location, bool locationOverride)) and starts new ones
+	// (UpdateMissions()); the terminal then opens the game's menu, the phone lists them instead. Run through the console (cqf).
+	std::vector<std::string> RefreshCommands(const std::string& a_board, std::uint32_t a_playerLocation)
+	{
+		std::vector<std::string> out;
+		std::uint32_t            loc = a_playerLocation;
+		for (const auto& b : kBoards) {
+			if (a_board == b.id && b.location) loc = b.location;
+		}
+		if (loc) out.push_back("cqf 00015300 \"MissionParentScript.ResetMissions\" 1 0 " + Hex(loc) + " 1");
+		out.push_back("cqf 00015300 \"MissionParentScript.UpdateMissions\"");
+		return out;
 	}
 
 	std::string Name(std::uint32_t a_formID)
@@ -627,6 +645,10 @@ namespace Quests
 		out.push_back(Web::Heading(Tr("可接任务") + std::string(" (") + std::to_string(open.size()) + ")"));
 		for (auto& r : open) out.push_back(Web::Link(std::move(r.name), "@mission:" + Hex(r.id), std::move(r.sub)));
 		if (open.empty()) out.push_back(Web::Paragraph(Tr("这个任务板现在没有可接的任务。")));
+		if (board) {
+			out.push_back(Web::Rule());
+			out.push_back(Web::Link(Tr("连接终端，刷新任务"), std::string("@refresh:") + board->id, Tr("和在终端前打开任务板一样，会重新生成可接任务")));
+		}
 		return out;
 	}
 

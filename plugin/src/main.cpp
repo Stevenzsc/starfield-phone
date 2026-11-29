@@ -702,6 +702,18 @@ namespace
 			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1500), kStepAcceptMission });
 			return { Web::Paragraph(Tr("正在接取…收起手机后会弹出确认框。")) };
 		}
+		if (a_id.rfind("@refresh:", 0) == 0) {
+			// a board's terminal, from the phone: the mission system makes the board's missions again
+			static std::map<std::string, std::chrono::steady_clock::time_point> last;
+			const auto board = a_id.substr(9);
+			const auto now = std::chrono::steady_clock::now();
+			if (auto it = last.find(board); it != last.end() && now - it->second < std::chrono::seconds(30)) {
+				return { Web::Paragraph(Tr("刚刚刷新过，请稍后再试。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
+			}
+			last[board] = now;
+			for (const auto& line : Quests::RefreshCommands(board, Stats::CurrentLocationId())) Stats::Console(line);
+			return { Web::Paragraph(Tr("已连接终端，正在生成任务。几秒后回到任务板查看。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
+		}
 		if (a_id.rfind("@mission:", 0) == 0) return Quests::Mission(std::uint32_t(std::strtoul(a_id.c_str() + 9, nullptr, 16)));
 		return { Web::Heading("404"), Web::Paragraph(Tr("页面不存在。")) };
 	}
@@ -943,7 +955,7 @@ namespace
 				// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
 				const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
 				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
-				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0;
+				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0;
 				const bool order = id.rfind("@buy:", 0) == 0;
 				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
 				if (added) REX::INFO("web: live page {}", id);

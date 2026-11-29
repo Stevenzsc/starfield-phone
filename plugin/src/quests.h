@@ -33,6 +33,8 @@ namespace Quests
 	std::vector<Web::Block> Missions(const std::string& a_board);
 	std::vector<Web::Block> Mission(std::uint32_t a_formID);
 	std::string             Name(std::uint32_t a_formID);           // a quest's display name ("" if not a quest)
+	// console lines that make a board's terminal generate missions (the faction terminal's location, or the player's)
+	std::vector<std::string> RefreshCommands(const std::string& a_board, std::uint32_t a_playerLocation);
 	bool                    HasShownObjective(std::uint32_t a_formID);  // accepted / in progress
 	// accept a mission-board mission like the board's menu does (TESMissionAcceptedEvent; the quest's script asks for
 	// confirmation and sets its accept stage)
