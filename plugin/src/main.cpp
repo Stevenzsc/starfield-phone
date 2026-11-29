@@ -346,7 +346,6 @@ namespace
 	std::uint32_t                      g_acceptWatch = 0;  // accepted remotely: track it once its objectives show
 	std::chrono::steady_clock::time_point g_acceptUntil{};
 	bool                               g_charging = false;  // Charge app: the game is faded out, a key fills the battery
-	int                                g_lastBars = 0;      // SolNet signal at the last check (battery load)
 
 	// Timed follow-up actions (preload: a model that is not loaded yet is missing on its first open, so after a
 	// model change we open, close and open again).
@@ -1112,7 +1111,6 @@ namespace
 				REX::INFO("web: signal {} ({})", sig.bars, sig.source);
 			}
 			Ui::SetSignal(sig.bars, sig.source);
-			g_lastBars = sig.bars;
 			Ui::SetWebVars(Stats::WebVars());
 		}
 		// every live page the shown browser page needs, each on its own schedule; a page that leaves the screen and
@@ -1142,7 +1140,7 @@ namespace
 			}
 		}
 
-		// battery: drain once a second (screen, camera, scanner, SolNet, music); warnings at 20 % and 5 %
+		// battery: drain once a second (the screen with the shown app, music); warnings at 20 % and 5 %
 		static auto nextBattery = std::chrono::steady_clock::now();
 		static auto lastBattery = std::chrono::steady_clock::now();
 		if (std::chrono::steady_clock::now() >= nextBattery) {
@@ -1161,12 +1159,12 @@ namespace
 			}
 			const int      mode = Ui::GetSettings().battery;
 			Battery::Load  load;
-			int            cw = 0, ch = 0;
-			float          range = 0;
 			load.screenOn = g_open && !g_charging;
-			load.camera = load.screenOn && Ui::CameraTarget(cw, ch);
-			load.radar = load.screenOn && Ui::WantsRadar(range);
-			load.online = load.screenOn && g_lastBars > 0;
+			if (load.screenOn) {  // the shown app's own drain (every app has one, see Ui's kApps)
+				float drain = 0;
+				Ui::ShownApp(load.app, drain);
+				load.appDrain = drain;
+			}
 			load.music = Music::Get().playing;
 			load.brightness = Ui::GetSettings().brightness;
 			// the level last shown (the standby drain in the clock poll below also lowers it)
@@ -1185,10 +1183,7 @@ namespace
 			Ui::SetBattery(pct, g_open && Stats::CanCharge());
 			if (g_open) {
 				const auto& u = Battery::UsageSinceFull();
-				Ui::SetBatteryUsage({ { "屏幕", u.used[Battery::kUseScreen] }, { "相机", u.used[Battery::kUseCamera] },
-										{ "扫描仪", u.used[Battery::kUseScanner] }, { "星网", u.used[Battery::kUseWeb] },
-										{ "音乐", u.used[Battery::kUseMusic] }, { "待机", u.used[Battery::kUseStandby] } },
-					u.screenSeconds, mode == Battery::kOff);
+				Ui::SetBatteryUsage(std::vector<std::pair<std::string, double>>(u.used.begin(), u.used.end()), u.screenSeconds, mode == Battery::kOff);
 			}
 			static int saveTick = 0;
 			if (++saveTick % 30 == 0) Battery::Save();

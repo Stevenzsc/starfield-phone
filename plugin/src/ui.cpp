@@ -392,22 +392,33 @@ namespace
 		const char* label;
 		const char* glyph;  // fallback when the icon font is missing
 		int         icon;   // Segoe Fluent / MDL2 code point
+		float       drain;  // battery drain while the app is shown, on top of the screen (screen at full brightness = 1);
+		                    // every app needs one (checked below)
 	};
 	constexpr App kApps[] = {
-		{ "消息", "信", 0xE8BD },    // Message
-		{ "任务", "务", 0xE7C1 },    // Flag
-		{ "档案", "档", 0xE77B },    // Contact: character / ship / outposts tabs
-		{ "星图", "星", 0xE774 },    // Globe
-		{ "日历", "历", 0xE787 },    // Calendar
-		{ "相机", "相", 0xE722 },    // Camera
-		{ "相册", "册", 0xE8B9 },    // Picture
-		{ "音乐", "乐", 0xE8D6 },    // Audio
-		{ "联系人", "人", 0xE716 },  // People
-		{ "扫描仪", "扫", 0xE721 },  // Search
-		{ "星网", "网", 0xE909 },    // World
-		{ "设置", "设", 0xE713 },    // Settings
-		{ "充电", "电", 0xE945 },    // LightningBolt
+		{ "消息", "信", 0xE8BD, 0.10f },    // Message
+		{ "任务", "务", 0xE7C1, 0.10f },    // Flag
+		{ "档案", "档", 0xE77B, 0.15f },    // Contact: character / ship / outposts tabs
+		{ "星图", "星", 0xE774, 0.25f },    // Globe
+		{ "日历", "历", 0xE787, 0.05f },    // Calendar
+		{ "相机", "相", 0xE722, 1.00f },    // Camera: the viewfinder renders the game a second time
+		{ "相册", "册", 0xE8B9, 0.15f },    // Picture
+		{ "音乐", "乐", 0xE8D6, 0.10f },    // Audio (playback itself is Battery::kMusicDrain, also in the background)
+		{ "联系人", "人", 0xE716, 0.10f },  // People
+		{ "扫描仪", "扫", 0xE721, 0.50f },  // Search
+		{ "星网", "网", 0xE909, 0.30f },    // World: radio and data
+		{ "设置", "设", 0xE713, 0.05f },    // Settings
+		{ "充电", "电", 0xE945, 0.05f },    // LightningBolt
 	};
+	// a new app without a drain fails to build
+	constexpr bool EveryAppDrains()
+	{
+		for (const auto& a : kApps) {
+			if (!(a.drain > 0.0f)) return false;
+		}
+		return true;
+	}
+	static_assert(EveryAppDrains(), "every app in kApps needs a battery drain (App::drain > 0)");
 	enum AppId
 	{
 		kAppMessages,
@@ -4448,6 +4459,19 @@ namespace Ui
 			std::lock_guard lk(g_lock);
 			++g_version;  // redraw the prompt bar
 		}
+	}
+
+	void ShownApp(std::string& a_name, float& a_drain)
+	{
+		std::lock_guard lk(g_lock);
+		const int app = g_state.openedApp;
+		if (g_state.page == kHome || app < 0 || app >= int(std::size(kApps))) {
+			a_name = "主屏幕";
+			a_drain = 0.0f;
+			return;
+		}
+		a_name = kApps[app].label;
+		a_drain = kApps[app].drain;
 	}
 
 	bool CameraTarget(int& a_w, int& a_h)

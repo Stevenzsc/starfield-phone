@@ -18,6 +18,13 @@ namespace
 	}
 
 	bool Near(double a, double b) { return std::abs(a - b) < 1e-6; }
+
+	double Used(const char* a_name)
+	{
+		const auto& u = Battery::UsageSinceFull().used;
+		const auto  it = u.find(a_name);
+		return it == u.end() ? 0.0 : it->second;
+	}
 }
 
 int main(int argc, char** argv)
@@ -53,19 +60,21 @@ int main(int argc, char** argv)
 	Check(Near(Battery::Level(), 44.0), "clock moving back changes nothing");
 
 	Battery::Load camera = screen;
-	camera.camera = true;
+	camera.app = "相机";
+	camera.appDrain = 1.0;
 	Battery::Fill();
 	Battery::Drain(900.0, camera, Battery::kReal);
 	Check(Near(Battery::Level(), 80.0), "camera doubles the drain");
-	{
-		const auto& u = Battery::UsageSinceFull();
-		Check(Near(u.used[Battery::kUseScreen], 10.0) && Near(u.used[Battery::kUseCamera], 10.0), "usage: screen and camera share the drain");
-		Check(Near(u.screenSeconds, 900.0), "usage: screen-on time");
-	}
+	Check(Near(Used("相机"), 20.0), "usage: the screen and the app's drain count for the shown app");
+	Check(Near(Battery::UsageSinceFull().screenSeconds, 900.0), "usage: screen-on time");
+	Battery::Load both = camera;
+	both.music = true;
+	Battery::Drain(900.0, both, Battery::kReal);
+	Check(Near(Used("相机"), 40.0) && Near(Used(Battery::kMusicUse), 3.0), "usage: music playback counts on its own");
 	Battery::Fill();
-	Check(Near(Battery::UsageSinceFull().used[Battery::kUseScreen], 0.0) && Near(Battery::UsageSinceFull().screenSeconds, 0.0), "fill clears the usage");
+	Check(Battery::UsageSinceFull().used.empty() && Near(Battery::UsageSinceFull().screenSeconds, 0.0), "fill clears the usage");
 	Battery::Drain(1e9, screen, Battery::kReal);
-	Check(Near(Battery::UsageSinceFull().used[Battery::kUseScreen], 100.0), "usage stops at an empty battery");
+	Check(Near(Used("主屏幕"), 100.0), "usage stops at an empty battery");
 
 	Battery::Load music;
 	music.music = true;
@@ -87,7 +96,7 @@ int main(int argc, char** argv)
 	Battery::Standby(24.0, Battery::kReal);  // 94 %
 	Battery::Open(root / "a");               // saves b
 	Check(Near(Battery::Level(), 88.0), "first character's level read back");
-	Check(Near(Battery::UsageSinceFull().used[Battery::kUseStandby], 12.0), "first character's usage read back");
+	Check(Near(Used(Battery::kStandbyUse), 12.0), "first character's usage read back");
 	Battery::Open(root / "b");
 	Check(Near(Battery::Level(), 94.0), "second character's level read back");
 

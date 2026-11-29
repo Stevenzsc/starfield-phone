@@ -154,6 +154,9 @@ namespace Ui
 	// what used the battery since the last full charge: (Chinese name, percent points), and the screen-on time;
 	// a_drainOff: the battery setting is off (nothing drains)
 	void SetBatteryUsage(std::vector<std::pair<std::string, double>> a_uses, double a_screenSeconds, bool a_drainOff);
+	// the app on screen, for the battery: its Chinese name and its own drain (App::drain); the home screen is
+	// "主屏幕" with no drain of its own
+	void ShownApp(std::string& a_name, float& a_drain);
 
 	// ---- Messages app ----
 	// add a message (stamped with the current game date / time); shows a banner while the phone is open
