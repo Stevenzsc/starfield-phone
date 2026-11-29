@@ -730,8 +730,8 @@ namespace
 				return { Web::Paragraph(Tr("刚刚刷新过，请稍后再试。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
 			}
 			last[board] = now;
-			const int sent = Quests::RefreshBoard(board, Stats::CurrentLocationId());
-			if (sent <= 0) return { Web::Paragraph(Tr("无法连接终端：不知道你现在的位置。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
+			const auto r = Quests::RefreshBoard(board, Stats::CurrentLocationId());
+			if (r.sent <= 0) return { Web::Paragraph(r.error), Web::Link(Tr("返回任务板"), "@missions:" + board) };
 			g_refreshCheck = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 			return { Web::Paragraph(Tr("已连接终端，正在生成任务。几秒后回到任务板查看。")), Web::Link(Tr("返回任务板"), "@missions:" + board) };
 		}

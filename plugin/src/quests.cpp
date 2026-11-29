@@ -416,17 +416,22 @@ namespace Quests
 			std::uint32_t faction;   // FACT whose name titles the board (0: none, use the fallback)
 			const char*   fallback;  // board name when the faction has no name
 			std::uint32_t location;  // where the faction's terminal stands (missions are made for it); 0: the player's
+			std::uint32_t mustBeIn;  // the story manager starts the board's missions only while the player is here (0: anywhere)
 		};
 		// terminal locations as MissionBoardActivatorScript.ResetMissions picks them: the first settlement
 		// (LocTypeSettlement 00022611) above the location of the cell holding the faction's MissionBoardConsole_*
-		// reference, else that location itself (the consoles set no OverrideLocation)
+		// reference, else that location itself (the consoles set no OverrideLocation).
+		// mustBeIn: the story manager branches (children of MissionBranch 00015302) check the player's location
+		// (condition forms MB_PlayerIn*, GetInCurrentLocation): MissionBranch_UC MB_PlayerInTheVigilance,
+		// MissionBranch_FCR MB_PlayerInAkilaCity, MissionBranch_RIR MB_PlayerInNeon (and RI board access), the Crimson
+		// Fleet nodes MB_PlayerInTheKey (StationTheKeyParentLocation). Constellation's survey node has no such check.
 		constexpr Board kBoards[] = {
-			{ "uc", 0x003303A3, 0, "联合殖民地", 0x002BF36E },               // MissionBoardFaction_UC, LC082VigilanceLocation (no settlement)
-			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体", 0x00010DFB },   // _FC / FreestarFaction, CityAkilaCityLocation (The Rock's)
-			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业", 0x0017CFC9 },         // _RI / RyujinIndustriesFaction, CityNeonRyujinTowerLocation
-			{ "cf", 0x001B39B8, 0, "猩红舰队", 0x0001535A },                 // _CF, StationTheKeyInteriorLocation (a settlement)
-			{ "con", 0x0013757A, 0x000191DC, "星座", 0x0001295A },           // _Constellation / ConstellationFaction, CityNewAtlantisLocation (the Lodge's)
-			{ "all", 0, 0, "通用", 0 },
+			{ "uc", 0x003303A3, 0, "联合殖民地", 0x002BF36E, 0x002BF36E },               // MissionBoardFaction_UC, LC082VigilanceLocation
+			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体", 0x00010DFB, 0x00010DFB },   // _FC / FreestarFaction, CityAkilaCityLocation
+			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业", 0x0017CFC9, 0x00015FFE },         // _RI, CityNeonRyujinTowerLocation; in CityNeonLocation
+			{ "cf", 0x001B39B8, 0, "猩红舰队", 0x0001535A, 0x00015359 },                 // _CF, StationTheKeyInteriorLocation; in its parent
+			{ "con", 0x0013757A, 0x000191DC, "星座", 0x0001295A, 0 },                   // _Constellation, CityNewAtlantisLocation
+			{ "all", 0, 0, "通用", 0, 0 },
 		};
 
 		struct MType
@@ -566,30 +571,73 @@ namespace Quests
 		}
 	}
 
-	int RefreshBoard(const std::string& a_board, std::uint32_t a_playerLocation)
+	namespace
 	{
-		std::uint32_t loc = a_playerLocation;
-		for (const auto& b : kBoards) {
-			if (a_board == b.id && b.location) loc = b.location;
+		// a location and its parents (BGSLocation parent at +0xC0)
+		template <class F>
+		const RE::TESForm* UpLocations(const RE::TESForm* a_loc, F&& a_test)
+		{
+			for (int depth = 0; a_loc && depth < 16; ++depth) {
+				if (a_test(a_loc)) return a_loc;
+				a_loc = Read<const RE::TESForm*>(a_loc, 0xC0);
+			}
+			return nullptr;
 		}
-		auto* location = loc ? RE::TESForm::LookupByID(loc) : nullptr;
+	}
+
+	Refresh RefreshBoard(const std::string& a_board, std::uint32_t a_playerLocation)
+	{
+		Refresh      r;
+		const Board* board = nullptr;
+		for (const auto& b : kBoards) {
+			if (a_board == b.id) board = &b;
+		}
+		const auto* here = a_playerLocation ? RE::TESForm::LookupByID(a_playerLocation) : nullptr;
+		if (!board) {
+			r.error = Tr("没有这个任务板。");
+			return r;
+		}
+		if (board->mustBeIn &&
+			!UpLocations(here, [&](const RE::TESForm* a_l) { return a_l->GetFormID() == board->mustBeIn; })) {
+			auto place = Clean(QuestName(RE::TESForm::LookupByID(board->mustBeIn)));  // any form's full name
+			if (place.empty()) place = Tr("那里");
+			r.error = BoardName(*board) + Tr("的任务只在你身处") + place + Tr("时生成（游戏规则），远程刷新不了。到了那里再刷新，或直接用当地的终端。");
+			REX::INFO("missions: refresh '{}': the player is not in {:08X}", a_board, board->mustBeIn);
+			return r;
+		}
+		const RE::TESForm* location = nullptr;
+		if (board->location) {
+			location = RE::TESForm::LookupByID(board->location);
+		} else {
+			// the general board: missions come from places with LocTypeMissionSource (002DF8AD; MissionBranchLocal
+			// checks the event's location for it): the nearest one at or above the player's location
+			location = UpLocations(here, [](const RE::TESForm* a_l) { return HasKeyword(a_l, 0x002DF8AD); });
+			if (!location) {
+				r.error = Tr("这里附近没有发布任务的地方。去一座城市或定居点再刷新。");
+				REX::INFO("missions: refresh '{}': no mission source above {:08X}", a_board, a_playerLocation);
+				return r;
+			}
+		}
+		const auto loc = location ? location->GetFormID() : 0u;
 		if (!location) {
+			r.error = Tr("无法连接终端：不知道你现在的位置。");
 			REX::WARN("missions: refresh '{}': no location", a_board);
-			return 0;
+			return r;
 		}
 		const auto* sm = *reinterpret_cast<const std::uint8_t* const*>(REL::ID(938103).address());
 		if (!sm || !sm[0x100]) {
+			r.error = Tr("终端暂时无法连接，稍后再试。");
 			REX::WARN("missions: refresh '{}': the story manager is not ready", a_board);
-			return 0;
+			return r;
 		}
 		LogBoards("before refresh");
 		const auto fn = reinterpret_cast<SendStoryEvent_t>(REL::ID(117066).address());
-		int        sent = 0;
 		for (const auto id : kMissionStoryKeywords) {
-			if (auto* kw = RE::TESForm::LookupByID(id); kw && SendStoryEvent(fn, kw, location)) ++sent;
+			if (auto* kw = RE::TESForm::LookupByID(id); kw && SendStoryEvent(fn, kw, location)) ++r.sent;
 		}
-		REX::INFO("missions: refresh '{}': {} story events sent for location {:08X}", a_board, sent, loc);
-		return sent;
+		REX::INFO("missions: refresh '{}': {} story events sent for location {:08X}", a_board, r.sent, loc);
+		if (!r.sent) r.error = Tr("终端暂时无法连接，稍后再试。");
+		return r;
 	}
 
 	void LogBoards(const char* a_when)

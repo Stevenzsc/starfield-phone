@@ -35,7 +35,12 @@ namespace Quests
 	std::vector<Web::Block> Mission(std::uint32_t a_formID);
 	std::string             Name(std::uint32_t a_formID);           // a quest's display name ("" if not a quest)
 	// a board's terminal from the phone: the mission types' story events for its location; returns the events sent
-	int  RefreshBoard(const std::string& a_board, std::uint32_t a_playerLocation);
+	struct Refresh
+	{
+		int         sent = 0;  // story events sent
+		std::string error;     // why nothing was sent (shown on the page)
+	};
+	Refresh RefreshBoard(const std::string& a_board, std::uint32_t a_playerLocation);
 	void LogBoards(const char* a_when);  // running missions per board, to the log
 	bool                    HasShownObjective(std::uint32_t a_formID);  // accepted / in progress
 	// accept a mission-board mission like the board's menu does (TESMissionAcceptedEvent; the quest's script asks for
