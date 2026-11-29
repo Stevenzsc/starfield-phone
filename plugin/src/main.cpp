@@ -1212,7 +1212,8 @@ namespace
 			}
 			static int lastLevel = 0;
 			const int  level = Stats::PlayerLevel();
-			if (!silent && lastLevel > 0 && level == lastLevel + 1) {
+			// a level reached again after loading an older save was announced already: once per level
+			if (!silent && lastLevel > 0 && level == lastLevel + 1 && !Net::HasMail("level", std::to_string(level))) {
 				Ui::PushMessage(Tr("角色"), Tr("升级到 ") + std::to_string(level) + Tr(" 级"));
 				Stats::FeedEvent("level", std::to_string(level), "");
 				buzz = true;

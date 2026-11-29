@@ -565,6 +565,14 @@ namespace Net
 		}
 	}
 
+	bool HasMail(const std::string& a_kind, const std::string& a_a)
+	{
+		for (const auto& m : g_mails) {
+			if (m.kind == a_kind && m.a == a_a) return true;
+		}
+		return false;
+	}
+
 	void SendMail(const std::string& a_kind, const std::string& a_a, const std::string& a_b, const Ctx& a_ctx)
 	{
 		if (!g_open) return;

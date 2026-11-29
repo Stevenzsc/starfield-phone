@@ -714,7 +714,7 @@ namespace
 	int g_webPopup = -1;    // index in Web::Ads() shown as a pop-up, -1 none
 	int g_webPopupSel = 0;  // pop-up button: 0 open the ad page, 1 close
 	int g_webOpens = 0;     // forum pages opened since the last pop-up ad
-	constexpr float kPopupChance = 0.3f;  // chance that opening a forum page shows a pop-up ad
+	constexpr float kPopupChance = 0.02f;  // chance that opening a forum page shows a pop-up ad
 	// slider values by "page key#link index"; a slider not in here shows its start value
 	std::map<std::string, int> g_webSliders;
 	int                        g_sliderStreak = 0;  // Left / Right presses in a row on a slider (faster steps)
@@ -1192,7 +1192,7 @@ namespace
 			const bool  sel = Covered(box, x, y, tile, tile);
 			const Rgb   fg = sel ? kSelText : kText;
 			if (HasIcon(a.icon)) {
-				Icon(c, x + tile / 2, y + tile / 2, a.icon, tile * 0.42f, fg);
+				Icon(c, x + tile / 2, y + tile / 2, a.icon, tile * 0.58f, fg);  // big glyph, same tile
 			} else {
 				TextCentered(c, x + tile / 2, y + tile / 2 - int(tile * 0.24f), a.glyph, tile * 0.42f, fg);
 			}

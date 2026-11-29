@@ -30,6 +30,8 @@ namespace Net
 	void OnEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b, const Ctx& a_ctx);
 	// a mail of a kind (sell, bounty, ...) right away
 	void SendMail(const std::string& a_kind, const std::string& a_a, const std::string& a_b, const Ctx& a_ctx);
+	// a mail of this kind about a_a was sent before (in any timeline of this character)
+	bool HasMail(const std::string& a_kind, const std::string& a_a);
 	// once a game day: the newsletter and some spam
 	void Daily(const Ctx& a_ctx);
 
