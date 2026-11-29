@@ -736,7 +736,8 @@ namespace
 		// market, bounties, weather, homes
 		if (a_id == "@sell") return Stats::Market();
 		if (a_id.rfind("@sellitem:", 0) == 0) return Stats::MarketItem(std::uint32_t(std::strtoul(a_id.c_str() + 10, nullptr, 16)));
-		if (a_id.rfind("@sellpay:", 0) == 0) return Stats::MarketSell(a_id);
+		if (a_id.rfind("@list:", 0) == 0) return Stats::MarketSell(a_id);
+		if (a_id.rfind("@unlist:", 0) == 0) return Stats::MarketCancel(a_id);
 		if (a_id == "@bounty") return Stats::Bounty();
 		if (a_id.rfind("@paybounty:", 0) == 0) return Stats::PayBounty(a_id);
 		if (a_id == "@planet") return Stats::Planet();
@@ -1010,7 +1011,7 @@ namespace
 				                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
 				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@sell" || id == "@bounty" || id == "@homes";
 				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
-				                  id.rfind("@sellpay:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
+				                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
 				// pages that hand out pay tokens keep them for a while
 				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty";
 				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));

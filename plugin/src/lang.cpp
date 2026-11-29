@@ -102,6 +102,7 @@ namespace
 			{ "约 {n} 小时", "about {n} h" },
 			{ "二手市场成交：", "Market sale: " },
 			{ "挂单中", "Listed" },
+			{ "最多同时挂 {n} 件物品。撤回一件或等它成交后再挂。", "Up to {n} items can be on sale at once. Take one back or wait for a sale." },
 			{ "等待买家，", "waiting for a buyer, " },
 			{ "选中可撤回", "select to withdraw" },
 			{ "最近成交", "Recently sold" },

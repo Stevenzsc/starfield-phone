@@ -1945,6 +1945,8 @@ namespace
 	std::string                                      g_listingsKey;  // character folder they belong to
 	std::map<std::uint32_t, std::vector<Web::Block>> g_saleReceipts;  // token -> receipt
 
+	constexpr int kMaxListings = 5;  // items on sale at the same time
+
 	std::filesystem::path ListingFile() { return g_charDir / L"market.tsv"; }
 
 	void SaveListings()
@@ -1987,6 +1989,22 @@ namespace
 	{
 		if (g_listingsKey != g_bankKey) LoadListings();
 		return g_listings;
+	}
+
+	// listings still waiting for a buyer
+	int OpenListings()
+	{
+		int n = 0;
+		for (const auto& l : Listings()) n += l.paid < 0 && l.cancelled < 0;
+		return n;
+	}
+
+	std::vector<Web::Block> ListingsFull()
+	{
+		std::vector<Web::Block> out;
+		out.push_back(Web::Paragraph(Fill(Tr("最多同时挂 {n} 件物品。撤回一件或等它成交后再挂。"), { { "n", std::to_string(kMaxListings) } })));
+		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+		return out;
 	}
 
 	// game hours until a buyer turns up: 1 to 12, longer for big lots
@@ -2073,7 +2091,7 @@ namespace Stats
 			(l.paid >= 0 ? done : open).push_back(&l);
 		}
 		if (!open.empty()) {
-			out.push_back(Web::Heading(Tr("挂单中")));
+			out.push_back(Web::Heading(std::string(Tr("挂单中")) + " " + std::to_string(open.size()) + " / " + std::to_string(kMaxListings)));
 			for (auto it = open.rbegin(); it != open.rend(); ++it) {
 				const auto* l = *it;
 				char        target[64];
@@ -2121,6 +2139,10 @@ namespace Stats
 		out.push_back(Web::Pair(Tr("挂单价"), Grouped(price) + Tr(" 信用点 / 件")));
 		out.push_back(Web::Note(Tr("挂单价和商店收购价相同（含你的商业技能）。物品挂出后离开背包，买家几小时内（游戏时间）付款；成交前可以撤回。")));
 		out.push_back(Web::Rule());
+		if (OpenListings() >= kMaxListings) {
+			for (auto& b : ListingsFull()) out.push_back(std::move(b));
+			return out;
+		}
 		auto offer = [&](int a_count, const char* a_label) {
 			char target[80];
 			std::snprintf(target, sizeof(target), "@list:%08X:%d:%d:%u", a_id, a_count, price * a_count, ++g_payToken);
@@ -2152,6 +2174,11 @@ namespace Stats
 		if (!Sellable(f) || SellableCount(p, o.item) < o.count || o.price > SellPrice(GoldValue(f)) * o.count) {
 			out.push_back(Web::Paragraph(Tr("你身上的数量不够了。")));
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+			g_saleReceipts[o.token] = out;
+			return out;
+		}
+		if (OpenListings() >= kMaxListings) {
+			out = ListingsFull();
 			g_saleReceipts[o.token] = out;
 			return out;
 		}
