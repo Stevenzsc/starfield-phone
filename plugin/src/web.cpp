@@ -353,11 +353,11 @@ namespace
 	// Second-hand market: sell what the player carries (Stats::Market).
 	constexpr const char* kMarket = R"JSON({
  "id": "market",
- "title": { "zh": "二手市场", "en": "Second-hand Market" },
+ "title": { "zh": "二手市场", "en": "Used Market" },
  "sub": { "zh": "把背包里的东西卖给全星系的买家", "en": "Sell what you carry to buyers across the systems" },
  "icon": "E8C8",
  "pages": {
-  "home": { "title": { "zh": "二手市场", "en": "Second-hand Market" }, "blocks": [
+  "home": { "title": { "zh": "二手市场", "en": "Used Market" }, "blocks": [
    { "p": { "zh": "你的余额：{credits} 信用点", "en": "Your balance: {credits} credits" } },
    { "include": "@sell" },
    { "rule": 1 },
