@@ -21,20 +21,20 @@ namespace Quests
 	{
 		std::string title;  // quest name, or the quest type for activities
 		std::string text;   // "新目标：..." etc.
+		int         kind = 0;  // 1 new objective, 2 completed, 3 failed
+		std::string quest;     // quest name
+		std::string goal;      // the objective
 	};
 	std::vector<Change> PollChanges(bool a_silent);
 
-	// SolNet "@news": headlines made from the player's main, faction and side quests (ongoing first, then concluded),
-	// each linking to "@story:<form ID hex>"
-	std::vector<Web::Block> News();
-	// "@story:<id>": one quest told as a news story from its displayed objectives
-	std::vector<Web::Block> Story(std::uint32_t a_formID);
-	// SolNet "@missions": mission-board quests, accepted (shown objectives) and open (running, nothing shown yet)
-	std::vector<Web::Block> Missions();
-	std::vector<Web::Block> Mission(std::uint32_t a_formID);  // "@mission:<id>"
+	// SolNet job board: "@boards" (one link per board), "@missions:<board>" (accepted and open missions of a board:
+	// uc, fc, ri, cf, con, all), "@mission:<id>" (one mission, with its target location)
+	std::vector<Web::Block> Boards();
+	std::vector<Web::Block> Missions(const std::string& a_board);
+	std::vector<Web::Block> Mission(std::uint32_t a_formID);
+	std::string             Name(std::uint32_t a_formID);           // a quest's display name ("" if not a quest)
+	bool                    HasShownObjective(std::uint32_t a_formID);  // accepted / in progress
 	// accept a mission-board mission like the board's menu does (TESMissionAcceptedEvent; the quest's script asks for
 	// confirmation and sets its accept stage)
 	bool AcceptMission(std::uint32_t a_formID);
-	// the main / faction quest in progress with the highest priority ("" if none): companions talk about it
-	std::string Topic();
 }

@@ -139,13 +139,13 @@ namespace
 	// News: live headlines made from the player's quest log (Quests::News), plus columns.
 	constexpr const char* kNews = R"JSON({
  "id": "news",
- "title": { "zh": "星联快讯", "en": "Settled News" },
- "sub": { "zh": "头条 · 派系 · 社区", "en": "Headlines · Factions · Community" },
+ "title": { "zh": "SSNN 新闻", "en": "SSNN News" },
+ "sub": { "zh": "星联新闻网：头条 · 滚动新闻 · 专栏", "en": "Settled Systems News Network: headlines, news, columns" },
  "icon": "E8A5",
  "pages": {
-  "home": { "title": { "zh": "星联快讯", "en": "Settled News" }, "blocks": [
+  "home": { "title": { "zh": "SSNN 新闻", "en": "SSNN News" }, "blocks": [
    { "img": "solnet_news.png" },
-   { "include": "@news" },
+   { "include": "@ssnn" },
    { "h": { "zh": "专栏", "en": "Columns" } },
    { "link": { "zh": "跃迁驱动保养：出发前的五项检查", "en": "Grav drive care: five checks before you jump" }, "to": "grav",
      "sub": { "zh": "航行", "en": "Travel" } },
@@ -302,9 +302,9 @@ namespace
  "icon": "E7C1",
  "pages": {
   "home": { "title": { "zh": "任务板", "en": "Job Board" }, "blocks": [
-   { "include": "@missions" },
+   { "include": "@boards" },
    { "rule": 1 },
-   { "note": { "zh": "打开可接任务可以远程接取，游戏会弹出确认框。已接任务可以在“任务”应用里追踪。", "en": "Open a mission to accept it remotely; the game asks you to confirm. Track accepted ones in the Quests app." } }
+   { "note": { "zh": "每个阵营的任务板只列出它自己的任务。打开可接任务可以远程接取，游戏会弹出确认框，接取后自动追踪。", "en": "Each faction's board lists its own missions. Open a mission to accept it remotely; the game asks you to confirm, and the mission is tracked once accepted." } }
   ] }
  }
 })JSON";

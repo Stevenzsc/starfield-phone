@@ -49,8 +49,14 @@ namespace Stats
 	std::vector<Web::Block> Timeline();                            // "@timeline": the ledger's branches
 	std::vector<Web::Block> ShopOrder(const std::string& a_id);    // "@buy:<item>:<count>:<price>"
 	std::vector<Web::Block> ShopPay(const std::string& a_id);      // "@pay:...:<token>", pays once per token
-	std::vector<Web::Block> Social(const std::string& a_quest);    // "@social"; a_quest: a quest companions talk about
-	std::vector<Web::Block> Friend(std::uint32_t a_formID, const std::string& a_quest);  // "@friend:<id>"
+	std::vector<Web::Block> Social();                              // "@social": posts by the people the player knows
+	std::vector<Web::Block> Friend(std::uint32_t a_formID);        // "@friend:<id>"
+	std::vector<Web::Block> News();                                // "@ssnn": SSNN headlines and general news
+	std::vector<Web::Block> NewsStory(std::uint32_t a_scene);      // "@ssnn:<scene>"
+	// Crewline events (quest_new / quest_done / quest_fail / level / arrive / buy / photo / mission / meet / ssnn)
+	void FeedEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b);
+	void MeetTalker();               // a conversation started: the nearest named person becomes someone the player knows
+	void FeedTick(bool a_silent);    // once a second: crew sync, places reached, SSNN stories going on the air
 	// info rows (Character / Ship / Star map) as SolNet blocks
 	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows);
 

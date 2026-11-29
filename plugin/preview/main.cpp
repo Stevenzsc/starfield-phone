@@ -225,9 +225,10 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kLeft);
 	Ui::SetSignal(3, "飞船中继");
 	Ui::SetWebVars({ { "name", "Alex" }, { "credits", "12450" }, { "place", "新亚特兰蒂斯" }, { "date", "2330年11月28日 14:30" } });
-	Ui::SetWeb("@news", { Web::Heading("正在发生"), Web::Link("独家追踪：古老的家园", "@story:00000001", "主线 · 进行中 · 3 条进展"),
-		Web::Link("派系动态：小规模入侵", "@story:00000002", "派系 · 进行中 · 1 条进展"), Web::Heading("近期报道"),
-		Web::Link("社区：失落的猫", "@story:00000003", "支线 · 已结束 · 4 条进展") });
+	// made-up stand-ins (the real stories come from the game's localization files at runtime)
+	Ui::SetWeb("@ssnn", { Web::Note("这里是星联新闻网。"), Web::Heading("头条"), Web::Link("新亚特兰蒂斯港口今日恢复通航。", "@ssnn:00000001", "SSNN · 2330年11月28日"),
+		Web::Link("自由星系议会就新航线展开辩论。", "@ssnn:00000002", "SSNN · 早前"), Web::Heading("滚动新闻"),
+		Web::Link("一家船坞发布了新款货船。", "@ssnn:00000003", "SSNN") });
 	Ui::Input(Ui::Key::kEnter);
 	Settle();
 	Ui::Input(Ui::Key::kEnter);  // Settled News
@@ -235,10 +236,8 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kDown);
 	Ui::Input(Ui::Key::kDown);
 	Sheet(out + "/e-web-select.png", 12, 40);
-	Ui::SetWeb("@story:00000002", { Web::Heading("小规模入侵"), Web::Note("星联快讯 · 派系 · {date}"),
-		Web::Paragraph("本台记者持续关注此事。据知情人士透露，当事人 {name} 仍在行动中。"), Web::Heading("事件经过"),
-		Web::Paragraph("· 与联合殖民地先锋队的招募官交谈"), Web::Heading("最新进展"), Web::Paragraph("· 前往…并清除地球舰队入侵"), Web::Rule(),
-		Web::Link("返回头条", "news:") });
+	Ui::SetWeb("@ssnn:00000002", { Web::Note("SSNN · 2330年11月28日"), Web::Paragraph("自由星系议会就新航线展开辩论。议员们意见不一。"),
+		Web::Paragraph("一位发言人表示，最终方案将在下个月公布。"), Web::Rule(), Web::Link("返回 SSNN", "news:") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/f-web-story.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);

@@ -3268,14 +3268,9 @@ namespace Ui
 					go(std::move(to));
 					break;
 				}
-				case Key::kBack:
-					if (g_webBack.empty()) {
-						st.page = kHome;
-					} else {
-						w = g_webBack.back();
-						g_webBack.pop_back();
-						webMove = -1;
-					}
+				case Key::kBack:  // the bookmarks are the top of the browser
+					g_webBack.clear();
+					st.page = kHome;
 					break;
 				default: return Action::kNone;
 				}
@@ -3337,16 +3332,28 @@ namespace Ui
 				go(std::move(to));
 				break;
 			}
-			case Key::kBack:
-				if (g_webBack.empty()) {
-					st.page = kHome;
-				} else {
-					w = g_webBack.back();
-					g_webBack.pop_back();
-					g_sel.page = -1;
-					webMove = -1;
+			case Key::kBack: {
+				// up one level: a page -> its site's home -> the bookmarks; the place on that page comes back when it
+				// is in the history
+				WebLoc up;
+				if (w.page != sites[std::size_t(w.site)].home) {
+					up.site = w.site;
+					up.page = sites[std::size_t(w.site)].home;
 				}
+				const auto it = std::find_if(g_webBack.rbegin(), g_webBack.rend(), [&](const WebLoc& a_l) {
+					return a_l.site == up.site && (up.site < 0 || a_l.page == up.page);
+				});
+				if (it != g_webBack.rend()) {
+					w = *it;
+					g_webBack.erase(std::prev(it.base()), g_webBack.end());
+				} else {
+					w = std::move(up);
+					g_webBack.clear();
+				}
+				g_sel.page = -1;
+				webMove = -1;
 				break;
+			}
 			default: return Action::kNone;
 			}
 			break;

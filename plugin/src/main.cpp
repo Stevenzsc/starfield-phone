@@ -33,6 +33,8 @@
 #include "quests.h"
 #include "stats.h"
 #include "ledger.h"
+#include "feed.h"
+#include "ssnn.h"
 #include "viewprobe.h"
 
 #include <algorithm>
@@ -327,6 +329,8 @@ namespace
 	constexpr std::size_t              kStepPhotoMode = 99;  // Step::binding value: open the game's photo mode
 	constexpr std::size_t              kStepAcceptMission = 98;  // Step::binding value: accept g_acceptQuest
 	std::uint32_t                      g_acceptQuest = 0;
+	std::uint32_t                      g_acceptWatch = 0;  // accepted remotely: track it once its objectives show
+	std::chrono::steady_clock::time_point g_acceptUntil{};
 
 	// Timed follow-up actions (preload: a model that is not loaded yet is missing on its first open, so after a
 	// model change we open, close and open again).
@@ -663,8 +667,8 @@ namespace
 	// SolNet live pages: "@news", "@story:<quest form ID hex>", "@here", "@ship", "@me"
 	std::vector<Web::Block> LivePage(const std::string& a_id)
 	{
-		if (a_id == "@news") return Quests::News();
-		if (a_id.rfind("@story:", 0) == 0) return Quests::Story(std::uint32_t(std::strtoul(a_id.c_str() + 7, nullptr, 16)));
+		if (a_id == "@ssnn") return Stats::News();
+		if (a_id.rfind("@ssnn:", 0) == 0) return Stats::NewsStory(std::uint32_t(std::strtoul(a_id.c_str() + 6, nullptr, 16)));
 		if (a_id == "@here") return Stats::Blocks(Stats::Location());
 		if (a_id == "@ship") {
 			const auto rows = Stats::Ship();
@@ -677,9 +681,10 @@ namespace
 		if (a_id.rfind("@history:", 0) == 0) return Stats::History(std::size_t(std::strtoul(a_id.c_str() + 9, nullptr, 10)));
 		if (a_id.rfind("@buy:", 0) == 0) return Stats::ShopOrder(a_id);
 		if (a_id.rfind("@pay:", 0) == 0) return Stats::ShopPay(a_id);
-		if (a_id == "@social") return Stats::Social(Quests::Topic());
-		if (a_id.rfind("@friend:", 0) == 0) return Stats::Friend(std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16)), Quests::Topic());
-		if (a_id == "@missions") return Quests::Missions();
+		if (a_id == "@social") return Stats::Social();
+		if (a_id.rfind("@friend:", 0) == 0) return Stats::Friend(std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16)));
+		if (a_id == "@boards") return Quests::Boards();
+		if (a_id.rfind("@missions:", 0) == 0) return Quests::Missions(a_id.substr(10));
 		if (a_id.rfind("@accept:", 0) == 0) {
 			// remote accept: put the phone away, then send the mission board's accept event; the mission's script
 			// shows the game's own confirmation box
@@ -730,6 +735,7 @@ namespace
 			// the photo comes from the same source as the viewfinder (the second view once it renders)
 			Camera::RequestPhoto();
 			Buzz(0.6f, 0.0f, 0.08f);  // shutter click
+			Stats::FeedEvent("photo", "", "");
 			break;
 		case Ui::Action::kOpenPhotoMode:
 			// put the phone away, then open photo mode once the hand is down
@@ -842,7 +848,10 @@ namespace
 			if (b == kStepPhotoMode) {
 				OpenPhotoMode();
 			} else if (b == kStepAcceptMission) {
-				Quests::AcceptMission(g_acceptQuest);
+				if (Quests::AcceptMission(g_acceptQuest)) {
+					g_acceptWatch = g_acceptQuest;
+					g_acceptUntil = std::chrono::steady_clock::now() + std::chrono::minutes(3);
+				}
 			} else {
 				Perform(kBindings[b]);
 			}
@@ -931,8 +940,8 @@ namespace
 				auto [it, added] = nextWeb.try_emplace(id, now);
 				if (!added && now < it->second) continue;
 				// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
-				const bool slow = id == "@news" || id == "@missions" || id == "@social" || id.rfind("@story:", 0) == 0 ||
-				                  id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
+				const bool slow = id == "@ssnn" || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
+				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
 				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0;
 				const bool order = id.rfind("@buy:", 0) == 0;
 				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
@@ -967,6 +976,7 @@ namespace
 			static bool                    wasTalking = false;
 			if (talking != wasTalking) {
 				wasTalking = talking;
+				if (talking) Stats::MeetTalker();  // Crewline: the person talked to is now someone the player knows
 				Music::SetDuck(talking ? kMusicDuck : 1.0f);
 				REX::INFO("music: dialogue {} -> volume x{}", talking ? "started" : "ended", talking ? kMusicDuck : 1.0f);
 			}
@@ -1004,9 +1014,23 @@ namespace
 			}
 			gameHours = hours;
 			Stats::BankTick(silent);  // SolNet bank ledger
+			Stats::FeedTick(silent);  // Crewline
+			if (g_acceptWatch) {
+				if (Quests::HasShownObjective(g_acceptWatch)) {
+					// the player confirmed: track it like the board does, so its target shows on the HUD and the map
+					Quests::SetTracked(g_acceptWatch, true);
+					Stats::FeedEvent("mission", Quests::Name(g_acceptWatch), "");
+					REX::INFO("missions: {:08X} accepted remotely, now tracked", g_acceptWatch);
+					g_acceptWatch = 0;
+				} else if (std::chrono::steady_clock::now() > g_acceptUntil) {
+					REX::INFO("missions: {:08X} was not accepted (declined?)", g_acceptWatch);
+					g_acceptWatch = 0;
+				}
+			}
 			bool buzz = false;
 			for (auto& ch : Quests::PollChanges(silent)) {
 				REX::INFO("message: {} | {}", ch.title, ch.text);
+				if (ch.kind) Stats::FeedEvent(ch.kind == 1 ? "quest_new" : ch.kind == 2 ? "quest_done" : "quest_fail", ch.quest.empty() ? ch.title : ch.quest, ch.goal);
 				Ui::PushMessage(std::move(ch.title), std::move(ch.text));
 				buzz = true;
 			}
@@ -1014,6 +1038,7 @@ namespace
 			const int  level = Stats::PlayerLevel();
 			if (!silent && lastLevel > 0 && level == lastLevel + 1) {
 				Ui::PushMessage(Tr("角色"), Tr("升级到 ") + std::to_string(level) + Tr(" 级"));
+				Stats::FeedEvent("level", std::to_string(level), "");
 				buzz = true;
 			}
 			if (buzz) {
@@ -1052,6 +1077,8 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	REX::INFO("PhoneTest loaded; PerformAction ptr at Starfield.exe+0x{:X}", kPerformActionPtr.offset());
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ledger::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Feed::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Screen::Install(kScreenWidth, kScreenHeight, [](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Screen::WatchViewTarget(ViewProbe::kTargetWidth, ViewProbe::kTargetHeight);

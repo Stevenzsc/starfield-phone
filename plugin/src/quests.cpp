@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <map>
 #include <unordered_map>
 
 namespace
@@ -347,7 +348,7 @@ namespace Quests
 				if (title.empty()) {
 					title = Tr("任务");
 				}
-				changes.push_back({ std::move(title), what + text });
+				changes.push_back({ std::move(title), what + text, now, Clean(QuestName(q)), text });
 			}
 		}
 		// a save load changes many objectives at once: record silently
@@ -396,126 +397,154 @@ namespace Quests
 		}
 	}
 
-	std::vector<Web::Block> News()
+	namespace
 	{
-		if (!g_scanned) {
-			ScanQuests();
-		}
-		struct Headline
+		// ---- mission boards ----
+		// Mission quests (QTYP 001E2D30) carry keywords (KWDA): the board's faction (MissionBoardFaction_*) and the
+		// mission type (MissionBoardType*). Boards without a faction keyword show the rest (city and generic boards).
+		// Form.HasKeyword = ID 117988 (vm, stack, form, keyword); the VM is only used for a None keyword.
+		constexpr REL::ID kHasKeyword{ 117988 };
+
+		bool HasKeyword(const RE::TESForm* a_form, std::uint32_t a_keyword)
 		{
-			int                rank;
-			std::uint8_t       priority;
-			bool               ongoing;
-			std::size_t        steps;
-			std::string        name;
-			std::uint32_t      id;
+			auto* kw = RE::TESForm::LookupByID(a_keyword);
+			if (!a_form || !kw) return false;
+			using fn_t = bool (*)(void*, std::uint32_t, const void*, const void*);
+			return reinterpret_cast<fn_t>(kHasKeyword.address())(nullptr, 0, a_form, kw);
+		}
+
+		struct Board
+		{
+			const char*   id;
+			std::uint32_t keyword;   // 0: missions without a faction keyword
+			std::uint32_t faction;   // FACT whose name titles the board (0: none, use the fallback)
+			const char*   fallback;  // board name when the faction has no name
 		};
-		std::vector<Headline> stories;
+		constexpr Board kBoards[] = {
+			{ "uc", 0x003303A3, 0, "联合殖民地" },               // MissionBoardFaction_UC
+			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体" },   // MissionBoardFaction_FC / FreestarFaction
+			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业" },         // MissionBoardFaction_RI / RyujinIndustriesFaction
+			{ "cf", 0x001B39B8, 0, "猩红舰队" },                 // MissionBoardFaction_CF
+			{ "con", 0x0013757A, 0x000191DC, "星座" },           // MissionBoardFaction_Constellation / ConstellationFaction
+			{ "all", 0, 0, "通用" },
+		};
+
+		struct MType
+		{
+			std::uint32_t keyword;
+			const char*   label;
+		};
+		constexpr MType kTypes[] = {
+			{ 0x001E2671, "赏金" }, { 0x001E2670, "货运" }, { 0x001E266D, "载客" }, { 0x001E266E, "勘测" }, { 0x001E266C, "勘测" },
+			{ 0x001E266F, "补给" }, { 0x001B1DD2, "走私" }, { 0x001A6C4B, "劫掠" }, { 0x00196523, "盗窃" }, { 0x0014C1B3, "救援" },
+			{ 0x003514C4, "狩猎" }, { 0x003514C2, "本地" },
+		};
+
+		const Board* BoardOf(const RE::TESForm* a_quest)
+		{
+			for (const auto& b : kBoards) {
+				if (b.keyword && HasKeyword(a_quest, b.keyword)) return &b;
+			}
+			return &kBoards[std::size(kBoards) - 1];
+		}
+
+		const char* TypeLabel(const RE::TESForm* a_quest)
+		{
+			for (const auto& t : kTypes) {
+				if (HasKeyword(a_quest, t.keyword)) return t.label;
+			}
+			return "任务";
+		}
+
+		std::string BoardName(const Board& a_b)
+		{
+			std::string name;
+			if (auto* f = a_b.faction ? RE::TESForm::LookupByID(a_b.faction) : nullptr) name = Clean(QuestName(f));  // any form
+			if (name.empty()) name = Tr(a_b.fallback);
+			return name + Tr(" 任务板");
+		}
+
+		// the mission's target from its location aliases, resolved by the game ("" if not filled in)
+		std::string Alias(const RE::TESForm* a_quest, const char* a_alias)
+		{
+			if (!(Read<std::uint32_t>(a_quest, kQuestFlags) & 1)) return {};  // aliases are only filled while running
+			const std::string tag = std::string("<Alias=") + a_alias + ">";
+			auto              s = Resolve(tag.c_str(), a_quest);
+			if (s.empty() || s.find('<') != std::string::npos || s == tag) return {};
+			return Clean(s.c_str());
+		}
+
+		std::string Where(const RE::TESForm* a_quest)
+		{
+			const auto loc = Alias(a_quest, "TargetLocation"), planet = Alias(a_quest, "TargetPlanetLocation"),
+					   sys = Alias(a_quest, "TargetSystemLocation");
+			std::string out = loc;
+			if (!planet.empty() && planet != loc) out += (out.empty() ? "" : Tr("，")) + planet;
+			if (!sys.empty() && sys != planet) out += (out.empty() ? "" : Tr("，")) + sys;
+			return out;
+		}
+
+		bool IsMission(const RE::TESForm* a_quest)
+		{
+			const auto* type = TypeOf(a_quest);
+			return type && type->keyword == 0x001E2D30;  // QuestTypeMission
+		}
+
+		std::string MissionName(const RE::TESForm* a_quest)
+		{
+			// the game's text replacement needs a running quest's aliases; stopped ones show their raw name
+			const bool running = (Read<std::uint32_t>(a_quest, kQuestFlags) & 1) != 0;
+			return running ? Clean(Resolve(QuestName(a_quest), a_quest).c_str()) : Clean(QuestName(a_quest));
+		}
+	}
+
+	std::string Name(std::uint32_t a_formID)
+	{
+		auto* q = RE::TESForm::LookupByID(a_formID);
+		return q && Read<std::uint8_t>(q, 0x2E) == kQuestType ? (IsMission(q) ? MissionName(q) : Clean(QuestName(q))) : std::string{};
+	}
+
+	bool HasShownObjective(std::uint32_t a_formID)
+	{
+		auto* q = RE::TESForm::LookupByID(a_formID);
+		return q && Read<std::uint8_t>(q, 0x2E) == kQuestType && !TallyOf(q).open.empty();
+	}
+
+	std::vector<Web::Block> Boards()
+	{
+		if (!g_scanned) {
+			ScanQuests();
+		}
+		std::map<const Board*, std::pair<int, int>> counts;  // accepted, open
 		for (const RE::TESForm* q : g_quests) {
-			const auto* type = TypeOf(q);
-			if (!type || type->rank > 2) continue;  // main, factions, side; missions and activities are not news
+			if (!IsMission(q)) continue;
 			const auto t = TallyOf(q);
-			if (t.done.empty() && t.open.empty() && t.failed.empty()) continue;
-			auto name = Clean(QuestName(q));
-			if (name.empty()) continue;
-			stories.push_back({ type->rank, Read<std::uint8_t>(q, kDnamPriority), !t.open.empty(), t.done.size() + t.failed.size(),
-				std::move(name), q->GetFormID() });
+			const bool open = t.open.empty() && t.done.empty() && t.failed.empty() && (Read<std::uint32_t>(q, kQuestFlags) & 1);
+			if (t.open.empty() && !open) continue;
+			const auto name = MissionName(q);
+			if (name.empty() || name.find("…") != std::string::npos) continue;
+			auto& c = counts[BoardOf(q)];
+			(t.open.empty() ? c.second : c.first)++;
 		}
-		std::stable_sort(stories.begin(), stories.end(), [](const Headline& a, const Headline& b) {
-			if (a.ongoing != b.ongoing) return a.ongoing;
-			if (a.rank != b.rank) return a.rank < b.rank;
-			if (a.priority != b.priority) return a.priority > b.priority;
-			return a.steps > b.steps;
-		});
 		std::vector<Web::Block> out;
-		if (stories.empty()) {
-			out.push_back(Web::Heading(Tr("头条")));
-			out.push_back(Web::Paragraph(Tr("今天星系很平静。去冒险吧，你的故事会出现在这里。")));
-			return out;
-		}
-		int shownOngoing = -1;  // section heading written for: -1 none, 1 ongoing, 0 concluded
-		int n = 0;
-		for (const auto& s : stories) {
-			if (++n > 30) break;
-			if (int(s.ongoing) != shownOngoing) {
-				shownOngoing = int(s.ongoing);
-				out.push_back(Web::Heading(s.ongoing ? Tr("正在发生") : Tr("近期报道")));
-			}
-			std::string head;
-			switch (s.rank) {
-			case 0: head = s.ongoing ? Tr("独家追踪：") + s.name : s.name + Tr("：事件告一段落"); break;
-			case 1: head = s.ongoing ? Tr("派系动态：") + s.name : s.name + Tr("：尘埃落定"); break;
-			default: head = Tr("社区：") + s.name; break;
-			}
-			std::string sub = Tr(kQuestTypes[std::clamp(s.rank, 0, 2)].label);
-			sub += " · ";
-			sub += s.ongoing ? Tr("进行中") : Tr("已结束");
-			if (s.steps) {
-				sub += " · " + std::to_string(s.steps) + Tr(" 条进展");
-			}
-			out.push_back(Web::Link(std::move(head), "@story:" + Hex(s.id), std::move(sub)));
+		out.push_back(Web::Heading(Tr("任务板")));
+		for (const auto& b : kBoards) {
+			const auto c = counts[&b];
+			char       sub[96];
+			std::snprintf(sub, sizeof(sub), Tr("已接 %d · 可接 %d"), c.first, c.second);
+			out.push_back(Web::Link(BoardName(b), std::string("@missions:") + b.id, sub));
 		}
 		return out;
 	}
 
-	std::vector<Web::Block> Story(std::uint32_t a_formID)
-	{
-		std::vector<Web::Block> out;
-		auto*                   q = RE::TESForm::LookupByID(a_formID);
-		if (!q || Read<std::uint8_t>(q, 0x2E) != kQuestType) {
-			out.push_back(Web::Paragraph(Tr("这篇报道已被删除。")));
-			return out;
-		}
-		const auto  t = TallyOf(q);
-		const auto  name = Clean(QuestName(q));
-		const auto* type = TypeOf(q);
-		(void)name;  // the page title is the headline
-		out.push_back(Web::Note(std::string(Tr("星联快讯 · ")) + Tr(type ? type->label : "其他") + " · {date}"));
-		if (!t.open.empty()) {
-			out.push_back(Web::Paragraph(Tr("本台记者持续关注此事。据知情人士透露，当事人 {name} 仍在行动中。")));
-		} else if (!t.failed.empty() && t.done.empty()) {
-			out.push_back(Web::Paragraph(Tr("事件以出人意料的方式收场。")));
-		} else {
-			out.push_back(Web::Paragraph(Tr("事件已经结束。以下是本台整理的经过。")));
-		}
-		if (!t.done.empty() || !t.failed.empty()) {
-			out.push_back(Web::Heading(Tr("事件经过")));
-			for (const auto& d : t.done) out.push_back(Web::Paragraph("· " + d));
-			for (const auto& f : t.failed) out.push_back(Web::Paragraph("· " + f + Tr("（未能达成）")));
-		}
-		if (!t.open.empty()) {
-			out.push_back(Web::Heading(Tr("最新进展")));
-			for (const auto& o : t.open) out.push_back(Web::Paragraph("· " + o));
-		}
-		out.push_back(Web::Rule());
-		out.push_back(Web::Link(Tr("返回头条"), "news:"));
-		return out;
-	}
-
-	std::string Topic()
+	std::vector<Web::Block> Missions(const std::string& a_board)
 	{
 		if (!g_scanned) {
 			ScanQuests();
 		}
-		const RE::TESForm* best = nullptr;
-		int                bestRank = 99;
-		std::uint8_t       bestPrio = 0;
-		for (const RE::TESForm* q : g_quests) {
-			const auto* type = TypeOf(q);
-			if (!type || type->rank > 1) continue;  // main or faction
-			if (TallyOf(q).open.empty()) continue;
-			const auto prio = Read<std::uint8_t>(q, kDnamPriority);
-			if (type->rank < bestRank || (type->rank == bestRank && prio > bestPrio)) {
-				best = q, bestRank = type->rank, bestPrio = prio;
-			}
-		}
-		return best ? Clean(QuestName(best)) : std::string{};
-	}
-
-	std::vector<Web::Block> Missions()
-	{
-		if (!g_scanned) {
-			ScanQuests();
+		const Board* board = nullptr;
+		for (const auto& b : kBoards) {
+			if (a_board == b.id) board = &b;
 		}
 		struct Row
 		{
@@ -524,31 +553,31 @@ namespace Quests
 		};
 		std::vector<Row> taken, open;
 		for (const RE::TESForm* q : g_quests) {
-			const auto* type = TypeOf(q);
-			if (!type || type->keyword != 0x001E2D30) continue;  // QuestTypeMission
+			if (!IsMission(q) || (board && BoardOf(q) != board)) continue;
 			const auto t = TallyOf(q);
-			// the game's text replacement needs a running quest's aliases; stopped ones show their raw name
-			const bool running = (Read<std::uint32_t>(q, kQuestFlags) & 1) != 0;
-			auto       name = running ? Clean(Resolve(QuestName(q), q).c_str()) : Clean(QuestName(q));
+			auto       name = MissionName(q);
 			if (name.empty() || name.find("…") != std::string::npos) continue;
+			std::string sub = Tr(TypeLabel(q));
+			if (const auto where = Where(q); !where.empty()) sub += " · " + where;
 			if (!t.open.empty()) {
-				taken.push_back({ std::move(name), t.open.front(), q->GetFormID() });
+				taken.push_back({ std::move(name), sub, q->GetFormID() });
 			} else if (t.done.empty() && t.failed.empty() && (Read<std::uint32_t>(q, kQuestFlags) & 1)) {
-				open.push_back({ std::move(name), Tr("可远程接取"), q->GetFormID() });  // running, nothing shown yet
+				open.push_back({ std::move(name), sub, q->GetFormID() });  // running, nothing shown yet
 			}
 		}
 		static bool logged = false;
 		if (!logged) {
 			logged = true;
-			REX::INFO("missions: {} accepted, {} open", taken.size(), open.size());
+			REX::INFO("missions: board '{}': {} accepted, {} open", a_board, taken.size(), open.size());
 		}
 		std::vector<Web::Block> out;
+		if (board) out.push_back(Web::Note(BoardName(*board)));
 		out.push_back(Web::Heading(Tr("已接任务") + std::string(" (") + std::to_string(taken.size()) + ")"));
 		for (auto& r : taken) out.push_back(Web::Link(std::move(r.name), "@mission:" + Hex(r.id), std::move(r.sub)));
 		if (taken.empty()) out.push_back(Web::Paragraph(Tr("没有已接的任务。")));
 		out.push_back(Web::Heading(Tr("可接任务") + std::string(" (") + std::to_string(open.size()) + ")"));
 		for (auto& r : open) out.push_back(Web::Link(std::move(r.name), "@mission:" + Hex(r.id), std::move(r.sub)));
-		if (open.empty()) out.push_back(Web::Paragraph(Tr("附近没有可接的任务。")));
+		if (open.empty()) out.push_back(Web::Paragraph(Tr("这个任务板现在没有可接的任务。")));
 		return out;
 	}
 
@@ -564,6 +593,12 @@ namespace Quests
 		const bool tracked = (Read<std::uint32_t>(q, kQuestFlags) & kTrackedBit) != 0;
 		out.push_back(Web::Pair(Tr("状态"), !t.open.empty() ? (tracked ? Tr("进行中 · 追踪中") : Tr("进行中")) :
 		                                     !t.done.empty() ? Tr("已完成") : Tr("可接")));
+		out.push_back(Web::Pair(Tr("类型"), Tr(TypeLabel(q))));
+		out.push_back(Web::Pair(Tr("任务板"), BoardName(*BoardOf(q))));
+		const auto loc = Alias(q, "TargetLocation"), planet = Alias(q, "TargetPlanetLocation"), sys = Alias(q, "TargetSystemLocation");
+		if (!loc.empty()) out.push_back(Web::Pair(Tr("地点"), loc));
+		if (!planet.empty() && planet != loc) out.push_back(Web::Pair(Tr("星球"), planet));
+		if (!sys.empty()) out.push_back(Web::Pair(Tr("星系"), sys));
 		if (!t.open.empty()) {
 			out.push_back(Web::Heading(Tr("目标")));
 			for (const auto& o : t.open) out.push_back(Web::Paragraph("· " + o));
@@ -573,11 +608,9 @@ namespace Quests
 			for (const auto& d : t.done) out.push_back(Web::Paragraph("· " + d));
 		}
 		if (t.open.empty() && t.done.empty()) {
-			out.push_back(Web::Paragraph(Tr("接取后，目标会显示在这里。")));
+			out.push_back(Web::Paragraph(Tr("接取后，目标会显示在这里，并自动追踪。")));
 			out.push_back(Web::Link(Tr("远程接取"), "@accept:" + Hex(a_formID), Tr("收起手机后，游戏会弹出确认框")));
 		}
-		out.push_back(Web::Rule());
-		out.push_back(Web::Link(Tr("返回任务板"), "jobs:"));
 		return out;
 	}
 

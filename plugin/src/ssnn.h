@@ -1,0 +1,42 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+// SSNN (Settled Systems News Network) for the SolNet news site. The stories are the game's own: the table
+// (Data\SFSE\Plugins\PhoneTest\web\ssnn.tsv, made by tools/make_ssnn_table.py) lists each story's text as localized
+// string IDs and the quest stages that unlock it; the text itself is read from the player's
+// Starfield - Localization.ba2 (strings/starfield_<lang>.ilstrings), so the mod ships no game text.
+// This file does not use CommonLibSF; game state comes in through the StageDone callback.
+namespace Ssnn
+{
+	struct Story
+	{
+		std::uint32_t              scene = 0;
+		std::string                kind;  // "story" (unlocked by quest stages), "default", "sponsor"
+		std::string                edid;
+		std::vector<std::uint32_t> lines;  // string IDs, in order
+	};
+
+	void SetLog(void (*a_log)(const char*));
+
+	// read the table once (false if missing or empty)
+	bool                      LoadTable(const std::filesystem::path& a_tsv);
+	const std::vector<Story>& Stories();
+	const Story*              Find(std::uint32_t a_scene);
+	std::size_t               IntroCount();
+
+	// stories whose unlock rules hold now (any rule; all of its conditions)
+	using StageDoneFn = bool (*)(std::uint32_t a_quest, std::uint32_t a_stage);
+	std::vector<std::uint32_t> Unlocked(StageDoneFn a_stageDone);
+
+	// text: loaded on a worker thread on first use for a language ("en", "zhhans"); until then Ready() is false
+	void        RequestText(const std::filesystem::path& a_ba2, const std::string& a_lang);
+	bool        Ready(const std::string& a_lang);
+	std::string Failed();  // why loading failed ("" if it did not)
+	std::string Line(std::uint32_t a_id);  // "" if unknown or not loaded
+	std::string Intro(std::size_t a_index);
+	std::string Headline(const Story& a_story);  // the story's first sentence, shortened
+}

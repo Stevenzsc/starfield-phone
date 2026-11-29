@@ -18,6 +18,8 @@
 #include "lang.h"
 #include "stats.h"
 #include "ledger.h"
+#include "feed.h"
+#include "ssnn.h"
 
 #include <algorithm>
 #include <cmath>
@@ -918,7 +920,7 @@ namespace
 	}
 	std::uint32_t g_minToken = 1;  // tokens below this were dropped from g_receipts: expired
 
-	// ---- companion feed ----
+	// ---- Crewline (feed.cpp): posts by the people the player knows ----
 	const char* LevelName(int a_level)
 	{
 		switch (a_level) {
@@ -929,57 +931,145 @@ namespace
 		}
 	}
 
-	// post templates by affinity level; {name} {planet} {place} are filled by the browser, {quest} here
-	constexpr const char* kPosts[4][3] = {
-		{ "在{place}待了一天。还算安静。", "又一次跃迁。希望这次的目的地值得。", "检查了一遍装备，一切正常。" },
-		{ "和{name}一起在{planet}跑了一圈，靴子里全是土。", "{name}今天的判断不错。记下了。", "有人问我为什么跟着{name}。我说：总比坐办公室强。" },
-		{ "看着{planet}的地平线，突然觉得这一路很值。", "{name}，下次着陆前记得吃点东西。", "今天有点想多说几句。算了，回船上再说。" },
-		{ "不管去哪个星系，只要和{name}一起就好。", "把今天的星空拍了下来。留给{name}。", "{name}，谢谢你。" },
-	};
-
 	struct Mate
 	{
-		Ui::Contact contact;
-		float       affinity = 0;
-		int         level = 0;
-		bool        hasAffinity = false;
+		Feed::Person person;
+		float        affinity = 0;
+		int          level = 0;
+		bool         hasAffinity = false;
+		bool         dead = false;
 	};
 
-	std::vector<Mate> Mates()
+	Mate MateOf(const Feed::Person& a_p)
 	{
-		std::vector<Mate> out;
-		for (auto& c : Stats::Contacts()) {
-			Mate m;
-			m.contact = c;
-			if (auto* ref = RE::TESForm::LookupByID(c.formID)) {
-				const float a = Value(ref, kAvAffinity), l = Value(ref, kAvAffinityLevel);
-				m.hasAffinity = std::isfinite(a) && (a > 0 || (std::isfinite(l) && l > 0));
-				m.affinity = std::isfinite(a) ? a : 0;
-				m.level = std::isfinite(l) ? std::clamp(int(l), 0, 3) : 0;
-			}
-			out.push_back(std::move(m));
+		Mate m;
+		m.person = a_p;
+		if (auto* ref = RE::TESForm::LookupByID(a_p.id); ref && At<std::uint8_t>(ref, 0x2E) == kTypeACHR) {
+			const float a = Value(ref, kAvAffinity), l = Value(ref, kAvAffinityLevel);
+			m.hasAffinity = std::isfinite(a) && (a > 0 || (std::isfinite(l) && l > 0));
+			m.affinity = std::isfinite(a) ? a : 0;
+			m.level = std::isfinite(l) ? std::clamp(int(l), 0, 3) : 0;
+			m.dead = IsDead(ref);
 		}
-		return out;
+		return m;
 	}
 
-	std::uint32_t GameDay()
+	std::uint32_t Mix(std::uint64_t a_a, std::uint64_t a_b)
 	{
-		auto* cal = RE::Calendar::GetSingleton();
-		return cal ? std::uint32_t((cal->GetYear() * 12 + cal->GetMonth()) * 31 + cal->GetDay()) : 0;
+		std::uint64_t h = (a_a + 0x9E3779B97F4A7C15ull) ^ (a_b * 0xBF58476D1CE4E5B9ull);
+		h ^= h >> 31;
+		h *= 0x94D049BB133111EBull;
+		h ^= h >> 29;
+		return std::uint32_t(h);
 	}
 
-	// one post of a companion for a game day (the same text all day)
-	std::string Post(const Mate& a_mate, std::uint32_t a_day, const std::string& a_quest)
+	// post templates (Chinese source text, Tr() for English). {name} {planet} {place} are filled by the browser;
+	// {quest} {goal} {at} {item} {level} {who} {headline} {where} here.
+	const std::vector<const char*>& Templates(const std::string& a_kind)
 	{
-		std::uint32_t h = (a_mate.contact.formID ^ (a_day * 2654435761u)) * 2246822519u;
-		h ^= h >> 15;
-		if (!a_quest.empty() && h % 4 == 0) {
-			std::string t = Tr("听说了「{quest}」的事。我们会处理好的。");
-			const auto  at = t.find("{quest}");
-			if (at != std::string::npos) t.replace(at, 7, a_quest);
-			return t;
+		static const std::map<std::string, std::vector<const char*>> t = {
+			{ "quest_new", { "听说{name}接手了「{quest}」。需要人手的话，算我一个。", "「{quest}」？这活可不轻松。{name}，小心点。",
+							   "刚看到{name}的新目标：{goal}。祝顺利。", "又有新麻烦找上{name}了——「{quest}」。我们什么时候出发？",
+							   "{name}最近在忙「{quest}」。我帮忙查了点资料。", "「{quest}」……我有种预感，这事没那么简单。" } },
+			{ "quest_done", { "「{quest}」这一步搞定了：{goal}。干得漂亮，{name}。", "{name}又办成了一件事。{goal}——这事我能吹好几天。",
+								"听说「{quest}」有进展了。今晚请大家喝一杯？", "看到{name}完成了「{quest}」的目标，我就知道没跟错人。",
+								"{goal}。就这么简单？{name}从不让人失望。", "「{quest}」又往前推了一步。继续！" } },
+			{ "quest_fail", { "「{quest}」没成……没关系，{name}，下次一定。", "失败也是经验。{goal}这一步，我们换个办法。",
+								"有时候事情就是不顺。{name}，别太往心里去。" } },
+			{ "level", { "{name}升到 {level} 级了！我就说这人有前途。", "{level} 级的{name}。下次出任务我可以少操点心了。",
+						   "又变强了，{name}。{level} 级，恭喜。", "庆祝{name}达到 {level} 级——这次我请客。" } },
+			{ "arrive", { "到{at}了。空气闻起来不一样。", "{name}带我们来了{at}。先找个地方补给。", "第一次来{at}？我有个老朋友在这儿。",
+							"{at}的风景不错，拍了张照。", "降落在{at}。有人想先去酒吧吗？", "{at}……希望这次一切顺利。" } },
+			{ "buy", { "{name}又在星网商城下单了：{item}。钱包还好吗？", "收到一批货：{item}。货舱快满了，{name}。", "{item}到了。有备无患。" } },
+			{ "photo", { "{name}在{at}拍了张照片。构图不错嘛。", "又被{name}拍进照片里了。下次提前说一声！", "{at}的照片我收藏了。" } },
+			{ "mission", { "接了个新活：「{quest}」。报酬应该不错。", "{name}从任务板上挑了「{quest}」。我去准备装备。",
+							 "「{quest}」……听起来有点意思。", "又一单生意：「{quest}」。出发！" } },
+			{ "meet", { "{name}认识了{who}。人脉越来越广了。", "看到{name}在和{who}聊天。新朋友？", "{who}？我听说过这个人。" } },
+			{ "ssnn", { "刚在 SSNN 上看到：{headline}", "SSNN 报道了：{headline} 这事你们怎么看？", "{headline}——星系里总有新鲜事。",
+						  "有人看到这条新闻了吗？{headline}" } },
+			// daily posts: crew and companions by affinity level, people the player met elsewhere
+			{ "daily0", { "在{place}待了一天。还算安静。", "又一次跃迁。希望这次的目的地值得。", "检查了一遍装备，一切正常。",
+							"又是普通的一天。检查装备，吃饭，睡觉。", "在{place}附近转了转。" } },
+			{ "daily1", { "和{name}一起在{planet}跑了一圈，靴子里全是土。", "{name}今天的判断不错。记下了。",
+							"有人问我为什么跟着{name}。我说：总比坐办公室强。", "和{name}一起出任务总有意外收获。" } },
+			{ "daily2", { "看着{planet}的地平线，突然觉得这一路很值。", "{name}，下次着陆前记得吃点东西。", "今天有点想多说几句。算了，回船上再说。",
+							"有{name}在，我睡得踏实多了。" } },
+			{ "daily3", { "不管去哪个星系，只要和{name}一起就好。", "把今天的星空拍了下来。留给{name}。", "{name}，谢谢你。", "{name}，今天也辛苦了。" } },
+			{ "acquaintance", { "{where}今天很热闹。", "还记得在{where}遇到的那个旅行者吗？就是{name}。", "{where}的物价又涨了。",
+								  "今天在{where}值班，平安无事。", "好久没见到{name}了，下次来{where}找我。", "听说外面不太平。还是{where}待着舒服。" } },
+		};
+		static const std::vector<const char*> none;
+		const auto it = t.find(a_kind);
+		return it == t.end() ? none : it->second;
+	}
+
+	std::string Fill(std::string a_text, std::initializer_list<std::pair<const char*, std::string>> a_vars)
+	{
+		for (const auto& [key, value] : a_vars) {
+			const std::string tag = std::string("{") + key + "}";
+			for (auto at = a_text.find(tag); at != std::string::npos; at = a_text.find(tag, at + value.size())) a_text.replace(at, tag.size(), value);
 		}
-		return Tr(kPosts[a_mate.level][h % 3]);
+		return a_text;
+	}
+
+	struct Post
+	{
+		double        hours = 0;
+		std::uint32_t author = 0;
+		std::string   name, text, when;
+	};
+
+	// ---- SSNN ----
+	constexpr REL::ID kIsStageDone{ 68530 };  // FUN_140D0DBD0 (quest, u16 stage) -> bool: Quest.IsStageDone's core
+
+	bool StageDone(std::uint32_t a_quest, std::uint32_t a_stage)
+	{
+		auto* q = RE::TESForm::LookupByID(a_quest);
+		if (!q || At<std::uint8_t>(q, 0x2E) != 0x5B || a_stage > 0xFFFF) return false;
+		using fn_t = bool (*)(const void*, std::uint16_t);
+		return reinterpret_cast<fn_t>(kIsStageDone.address())(q, std::uint16_t(a_stage));
+	}
+
+	constexpr const char* kWebFolder = "Data\\SFSE\\Plugins\\PhoneTest\\web";
+	constexpr const char* kLocalization = "Data\\Starfield - Localization.ba2";
+
+	const char* NewsLang() { return Lang::English() ? "en" : "zhhans"; }
+
+	// stories seen unlocked, with the game date they were first seen (PhoneBank\<character>\ssnn.tsv)
+	struct Seen
+	{
+		std::string date;
+		double      hours = -1;
+		int         order = 0;
+	};
+	std::map<std::uint32_t, Seen> g_seen;
+	bool                          g_seenBaseline = false;  // the first check of a character records silently
+	std::filesystem::path         g_charDir;
+
+	void LoadSeen()
+	{
+		g_seen.clear();
+		g_seenBaseline = false;
+		std::ifstream in(g_charDir / L"ssnn.tsv", std::ios::binary);
+		int           order = 0;
+		for (std::string line; std::getline(in, line);) {
+			const auto tab1 = line.find('\t'), tab2 = line.find('\t', tab1 + 1);
+			if (tab1 == std::string::npos || tab2 == std::string::npos) continue;
+			Seen s;
+			s.hours = std::atof(line.substr(tab1 + 1, tab2 - tab1 - 1).c_str());
+			s.date = line.substr(tab2 + 1);
+			if (!s.date.empty() && s.date.back() == '\r') s.date.pop_back();
+			s.order = ++order;
+			g_seen[std::uint32_t(std::strtoul(line.substr(0, tab1).c_str(), nullptr, 16))] = s;
+			g_seenBaseline = true;
+		}
+	}
+
+	bool TextReady()
+	{
+		if (!Ssnn::LoadTable(std::filesystem::path(kWebFolder) / "ssnn.tsv")) return false;
+		Ssnn::RequestText(kLocalization, NewsLang());
+		return Ssnn::Ready(NewsLang());
 	}
 }
 
@@ -1005,6 +1095,9 @@ namespace Stats
 			if (root.empty()) return;
 			g_bankKey = key;
 			Ledger::Open(root / L"PhoneBank" / std::filesystem::path(key), root / L"PhoneBank.tsv", name);
+			g_charDir = root / L"PhoneBank" / std::filesystem::path(key);
+			Feed::Open(g_charDir);
+			LoadSeen();
 			REX::INFO("bank: character {} '{}' -> {}", key, name, Ledger::Folder());
 			g_seenCredits = -1;
 			jump = true;
@@ -1182,6 +1275,7 @@ namespace Stats
 		const auto shipName = ship.ref ? RefName(ship.ref) : std::string{};
 		const std::string where = ship.ref ? (shipName.empty() ? std::string(Tr("家园飞船")) : shipName) + Tr(" 货舱") : std::string(Tr("背包"));
 		HudNotify(what + Tr("，已送到") + where);
+		Stats::FeedEvent("buy", name + " ×" + std::to_string(o.count), "");
 		out.push_back(Web::Heading(Tr("付款成功")));
 		out.push_back(Web::Pair(Tr("商品"), name + " ×" + std::to_string(o.count)));
 		out.push_back(Web::Pair(Tr("已扣除"), Grouped(o.price) + Tr(" 信用点")));
@@ -1192,62 +1286,283 @@ namespace Stats
 		g_receipts[o.token] = out;
 		return out;
 	}
+}
 
-	std::vector<Web::Block> Social(const std::string& a_quest)
+namespace
+{
+	// ---- Crewline ----
+	void FeedEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b)
+	{
+		if (!Feed::IsOpen()) return;
+		const auto geo = Stats::CurrentGeo();
+		Feed::Add(a_kind, a_a, a_b, GameHours(), geo.date, !geo.place.empty() ? geo.place : geo.planet);
+	}
+
+	void MeetTalker()
+	{
+		auto* p = Player();
+		if (!p || !Feed::IsOpen()) return;
+		const auto me = PosOf(p);
+		void*      best = nullptr;
+		float      bestD = 6.0f;
+		for (const auto h : HighActors()) {
+			RefPtr a(h);
+			if (!a.ref || a.ref == p || At<std::uint8_t>(a.ref, 0x2E) != kTypeACHR || IsDead(a.ref) || IsHostile(a.ref, p)) continue;
+			const float d = Distance(PosOf(a.ref), me);
+			if (d < bestD && !RefName(a.ref).empty()) best = a.ref, bestD = d;
+		}
+		if (!best) return;
+		const auto  geo = Stats::CurrentGeo();
+		Feed::Person person;
+		person.id = FormID(best);
+		person.name = RefName(best);
+		person.where = !geo.place.empty() ? geo.place : geo.planet;
+		person.date = geo.date;
+		if (Feed::Meet(person)) FeedEvent("meet", person.name, "");
+	}
+
+	void FeedTick(bool a_silent)
+	{
+		if (!Feed::IsOpen()) return;
+		static int tick = 0;
+		++tick;
+		// crew and companions are people the player knows
+		if (tick % 10 == 1) {
+			for (const auto& c : Stats::Contacts()) {
+				Feed::Person person;
+				person.id = c.formID;
+				person.name = c.name;
+				person.where = Tr("飞船");
+				person.crew = true;
+				Feed::Meet(person);
+			}
+		}
+		// places reached
+		static std::string lastPlace;
+		if (tick % 5 == 0) {
+			const auto geo = Stats::CurrentGeo();
+			const auto place = !geo.place.empty() ? geo.place : geo.planet;
+			if (!place.empty() && place != lastPlace) {
+				if (!lastPlace.empty() && !a_silent) FeedEvent("arrive", place, "");
+				lastPlace = place;
+			}
+		}
+		// SSNN stories that are on the air now
+		if (tick % 15 == 0 && Ssnn::LoadTable(std::filesystem::path(kWebFolder) / "ssnn.tsv")) {
+			const auto geo = Stats::CurrentGeo();
+			const bool silent = !g_seenBaseline || a_silent;
+			std::ofstream out;
+			int           order = int(g_seen.size());
+			for (const auto scene : Ssnn::Unlocked(StageDone)) {
+				if (g_seen.count(scene)) continue;
+				if (!out.is_open()) out.open(g_charDir / L"ssnn.tsv", std::ios::binary | std::ios::app);
+				char line[160];
+				std::snprintf(line, sizeof(line), "%08X\t%.4f\t", scene, silent ? -1.0 : GameHours());
+				const std::string date = silent ? std::string{} : geo.date;
+				out << line << date << '\n';
+				g_seen[scene] = { date, silent ? -1.0 : GameHours(), ++order };
+				if (!silent) FeedEvent("ssnn", Hex8(scene), "");
+			}
+			g_seenBaseline = true;
+		}
+	}
+
+	// all Crewline posts, newest first (a_author 0: everybody)
+	std::vector<Post> Posts(std::uint32_t a_author, std::size_t a_max)
+	{
+		std::vector<Post> posts;
+		std::vector<Mate> mates;
+		for (const auto& p : Feed::People()) {
+			auto m = MateOf(p);
+			if (!m.dead) mates.push_back(std::move(m));
+		}
+		if (mates.empty()) return posts;
+		const double now = GameHours();
+		const auto   day = std::uint64_t(std::max(0.0, now) / 24.0);
+		auto         add = [&](const Mate& a_m, double a_hours, std::string a_text, std::string a_when) {
+            if (a_author && a_m.person.id != a_author) return;
+            posts.push_back({ a_hours, a_m.person.id, a_m.person.name, std::move(a_text), std::move(a_when) });
+		};
+		const bool ready = TextReady();
+		// posts about events
+		for (const auto& e : Feed::Recent(80)) {
+			const auto& pool = Templates(e.kind);
+			if (pool.empty()) continue;
+			std::string headline;
+			if (e.kind == "ssnn") {
+				const auto* story = ready ? Ssnn::Find(std::uint32_t(std::strtoul(e.a.c_str(), nullptr, 16))) : nullptr;
+				if (!story) continue;
+				headline = Ssnn::Headline(*story);
+			}
+			const bool big = e.kind == "quest_done" || e.kind == "level" || e.kind == "ssnn" || e.kind == "mission";
+			std::uint32_t used = 0;
+			for (int k = 0; k < (big ? 2 : 1); ++k) {
+				const auto& m = mates[Mix(e.n, k) % mates.size()];
+				if (m.person.id == used) continue;
+				if (e.kind == "meet" && m.person.name == e.a) continue;  // nobody posts about meeting themselves
+				used = m.person.id;
+				auto text = Fill(Tr(pool[Mix(e.n, k + 7) % pool.size()]), { { "quest", e.a }, { "goal", e.b }, { "at", e.a.empty() ? e.place : e.a }, { "item", e.a },
+					                                                          { "level", e.a }, { "who", e.a }, { "headline", headline } });
+				std::string when = e.date;
+				if (!e.place.empty() && e.kind != "arrive") when += (when.empty() ? "" : " · ") + e.place;
+				add(m, e.hours + 0.01 * k, std::move(text), std::move(when));
+			}
+		}
+		// daily posts of the last three game days, and the day's SSNN talk
+		for (std::uint64_t d = 0; d < 3 && d <= day; ++d) {
+			const char* when = d == 0 ? Tr("今天") : d == 1 ? Tr("昨天") : Tr("前天");
+			for (const auto& m : mates) {
+				const auto h = Mix(m.person.id, day - d);
+				if (h % 3 == 0) continue;  // not everybody posts every day
+				const std::string kind = m.person.crew ? "daily" + std::to_string(m.hasAffinity ? m.level : 0) : "acquaintance";
+				const auto&       pool = Templates(kind);
+				auto              text = Fill(Tr(pool[(h >> 8) % pool.size()]), { { "where", m.person.where } });
+				const double      hours = double(day - d) * 24.0 + 6.0 + double(h % 1500) / 100.0;
+				if (d == 0 && hours > now) continue;
+				add(m, hours, std::move(text), when);
+			}
+			if (ready) {
+				std::vector<const Ssnn::Story*> general;
+				for (const auto& s : Ssnn::Stories()) {
+					if (s.kind == "default") general.push_back(&s);
+				}
+				if (!general.empty()) {
+					const auto& m = mates[Mix(day - d, 99) % mates.size()];
+					const auto& pool = Templates("ssnn");
+					auto text = Fill(Tr(pool[Mix(day - d, 98) % pool.size()]), { { "headline", Ssnn::Headline(*general[(day - d) % general.size()]) } });
+					const double hours = double(day - d) * 24.0 + 9.0;
+					if (d != 0 || hours <= now) add(m, hours, std::move(text), when);
+				}
+			}
+		}
+		std::sort(posts.begin(), posts.end(), [](const Post& a, const Post& b) { return a.hours > b.hours; });
+		if (posts.size() > a_max) posts.resize(a_max);
+		return posts;
+	}
+}
+
+namespace Stats
+{
+	void FeedEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b) { ::FeedEvent(a_kind, a_a, a_b); }
+	void MeetTalker() { ::MeetTalker(); }
+	void FeedTick(bool a_silent) { ::FeedTick(a_silent); }
+
+	std::vector<Web::Block> Social()
 	{
 		std::vector<Web::Block> out;
-		const auto              mates = Mates();
-		if (mates.empty()) {
-			out.push_back(Web::Paragraph(Tr("还没有同伴。招募船员或带上同伴后，他们的动态会出现在这里。")));
+		if (!Feed::IsOpen()) {
+			out.push_back(Web::Paragraph(Tr("请先读取存档。")));
 			return out;
 		}
-		const auto day = GameDay();
+		const auto posts = Posts(0, 60);
+		if (posts.empty()) {
+			out.push_back(Web::Paragraph(Tr("你还不认识任何人。招募船员、带上同伴，或者和人聊聊天，他们的动态就会出现在这里。")));
+			return out;
+		}
 		out.push_back(Web::Heading(Tr("动态")));
-		for (const auto& m : mates) {
-			if (m.contact.dead) continue;
-			out.push_back(Web::Link(m.contact.name + Tr("：") + Post(m, day, a_quest), "@friend:" + Hex8(m.contact.formID),
-				Tr("今天 · ") + m.contact.where));
-		}
-		out.push_back(Web::Heading(Tr("好感度")));
-		for (const auto& m : mates) {
-			if (!m.hasAffinity) {
-				out.push_back(Web::Pair(m.contact.name, m.contact.dead ? Tr("已阵亡") : Tr("船员")));
-				continue;
-			}
-			out.push_back(Web::Pair(m.contact.name, std::string(Tr(LevelName(m.level))) + " · " + Num(m.affinity),
-				std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f)));
-		}
-		static bool logged = false;
-		if (!logged) {
-			logged = true;
-			for (const auto& m : mates) REX::INFO("social: {:08X} '{}' affinity {} level {}", m.contact.formID, m.contact.name, m.affinity, m.level);
+		for (const auto& p : posts) out.push_back(Web::Link(p.name + Tr("：") + p.text, "@friend:" + Hex8(p.author), p.when));
+		out.push_back(Web::Heading(Tr("认识的人")));
+		for (const auto& person : Feed::People()) {
+			const auto m = MateOf(person);
+			std::string value = m.dead ? std::string(Tr("已阵亡")) : m.hasAffinity ? std::string(Tr(LevelName(m.level))) + " · " + Num(m.affinity) :
+			                     person.crew ? std::string(Tr("船员")) : Tr("认识于 ") + person.where;
+			out.push_back(Web::Pair(person.name, std::move(value), m.hasAffinity ? std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f) : -1.0f));
 		}
 		return out;
 	}
 
-	std::vector<Web::Block> Friend(std::uint32_t a_formID, const std::string& a_quest)
+	std::vector<Web::Block> Friend(std::uint32_t a_formID)
 	{
 		std::vector<Web::Block> out;
-		for (const auto& m : Mates()) {
-			if (m.contact.formID != a_formID) continue;
-			out.push_back(Web::Pair(Tr("位置"), m.contact.where.empty() ? "—" : m.contact.where));
-			if (m.hasAffinity) {
-				out.push_back(Web::Pair(Tr("关系"), Tr(LevelName(m.level))));
-				out.push_back(Web::Pair(Tr("好感度"), Num(m.affinity) + " / 1000", std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f)));
-			} else {
-				out.push_back(Web::Pair(Tr("关系"), Tr("船员")));
-			}
-			out.push_back(Web::Heading(Tr("最近动态")));
-			const auto day = GameDay();
-			for (std::uint32_t d = 0; d < 3 && day >= d; ++d) {
-				out.push_back(Web::Paragraph(Post(m, day - d, d == 0 ? a_quest : std::string{})));
-				out.push_back(Web::Note(d == 0 ? Tr("今天") : d == 1 ? Tr("昨天") : Tr("前天")));
-			}
-			out.push_back(Web::Rule());
-			out.push_back(Web::Link(Tr("返回星友圈"), "social:"));
+		const auto*             person = Feed::FindPerson(a_formID);
+		if (!person) {
+			out.push_back(Web::Paragraph(Tr("找不到这个人。")));
 			return out;
 		}
-		out.push_back(Web::Paragraph(Tr("找不到这个人。")));
+		const auto m = MateOf(*person);
+		out.push_back(Web::Pair(Tr("关系"), m.hasAffinity ? Tr(LevelName(m.level)) : person->crew ? Tr("船员") : Tr("熟人")));
+		if (m.hasAffinity) out.push_back(Web::Pair(Tr("好感度"), Num(m.affinity) + " / 1000", std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f)));
+		out.push_back(Web::Pair(Tr("认识于"), person->where.empty() ? "—" : person->where));
+		if (!person->date.empty()) out.push_back(Web::Pair(Tr("时间"), person->date));
+		out.push_back(Web::Heading(Tr("最近动态")));
+		const auto posts = Posts(a_formID, 15);
+		for (const auto& p : posts) {
+			out.push_back(Web::Paragraph(p.text));
+			out.push_back(Web::Note(p.when));
+		}
+		if (posts.empty()) out.push_back(Web::Paragraph(Tr("最近没有发帖。")));
+		return out;
+	}
+
+	std::vector<Web::Block> News()
+	{
+		std::vector<Web::Block> out;
+		if (!Ssnn::LoadTable(std::filesystem::path(kWebFolder) / "ssnn.tsv")) {
+			out.push_back(Web::Paragraph(Tr("没有找到 SSNN 数据（ssnn.tsv）。")));
+			return out;
+		}
+		if (!TextReady()) {
+			const auto failed = Ssnn::Failed();
+			out.push_back(Web::Note(failed.empty() ? Tr("正在连接 SSNN…") : Tr("无法读取游戏的本地化文件：") + failed));
+			return out;
+		}
+		const auto day = std::uint64_t(std::max(0.0, GameHours()) / 24.0);
+		if (Ssnn::IntroCount()) out.push_back(Web::Note(Ssnn::Intro(std::size_t(day))));
+		// headlines: stories on the air, the latest seen first (before the first check of a save: "earlier")
+		std::vector<std::pair<int, std::uint32_t>> on;
+		for (const auto scene : Ssnn::Unlocked(StageDone)) {
+			const auto it = g_seen.find(scene);
+			on.emplace_back(it == g_seen.end() ? 1 << 30 : it->second.order, scene);
+		}
+		std::sort(on.begin(), on.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+		out.push_back(Web::Heading(Tr("头条")));
+		for (const auto& [order, scene] : on) {
+			const auto* s = Ssnn::Find(scene);
+			if (!s) continue;
+			const auto  it = g_seen.find(scene);
+			const auto  date = it != g_seen.end() && !it->second.date.empty() ? it->second.date : std::string(Tr("早前"));
+			out.push_back(Web::Link(Ssnn::Headline(*s), "@ssnn:" + Hex8(scene), "SSNN · " + date));
+		}
+		if (on.empty()) out.push_back(Web::Paragraph(Tr("暂时没有头条。")));
+		// the general news, a different order every game day; the sponsor in between
+		std::vector<const Ssnn::Story*> general, sponsor;
+		for (const auto& s : Ssnn::Stories()) {
+			if (s.kind == "default") general.push_back(&s);
+			else if (s.kind == "sponsor") sponsor.push_back(&s);
+		}
+		out.push_back(Web::Heading(Tr("滚动新闻")));
+		for (std::size_t i = 0; i < general.size(); ++i) {
+			const auto* s = general[(i + day) % general.size()];
+			out.push_back(Web::Link(Ssnn::Headline(*s), "@ssnn:" + Hex8(s->scene), "SSNN"));
+			if (i == 2) {
+				for (const auto* sp : sponsor) out.push_back(Web::Link(Ssnn::Headline(*sp), "@ssnn:" + Hex8(sp->scene), Tr("赞助")));
+			}
+		}
+		return out;
+	}
+
+	std::vector<Web::Block> NewsStory(std::uint32_t a_scene)
+	{
+		std::vector<Web::Block> out;
+		const auto*             s = TextReady() ? Ssnn::Find(a_scene) : nullptr;
+		if (!s) {
+			out.push_back(Web::Paragraph(Tr("正在连接 SSNN…")));
+			return out;
+		}
+		if (s->kind == "story") {
+			const auto on = Ssnn::Unlocked(StageDone);
+			if (std::find(on.begin(), on.end(), a_scene) == on.end()) {
+				out.push_back(Web::Paragraph(Tr("这条新闻还没有播出。")));
+				return out;
+			}
+		}
+		const auto it = g_seen.find(a_scene);
+		out.push_back(Web::Note("SSNN" + (it != g_seen.end() && !it->second.date.empty() ? " · " + it->second.date : std::string{})));
+		for (const auto id : s->lines) {
+			if (auto line = Ssnn::Line(id); !line.empty()) out.push_back(Web::Paragraph(std::move(line)));
+		}
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("返回 SSNN"), "news:"));
 		return out;
 	}
 }
