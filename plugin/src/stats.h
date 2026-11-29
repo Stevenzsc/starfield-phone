@@ -41,6 +41,14 @@ namespace Stats
 	Signal NetSignal();
 	// SolNet page variables: name, level, credits, system, planet, place, date
 	std::map<std::string, std::string> WebVars();
+	Signal LocationNetwork();  // from the location keywords alone (city, station, outpost, settled planet)
+	// bank ledger: record credit changes (a_silent: a save was loaded, not a transaction); once a second
+	void                    BankTick(bool a_silent);
+	std::vector<Web::Block> Bank();                                // "@bank"
+	std::vector<Web::Block> ShopOrder(const std::string& a_id);    // "@buy:<item>:<count>:<price>"
+	std::vector<Web::Block> ShopPay(const std::string& a_id);      // "@pay:...:<token>", pays once per token
+	std::vector<Web::Block> Social(const std::string& a_quest);    // "@social"; a_quest: a quest companions talk about
+	std::vector<Web::Block> Friend(std::uint32_t a_formID, const std::string& a_quest);  // "@friend:<id>"
 	// info rows (Character / Ship / Star map) as SolNet blocks
 	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows);
 

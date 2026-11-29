@@ -29,4 +29,9 @@ namespace Quests
 	std::vector<Web::Block> News();
 	// "@story:<id>": one quest told as a news story from its displayed objectives
 	std::vector<Web::Block> Story(std::uint32_t a_formID);
+	// SolNet "@missions": mission-board quests, accepted (shown objectives) and open (running, nothing shown yet)
+	std::vector<Web::Block> Missions();
+	std::vector<Web::Block> Mission(std::uint32_t a_formID);  // "@mission:<id>"
+	// the main / faction quest in progress with the highest priority ("" if none): companions talk about it
+	std::string Topic();
 }

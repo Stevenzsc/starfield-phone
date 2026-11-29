@@ -22,6 +22,10 @@
 #include <cmath>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
 
 namespace
 {
@@ -676,12 +680,12 @@ namespace Stats
 
 	Signal NetSignal()
 	{
-		Signal sig;
-		auto*  p = Player();
-		if (!p || !At<void*>(p, 0xB0)) return sig;
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return {};
+		Signal sig = LocationNetwork();  // city, station, outpost, settled planet
 		using ship_t = void* (*)(void*, bool);
 		if (reinterpret_cast<ship_t>(kGetSpaceship.address())(p, true)) {
-			return { 3, "飞船中继" };
+			return sig.bars >= 3 ? sig : Signal{ 3, "飞船中继" };
 		}
 		// friendly living people within 150 m
 		const auto me = PosOf(p);
@@ -692,9 +696,8 @@ namespace Stats
 			if (!(Distance(PosOf(a.ref), me) <= 150.0f) || IsDead(a.ref) || IsHostile(a.ref, p)) continue;
 			++people;
 		}
-		if (people >= 12) sig = { 4, "城市网络" };
-		else if (people >= 5) sig = { 3, "定居点网络" };
-		else if (people >= 2) sig = { 1, "附近设备" };
+		const Signal mesh = people >= 12 ? Signal{ 4, "城市网络" } : people >= 5 ? Signal{ 3, "定居点网络" } : people >= 2 ? Signal{ 1, "附近设备" } : Signal{};
+		if (mesh.bars > sig.bars) sig = mesh;
 		// the home ship's relay, outside on the same planet
 		if (!Interior(p)) {
 			HomeShip ship;
@@ -763,6 +766,445 @@ namespace Stats
 	{
 		using fn_t = void (*)(void*, std::uint32_t, void*, float, float, float);
 		reinterpret_cast<fn_t>(kShakeController.address())(nullptr, 0, nullptr, a_small, a_big, a_seconds);
+	}
+}
+
+// ---- SolNet: location-keyword signal, bank ledger, shop, companion feed ----
+//   Form.HasKeyword          ID 117988 (FUN_14204D6F0) bool (vm, stack, form, keyword); the VM is only used to report
+//                            a None keyword
+//   Starfield.esm keywords   LocTypeSettlement 00022611, LocTypeMajorOrbital 00070A54, LocTypeStarstation 0001674D,
+//                            LocTypeOutpost 000234F1, LocTypePlayerHouse 002EF272, LocTypeSettledPlanet 00062F2F
+//   Companion affinity       AVIF COM_Affinity 000A1B80 (story gates at 100 .. 800), COM_AffinityLevel 002B5EC8
+//                            (0 neutral, 1 friendship, 2 affection, 3 commitment)
+//   Purchases                ObjectReference.AddItem / RemoveItem are latent natives (they queue a functor that
+//                            answers the VM), so the shop uses the console: "player.removeitem 0000000F <price>",
+//                            "<ship>.additem <item> <count>"
+
+namespace
+{
+	constexpr REL::ID       kHasKeyword{ 117988 };
+	constexpr std::uint32_t kKwSettlement = 0x00022611, kKwMajorOrbital = 0x00070A54, kKwStarstation = 0x0001674D,
+							kKwOutpost = 0x000234F1, kKwPlayerHouse = 0x002EF272, kKwSettledPlanet = 0x00062F2F;
+	constexpr std::uint32_t kAvAffinity = 0x000A1B80, kAvAffinityLevel = 0x002B5EC8;
+
+	bool HasKeyword(void* a_form, std::uint32_t a_keyword)
+	{
+		auto* kw = RE::TESForm::LookupByID(a_keyword);
+		if (!a_form || !kw) return false;
+		using fn_t = bool (*)(void*, std::uint32_t, void*, void*);
+		return reinterpret_cast<fn_t>(kHasKeyword.address())(nullptr, 0, a_form, kw);
+	}
+
+	// the best network the player's location chain offers
+	Stats::Signal LocationSignal(void* a_player)
+	{
+		Stats::Signal best;
+		using fn_t = void* (*)(void*);
+		void* loc = reinterpret_cast<fn_t>(kGetCurrentLocation.address())(a_player);
+		for (int i = 0; loc && i < 12; ++i, loc = At<void*>(loc, 0xC0)) {
+			Stats::Signal s;
+			if (HasKeyword(loc, kKwSettlement) || HasKeyword(loc, kKwMajorOrbital)) s = { 4, "城市网络" };
+			else if (HasKeyword(loc, kKwStarstation)) s = { 3, "空间站网络" };
+			else if (HasKeyword(loc, kKwOutpost) || HasKeyword(loc, kKwPlayerHouse)) s = { 2, "前哨站中继" };
+			else if (HasKeyword(loc, kKwSettledPlanet)) s = { 1, "行星网络" };
+			if (s.bars > best.bars) best = s;
+		}
+		return best;
+	}
+
+	int Credits(void* a_player)
+	{
+		using gold_t = int (*)(void*, std::uint32_t, void*);
+		return a_player ? reinterpret_cast<gold_t>(kGetGoldAmount.address())(nullptr, 0, a_player) : 0;
+	}
+
+	// 12345 -> "12,345"
+	std::string Grouped(long long a_v)
+	{
+		std::string d = std::to_string(a_v < 0 ? -a_v : a_v);
+		for (int i = int(d.size()) - 3; i > 0; i -= 3) d.insert(std::size_t(i), ",");
+		return (a_v < 0 ? "-" : "") + d;
+	}
+
+	std::string Hex8(std::uint32_t a_id)
+	{
+		char buf[16];
+		std::snprintf(buf, sizeof(buf), "%08X", a_id);
+		return buf;
+	}
+
+	// ---- bank ledger: Documents\My Games\Starfield\PhoneBank.tsv, one line per balance change ----
+	//   character \t game date \t delta \t balance \t place \t what \t load (1 = changed by loading a save)
+	struct Entry
+	{
+		std::string date, place, what;
+		long long   delta = 0, balance = 0;
+		bool        load = false;
+	};
+	std::vector<Entry> g_ledger;
+	std::string        g_ledgerName;
+	long long          g_lastCredits = -1;
+	std::string        g_pendingWhat;  // label for the next drop of g_pendingAmount (a shop purchase)
+	long long          g_pendingAmount = 0;
+
+	std::filesystem::path LedgerPath()
+	{
+		const auto dir = Gallery::Dir();  // ...\My Games\Starfield\PhoneCamera
+		return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir).parent_path() / L"PhoneBank.tsv";
+	}
+
+	std::vector<std::string> SplitTabs(const std::string& a_line)
+	{
+		std::vector<std::string> out(1);
+		for (char ch : a_line) {
+			if (ch == '\t') out.emplace_back();
+			else if (ch != '\r') out.back() += ch;
+		}
+		return out;
+	}
+
+	std::string NoTabs(std::string a_s)
+	{
+		for (auto& ch : a_s) {
+			if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+		}
+		return a_s;
+	}
+
+	void LoadLedger(const std::string& a_name)
+	{
+		g_ledger.clear();
+		const auto path = LedgerPath();
+		if (path.empty()) return;
+		std::ifstream in(path, std::ios::binary);
+		std::string   line;
+		while (std::getline(in, line)) {
+			const auto f = SplitTabs(line);
+			if (f.size() < 7 || f[0] != a_name) continue;
+			Entry e;
+			e.date = f[1];
+			e.delta = std::atoll(f[2].c_str());
+			e.balance = std::atoll(f[3].c_str());
+			e.place = f[4];
+			e.what = f[5];
+			e.load = f[6] == "1";
+			g_ledger.push_back(std::move(e));
+		}
+		if (g_ledger.size() > 400) g_ledger.erase(g_ledger.begin(), g_ledger.end() - 400);
+		REX::INFO("bank: {} ledger entries for '{}'", g_ledger.size(), a_name);
+	}
+
+	void AddEntry(Entry a_e)
+	{
+		if (const auto path = LedgerPath(); !path.empty()) {
+			std::ofstream out(path, std::ios::binary | std::ios::app);
+			out << NoTabs(g_ledgerName) << '\t' << NoTabs(a_e.date) << '\t' << a_e.delta << '\t' << a_e.balance << '\t'
+				<< NoTabs(a_e.place) << '\t' << NoTabs(a_e.what) << '\t' << (a_e.load ? 1 : 0) << '\n';
+		}
+		g_ledger.push_back(std::move(a_e));
+		if (g_ledger.size() > 400) g_ledger.erase(g_ledger.begin());
+	}
+
+	// ---- shop ----
+	std::uint32_t                                    g_payToken = 0;
+	std::map<std::uint32_t, std::vector<Web::Block>> g_receipts;  // token -> receipt (a token pays once)
+
+	struct Order
+	{
+		std::uint32_t item = 0;
+		int           count = 0, price = 0;
+		std::uint32_t token = 0;
+	};
+	// "@buy:0000ABF9:5:400" / "@pay:0000ABF9:5:400:7"
+	Order ParseOrder(const std::string& a_id)
+	{
+		Order       o;
+		const auto  colon = a_id.find(':');
+		const char* p = colon == std::string::npos ? "" : a_id.c_str() + colon + 1;
+		char*       end = nullptr;
+		o.item = std::uint32_t(std::strtoul(p, &end, 16));
+		if (end && *end == ':') o.count = int(std::strtol(end + 1, &end, 10));
+		if (end && *end == ':') o.price = int(std::strtol(end + 1, &end, 10));
+		if (end && *end == ':') o.token = std::uint32_t(std::strtoul(end + 1, &end, 10));
+		return o;
+	}
+
+	// ---- companion feed ----
+	const char* LevelName(int a_level)
+	{
+		switch (a_level) {
+		case 1: return "友谊";
+		case 2: return "好感";
+		case 3: return "承诺";
+		default: return "中立";
+		}
+	}
+
+	// post templates by affinity level; {name} {planet} {place} are filled by the browser, {quest} here
+	constexpr const char* kPosts[4][3] = {
+		{ "在{place}待了一天。还算安静。", "又一次跃迁。希望这次的目的地值得。", "检查了一遍装备，一切正常。" },
+		{ "和{name}一起在{planet}跑了一圈，靴子里全是土。", "{name}今天的判断不错。记下了。", "有人问我为什么跟着{name}。我说：总比坐办公室强。" },
+		{ "看着{planet}的地平线，突然觉得这一路很值。", "{name}，下次着陆前记得吃点东西。", "今天有点想多说几句。算了，回船上再说。" },
+		{ "不管去哪个星系，只要和{name}一起就好。", "把今天的星空拍了下来。留给{name}。", "{name}，谢谢你。" },
+	};
+
+	struct Mate
+	{
+		Ui::Contact contact;
+		float       affinity = 0;
+		int         level = 0;
+		bool        hasAffinity = false;
+	};
+
+	std::vector<Mate> Mates()
+	{
+		std::vector<Mate> out;
+		for (auto& c : Stats::Contacts()) {
+			Mate m;
+			m.contact = c;
+			if (auto* ref = RE::TESForm::LookupByID(c.formID)) {
+				const float a = Value(ref, kAvAffinity), l = Value(ref, kAvAffinityLevel);
+				m.hasAffinity = std::isfinite(a) && (a > 0 || (std::isfinite(l) && l > 0));
+				m.affinity = std::isfinite(a) ? a : 0;
+				m.level = std::isfinite(l) ? std::clamp(int(l), 0, 3) : 0;
+			}
+			out.push_back(std::move(m));
+		}
+		return out;
+	}
+
+	std::uint32_t GameDay()
+	{
+		auto* cal = RE::Calendar::GetSingleton();
+		return cal ? std::uint32_t((cal->GetYear() * 12 + cal->GetMonth()) * 31 + cal->GetDay()) : 0;
+	}
+
+	// one post of a companion for a game day (the same text all day)
+	std::string Post(const Mate& a_mate, std::uint32_t a_day, const std::string& a_quest)
+	{
+		std::uint32_t h = (a_mate.contact.formID ^ (a_day * 2654435761u)) * 2246822519u;
+		h ^= h >> 15;
+		if (!a_quest.empty() && h % 4 == 0) {
+			std::string t = Tr("听说了「{quest}」的事。我们会处理好的。");
+			const auto  at = t.find("{quest}");
+			if (at != std::string::npos) t.replace(at, 7, a_quest);
+			return t;
+		}
+		return Tr(kPosts[a_mate.level][h % 3]);
+	}
+}
+
+namespace Stats
+{
+	Signal LocationNetwork()
+	{
+		auto* p = Player();
+		return p && At<void*>(p, 0xB0) ? LocationSignal(p) : Signal{};
+	}
+
+	void BankTick(bool a_silent)
+	{
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0) || !At<void*>(p, 0x98)) return;
+		const auto name = RefName(p);
+		if (name.empty()) return;
+		if (name != g_ledgerName) {
+			g_ledgerName = name;
+			LoadLedger(name);
+			g_lastCredits = -1;
+		}
+		const long long credits = Credits(p);
+		if (credits == g_lastCredits) return;
+		const auto geo = CurrentGeo();
+		Entry      e;
+		e.date = geo.date;
+		e.place = !geo.place.empty() ? geo.place : geo.planet;
+		e.balance = credits;
+		if (g_lastCredits < 0) {  // first look this session
+			g_lastCredits = credits;
+			if (g_ledger.empty()) {
+				e.what = Tr("开户");
+				AddEntry(std::move(e));
+			} else if (g_ledger.back().balance != credits) {
+				e.load = true;  // a different save than the last record
+				e.delta = credits - g_ledger.back().balance;
+				AddEntry(std::move(e));
+			}
+			return;
+		}
+		e.delta = credits - g_lastCredits;
+		e.load = a_silent;
+		if (!a_silent && g_pendingAmount > 0 && e.delta == -g_pendingAmount) {
+			e.what = g_pendingWhat;
+			g_pendingAmount = 0;
+		}
+		g_lastCredits = credits;
+		AddEntry(std::move(e));
+	}
+
+	std::vector<Web::Block> Bank()
+	{
+		std::vector<Web::Block> out;
+		auto*                   p = Player();
+		if (!p || !At<void*>(p, 0xB0)) {
+			out.push_back(Web::Paragraph(Tr("请先读取存档。")));
+			return out;
+		}
+		out.push_back(Web::Heading(Tr("账户")));
+		out.push_back(Web::Pair(Tr("户名"), RefName(p)));
+		out.push_back(Web::Pair(Tr("余额"), Grouped(Credits(p)) + Tr(" 信用点")));
+		long long in = 0, outSum = 0;
+		std::vector<float> series;
+		for (const auto& e : g_ledger) {
+			if (!e.load) (e.delta > 0 ? in : outSum) += e.delta;
+		}
+		const std::size_t from = g_ledger.size() > 40 ? g_ledger.size() - 40 : 0;
+		for (std::size_t i = from; i < g_ledger.size(); ++i) series.push_back(float(g_ledger[i].balance));
+		out.push_back(Web::Chart(Tr("余额走势（最近 ") + std::to_string(series.size()) + Tr(" 笔）"), std::move(series)));
+		out.push_back(Web::Pair(Tr("总收入"), "+" + Grouped(in)));
+		out.push_back(Web::Pair(Tr("总支出"), Grouped(outSum)));
+		out.push_back(Web::Heading(Tr("收支明细")));
+		int n = 0;
+		for (auto it = g_ledger.rbegin(); it != g_ledger.rend() && n < 30; ++it, ++n) {
+			std::string label = it->date;
+			const std::string what = it->load ? std::string(Tr("读取存档")) : !it->what.empty() ? it->what : it->place;
+			if (!what.empty()) label += " · " + what;
+			std::string value = it->load ? "= " + Grouped(it->balance) : (it->delta > 0 ? "+" : "") + Grouped(it->delta);
+			out.push_back(Web::Pair(std::move(label), std::move(value)));
+		}
+		if (g_ledger.empty()) out.push_back(Web::Paragraph(Tr("还没有记录。")));
+		return out;
+	}
+
+	std::vector<Web::Block> ShopOrder(const std::string& a_id)
+	{
+		std::vector<Web::Block> out;
+		const auto              o = ParseOrder(a_id);
+		auto*                   item = RE::TESForm::LookupByID(o.item);
+		const auto              name = Name(item);
+		auto*                   p = Player();
+		if (!item || name.empty() || o.count <= 0 || o.price < 0 || !p) {
+			out.push_back(Web::Paragraph(Tr("商品已下架。")));
+			out.push_back(Web::Link(Tr("返回商城"), "shop:"));
+			return out;
+		}
+		const int credits = Credits(p);
+		HomeShip  ship;
+		out.push_back(Web::Heading(name));
+		out.push_back(Web::Pair(Tr("数量"), "×" + std::to_string(o.count)));
+		out.push_back(Web::Pair(Tr("价格"), Grouped(o.price) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("你的余额"), Grouped(credits) + Tr(" 信用点")));
+		const auto shipName = ship.ref ? RefName(ship.ref) : std::string{};
+		out.push_back(Web::Pair(Tr("送货地址"), ship.ref ? (shipName.empty() ? std::string(Tr("家园飞船")) : shipName) + Tr(" 货舱") : std::string(Tr("背包"))));
+		out.push_back(Web::Rule());
+		if (credits < o.price) {
+			out.push_back(Web::Paragraph(Tr("余额不足。")));
+		} else {
+			char target[64];
+			std::snprintf(target, sizeof(target), "@pay:%08X:%d:%d:%u", o.item, o.count, o.price, ++g_payToken);
+			out.push_back(Web::Link(Tr("确认付款"), target, Grouped(o.price) + Tr(" 信用点")));
+		}
+		out.push_back(Web::Link(Tr("返回商城"), "shop:"));
+		return out;
+	}
+
+	std::vector<Web::Block> ShopPay(const std::string& a_id)
+	{
+		const auto o = ParseOrder(a_id);
+		if (auto it = g_receipts.find(o.token); it != g_receipts.end()) return it->second;  // paid already
+		std::vector<Web::Block> out;
+		auto*                   item = RE::TESForm::LookupByID(o.item);
+		const auto              name = Name(item);
+		auto*                   p = Player();
+		if (!o.token || o.token > g_payToken || !item || name.empty() || o.count <= 0 || o.price < 0 || !p) {
+			out.push_back(Web::Paragraph(Tr("订单无效。")));
+			out.push_back(Web::Link(Tr("返回商城"), "shop:"));
+			return out;
+		}
+		if (Credits(p) < o.price) {
+			out.push_back(Web::Paragraph(Tr("余额不足。")));
+			out.push_back(Web::Link(Tr("返回商城"), "shop:"));
+			g_receipts[o.token] = out;
+			return out;
+		}
+		HomeShip    ship;
+		const auto  to = ship.ref ? Hex8(FormID(ship.ref)) : std::string("player");
+		const auto  what = Tr("网购：") + name + " ×" + std::to_string(o.count);
+		g_pendingWhat = what;
+		g_pendingAmount = o.price;
+		if (o.price > 0) RunNative(kExecuteConsole, "player.removeitem 0000000F " + std::to_string(o.price));
+		RunNative(kExecuteConsole, to + ".additem " + Hex8(o.item) + " " + std::to_string(o.count));
+		REX::INFO("shop: bought {:08X} x{} for {} -> {}", o.item, o.count, o.price, to);
+		const auto shipName = ship.ref ? RefName(ship.ref) : std::string{};
+		const std::string where = ship.ref ? (shipName.empty() ? std::string(Tr("家园飞船")) : shipName) + Tr(" 货舱") : std::string(Tr("背包"));
+		HudNotify(what + Tr("，已送到") + where);
+		out.push_back(Web::Heading(Tr("付款成功")));
+		out.push_back(Web::Pair(Tr("商品"), name + " ×" + std::to_string(o.count)));
+		out.push_back(Web::Pair(Tr("已扣除"), Grouped(o.price) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("送达"), where));
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("继续购物"), "shop:"));
+		out.push_back(Web::Link(Tr("查看账户"), "bank:"));
+		g_receipts[o.token] = out;
+		return out;
+	}
+
+	std::vector<Web::Block> Social(const std::string& a_quest)
+	{
+		std::vector<Web::Block> out;
+		const auto              mates = Mates();
+		if (mates.empty()) {
+			out.push_back(Web::Paragraph(Tr("还没有同伴。招募船员或带上同伴后，他们的动态会出现在这里。")));
+			return out;
+		}
+		const auto day = GameDay();
+		out.push_back(Web::Heading(Tr("动态")));
+		for (const auto& m : mates) {
+			if (m.contact.dead) continue;
+			out.push_back(Web::Link(m.contact.name + Tr("：") + Post(m, day, a_quest), "@friend:" + Hex8(m.contact.formID),
+				Tr("今天 · ") + m.contact.where));
+		}
+		out.push_back(Web::Heading(Tr("好感度")));
+		for (const auto& m : mates) {
+			if (!m.hasAffinity) {
+				out.push_back(Web::Pair(m.contact.name, m.contact.dead ? Tr("已阵亡") : Tr("船员")));
+				continue;
+			}
+			out.push_back(Web::Pair(m.contact.name, std::string(Tr(LevelName(m.level))) + " · " + Num(m.affinity),
+				std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f)));
+		}
+		static bool logged = false;
+		if (!logged) {
+			logged = true;
+			for (const auto& m : mates) REX::INFO("social: {:08X} '{}' affinity {} level {}", m.contact.formID, m.contact.name, m.affinity, m.level);
+		}
+		return out;
+	}
+
+	std::vector<Web::Block> Friend(std::uint32_t a_formID, const std::string& a_quest)
+	{
+		std::vector<Web::Block> out;
+		for (const auto& m : Mates()) {
+			if (m.contact.formID != a_formID) continue;
+			out.push_back(Web::Pair(Tr("位置"), m.contact.where.empty() ? "—" : m.contact.where));
+			if (m.hasAffinity) {
+				out.push_back(Web::Pair(Tr("关系"), Tr(LevelName(m.level))));
+				out.push_back(Web::Pair(Tr("好感度"), Num(m.affinity) + " / 1000", std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f)));
+			} else {
+				out.push_back(Web::Pair(Tr("关系"), Tr("船员")));
+			}
+			out.push_back(Web::Heading(Tr("最近动态")));
+			const auto day = GameDay();
+			for (std::uint32_t d = 0; d < 3 && day >= d; ++d) {
+				out.push_back(Web::Paragraph(Post(m, day - d, d == 0 ? a_quest : std::string{})));
+				out.push_back(Web::Note(d == 0 ? Tr("今天") : d == 1 ? Tr("昨天") : Tr("前天")));
+			}
+			out.push_back(Web::Rule());
+			out.push_back(Web::Link(Tr("返回星友圈"), "social:"));
+			return out;
+		}
+		out.push_back(Web::Paragraph(Tr("找不到这个人。")));
+		return out;
 	}
 }
 

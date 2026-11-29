@@ -469,7 +469,7 @@ namespace Quests
 		const auto  t = TallyOf(q);
 		const auto  name = Clean(QuestName(q));
 		const auto* type = TypeOf(q);
-		out.push_back(Web::Heading(name.empty() ? Tr("报道") : name));
+		(void)name;  // the page title is the headline
 		out.push_back(Web::Note(std::string(Tr("星联快讯 · ")) + Tr(type ? type->label : "其他") + " · {date}"));
 		if (!t.open.empty()) {
 			out.push_back(Web::Paragraph(Tr("本台记者持续关注此事。据知情人士透露，当事人 {name} 仍在行动中。")));
@@ -489,6 +489,90 @@ namespace Quests
 		}
 		out.push_back(Web::Rule());
 		out.push_back(Web::Link(Tr("返回头条"), "news:"));
+		return out;
+	}
+
+	std::string Topic()
+	{
+		if (!g_scanned) {
+			ScanQuests();
+		}
+		const RE::TESForm* best = nullptr;
+		int                bestRank = 99;
+		std::uint8_t       bestPrio = 0;
+		for (const RE::TESForm* q : g_quests) {
+			const auto* type = TypeOf(q);
+			if (!type || type->rank > 1) continue;  // main or faction
+			if (TallyOf(q).open.empty()) continue;
+			const auto prio = Read<std::uint8_t>(q, kDnamPriority);
+			if (type->rank < bestRank || (type->rank == bestRank && prio > bestPrio)) {
+				best = q, bestRank = type->rank, bestPrio = prio;
+			}
+		}
+		return best ? Clean(QuestName(best)) : std::string{};
+	}
+
+	std::vector<Web::Block> Missions()
+	{
+		if (!g_scanned) {
+			ScanQuests();
+		}
+		struct Row
+		{
+			std::string   name, sub;
+			std::uint32_t id;
+		};
+		std::vector<Row> taken, open;
+		for (const RE::TESForm* q : g_quests) {
+			const auto* type = TypeOf(q);
+			if (!type || type->keyword != 0x001E2D30) continue;  // QuestTypeMission
+			const auto t = TallyOf(q);
+			auto       name = Clean(Resolve(QuestName(q), q).c_str());
+			if (name.empty() || name.find("…") != std::string::npos) continue;
+			if (!t.open.empty()) {
+				taken.push_back({ std::move(name), t.open.front(), q->GetFormID() });
+			} else if (t.done.empty() && t.failed.empty() && (Read<std::uint32_t>(q, kQuestFlags) & 1)) {
+				open.push_back({ std::move(name), Tr("到任务终端接取"), q->GetFormID() });  // running, nothing shown yet
+			}
+		}
+		static bool logged = false;
+		if (!logged) {
+			logged = true;
+			REX::INFO("missions: {} accepted, {} open", taken.size(), open.size());
+		}
+		std::vector<Web::Block> out;
+		out.push_back(Web::Heading(Tr("已接任务") + std::string(" (") + std::to_string(taken.size()) + ")"));
+		for (auto& r : taken) out.push_back(Web::Link(std::move(r.name), "@mission:" + Hex(r.id), std::move(r.sub)));
+		if (taken.empty()) out.push_back(Web::Paragraph(Tr("没有已接的任务。")));
+		out.push_back(Web::Heading(Tr("可接任务") + std::string(" (") + std::to_string(open.size()) + ")"));
+		for (auto& r : open) out.push_back(Web::Link(std::move(r.name), "@mission:" + Hex(r.id), std::move(r.sub)));
+		if (open.empty()) out.push_back(Web::Paragraph(Tr("附近没有可接的任务。")));
+		return out;
+	}
+
+	std::vector<Web::Block> Mission(std::uint32_t a_formID)
+	{
+		std::vector<Web::Block> out;
+		auto*                   q = RE::TESForm::LookupByID(a_formID);
+		if (!q || Read<std::uint8_t>(q, 0x2E) != kQuestType) {
+			out.push_back(Web::Paragraph(Tr("这个任务已经下架。")));
+			return out;
+		}
+		const auto t = TallyOf(q);
+		const bool tracked = (Read<std::uint32_t>(q, kQuestFlags) & kTrackedBit) != 0;
+		out.push_back(Web::Pair(Tr("状态"), !t.open.empty() ? (tracked ? Tr("进行中 · 追踪中") : Tr("进行中")) :
+		                                     !t.done.empty() ? Tr("已完成") : Tr("可接")));
+		if (!t.open.empty()) {
+			out.push_back(Web::Heading(Tr("目标")));
+			for (const auto& o : t.open) out.push_back(Web::Paragraph("· " + o));
+		}
+		if (!t.done.empty()) {
+			out.push_back(Web::Heading(Tr("已完成")));
+			for (const auto& d : t.done) out.push_back(Web::Paragraph("· " + d));
+		}
+		if (t.open.empty() && t.done.empty()) out.push_back(Web::Paragraph(Tr("到任务终端接取这个任务后，目标会显示在这里。")));
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("返回任务板"), "jobs:"));
 		return out;
 	}
 

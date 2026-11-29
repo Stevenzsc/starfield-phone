@@ -29,6 +29,7 @@
 #include <cstdarg>
 #include <cstdlib>
 #include <deque>
+#include <filesystem>
 #include <map>
 #include <set>
 #include <cstdio>
@@ -2376,8 +2377,8 @@ namespace
 
 	const Thumb* WebImage(const Web::Site& a_site, const std::string& a_file, int a_maxW, int a_maxH)
 	{
-		std::wstring path;
-		for (char ch : a_site.dir + "\\" + a_file) path += wchar_t(static_cast<unsigned char>(ch));  // ASCII paths
+		const std::string u8 = a_site.dir.empty() ? a_file : a_site.dir + "\\" + a_file;
+		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
 		auto it = g_webImages.find(path);
 		if (it == g_webImages.end() || (!it->second.px.empty() && it->second.w > a_maxW)) {
 			Thumb t;
@@ -2397,7 +2398,14 @@ namespace
 		const int   bottom = Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 		const float tf = std::max(18.0f, H * 0.062f);
 		int         y = Header(c, a_y, Fit(WebTitle(cur), tf, c.w - 2 * pad - int(tf * 1.2f)).c_str());
-		y = AddressBar(c, y, "sn://" + site.id + "/" + cur.page);
+		std::string path = cur.page;
+		if (!path.empty() && path[0] == '@') {
+			path.erase(0, 1);
+			for (auto& ch : path) {
+				if (ch == ':') ch = '/';
+			}
+		}
+		y = AddressBar(c, y, "sn://" + site.id + "/" + path);
 		const int   top = y, limit = bottom - int(H * 0.01f);
 		const float f = std::max(13.0f, H * 0.04f);
 		g_webDrawnKey = key;
@@ -2476,6 +2484,10 @@ namespace
 				break;
 			}
 			case Web::Kind::kRule: it.h = int(f * 0.9f); break;
+			case Web::Kind::kChart:
+				if (!text.empty()) it.lines = Wrap(text, noteF, avail);
+				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(H * 0.17f) + int(f * 0.6f);
+				break;
 			case Web::Kind::kNote:
 				it.lines = Wrap(text, noteF, avail);
 				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
@@ -2576,6 +2588,47 @@ namespace
 				break;
 			}
 			case Web::Kind::kRule: Rect(c, pad, iy + it.h / 2, c.w - 2 * pad, 1, kLine); break;
+			case Web::Kind::kChart: {
+				int ty = iy;
+				for (const auto& l : it.lines) {
+					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
+					ty += int(noteF * 1.4f);
+				}
+				const int gx = pad + inner, gw = avail, gh = int(H * 0.17f), gy = ty + int(f * 0.15f);
+				Rect(c, gx, gy, gw, gh, kPanel, 0.75f);
+				const auto& v = b.series;
+				if (v.size() < 2) {
+					TextCentered(c, gx + gw / 2, gy + gh / 2 - int(noteF * 0.6f), Tr("数据不足"), noteF, kDim);
+					break;
+				}
+				float lo = *std::min_element(v.begin(), v.end()), hi = *std::max_element(v.begin(), v.end());
+				if (hi - lo < 1e-3f) hi = lo + 1.0f;
+				const float ctop = float(gy) + gh * 0.12f, span = gh * 0.76f;
+				auto px = [&](std::size_t a_i) { return float(gx) + float(gw - 1) * float(a_i) / float(v.size() - 1); };
+				auto py = [&](float a_v) { return ctop + span * (1.0f - (a_v - lo) / (hi - lo)); };
+				for (int x = gx; x < gx + gw; ++x) {  // area under the line
+					const float t = float(x - gx) / float(gw - 1) * float(v.size() - 1);
+					const std::size_t i0 = std::min(v.size() - 2, std::size_t(t));
+					const float yv = py(v[i0] + (v[i0 + 1] - v[i0]) * (t - float(i0)));
+					for (int y = int(yv); y < gy + gh; ++y) c.Blend(x, y, kStripe[3], 0.18f);
+				}
+				for (std::size_t i = 0; i + 1 < v.size(); ++i) {  // the line, 2 px
+					const float x0 = px(i), y0 = py(v[i]), x1 = px(i + 1), y1 = py(v[i + 1]);
+					const int   steps = int(std::max(std::abs(x1 - x0), std::abs(y1 - y0)) * 2.0f) + 1;
+					for (int k = 0; k <= steps; ++k) {
+						const float t = float(k) / float(steps);
+						const int   x = int(x0 + (x1 - x0) * t), y = int(y0 + (y1 - y0) * t);
+						c.Blend(x, y, kText, 1.0f), c.Blend(x, y + 1, kText, 1.0f);
+					}
+				}
+				Rect(c, int(px(v.size() - 1)) - 3, int(py(v.back())) - 3, 7, 7, kGold);
+				char buf[32];
+				std::snprintf(buf, sizeof(buf), "%.0f", hi);
+				Text(c, gx + int(noteF * 0.3f), gy + int(noteF * 0.1f), buf, noteF * 0.85f, kDim);
+				std::snprintf(buf, sizeof(buf), "%.0f", lo);
+				Text(c, gx + int(noteF * 0.3f), gy + gh - int(noteF * 1.2f), buf, noteF * 0.85f, kDim);
+				break;
+			}
 			case Web::Kind::kNote: {
 				int ty = iy;
 				for (const auto& l : it.lines) {

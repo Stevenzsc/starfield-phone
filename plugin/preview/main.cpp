@@ -14,6 +14,14 @@
 #else
 #	include <stb/stb_image_write.h>
 #endif
+#define STB_IMAGE_IMPLEMENTATION
+#if __has_include(<stb_image.h>)
+#	include <stb_image.h>
+#else
+#	include <stb/stb_image.h>
+#endif
+
+#include <filesystem>
 
 #include <algorithm>
 #include <chrono>
@@ -84,7 +92,19 @@ namespace Gallery
 	bool Load(const std::wstring& a_path, int a_maxW, int a_maxH, std::vector<std::uint8_t>& a_rgba, int& a_w, int& a_h)
 	{
 		const auto* f = FakeOf(a_path);
-		if (!f) return false;
+		if (!f) {  // a real picture (SolNet): decode and scale it (nearest)
+			int   w = 0, h = 0, n = 0;
+			auto* px = stbi_load(std::filesystem::path(a_path).string().c_str(), &w, &h, &n, 4);
+			if (!px) return false;
+			const float k = std::min({ 1.0f, float(a_maxW) / w, float(a_maxH) / h });
+			a_w = std::max(1, int(w * k)), a_h = std::max(1, int(h * k));
+			a_rgba.resize(std::size_t(a_w) * a_h * 4);
+			for (int y = 0; y < a_h; ++y)
+				for (int x = 0; x < a_w; ++x)
+					std::memcpy(&a_rgba[(std::size_t(y) * a_w + x) * 4], &px[(std::size_t(int(y / k)) * w + int(x / k)) * 4], 4);
+			stbi_image_free(px);
+			return true;
+		}
 		const float s = std::min(float(a_maxW) / f->w, float(a_maxH) / f->h);
 		a_w = std::max(1, int(f->w * s)), a_h = std::max(1, int(f->h * s));
 		a_rgba.assign(std::size_t(a_w) * a_h * 4, 255);
@@ -147,7 +167,7 @@ int main(int argc, char** argv)
 		std::printf("no font\n");
 		return 1;
 	}
-	Ui::LoadWeb("");  // built-in sites only
+	Ui::LoadWeb("defaults\web");  // built-in sites; CI runs this from the repo root (the news banner is there)
 	Ui::SetGameTime(330, 10, 28, 14.5f);
 	Ui::SetOrientation(0, false, 1332.0f / 756.0f);
 	Ui::SetInsets(0.02f, 0.06f, 0.02f, 0.02f);
@@ -222,7 +242,40 @@ int main(int argc, char** argv)
 	Sheet(out + "/g-web-scroll.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);  // bookmarks
 	Settle();
-	Ui::Input(Ui::Key::kDown);  // Settled Wiki
+	// bank (bookmark index 2): balance chart and transactions
+	Ui::Input(Ui::Key::kDown);
+	Ui::Input(Ui::Key::kDown);
+	Ui::SetWeb("@bank", { Web::Heading("账户"), Web::Pair("户名", "Alex"), Web::Pair("余额", "12,450 信用点"),
+		Web::Chart("余额走势（最近 8 笔）", { 3000, 5200, 4800, 9100, 8700, 8300, 13050, 12450 }), Web::Pair("总收入", "+11,550"),
+		Web::Pair("总支出", "-2,100"), Web::Heading("收支明细"), Web::Pair("2330年11月28日 14:30 · 网购：医疗包 ×5", "-400") });
+	Ui::Input(Ui::Key::kEnter);
+	Sheet(out + "/i-web-bank.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+	// shop (bookmark index 3): an order page
+	Ui::Input(Ui::Key::kDown);
+	Ui::Input(Ui::Key::kEnter);
+	Settle();
+	Ui::Input(Ui::Key::kDown);  // Med Pack x5
+	Ui::SetWeb("@buy:0000ABF9:5:400", { Web::Heading("医疗包"), Web::Pair("数量", "×5"), Web::Pair("价格", "400 信用点"),
+		Web::Pair("你的余额", "12,450 信用点"), Web::Pair("送货地址", "边疆号 货舱"), Web::Rule(), Web::Link("确认付款", "@pay:0000ABF9:5:400:1", "400 信用点"),
+		Web::Link("返回商城", "shop:") });
+	Ui::Input(Ui::Key::kEnter);
+	Sheet(out + "/j-web-order.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+	// Crewline (bookmark index 4)
+	Ui::Input(Ui::Key::kDown);
+	Ui::SetWeb("@social", { Web::Heading("动态"), Web::Link("Sam：和{name}一起在{planet}跑了一圈，靴子里全是土。", "@friend:00000001", "今天 · 附近 12 m"),
+		Web::Link("Andreja：{name}，谢谢你。", "@friend:00000002", "今天 · 新亚特兰蒂斯"), Web::Heading("好感度"),
+		Web::Pair("Sam", "友谊 · 260", 0.26f), Web::Pair("Andreja", "承诺 · 830", 0.83f) });
+	Ui::Input(Ui::Key::kEnter);
+	Sheet(out + "/k-web-social.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+	for (int i = 0; i < 3; ++i) Ui::Input(Ui::Key::kUp);  // back to Settled Wiki (bookmark index 1)
 	Ui::SetSignal(0, "无服务");
 	Ui::Input(Ui::Key::kEnter);  // not visited yet and no signal: the offline page
 	Sheet(out + "/h-web-offline.png", 12, 40);

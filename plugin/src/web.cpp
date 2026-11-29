@@ -7,8 +7,9 @@
 //   T = "text" or { "zh": "...", "en": "..." }
 //   blocks: { "h": T } heading, { "p": T } paragraph, { "kv": [T, T] } label / value, { "link": T, "to": "page",
 //           "sub": T } link, { "hr": 1 } rule, { "img": "file.png" } image, { "note": T } note,
-//           { "include": "@news" } live page
-//   link targets: "page" (same site), "site:page", "site:" (that site's home), "@live" (a live page)
+//           { "include": "@news" } live page, { "chart": [1, 2, 3], "title": T } line chart
+//   link targets: "page" (same site), "site:page", "site:" (that site's home), "@live" (a live page);
+//   "@buy:<form ID hex>:<count>:<price>" opens a purchase (paid in credits, delivered to the home ship)
 
 #include "web.h"
 #include "lang.h"
@@ -72,7 +73,7 @@ namespace
 			b.text = TextOf(*it4);
 			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
 			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
-		} else if (a_j.contains("hr")) {
+		} else if (a_j.contains("hr") || a_j.contains("rule")) {
 			b.kind = Web::Kind::kRule;
 		} else if (auto it5 = a_j.find("img"); it5 != a_j.end() && it5->is_string()) {
 			b.kind = Web::Kind::kImage;
@@ -83,6 +84,12 @@ namespace
 		} else if (auto it7 = a_j.find("include"); it7 != a_j.end() && it7->is_string()) {
 			b.kind = Web::Kind::kInclude;
 			b.target = it7->get<std::string>();
+		} else if (auto it8 = a_j.find("chart"); it8 != a_j.end() && it8->is_array()) {
+			b.kind = Web::Kind::kChart;
+			for (const auto& v : *it8) {
+				if (v.is_number()) b.series.push_back(v.get<float>());
+			}
+			if (auto t = a_j.find("title"); t != a_j.end()) b.text = TextOf(*t);
 		} else {
 			b.kind = Web::Kind::kNote;
 			b.text.zh = "?";
@@ -137,6 +144,7 @@ namespace
  "icon": "E8A5",
  "pages": {
   "home": { "title": { "zh": "星联快讯", "en": "Settled News" }, "blocks": [
+   { "img": "solnet_news.png" },
    { "include": "@news" },
    { "h": { "zh": "专栏", "en": "Columns" } },
    { "link": { "zh": "跃迁驱动保养：出发前的五项检查", "en": "Grav drive care: five checks before you jump" }, "to": "grav",
@@ -215,14 +223,93 @@ namespace
    { "kv": [ "{\"img\": \"a.png\"}", { "zh": "图片", "en": "image" } ] },
    { "kv": [ "{\"note\": T}  {\"hr\": 1}", { "zh": "注释 / 分隔线", "en": "note / rule" } ] },
    { "kv": [ "{\"include\": \"@news\"}", { "zh": "嵌入实时页面", "en": "live page" } ] },
+   { "kv": [ "{\"chart\": [1, 2, 3]}", { "zh": "折线图", "en": "line chart" } ] },
    { "h": { "zh": "链接目标", "en": "Link targets" } },
-   { "p": { "zh": "\"page\" 本站页面；\"site:page\" 其他网站；\"site:\" 其他网站首页；\"@news\" \"@here\" \"@ship\" \"@me\" 实时页面。",
-            "en": "\"page\" this site; \"site:page\" another site; \"site:\" its home; \"@news\" \"@here\" \"@ship\" \"@me\" live pages." } },
+   { "p": { "zh": "\"page\" 本站页面；\"site:page\" 其他网站；\"site:\" 其他网站首页；\"@news\" \"@here\" \"@ship\" \"@me\" \"@bank\" \"@social\" \"@missions\" 实时页面。",
+            "en": "\"page\" this site; \"site:page\" another site; \"site:\" its home; \"@news\" \"@here\" \"@ship\" \"@me\" \"@bank\" \"@social\" \"@missions\" live pages." } },
+   { "p": { "zh": "\"@buy:0000ABF9:5:400\" 是一件商品：物品 ID、数量、价格（信用点）。打开后显示确认页，付款后送到家园飞船货舱（没有飞船时送到背包）。",
+            "en": "\"@buy:0000ABF9:5:400\" sells an item: form ID, count, price in credits. It opens a confirmation page; paid items go to the home ship's cargo hold (or your pack without a ship)." } },
    { "h": { "zh": "变量", "en": "Variables" } },
    { "p": "{{name} {{level} {{credits} {{system} {{planet} {{place} {{date}" }
   ] }
  }
 })JSON";
+
+
+	// Bank: balance history from the credits ledger (Stats::Bank).
+	constexpr const char* kBank = R"JSON({
+ "id": "bank",
+ "title": { "zh": "星际银行", "en": "Stellar Bank" },
+ "sub": { "zh": "余额与收支记录", "en": "Balance and transactions" },
+ "icon": "E8C7",
+ "pages": {
+  "home": { "title": { "zh": "星际银行", "en": "Stellar Bank" }, "blocks": [
+   { "include": "@bank" },
+   { "rule": 1 },
+   { "note": { "zh": "记录从你第一次带着手机开始。读取存档时的余额变化不计入收支。", "en": "Records start when you first carry the phone. Balance changes from loading a save are not counted." } }
+  ] }
+ }
+})JSON";
+
+	// Shop: items paid in credits and delivered to the home ship (live pages "@buy" / "@pay", Stats::Shop).
+	constexpr const char* kShop = R"JSON({
+ "id": "shop",
+ "title": { "zh": "星网商城", "en": "SolMart" },
+ "sub": { "zh": "下单后送到你的飞船货舱", "en": "Delivered to your ship's cargo hold" },
+ "icon": "E7BF",
+ "pages": {
+  "home": { "title": { "zh": "星网商城", "en": "SolMart" }, "blocks": [
+   { "p": { "zh": "你的余额：{credits} 信用点", "en": "Your balance: {credits} credits" } },
+   { "h": { "zh": "医疗", "en": "Medical" } },
+   { "link": { "zh": "医疗包 ×5", "en": "Med Pack ×5" }, "to": "@buy:0000ABF9:5:400", "sub": { "zh": "400 信用点", "en": "400 credits" } },
+   { "link": { "zh": "创伤包 ×3", "en": "Trauma Pack ×3" }, "to": "@buy:0029A847:3:600", "sub": { "zh": "600 信用点", "en": "600 credits" } },
+   { "link": { "zh": "急救箱 ×2", "en": "Emergency Kit ×2" }, "to": "@buy:002A9DE8:2:900", "sub": { "zh": "900 信用点", "en": "900 credits" } },
+   { "h": { "zh": "飞船", "en": "Ship" } },
+   { "link": { "zh": "飞船零件 ×3", "en": "Ship Parts ×3" }, "to": "@buy:0003FB19:3:1200", "sub": { "zh": "1200 信用点", "en": "1200 credits" } },
+   { "h": { "zh": "弹药", "en": "Ammo" } },
+   { "link": "7.77mm ×100", "to": "@buy:0004AD3E:100:250", "sub": { "zh": "250 信用点", "en": "250 credits" } },
+   { "link": "11mm ×100", "to": "@buy:002B5595:100:300", "sub": { "zh": "300 信用点", "en": "300 credits" } },
+   { "link": "7.62mm ×100", "to": "@buy:002B558D:100:350", "sub": { "zh": "350 信用点", "en": "350 credits" } },
+   { "link": "6.5mm ×100", "to": "@buy:002B5590:100:350", "sub": { "zh": "350 信用点", "en": "350 credits" } },
+   { "link": ".45 ×100", "to": "@buy:002B5598:100:300", "sub": { "zh": "300 信用点", "en": "300 credits" } },
+   { "link": ".43 Ultramag ×50", "to": "@buy:002B5599:50:450", "sub": { "zh": "450 信用点", "en": "450 credits" } },
+   { "link": { "zh": "霰弹 ×50", "en": "Shotgun shells ×50" }, "to": "@buy:000547A1:50:300", "sub": { "zh": "300 信用点", "en": "300 credits" } },
+   { "link": "40mm XPL ×10", "to": "@buy:002B5592:10:500", "sub": { "zh": "500 信用点", "en": "500 credits" } },
+   { "rule": 1 },
+   { "note": { "zh": "确认页会显示游戏里的物品名称。没有家园飞船时，商品直接放进背包。", "en": "The confirmation page shows the item's in-game name. Without a home ship, items go straight into your pack." } }
+  ] }
+ }
+})JSON";
+
+	// Crewline: companions' posts and affinity (Stats::Social).
+	constexpr const char* kSocial = R"JSON({
+ "id": "social",
+ "title": { "zh": "星友圈", "en": "Crewline" },
+ "sub": { "zh": "同伴的动态与好感度", "en": "Your companions' posts and affinity" },
+ "icon": "E716",
+ "pages": {
+  "home": { "title": { "zh": "星友圈", "en": "Crewline" }, "blocks": [
+   { "include": "@social" }
+  ] }
+ }
+})JSON";
+
+	// Job board: mission-board quests (Quests::Missions).
+	constexpr const char* kJobs = R"JSON({
+ "id": "jobs",
+ "title": { "zh": "任务板", "en": "Job Board" },
+ "sub": { "zh": "已接任务与可接任务", "en": "Accepted and open missions" },
+ "icon": "E7C1",
+ "pages": {
+  "home": { "title": { "zh": "任务板", "en": "Job Board" }, "blocks": [
+   { "include": "@missions" },
+   { "rule": 1 },
+   { "note": { "zh": "可接任务需要到任务终端接取。已接任务可以在“任务”应用里追踪。", "en": "Open missions are accepted at a mission terminal. Track accepted ones in the Quests app." } }
+  ] }
+ }
+})JSON";
+
+	std::string g_folder;  // the web folder (UTF-8); built-in sites take their images from it
 
 	void AddBuiltIn(const char* a_json)
 	{
@@ -230,6 +317,7 @@ namespace
 			Web::Site   site;
 			std::string error;
 			if (SiteOf(json::parse(a_json), site, error)) {
+				site.dir = g_folder;
 				g_sites.push_back(std::move(site));
 			} else {
 				Log("web: built-in site: " + error);
@@ -252,8 +340,13 @@ namespace Web
 	{
 		g_log = a_log;
 		g_sites.clear();
+		g_folder = a_folder ? a_folder : "";
 		AddBuiltIn(kNews);
 		AddBuiltIn(kWiki);
+		AddBuiltIn(kBank);
+		AddBuiltIn(kShop);
+		AddBuiltIn(kSocial);
+		AddBuiltIn(kJobs);
 		if (!a_folder || !*a_folder) return;
 		namespace fs = std::filesystem;
 		std::error_code ec;
@@ -273,7 +366,8 @@ namespace Web
 					Log("web: " + f.filename().string() + ": " + error);
 					continue;
 				}
-				site.dir = f.parent_path().string();
+				const auto u8 = f.parent_path().u8string();
+				site.dir.assign(u8.begin(), u8.end());
 				const int at = Find(site.id);
 				Log("web: site '" + site.id + "' from " + f.filename().string() + (at >= 0 ? " (replaces built-in)" : ""));
 				if (at >= 0) g_sites[std::size_t(at)] = std::move(site);
@@ -332,4 +426,10 @@ namespace Web
 	}
 	Block Rule() { return { Kind::kRule }; }
 	Block Note(std::string a_text) { return { Kind::kNote, { std::move(a_text), {} } }; }
+	Block Chart(std::string a_caption, std::vector<float> a_series)
+	{
+		Block b{ Kind::kChart, { std::move(a_caption), {} } };
+		b.series = std::move(a_series);
+		return b;
+	}
 }

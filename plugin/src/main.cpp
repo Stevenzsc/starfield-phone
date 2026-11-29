@@ -667,6 +667,13 @@ namespace
 			return Stats::Blocks(rows);
 		}
 		if (a_id == "@me") return Stats::Blocks(Stats::Character());
+		if (a_id == "@bank") return Stats::Bank();
+		if (a_id.rfind("@buy:", 0) == 0) return Stats::ShopOrder(a_id);
+		if (a_id.rfind("@pay:", 0) == 0) return Stats::ShopPay(a_id);
+		if (a_id == "@social") return Stats::Social(Quests::Topic());
+		if (a_id.rfind("@friend:", 0) == 0) return Stats::Friend(std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16)), Quests::Topic());
+		if (a_id == "@missions") return Quests::Missions();
+		if (a_id.rfind("@mission:", 0) == 0) return Quests::Mission(std::uint32_t(std::strtoul(a_id.c_str() + 9, nullptr, 16)));
 		return { Web::Heading("404"), Web::Paragraph(Tr("页面不存在。")) };
 	}
 
@@ -888,8 +895,12 @@ namespace
 		static std::string lastWeb;
 		if (const auto id = g_open ? Ui::WantsWeb() : std::string{}; !id.empty()) {
 			if (id != lastWeb || std::chrono::steady_clock::now() >= nextWeb) {
-				const bool slow = id == "@news" || id.rfind("@story:", 0) == 0;
-				nextWeb = std::chrono::steady_clock::now() + std::chrono::seconds(slow ? 5 : 1);
+				// quest scans every 5 s; an order page keeps its pay token for a while; a payment page is made once
+				const bool slow = id == "@news" || id == "@missions" || id == "@social" || id.rfind("@story:", 0) == 0 ||
+				                  id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0;
+				const bool once = id.rfind("@pay:", 0) == 0;
+				const bool order = id.rfind("@buy:", 0) == 0;
+				nextWeb = std::chrono::steady_clock::now() + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
 				if (id != lastWeb) REX::INFO("web: live page {}", id);
 				lastWeb = id;
 				Ui::SetWeb(id, LivePage(id));
@@ -960,6 +971,7 @@ namespace
 				BlockGameInput(false);
 			}
 			gameHours = hours;
+			Stats::BankTick(silent);  // SolNet bank ledger
 			bool buzz = false;
 			for (auto& ch : Quests::PollChanges(silent)) {
 				REX::INFO("message: {} | {}", ch.title, ch.text);

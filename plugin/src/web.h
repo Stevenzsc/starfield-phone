@@ -29,6 +29,7 @@ namespace Web
 		kImage,      // picture file next to the site's JSON (PNG / JPG)
 		kNote,       // small dim text
 		kInclude,    // replaced by the live page named in target ("@news")
+		kChart,      // line chart of series (text = caption)
 	};
 
 	struct Block
@@ -38,6 +39,7 @@ namespace Web
 		Text        value;  // pair value, link sub line
 		std::string target; // link target, image file, include id
 		float       fraction = -1.0f;  // pair: 0..1 draws a bar
+		std::vector<float> series;     // chart values, oldest first
 	};
 
 	struct Page
@@ -52,7 +54,7 @@ namespace Web
 		Text                        title, sub;
 		int                         icon = 0xE774;  // Segoe Fluent / MDL2 code point
 		std::string                 home = "home";
-		std::string                 dir;  // folder of the site's JSON (images), "" for built-in sites
+		std::string                 dir;  // folder of the site's JSON (images; built-in sites: the web folder), UTF-8
 		std::map<std::string, Page> pages;
 	};
 
@@ -71,4 +73,5 @@ namespace Web
 	Block Link(std::string a_text, std::string a_target, std::string a_sub = {});
 	Block Rule();
 	Block Note(std::string a_text);
+	Block Chart(std::string a_caption, std::vector<float> a_series);
 }
