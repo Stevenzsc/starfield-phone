@@ -105,7 +105,10 @@ namespace
 	} };
 
 	constexpr int           kCycleKey = 0x7A;  // F11
-	constexpr std::uint32_t kSlateANIO = 0x0005AFB8;  // AnimObjectDataSlate
+	// The phone's own AnimObject: StarPhoneProMax.esm (light plugin) holds AnimObjectStarPhone, a copy of
+	// AnimObjectDataSlate (ANIO 0005AFB8) with the phone model. The mod's 1st-person Equip_DataSlate.afx (player only)
+	// loads it instead of the data slate, so NPCs reading a datapad never get the phone.
+	constexpr const char* kPhoneANIO = "AnimObjectStarPhone";
 	// Screen test texture (tools/make_test_assets.py): Textures\PhoneTest\PhoneScreenTest.dds
 	constexpr std::uint32_t kScreenWidth = 756;
 	constexpr std::uint32_t kScreenHeight = 1332;
@@ -407,17 +410,26 @@ namespace
 		}
 	}
 
+	RE::TESObjectANIO* PhoneANIO()
+	{
+		static RE::TESObjectANIO* anio = nullptr;
+		if (!anio) {
+			anio = RE::TESForm::LookupByEditorID<RE::TESObjectANIO>(RE::BSFixedString{ kPhoneANIO });
+		}
+		return anio;
+	}
+
 	void CycleModel()
 	{
-		auto* anio = RE::TESForm::LookupByID<RE::TESObjectANIO>(kSlateANIO);
+		auto* anio = PhoneANIO();
 		if (!anio) {
-			REX::WARN("cycle: ANIO {:08X} not found", kSlateANIO);
+			REX::WARN("cycle: ANIO '{}' not found (StarPhoneProMax.esm not enabled?)", kPhoneANIO);
 			return;
 		}
 		const auto models = LoadModels();
 		g_model = (g_model + 1) % models.size();
 		REX::INFO("cycle: model {}/{} '{}'", g_model + 1, models.size(), models[g_model]);
-		Tuner::SetPlayerSlateModel(anio, models[g_model]);  // NPCs' loads still get the vanilla model
+		anio->model = models[g_model].c_str();  // the phone's own AnimObject: NPCs never use it
 		Screen::SetMarker(static_cast<std::uint32_t>(g_model + 1));
 		QueuePreloadOpen();
 		g_preloaded = true;
@@ -646,13 +658,15 @@ namespace
 		if (models.size() < 2) {
 			return;
 		}
-		if (auto* anio = RE::TESForm::LookupByID<RE::TESObjectANIO>(kSlateANIO)) {
+		if (auto* anio = PhoneANIO()) {
 			g_model = 1;
-			Tuner::SetPlayerSlateModel(anio, models[1]);  // NPCs' loads still get the vanilla model
+			anio->model = models[1].c_str();  // the ini's model line wins over the plugin's
 			Screen::SetMarker(2);
-			REX::INFO("model: using '{}'", models[1]);
+			REX::INFO("model: '{}' ({:08X}) uses '{}'", kPhoneANIO, anio->GetFormID(), models[1]);
 			// cached already: skip the open/close/open preload sequence on the first open
 			g_preloaded = PreloadModel(models[1]);
+		} else {
+			REX::ERROR("model: ANIO '{}' not found: StarPhoneProMax.esm is not enabled, the hand holds a data slate", kPhoneANIO);
 		}
 	}
 

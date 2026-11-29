@@ -15,8 +15,6 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cctype>
-#include <optional>
 #include <string>
 #include <chrono>
 #include <cmath>
@@ -208,83 +206,6 @@ namespace
 			}
 		}
 		return result;
-	}
-
-	// ---- the phone model for the player only ----
-	// FUN_140353D80 (ID 38058) loads an AnimObject's model for a request; its only caller is ID 37953 +0x2AD (E8 call),
-	// the same function as the attach above. Request layout as that function uses it:
-	//   +0x08  pointer to the holder's node pointer; node +0x138 = the holder's reference handle (ID 944496 holds the
-	//          invalid handle value); FUN_14034E1F0 (ID 37964, node) looks the reference up (borrowed pointer: it
-	//          takes and releases its own reference)
-	//   +0x20  a model component; its +0x08 is the model path (BSFixedString), read at once. In game it was NOT the
-	//          ANIO's own component (anio + 0x30): matched by the path's end instead (case-insensitive, any prefix).
-	// In game, giving only the player's request the phone path for the call loaded nothing (empty hand: the path is read
-	// again elsewhere). So the form's model IS the phone (as before, proven for the player), and every OTHER holder's
-	// request (NPCs reading a datapad) gets the vanilla path for the length of its call.
-	constexpr std::ptrdiff_t kLoadCallOffset = 0x2AD;
-	constexpr REL::ID        kRefOfNode{ 37964 };
-	constexpr REL::ID        kInvalidHandle{ 944496 };
-	using Load_t = bool (*)(void* a_obj, void* a_request, std::uint32_t a_3);
-	Load_t      g_loadOrig = nullptr;
-	std::mutex  g_slateLock;
-	std::string g_vanillaPath;  // the form's own model path (the vanilla data slate), kept for NPCs
-	std::string g_phoneTail;    // the phone's path (the form's model now), lower case: what a slate load asks for
-
-	std::string Lower(std::string a_s)
-	{
-		for (auto& ch : a_s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-		return a_s;
-	}
-
-	// prefix of a_path when it ends with g_phoneTail (case-insensitive), else nullopt
-	std::optional<std::string> SlatePrefix(const char* a_path)
-	{
-		if (!a_path || g_phoneTail.empty()) return std::nullopt;
-		const std::string low = Lower(a_path);
-		if (low.size() < g_phoneTail.size() || low.compare(low.size() - g_phoneTail.size(), g_phoneTail.size(), g_phoneTail) != 0) {
-			return std::nullopt;
-		}
-		const auto cut = low.size() - g_phoneTail.size();
-		if (cut > 0 && a_path[cut - 1] != '\\' &&a_path[cut - 1] != '/') return std::nullopt;  // a longer file name
-		return std::string(a_path, cut);
-	}
-
-	bool PlayerRequest(const void* a_request)
-	{
-		const auto  base = reinterpret_cast<std::uintptr_t>(a_request);
-		auto* const holder = *reinterpret_cast<void* const* const*>(base + 0x08);
-		if (!holder || !*holder) return false;
-		const auto node = reinterpret_cast<std::uintptr_t>(*holder);
-		if (*reinterpret_cast<const std::uint32_t*>(node + 0x138) == *reinterpret_cast<const std::uint32_t*>(kInvalidHandle.address())) {
-			return false;
-		}
-		using refOf_t = void* (*)(void*);
-		auto* ref = reinterpret_cast<refOf_t>(kRefOfNode.address())(*holder);
-		return ref && ref == RE::PlayerCharacter::GetSingleton();
-	}
-
-	bool Load_Hook(void* a_obj, void* a_request, std::uint32_t a_3)
-	{
-		auto* const comp = a_request ? *reinterpret_cast<void* const*>(reinterpret_cast<std::uintptr_t>(a_request) + 0x20) : nullptr;
-		auto* const path = comp ? reinterpret_cast<RE::BSFixedString*>(reinterpret_cast<std::uintptr_t>(comp) + 0x08) : nullptr;
-		std::unique_lock lk(g_slateLock);
-		const char* const now = path ? path->c_str() : nullptr;
-		const auto        prefix = SlatePrefix(now);
-		const bool        npc = prefix && !g_vanillaPath.empty() && !PlayerRequest(a_request);
-		static std::atomic_int logged{ 0 };
-		if (prefix && logged.fetch_add(1) < 20) {
-			REX::INFO("model: data slate load '{}' (request {}, component {}) -> {}", now, a_request, comp,
-				npc ? "another holder: vanilla" : "player: phone");
-		}
-		if (!npc) {
-			lk.unlock();
-			return g_loadOrig(a_obj, a_request, a_3);
-		}
-		const RE::BSFixedString own = *path;  // keeps the phone string alive
-		*path = (*prefix + g_vanillaPath).c_str();
-		const bool r = g_loadOrig(a_obj, a_request, a_3);
-		*path = own;
-		return r;
 	}
 
 	// ---- engine-layout helpers (CommonLibSF's NiNode::children and GetObjectByName slot are wrong for 1.16.244:
@@ -1402,19 +1323,6 @@ namespace
 
 namespace Tuner
 {
-	void SetPlayerSlateModel(RE::TESObjectANIO* a_anio, const std::string& a_model)
-	{
-		if (!a_anio) return;
-		std::lock_guard lk(g_slateLock);
-		if (g_vanillaPath.empty()) {
-			const char* own = a_anio->model.c_str();
-			g_vanillaPath = own ? own : "";
-		}
-		a_anio->model = a_model.c_str();
-		g_phoneTail = Lower(a_model);
-		REX::INFO("model: data slate model '{}' for the player, NPCs get '{}'", a_model, g_vanillaPath);
-	}
-
 	// Setting the cull bit (NiAVObject flags +0x118) on the 1st-person [Root] did not hide anything in game: the renderer keeps
 	// its own instance tables. Use the engine's Papyrus native Game.ShowFirstPersonGeometry(bool) instead
 	// (FUN_142009D70: sets player +0x112A bit 4 = hide 1st-person geometry); its VM arguments are unused.
@@ -1443,14 +1351,6 @@ namespace Tuner
 			return;
 		}
 		g_attachOrig = reinterpret_cast<Attach_t>(REL::GetTrampoline().write_call<5>(site, Attach_Hook));
-
-		const auto siteLoad = kAttachCaller.address() + kLoadCallOffset;
-		if (*reinterpret_cast<const std::uint8_t*>(siteLoad) == 0xE8) {
-			g_loadOrig = reinterpret_cast<Load_t>(REL::GetTrampoline().write_call<5>(siteLoad, Load_Hook));
-			REX::INFO("model: hooked the AnimObject load at Starfield.exe+0x{:X}", kAttachCaller.offset() + kLoadCallOffset);
-		} else {
-			REX::ERROR("model: expected a call at ID 37953 +0x{:X}; the phone model is off", kLoadCallOffset);
-		}
 
 		InstallAnimUpdateHook();
 
