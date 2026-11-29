@@ -109,7 +109,7 @@ namespace
 				Lang::English() ? "Language" : "语言 / Language", Tr("手柄打开"), Tr("电池消耗"), Tr("关于手机") };
 			const char* values[kRowCount] = { bright, Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
-				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), OS::kName };
+				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "" };
 			const FRect box = SelBox(SelId(), { pad, y + m_sel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < kRowCount; ++i) {
 				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {
@@ -120,11 +120,13 @@ namespace
 			for (int i = 0; i < kRowCount; ++i) {
 				const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
 				const int  ty = y + rowH / 2 - int(f * 0.62f);
-				Text(c, pad + int(W * 0.03f), ty, labels[i], f, sel ? kSelText : kText);
-				char val[48];
-				if (i == kAboutRow) std::snprintf(val, sizeof(val), "%s  ›", values[i]);
-				else std::snprintf(val, sizeof(val), sel ? "‹  %s  ›" : "%s", values[i]);
-				Text(c, c.w - pad - int(W * 0.03f) - TextWidth(val, f), ty, val, f, sel ? kSelText : kDim);
+				const int  inner = int(W * 0.03f);
+				Text(c, pad + inner, ty, labels[i], f, sel ? kSelText : kText);
+				// the value right-aligned in what the label leaves free (long ones end in "…")
+				const int   free = c.w - 2 * pad - 2 * inner - TextWidth(labels[i], f) - int(f);
+				std::string val = i == kAboutRow ? "›" : sel ? std::string("‹ ") + Fit(values[i], f, free - TextWidth("‹  ›", f)) + " ›" :
+				                                               Fit(values[i], f, free);
+				Text(c, c.w - pad - inner - TextWidth(val.c_str(), f), ty, val.c_str(), f, sel ? kSelText : kDim);
 				y += rowH;
 			}
 		}
