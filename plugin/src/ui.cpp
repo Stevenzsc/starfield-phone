@@ -3448,12 +3448,20 @@ namespace
 			Text(c, pad, y, Tr("还没有用过电"), sf, kDim);
 			return;
 		}
+		const int rowH = int(sf * 1.38f);
+		// more users than rows: the last row adds up the rest as "其他"
+		const int rows = std::max(1, (limit - y - int(sf * 1.2f)) / rowH + 1);
+		if (int(uses.size()) > rows) {
+			double rest = 0;
+			for (std::size_t i = std::size_t(rows - 1); i < uses.size(); ++i) rest += uses[i].second;
+			uses.resize(std::size_t(rows - 1));
+			uses.emplace_back("其他", rest);
+		}
 		int nameW = 0;
 		for (const auto& u : uses) nameW = std::max(nameW, TextWidth(Tr(u.first.c_str()), sf));
 		const int pctW = TextWidth("100.0%", sf);
 		const int x0 = pad + nameW + int(sf * 0.7f), x1 = c.w - pad - pctW - int(sf * 0.7f);
 		const int barH = std::max(4, int(sf * 0.32f));
-		const int rowH = int(sf * 1.38f);
 		for (const auto& [name, used] : uses) {
 			if (y + int(sf * 1.2f) > limit) break;
 			std::snprintf(buf, sizeof(buf), "%.1f%%", used);
