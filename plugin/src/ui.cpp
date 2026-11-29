@@ -20,7 +20,10 @@
 #include "os/os.h"
 #include "os/app.h"
 #include "os/events.h"
+#include "os/svc/notify.h"
+#include "os/svc/power.h"
 #include "os/svc/settings.h"
+#include "os/svc/signal.h"
 #include "os/svc/time.h"
 #include "apps/apps.h"
 
@@ -266,49 +269,6 @@ namespace
 	// info pages (g_lock)
 	Ui::Info                 g_infoPage = Ui::Info::kNone;  // page g_infoRows belongs to
 	std::vector<Ui::InfoRow> g_infoRows;
-	// messages (g_lock), newest first
-	struct Message
-	{
-		std::string title, text, stamp;
-	};
-	std::vector<Message>                  g_messages;
-	std::string                           g_messageFile;  // UTF-8; empty until a character is loaded
-	constexpr std::size_t                 kMaxMessages = 100;
-
-	void SaveMessages()
-	{
-		if (g_messageFile.empty()) return;
-		std::ofstream out(std::filesystem::path(std::u8string(g_messageFile.begin(), g_messageFile.end())), std::ios::binary | std::ios::trunc);
-		auto clean = [](std::string a_s) {
-			for (auto& ch : a_s) {
-				if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
-			}
-			return a_s;
-		};
-		for (const auto& m : g_messages) out << clean(m.stamp) << '\t' << clean(m.title) << '\t' << clean(m.text) << '\n';
-	}
-
-	void LoadMessages()
-	{
-		g_messages.clear();
-		std::ifstream in(std::filesystem::path(std::u8string(g_messageFile.begin(), g_messageFile.end())), std::ios::binary);
-		for (std::string line; std::getline(in, line) && g_messages.size() < kMaxMessages;) {
-			if (!line.empty() && line.back() == '\r') line.pop_back();
-			const auto t1 = line.find('\t');
-			const auto t2 = t1 == std::string::npos ? std::string::npos : line.find('\t', t1 + 1);
-			if (t2 == std::string::npos) continue;
-			g_messages.push_back({ line.substr(t1 + 1, t2 - t1 - 1), line.substr(t2 + 1), line.substr(0, t1) });
-		}
-	}
-	// battery (g_lock), from the game thread
-	int                                   g_battery = 100;     // percent; 0 = empty
-	bool                                  g_canCharge = false;  // at an outpost, aboard the home ship, in a house
-	std::vector<std::pair<std::string, double>> g_batteryUses;  // since the last full charge (SetBatteryUsage)
-	double                                g_screenSeconds = 0;
-	bool                                  g_drainOff = false;
-	int                                   g_unread = 0;
-	std::string                           g_bannerTitle, g_bannerText;
-	std::chrono::steady_clock::time_point g_bannerUntil{};
 	Canvas     g_canvas;  // whole upright screen
 	Canvas     g_inner;   // safe area
 
@@ -391,8 +351,6 @@ namespace
 	WebLoc                                         g_webCur;
 	std::vector<WebLoc>                            g_webBack;      // history
 	int                                            g_webBookmark = 0;
-	int                                            g_signal = -1;  // bars 0..4; -1 = not known yet (shown as full)
-	std::string                                    g_signalSource; // Chinese source text, Tr() when shown
 	std::map<std::string, std::vector<Web::Block>> g_webLive;      // live pages by id, as last fed
 	std::map<std::string, std::string>             g_webVars;      // {name} etc.
 	std::set<std::string>                          g_webVisited;   // "site/page" opened online: readable offline
@@ -707,15 +665,15 @@ namespace
 		Svc::Time::Clock(clock);
 		Text(c, pad, y, clock, f, kText);
 		int afterClock = pad + TextWidth(clock, f) + int(f * 0.6f);
-		if (g_unread > 0) {  // unread messages: envelope + count after the clock
+		if (Svc::Notify::Unread() > 0) {  // unread messages: envelope + count after the clock
 			const int mx = pad + TextWidth(clock, f) + int(f * 0.6f);
 			char      cnt[8];
-			std::snprintf(cnt, sizeof(cnt), "%d", std::min(g_unread, 99));
+			std::snprintf(cnt, sizeof(cnt), "%d", std::min(Svc::Notify::Unread(), 99));
 			afterClock = mx + int(f * 0.66f * 1.35f) + int(f * 0.25f) + TextWidth(cnt, f * 0.85f) + int(f * 0.6f);
 			const int my = y + int(f * 0.2f), mh = int(f * 0.66f), mw = int(mh * 1.35f);
 			Rect(c, mx, my, mw, mh, kGold);
 			char n[8];
-			std::snprintf(n, sizeof(n), "%d", std::min(g_unread, 99));
+			std::snprintf(n, sizeof(n), "%d", std::min(Svc::Notify::Unread(), 99));
 			Text(c, mx + mw + int(f * 0.25f), y + int(f * 0.06f), n, f * 0.85f, kGold);
 		}
 		int afterIcons = afterClock;
@@ -727,17 +685,17 @@ namespace
 
 		const int bh = int(f * 0.62f), bw = int(bh * 2.1f);
 		const int bx = c.w - pad - bw - 3, by = y + int(f * 0.22f);
-		const Rgb bc = g_battery <= 20 ? kWarn : kText;
+		const Rgb bc = Svc::Power::Percent() <= 20 ? kWarn : kText;
 		Frame(c, bx, by, bw, bh, 2, kText);
-		Rect(c, bx + 4, by + 4, std::max(g_battery > 0 ? 2 : 0, int((bw - 8) * std::clamp(g_battery, 0, 100) / 100.0f)), bh - 8, bc);
+		Rect(c, bx + 4, by + 4, std::max(Svc::Power::Percent() > 0 ? 2 : 0, int((bw - 8) * std::clamp(Svc::Power::Percent(), 0, 100) / 100.0f)), bh - 8, bc);
 		Rect(c, bx + bw, by + bh / 4, 3, bh / 2, kText);
 		const int sx = bx - int(f * 1.7f);
-		const int bars = std::max(0, g_signal);
+		const int bars = std::max(0, Svc::Signal::Bars());
 		for (int i = 0; i < 4; ++i) {
 			const int h = int(bh * (0.3f + 0.233f * i));
 			Rect(c, sx + i * int(f * 0.3f), by + bh - h, std::max(2, int(f * 0.17f)), h, i < bars ? kText : kLine);
 		}
-		const char* net = g_signal < 0 ? Tr("搜索中…") : bars == 0 ? Tr("无服务") : Tr("星联");
+		const char* net = Svc::Signal::Bars() < 0 ? Tr("搜索中…") : bars == 0 ? Tr("无服务") : Tr("星联");
 		const int   netX = sx - TextWidth(net, f * 0.85f) - int(f * 0.45f);
 		Text(c, netX, y + int(f * 0.06f), net, f * 0.85f, kDim);
 
@@ -928,7 +886,7 @@ namespace
 			while (lf > 8.0f && TextWidth(Tr(a.label), lf) > pitch - std::max(4, gapX / 2)) lf *= 0.94f;
 			TextCentered(c, x + tile / 2, y + tile + int(labelF * 0.3f) + int((labelF - lf) * 0.5f), Tr(a.label), lf, sel ? kText : kDim);
 			// unread badge on the Messages tile; external apps set their own
-			const int badge = i == kAppMessages ? g_unread : i >= kBuiltinApps ? g_ext[std::size_t(i - kBuiltinApps)].badge : 0;
+			const int badge = i == kAppMessages ? Svc::Notify::Unread() : i >= kBuiltinApps ? g_ext[std::size_t(i - kBuiltinApps)].badge : 0;
 			if (badge > 0) {
 				char n[8];
 				std::snprintf(n, sizeof(n), "%d", std::min(badge, 99));
@@ -1627,7 +1585,7 @@ namespace
 	{
 		const float H = float(c.h), W = float(c.w);
 		const int   pad = Pad(c);
-		const int   n = int(g_messages.size());
+		const int   n = int(Svc::Notify::Messages().size());
 		const int   bottom = n ? Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", s.msgConfirm ? Tr("确认清除") : Tr("全部清除") }, { Tr("退格"), Tr("返回") } }) :
 		                         Prompts(c, { { Tr("退格"), Tr("返回") } });
 		char note[16] = "";
@@ -1648,7 +1606,7 @@ namespace
 		int       shown = 0;
 		ListArea(y, limit);
 		for (int i = std::clamp(s.msgScroll, 0, n - 1); i < n; ++i) {
-			const auto& m = g_messages[i];
+			const auto& m = Svc::Notify::Messages()[i];
 			RowMark(i, y);
 			const auto  lines = Wrap(m.text, textF, c.w - 2 * pad - 2 * inner);
 			const int   h = int(titleF * 1.7f) + int(textF * 1.3f) * int(lines.size()) + int(textF * 0.5f);
@@ -1681,8 +1639,8 @@ namespace
 		Rect(c, pad, y, c.w - 2 * pad, h, kBgTop, 0.96f);
 		Frame(c, pad, y, c.w - 2 * pad, h, 1, kLine);
 		Rect(c, pad, y, 4, h, kStripe[1]);
-		Text(c, pad + inner, y + int(f * 0.25f), Fit(g_bannerTitle, f * 0.82f, c.w - 2 * pad - 2 * inner).c_str(), f * 0.82f, kStripe[1]);
-		Text(c, pad + inner, y + int(f * 1.45f), Fit(g_bannerText, f, c.w - 2 * pad - 2 * inner).c_str(), f, kText);
+		Text(c, pad + inner, y + int(f * 0.25f), Fit(Svc::Notify::LastBanner().title, f * 0.82f, c.w - 2 * pad - 2 * inner).c_str(), f * 0.82f, kStripe[1]);
+		Text(c, pad + inner, y + int(f * 1.45f), Fit(Svc::Notify::LastBanner().text, f, c.w - 2 * pad - 2 * inner).c_str(), f, kText);
 	}
 
 	// filled anti-aliased disc / ring
@@ -2043,7 +2001,7 @@ namespace
 		return a_loc.site < 0 || a_loc.site >= int(sites.size()) ? std::string{} : sites[a_loc.site].id + "/" + a_loc.page;
 	}
 
-	bool Online() { return g_signal > 0; }  // -1 (not measured since the phone came out) is not online
+	bool Online() { return Svc::Signal::Bars() > 0; }  // -1 (not measured since the phone came out) is not online
 
 	const Web::Page* WebPageOf(const WebLoc& a_loc)
 	{
@@ -2674,7 +2632,7 @@ namespace
 		g_webLinks.clear();
 		g_webViewH = std::max(1, limit - top);
 		g_webContentH = 0;
-		if (g_signal < 0 && !g_webVisited.count(key)) {
+		if (Svc::Signal::Bars() < 0 && !g_webVisited.count(key)) {
 			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("正在搜索信号…"), f, kDim);
 			return;
 		}
@@ -3077,7 +3035,7 @@ namespace
 	{
 		const float H = float(c.h);
 		const float f = std::max(13.0f, H * 0.044f);
-		const bool  dark = g_battery <= 0 || s.chargeStep == 1;
+		const bool  dark = Svc::Power::Percent() <= 0 || s.chargeStep == 1;
 		if (dark) {
 			Rect(c, 0, 0, c.w, c.h, { 0, 0, 0 });
 			if (s.chargeStep == 1) {
@@ -3086,21 +3044,21 @@ namespace
 			}
 		}
 		const char* back = dark ? Tr("收起") : Tr("返回");
-		const int bottom = g_canCharge ? Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } }) : Prompts(c, { { Tr("退格"), back } });
+		const int bottom = Svc::Power::CanCharge() ? Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } }) : Prompts(c, { { Tr("退格"), back } });
 		int y = dark ? int(H * 0.2f) : Header(c, a_y, Tr("充电"));
 		// battery outline with the level (smaller when the usage list is shown)
 		const float scale = dark ? 1.0f : 0.72f;
 		const int   bw = int(c.w * 0.36f * scale), bh = int(bw * 0.5f), bx = c.w / 2 - bw / 2, by = y + int(H * (dark ? 0.06f : 0.03f));
-		const Rgb   col = g_battery <= 20 ? kWarn : kText;
+		const Rgb   col = Svc::Power::Percent() <= 20 ? kWarn : kText;
 		Frame(c, bx, by, bw, bh, 3, dark ? kDim : kText);
 		Rect(c, bx + bw, by + bh / 3, std::max(4, bw / 20), bh / 3, dark ? kDim : kText);
-		Rect(c, bx + 7, by + 7, int((bw - 14) * std::clamp(g_battery, 0, 100) / 100.0f), bh - 14, col);
+		Rect(c, bx + 7, by + 7, int((bw - 14) * std::clamp(Svc::Power::Percent(), 0, 100) / 100.0f), bh - 14, col);
 		char pct[16];
-		std::snprintf(pct, sizeof(pct), "%d%%", std::clamp(g_battery, 0, 100));
+		std::snprintf(pct, sizeof(pct), "%d%%", std::clamp(Svc::Power::Percent(), 0, 100));
 		y = by + bh + int(H * (dark ? 0.04f : 0.02f));
 		TextCentered(c, c.w / 2, y, dark ? Tr("电量耗尽") : pct, f * (dark ? 1.6f : 1.3f), dark ? kWarn : kText);
 		y += int(f * (dark ? 2.6f : 1.75f));
-		if (g_canCharge) {
+		if (Svc::Power::CanCharge()) {
 			TextCentered(c, c.w / 2, y, Tr("已找到充电器"), f, kText);
 			y += int(f * 1.1f);
 		} else {
@@ -3116,14 +3074,14 @@ namespace
 		const int limit = bottom - int(H * 0.01f);
 		// heading, a line, and the screen-on time on the right
 		char buf[48];
-		const int mins = int(g_screenSeconds / 60.0);
+		const int mins = int(Svc::Power::Uses().screenSeconds / 60.0);
 		if (mins >= 60) std::snprintf(buf, sizeof(buf), "%d h %d min", mins / 60, mins % 60);
 		else std::snprintf(buf, sizeof(buf), "%d min", mins);
 		const std::string screenOn = std::string(Tr("亮屏")) + " " + buf;
 		const float       hf = sf * 0.92f;
 		Text(c, pad, y, Tr("自上次充满"), hf, kStripe[1]);
 		const int gw = TextWidth(Tr("自上次充满"), hf) + int(sf * 0.6f);
-		const int sw = g_drainOff ? 0 : TextWidth(screenOn.c_str(), hf);
+		const int sw = Svc::Power::Uses().drainOff ? 0 : TextWidth(screenOn.c_str(), hf);
 		const bool below = sw && gw + sw + int(sf * 0.6f) > c.w - 2 * pad;  // no room beside the heading
 		if (sw && !below) Text(c, c.w - pad - sw, y, screenOn.c_str(), hf, kDim);
 		Rect(c, pad + gw, y + int(sf * 0.6f), std::max(0, c.w - 2 * pad - gw - (sw && !below ? sw + int(sf * 0.6f) : 0)), 1, kLine);
@@ -3132,11 +3090,11 @@ namespace
 			Text(c, pad, y, screenOn.c_str(), hf, kDim);
 			y += int(sf * 1.4f);
 		}
-		if (g_drainOff) {
+		if (Svc::Power::Uses().drainOff) {
 			Text(c, pad, y, Tr("电池消耗已关闭（设置）"), sf, kDim);
 			return;
 		}
-		auto   uses = g_batteryUses;
+		auto   uses = Svc::Power::Uses().uses;
 		double total = 0;
 		for (const auto& u : uses) total += u.second;
 		std::erase_if(uses, [](const auto& u) { return u.second < 0.05; });
@@ -3176,7 +3134,7 @@ namespace
 		g_rows.page = s.page;
 		g_rows.items.clear();
 		g_rows.top = g_rows.bottom = 0;
-		if (s.page == kChargePage && (g_battery <= 0 || s.chargeStep == 1)) {
+		if (s.page == kChargePage && (Svc::Power::Percent() <= 0 || s.chargeStep == 1)) {
 			g_statusBottom = 0;
 			DrawCharge(c, s, 0);
 			return;
@@ -3297,8 +3255,8 @@ namespace
 	// banner slide: 0 = hidden above, 1 = in place; < 0 = not shown
 	float BannerPos(std::chrono::steady_clock::time_point a_now)
 	{
-		if (a_now >= g_bannerUntil) return -1.0f;
-		const float left = std::chrono::duration<float>(g_bannerUntil - a_now).count();
+		if (a_now >= Svc::Notify::LastBanner().until) return -1.0f;
+		const float left = std::chrono::duration<float>(Svc::Notify::LastBanner().until - a_now).count();
 		const float age = 4.0f - left;  // PushMessage shows a banner for 4 s
 		if (left < kBannerOut) return Spring(left / kBannerOut);
 		return SpringBouncy(age / kBannerIn);
@@ -3409,7 +3367,7 @@ namespace Ui
 		Action          act = Action::kNone;
 		int             webMove = 0;  // page change inside the app (browser, app screens): 1 deeper, -1 back
 		OS::App*        launched = nullptr;  // an OS::App opened from the home screen by this key
-		if (g_battery <= 0 && st.page != kChargePage) {  // empty: only the Charge page
+		if (Svc::Power::Percent() <= 0 && st.page != kChargePage) {  // empty: only the Charge page
 			st.page = kChargePage;
 			st.openedApp = kAppCharge;
 			st.chargeStep = 0;
@@ -3453,7 +3411,7 @@ namespace Ui
 					g_infoRows.clear();
 				}
 				if (st.page == kMessagesPage) {
-					g_unread = 0;
+					Svc::Notify::MarkRead();
 				}
 				if (st.page == kGalleryPage) {
 					ReloadPhotos(st.galFilter);
@@ -3536,16 +3494,15 @@ namespace Ui
 			st.msgConfirm = false;
 			switch (a_key) {
 			case Key::kUp: st.msgScroll = std::max(0, st.msgScroll - 1); break;
-			case Key::kDown: st.msgScroll = std::min(std::max(0, int(g_messages.size()) - 1), st.msgScroll + 1); break;
+			case Key::kDown: st.msgScroll = std::min(std::max(0, int(Svc::Notify::Messages().size()) - 1), st.msgScroll + 1); break;
 			case Key::kEnter:
-				if (g_messages.empty()) {
+				if (Svc::Notify::Messages().empty()) {
 					return Action::kNone;
 				}
 				if (!confirm) {
 					st.msgConfirm = true;
 				} else {
-					g_messages.clear();
-					SaveMessages();
+					Svc::Notify::Clear();
 					st.msgScroll = 0;
 				}
 				break;
@@ -4125,12 +4082,12 @@ namespace Ui
 			}
 			switch (a_key) {
 			case Key::kEnter:
-				if (!g_canCharge) return Action::kNone;
+				if (!Svc::Power::CanCharge()) return Action::kNone;
 				st.chargeStep = 1;
 				act = Action::kStartCharge;
 				break;
 			case Key::kBack:
-				if (g_battery <= 0) {
+				if (Svc::Power::Percent() <= 0) {
 					act = Action::kPutAway;
 					break;
 				}
@@ -4183,6 +4140,7 @@ namespace Ui
 			g_openApp = shown;
 		}
 		g_camOpen = st.page == kCameraPage;
+		Svc::Notify::SetReading(st.page == kMessagesPage);  // new messages arrive read while the list is open
 		++g_version;
 		return act;
 	}
@@ -4194,11 +4152,12 @@ namespace Ui
 			g_openApp->OnClose();
 			g_openApp = nullptr;
 		}
-		g_state.page = g_battery <= 0 ? kChargePage : kHome;
-		g_state.openedApp = g_battery <= 0 ? int(kAppCharge) : g_state.openedApp;
+		g_state.page = Svc::Power::Percent() <= 0 ? kChargePage : kHome;
+		g_state.openedApp = Svc::Power::Percent() <= 0 ? int(kAppCharge) : g_state.openedApp;
 		g_state.chargeStep = 0;
 		g_camOpen = false;
-		g_signal = -1;  // measured again by the game thread (the player may have moved since)
+		Svc::Signal::Reset();  // measured again by the game thread (the player may have moved since)
+		Svc::Notify::SetReading(false);
 		g_anim.kind = Anim::kNone;
 		g_pending = Anim::kWake;
 		g_animating = true;
@@ -4335,9 +4294,9 @@ namespace Ui
 	{
 		std::lock_guard lk(g_lock);
 		ExtState s;
-		s.battery = std::clamp(g_battery, 0, 100);
-		s.canCharge = g_canCharge;
-		s.signal = g_signal;
+		s.battery = std::clamp(Svc::Power::Percent(), 0, 100);
+		s.canCharge = Svc::Power::CanCharge();
+		s.signal = Svc::Signal::Bars();
 		s.language = Lang::English() ? 2 : 1;
 		s.phoneOut = g_extPhoneOut;
 		s.shownApp = g_extShown;
@@ -4353,7 +4312,7 @@ namespace Ui
 		{
 			std::lock_guard lk(g_lock);
 			const int slot = g_state.openedApp - kBuiltinApps;
-			if (g_state.page != kExtPage || g_battery <= 0 || slot < 0 || slot >= int(g_ext.size())) return false;
+			if (g_state.page != kExtPage || Svc::Power::Percent() <= 0 || slot < 0 || slot >= int(g_ext.size())) return false;
 			const auto& e = g_ext[std::size_t(slot)];
 			fn = e.desc.onEvent;
 			ev.type = kExtKey;
@@ -4556,11 +4515,8 @@ namespace Ui
 	void SetSignal(int a_bars, std::string a_source)
 	{
 		std::lock_guard lk(g_lock);
-		a_bars = std::clamp(a_bars, 0, 4);
-		if (a_bars == g_signal && a_source == g_signalSource) return;
-		g_signal = a_bars;
-		g_signalSource = std::move(a_source);
-		if (g_state.page == kWebPage && a_bars > 0 && g_webCur.site >= 0) g_webVisited.insert(WebKey(g_webCur));
+		if (!Svc::Signal::Set(a_bars, std::move(a_source))) return;
+		if (g_state.page == kWebPage && Svc::Signal::Bars() > 0 && g_webCur.site >= 0) g_webVisited.insert(WebKey(g_webCur));
 		++g_version;
 	}
 
@@ -4599,23 +4555,8 @@ namespace Ui
 	void PushMessage(std::string a_title, std::string a_text)
 	{
 		std::lock_guard lk(g_lock);
-		char            stamp[48];
-		char            clock[16];
-		Svc::Time::Clock(clock);
-		std::snprintf(stamp, sizeof(stamp), "%s %s", Lang::MonthDay(Svc::Time::Get().month, Svc::Time::Get().day).c_str(), clock);
-		g_bannerTitle = a_title;
-		g_bannerText = a_text;
-		g_bannerUntil = std::chrono::steady_clock::now() + std::chrono::seconds(4);
-		g_messages.insert(g_messages.begin(), Message{ std::move(a_title), std::move(a_text), stamp });
-		if (g_messages.size() > kMaxMessages) {
-			g_messages.resize(kMaxMessages);
-		}
-		SaveMessages();
-		if (g_state.page == kMessagesPage) {
-			g_state.msgScroll = 0;
-		} else {
-			++g_unread;
-		}
+		Svc::Notify::Push(std::move(a_title), std::move(a_text));
+		if (g_state.page == kMessagesPage) g_state.msgScroll = 0;  // the reader jumps to the new one
 		++g_version;
 	}
 
@@ -4630,10 +4571,7 @@ namespace Ui
 	void SetMessageFile(const std::string& a_file)
 	{
 		std::lock_guard lk(g_lock);
-		if (a_file == g_messageFile) return;
-		g_messageFile = a_file;
-		LoadMessages();
-		g_unread = 0;
+		Svc::Notify::SetFile(a_file);
 		g_state.msgScroll = 0;
 		++g_version;
 	}
@@ -4641,7 +4579,7 @@ namespace Ui
 	int UnreadMessages()
 	{
 		std::lock_guard lk(g_lock);
-		return g_unread;
+		return Svc::Notify::Unread();
 	}
 
 	QuestEntry SelectedQuest()
@@ -4689,31 +4627,21 @@ namespace Ui
 	void SetBattery(int a_percent, bool a_canCharge)
 	{
 		std::lock_guard lk(g_lock);
-		a_percent = std::clamp(a_percent, 0, 100);
-		if (a_percent == g_battery && a_canCharge == g_canCharge) return;
-		if (a_percent <= 0 && g_battery > 0) {  // just ran out: only the Charge page
+		const int change = Svc::Power::Set(a_percent, a_canCharge);
+		if (change == Svc::Power::kSame) return;
+		if (change & Svc::Power::kRanOut) {  // just ran out: only the Charge page
 			g_state.page = kChargePage;
 			g_state.openedApp = kAppCharge;
 			g_state.chargeStep = 0;
 			g_camOpen = false;
 		}
-		g_battery = a_percent;
-		g_canCharge = a_canCharge;
 		++g_version;
 	}
 
 	void SetBatteryUsage(std::vector<std::pair<std::string, double>> a_uses, double a_screenSeconds, bool a_drainOff)
 	{
 		std::lock_guard lk(g_lock);
-		// redraw only for a change that shows (a tenth of a percent, a minute of screen time)
-		bool same = a_uses.size() == g_batteryUses.size() && a_drainOff == g_drainOff && int(a_screenSeconds / 60) == int(g_screenSeconds / 60);
-		for (std::size_t i = 0; same && i < a_uses.size(); ++i) {
-			same = a_uses[i].first == g_batteryUses[i].first && std::lround(a_uses[i].second * 10) == std::lround(g_batteryUses[i].second * 10);
-		}
-		g_batteryUses = std::move(a_uses);
-		g_screenSeconds = a_screenSeconds;
-		g_drainOff = a_drainOff;
-		if (!same && g_state.page == kChargePage) ++g_version;
+		if (Svc::Power::SetUses({ std::move(a_uses), a_screenSeconds, a_drainOff }) && g_state.page == kChargePage) ++g_version;
 	}
 
 	int OpenKeyCount() { return int(Svc::Settings::OpenKeys().size()); }
@@ -4832,7 +4760,7 @@ namespace Ui
 			g_bannerWasOn = bannerOn;
 		}
 		// fast frames while something moves: a transition, or the banner sliding in / out
-		const float bannerAge = std::chrono::duration<float>(now - (g_bannerUntil - std::chrono::seconds(4))).count();
+		const float bannerAge = std::chrono::duration<float>(now - (Svc::Notify::LastBanner().until - std::chrono::seconds(4))).count();
 		const bool  bannerMoving = bannerOn && (bannerAge < kBannerIn || bannerAge > 4.0f - kBannerOut - 0.1f);
 		g_animating = g_anim.kind != Anim::kNone || g_pending != Anim::kNone || bannerMoving || g_selMoving || g_scroll.active;
 		const float bright = Svc::Settings::Get().brightness / 100.0f * g_fade;

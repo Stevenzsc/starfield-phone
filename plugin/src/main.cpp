@@ -1089,8 +1089,6 @@ namespace
 			Battery::Drain(secs, load, mode);
 			const int pct = mode == Battery::kOff ? 100 : Battery::Percent();
 			if (pct < before) {
-				if (before > 20 && pct <= 20) Ui::PushMessage(Tr("电量低"), Tr("剩余 20%。到前哨站、家园飞船或房产用“充电”充满。"));
-				if (before > 5 && pct <= 5) Ui::PushMessage(Tr("电量低"), Tr("剩余 5%，手机即将关机。"));
 				if (pct == 0) {
 					REX::INFO("battery: empty");
 					if (Music::Get().playing) Music::Toggle();  // the music stops with the phone
