@@ -11,6 +11,7 @@ New: Used Market to sell up to 5 items at the trader's price, with quality, rari
 New: Bounty lookup with online fines, planet weather and real estate pages
 New: Crewline feed with posts from people you know
 New: Profile app replaces Character, Ship and Outposts
+New: Phone battery: drains with screen use (more with camera, scanner, SolNet and music), recharge with the Charge app at an outpost, your home ship or a house; Off / Light / Real modes in Settings
 New: Hold Back (B / Backspace) to return to the app's first page
 New: Messages app keeps the latest 100 messages per character
 New: Extra SolNet sites can be added as JSON files in Data/SFSE/Plugins/PhoneTest/web
@@ -20,7 +21,6 @@ Changed: Better text wrapping for English and Chinese
 Changed: Controller open gesture only takes the phone out, B puts it away
 Changed: The phone can't be taken out while crouched
 Fixed: NPCs reading data slates no longer hold the phone
-Fixed: Battery no longer drains while sleeping, waiting, fast travelling or loading
 Fixed: Bank no longer records false entries during menus, loads or transitions
 Fixed: Level-up messages are no longer sent twice after loading an older save
 Note: Your old PhoneBank.tsv is imported into the new bank ledger automatically
