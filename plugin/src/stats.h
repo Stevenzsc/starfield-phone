@@ -2,6 +2,9 @@
 
 #include "gallery.h"
 #include "ui.h"
+#include "web.h"
+
+#include <map>
 
 #include <string>
 #include <vector>
@@ -27,6 +30,19 @@ namespace Stats
 
 	// photo mode: record the location (photo camera position) at the shutter press (Gallery::QueueShotGeo)
 	void InstallPhotoModeHook();
+
+	// SolNet signal: the mesh of friendly people nearby (city / settlement), the home ship's relay (aboard, or outside
+	// within a few km on the same planet); a_source is a Chinese source string for Tr()
+	struct Signal
+	{
+		int         bars = 0;  // 0..4
+		const char* source = "无服务";
+	};
+	Signal NetSignal();
+	// SolNet page variables: name, level, credits, system, planet, place, date
+	std::map<std::string, std::string> WebVars();
+	// info rows (Character / Ship / Star map) as SolNet blocks
+	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows);
 
 	// show a line in the game's HUD notification area (Papyrus Debug.Notification)
 	void HudNotify(const std::string& a_utf8);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ui.h"
+#include "web.h"
 
 #include <vector>
 
@@ -22,4 +23,10 @@ namespace Quests
 		std::string text;   // "新目标：..." etc.
 	};
 	std::vector<Change> PollChanges(bool a_silent);
+
+	// SolNet "@news": headlines made from the player's main, faction and side quests (ongoing first, then concluded),
+	// each linking to "@story:<form ID hex>"
+	std::vector<Web::Block> News();
+	// "@story:<id>": one quest told as a news story from its displayed objectives
+	std::vector<Web::Block> Story(std::uint32_t a_formID);
 }

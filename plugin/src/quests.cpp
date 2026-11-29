@@ -14,6 +14,7 @@
 #include "quests.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -358,6 +359,137 @@ namespace Quests
 			changes.clear();
 		}
 		return changes;
+	}
+
+	namespace
+	{
+		struct Tally
+		{
+			std::vector<std::string> done, open, failed;  // displayed objective texts, quest order
+		};
+
+		Tally TallyOf(const RE::TESForm* a_quest)
+		{
+			Tally      t;
+			const auto count = Read<std::uint32_t>(a_quest, kObjCount);
+			const auto objs = Read<const void* const*>(a_quest, kObjArray);
+			if (!objs || count == 0 || count > 1024) {
+				return t;
+			}
+			for (std::uint32_t k = 0; k < count; ++k) {
+				const void* o = objs[k];
+				if (!o) continue;
+				const int shown = ShownState(Read<int>(o, kObjState));
+				if (!shown) continue;
+				auto text = Clean(Resolve(reinterpret_cast<const RE::BSFixedString*>(o)->c_str(), a_quest).c_str());
+				if (text.empty()) continue;
+				(shown == 1 ? t.open : shown == 2 ? t.done : t.failed).push_back(std::move(text));
+			}
+			return t;
+		}
+
+		std::string Hex(std::uint32_t a_id)
+		{
+			char buf[16];
+			std::snprintf(buf, sizeof(buf), "%08X", a_id);
+			return buf;
+		}
+	}
+
+	std::vector<Web::Block> News()
+	{
+		if (!g_scanned) {
+			ScanQuests();
+		}
+		struct Headline
+		{
+			int                rank;
+			std::uint8_t       priority;
+			bool               ongoing;
+			std::size_t        steps;
+			std::string        name;
+			std::uint32_t      id;
+		};
+		std::vector<Headline> stories;
+		for (const RE::TESForm* q : g_quests) {
+			const auto* type = TypeOf(q);
+			if (!type || type->rank > 2) continue;  // main, factions, side; missions and activities are not news
+			const auto t = TallyOf(q);
+			if (t.done.empty() && t.open.empty() && t.failed.empty()) continue;
+			auto name = Clean(QuestName(q));
+			if (name.empty()) continue;
+			stories.push_back({ type->rank, Read<std::uint8_t>(q, kDnamPriority), !t.open.empty(), t.done.size() + t.failed.size(),
+				std::move(name), q->GetFormID() });
+		}
+		std::stable_sort(stories.begin(), stories.end(), [](const Headline& a, const Headline& b) {
+			if (a.ongoing != b.ongoing) return a.ongoing;
+			if (a.rank != b.rank) return a.rank < b.rank;
+			if (a.priority != b.priority) return a.priority > b.priority;
+			return a.steps > b.steps;
+		});
+		std::vector<Web::Block> out;
+		if (stories.empty()) {
+			out.push_back(Web::Heading(Tr("头条")));
+			out.push_back(Web::Paragraph(Tr("今天星系很平静。去冒险吧，你的故事会出现在这里。")));
+			return out;
+		}
+		int shownOngoing = -1;  // section heading written for: -1 none, 1 ongoing, 0 concluded
+		int n = 0;
+		for (const auto& s : stories) {
+			if (++n > 30) break;
+			if (int(s.ongoing) != shownOngoing) {
+				shownOngoing = int(s.ongoing);
+				out.push_back(Web::Heading(s.ongoing ? Tr("正在发生") : Tr("近期报道")));
+			}
+			std::string head;
+			switch (s.rank) {
+			case 0: head = s.ongoing ? Tr("独家追踪：") + s.name : s.name + Tr("：事件告一段落"); break;
+			case 1: head = s.ongoing ? Tr("派系动态：") + s.name : s.name + Tr("：尘埃落定"); break;
+			default: head = Tr("社区：") + s.name; break;
+			}
+			std::string sub = Tr(kQuestTypes[std::clamp(s.rank, 0, 2)].label);
+			sub += " · ";
+			sub += s.ongoing ? Tr("进行中") : Tr("已结束");
+			if (s.steps) {
+				sub += " · " + std::to_string(s.steps) + Tr(" 条进展");
+			}
+			out.push_back(Web::Link(std::move(head), "@story:" + Hex(s.id), std::move(sub)));
+		}
+		return out;
+	}
+
+	std::vector<Web::Block> Story(std::uint32_t a_formID)
+	{
+		std::vector<Web::Block> out;
+		auto*                   q = RE::TESForm::LookupByID(a_formID);
+		if (!q || Read<std::uint8_t>(q, 0x2E) != kQuestType) {
+			out.push_back(Web::Paragraph(Tr("这篇报道已被删除。")));
+			return out;
+		}
+		const auto  t = TallyOf(q);
+		const auto  name = Clean(QuestName(q));
+		const auto* type = TypeOf(q);
+		out.push_back(Web::Heading(name.empty() ? Tr("报道") : name));
+		out.push_back(Web::Note(std::string(Tr("星联快讯 · ")) + Tr(type ? type->label : "其他") + " · {date}"));
+		if (!t.open.empty()) {
+			out.push_back(Web::Paragraph(Tr("本台记者持续关注此事。据知情人士透露，当事人 {name} 仍在行动中。")));
+		} else if (!t.failed.empty() && t.done.empty()) {
+			out.push_back(Web::Paragraph(Tr("事件以出人意料的方式收场。")));
+		} else {
+			out.push_back(Web::Paragraph(Tr("事件已经结束。以下是本台整理的经过。")));
+		}
+		if (!t.done.empty() || !t.failed.empty()) {
+			out.push_back(Web::Heading(Tr("事件经过")));
+			for (const auto& d : t.done) out.push_back(Web::Paragraph("· " + d));
+			for (const auto& f : t.failed) out.push_back(Web::Paragraph("· " + f + Tr("（未能达成）")));
+		}
+		if (!t.open.empty()) {
+			out.push_back(Web::Heading(Tr("最新进展")));
+			for (const auto& o : t.open) out.push_back(Web::Paragraph("· " + o));
+		}
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("返回头条"), "news:"));
+		return out;
 	}
 
 	bool SetTracked(std::uint32_t a_formID, bool a_tracked)

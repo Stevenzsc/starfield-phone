@@ -186,7 +186,7 @@ int main(int argc, char** argv)
 	Sheet(out + "/8-music.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);
 	Settle();
-	for (int i = 0; i < 4; ++i) Ui::Input(Ui::Key::kRight);  // Settings app
+	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kRight);  // Settings app
 	Ui::Input(Ui::Key::kEnter);
 	Settle();
 	Ui::Input(Ui::Key::kDown);
@@ -195,7 +195,43 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kBack);
 	Settle();
 
-	// Gallery (Settings is selected: app 12, Gallery is app 7): album list -> grid -> move down -> viewer -> back
+	// SolNet (Settings is selected: app 13, SolNet is app 12): bookmarks -> news (live headlines) -> a story -> back
+	Ui::Input(Ui::Key::kLeft);
+	Ui::SetSignal(3, "飞船中继");
+	Ui::SetWebVars({ { "name", "Alex" }, { "credits", "12450" }, { "place", "新亚特兰蒂斯" }, { "date", "2330年11月28日 14:30" } });
+	Ui::SetWeb("@news", { Web::Heading("正在发生"), Web::Link("独家追踪：古老的家园", "@story:00000001", "主线 · 进行中 · 3 条进展"),
+		Web::Link("派系动态：小规模入侵", "@story:00000002", "派系 · 进行中 · 1 条进展"), Web::Heading("近期报道"),
+		Web::Link("社区：失落的猫", "@story:00000003", "支线 · 已结束 · 4 条进展") });
+	Ui::Input(Ui::Key::kEnter);
+	Settle();
+	Ui::Input(Ui::Key::kEnter);  // Settled News
+	Sheet(out + "/d-web-news.png", 12, 40);
+	Ui::Input(Ui::Key::kDown);
+	Ui::Input(Ui::Key::kDown);
+	Sheet(out + "/e-web-select.png", 12, 40);
+	Ui::SetWeb("@story:00000002", { Web::Heading("小规模入侵"), Web::Note("星联快讯 · 派系 · {date}"),
+		Web::Paragraph("本台记者持续关注此事。据知情人士透露，当事人 {name} 仍在行动中。"), Web::Heading("事件经过"),
+		Web::Paragraph("· 与联合殖民地先锋队的招募官交谈"), Web::Heading("最新进展"), Web::Paragraph("· 前往…并清除地球舰队入侵"), Web::Rule(),
+		Web::Link("返回头条", "news:") });
+	Ui::Input(Ui::Key::kEnter);
+	Sheet(out + "/f-web-story.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+	for (int i = 0; i < 6; ++i) Ui::Input(Ui::Key::kDown);  // scroll to the columns
+	Sheet(out + "/g-web-scroll.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);  // bookmarks
+	Settle();
+	Ui::Input(Ui::Key::kDown);  // Settled Wiki
+	Ui::SetSignal(0, "无服务");
+	Ui::Input(Ui::Key::kEnter);  // not visited yet and no signal: the offline page
+	Sheet(out + "/h-web-offline.png", 12, 40);
+	Ui::SetSignal(3, "飞船中继");
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+	Ui::Input(Ui::Key::kBack);  // home
+	Settle();
+
+	// Gallery (SolNet is selected: app 12, Gallery is app 7): album list -> grid -> move down -> viewer -> back
 	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kLeft);
 	Ui::Input(Ui::Key::kEnter);
 	Settle();

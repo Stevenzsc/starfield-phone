@@ -655,6 +655,21 @@ namespace
 		}
 	}
 
+	// SolNet live pages: "@news", "@story:<quest form ID hex>", "@here", "@ship", "@me"
+	std::vector<Web::Block> LivePage(const std::string& a_id)
+	{
+		if (a_id == "@news") return Quests::News();
+		if (a_id.rfind("@story:", 0) == 0) return Quests::Story(std::uint32_t(std::strtoul(a_id.c_str() + 7, nullptr, 16)));
+		if (a_id == "@here") return Stats::Blocks(Stats::Location());
+		if (a_id == "@ship") {
+			const auto rows = Stats::Ship();
+			if (rows.empty()) return { Web::Paragraph(Tr("没有家园飞船")) };
+			return Stats::Blocks(rows);
+		}
+		if (a_id == "@me") return Stats::Blocks(Stats::Character());
+		return { Web::Heading("404"), Web::Paragraph(Tr("页面不存在。")) };
+	}
+
 	// one navigation key for the phone UI, and what its action asks for
 	void Navigate(Ui::Key a_key)
 	{
@@ -855,6 +870,34 @@ namespace
 			Ui::SetRadar(Stats::Radar(range));
 		}
 
+		// SolNet: signal and page variables once a second while the phone is out; the shown live page every second
+		// (news and stories every 5 s: they scan every quest)
+		static auto nextSignal = std::chrono::steady_clock::now();
+		if (g_open && std::chrono::steady_clock::now() >= nextSignal) {
+			nextSignal = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+			const auto sig = Stats::NetSignal();
+			static int lastBars = -1;
+			if (sig.bars != lastBars) {
+				lastBars = sig.bars;
+				REX::INFO("web: signal {} ({})", sig.bars, sig.source);
+			}
+			Ui::SetSignal(sig.bars, sig.source);
+			Ui::SetWebVars(Stats::WebVars());
+		}
+		static auto        nextWeb = std::chrono::steady_clock::now();
+		static std::string lastWeb;
+		if (const auto id = g_open ? Ui::WantsWeb() : std::string{}; !id.empty()) {
+			if (id != lastWeb || std::chrono::steady_clock::now() >= nextWeb) {
+				const bool slow = id == "@news" || id.rfind("@story:", 0) == 0;
+				nextWeb = std::chrono::steady_clock::now() + std::chrono::seconds(slow ? 5 : 1);
+				if (id != lastWeb) REX::INFO("web: live page {}", id);
+				lastWeb = id;
+				Ui::SetWeb(id, LivePage(id));
+			}
+		} else {
+			lastWeb.clear();
+		}
+
 		// photo "GPS": keep the current location for photo tags; tag photo mode photos as they appear
 		static auto nextGeo = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		if (std::chrono::steady_clock::now() >= nextGeo) {
@@ -964,6 +1007,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 128 });
 	REX::INFO("PhoneTest loaded; PerformAction ptr at Starfield.exe+0x{:X}", kPerformActionPtr.offset());
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Screen::Install(kScreenWidth, kScreenHeight, [](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Screen::WatchViewTarget(ViewProbe::kTargetWidth, ViewProbe::kTargetHeight);
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });

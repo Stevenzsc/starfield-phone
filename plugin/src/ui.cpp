@@ -12,6 +12,7 @@
 #include "lang.h"
 #include "gallery.h"
 #include "music.h"
+#include "web.h"
 
 #define STB_TRUETYPE_IMPLEMENTATION
 #if __has_include(<stb_truetype.h>)
@@ -392,6 +393,7 @@ namespace
 		{ "联系人", "人", 0xE716 },  // People
 		{ "前哨站", "哨", 0xE80F },  // Home
 		{ "扫描仪", "扫", 0xE721 },  // Search
+		{ "星网", "网", 0xE909 },    // World
 		{ "设置", "设", 0xE713 },    // Settings
 	};
 	enum AppId
@@ -408,6 +410,7 @@ namespace
 		kAppContacts,
 		kAppOutposts,
 		kAppScanner,
+		kAppWeb,
 		kAppSettings,
 	};
 
@@ -468,6 +471,7 @@ namespace
 		kRadarPage,
 		kMusicPage,
 		kGridPage,  // one album as a masonry grid, newest first, by day (between the album list and kPhotoPage)
+		kWebPage,   // SolNet browser: bookmarks (g_webCur.site < 0) or a site page
 	};
 
 	constexpr float kRadarRanges[] = { 25.0f, 50.0f, 100.0f, 200.0f };
@@ -488,6 +492,7 @@ namespace
 		case kAppCamera: return kCameraPage;
 		case kAppGallery: return kGalleryPage;
 		case kAppMusic: return kMusicPage;
+		case kAppWeb: return kWebPage;
 		case kAppSettings: return kSettingsPage;
 		default: return kPlaceholderPage;
 		}
@@ -585,6 +590,7 @@ namespace
 		int                       w = 0, h = 0;
 	};
 	std::map<std::wstring, Thumb> g_thumbs;
+	std::map<std::wstring, Thumb> g_webImages;  // SolNet pictures by path (render thread, g_lock)
 	std::deque<std::wstring>      g_thumbQueue;
 	std::set<std::wstring>        g_thumbPending;
 	int                           g_thumbWidth = 0;  // tile width the cache was decoded for
@@ -601,6 +607,33 @@ namespace
 	float                 g_gridFrom = 0, g_gridTo = 0;
 	bool                  g_gridAnim = false;
 	std::chrono::steady_clock::time_point g_gridStart{};
+
+	// ---- SolNet browser (g_lock) ----
+	struct WebLoc
+	{
+		int         site = -1;  // index in Web::Sites(); -1 = the bookmarks
+		std::string page;       // page key, or a live page id ("@here")
+		std::string title;      // live pages: the label of the link that opened them
+		int         sel = -1;   // selected link (index in g_webLinks), -1 none
+		int         scroll = 0; // content pixels scrolled
+	};
+	WebLoc                                         g_webCur;
+	std::vector<WebLoc>                            g_webBack;      // history
+	int                                            g_webBookmark = 0;
+	int                                            g_signal = -1;  // bars 0..4; -1 = not known yet (shown as full)
+	std::string                                    g_signalSource; // Chinese source text, Tr() when shown
+	std::map<std::string, std::vector<Web::Block>> g_webLive;      // live pages by id, as last fed
+	std::map<std::string, std::string>             g_webVars;      // {name} etc.
+	std::set<std::string>                          g_webVisited;   // "site/page" opened online: readable offline
+	// links of the last drawn site page, content coordinates (Input moves the selection over them)
+	struct WebLinkPos
+	{
+		int         y = 0, h = 0;
+		std::string target, label;
+	};
+	std::vector<WebLinkPos> g_webLinks;
+	int                     g_webContentH = 0, g_webViewH = 1;
+	std::string             g_webDrawnKey;  // page g_webLinks belongs to
 
 	// ---- transitions (iOS-like) ----
 	// A page change snapshots what is on screen (g_shown), draws the new page once into g_inner, and then only
@@ -895,11 +928,12 @@ namespace
 		Rect(c, bx + 4, by + 4, int((bw - 8) * 0.8f), bh - 8, kText);
 		Rect(c, bx + bw, by + bh / 4, 3, bh / 2, kText);
 		const int sx = bx - int(f * 1.7f);
+		const int bars = g_signal < 0 ? 4 : g_signal;
 		for (int i = 0; i < 4; ++i) {
 			const int h = int(bh * (0.3f + 0.233f * i));
-			Rect(c, sx + i * int(f * 0.3f), by + bh - h, std::max(2, int(f * 0.17f)), h, kText);
+			Rect(c, sx + i * int(f * 0.3f), by + bh - h, std::max(2, int(f * 0.17f)), h, i < bars ? kText : kLine);
 		}
-		const char* net = Tr("星联");
+		const char* net = bars == 0 ? Tr("无服务") : Tr("星联");
 		const int   netX = sx - TextWidth(net, f * 0.85f) - int(f * 0.45f);
 		Text(c, netX, y + int(f * 0.06f), net, f * 0.85f, kDim);
 
@@ -2195,6 +2229,404 @@ namespace
 		(void)s;
 	}
 
+	// ---- SolNet browser ----
+	std::string WebKey(const WebLoc& a_loc)
+	{
+		const auto& sites = Web::Sites();
+		return a_loc.site < 0 || a_loc.site >= int(sites.size()) ? std::string{} : sites[a_loc.site].id + "/" + a_loc.page;
+	}
+
+	bool Online() { return g_signal != 0; }
+
+	const Web::Page* WebPageOf(const WebLoc& a_loc)
+	{
+		const auto& sites = Web::Sites();
+		if (a_loc.site < 0 || a_loc.site >= int(sites.size()) || a_loc.page.empty() || a_loc.page[0] == '@') return nullptr;
+		const auto& pages = sites[a_loc.site].pages;
+		const auto  it = pages.find(a_loc.page);
+		return it == pages.end() ? nullptr : &it->second;
+	}
+
+	// link target -> location: "page", "site:page", "site:" (home), "@live[:arg]" (same site)
+	bool WebResolve(const WebLoc& a_from, const std::string& a_target, WebLoc& a_to)
+	{
+		a_to = {};
+		if (a_target.empty()) return false;
+		const auto colon = a_target.find(':');
+		if (a_target[0] == '@' || colon == std::string::npos) {
+			a_to.site = a_from.site;
+			a_to.page = a_target;
+			return a_to.site >= 0;
+		}
+		const int site = Web::Find(a_target.substr(0, colon));
+		if (site < 0) return false;
+		a_to.site = site;
+		a_to.page = a_target.substr(colon + 1);
+		if (a_to.page.empty()) a_to.page = Web::Sites()[std::size_t(site)].home;
+		return true;
+	}
+
+	// the live page a location shows or includes ("" if none)
+	std::string WebLiveId(const WebLoc& a_loc)
+	{
+		if (a_loc.site < 0) return {};
+		if (!a_loc.page.empty() && a_loc.page[0] == '@') return a_loc.page;
+		if (const auto* p = WebPageOf(a_loc)) {
+			for (const auto& b : p->blocks) {
+				if (b.kind == Web::Kind::kInclude) return b.target;
+			}
+		}
+		return {};
+	}
+
+	std::string WebTitle(const WebLoc& a_loc)
+	{
+		if (!a_loc.title.empty()) return a_loc.title;
+		if (const auto* p = WebPageOf(a_loc); p && !p->title.Empty()) return Web::Expand(p->title.Get(), g_webVars);
+		const auto& sites = Web::Sites();
+		return a_loc.site >= 0 && a_loc.site < int(sites.size()) ? sites[std::size_t(a_loc.site)].title.Get() : std::string(Tr("星网"));
+	}
+
+	// "●●●○ 飞船中继"
+	std::string SignalText()
+	{
+		if (g_signal < 0) return {};
+		std::string s;
+		for (int i = 0; i < 4; ++i) s += i < g_signal ? "●" : "○";
+		return s + " " + Tr(g_signalSource.empty() ? "无服务" : g_signalSource.c_str());
+	}
+
+	// address line under the page header: the address left, the signal right; returns the y under it
+	int AddressBar(Canvas& c, int a_y, const std::string& a_address)
+	{
+		const float H = float(c.h);
+		const int   pad = Pad(c);
+		const float f = std::max(11.0f, H * 0.03f);
+		const auto  sig = SignalText();
+		const int   sw = TextWidth(sig.c_str(), f);
+		const int   y = a_y - int(H * 0.012f);
+		Rect(c, pad, y, c.w - 2 * pad, int(f * 1.6f), kPanel, 0.8f);
+		Text(c, pad + int(f * 0.5f), y + int(f * 0.25f), Fit(a_address, f, c.w - 2 * pad - sw - int(f * 2.0f)).c_str(), f, kDim);
+		Text(c, c.w - pad - int(f * 0.5f) - sw, y + int(f * 0.25f), sig.c_str(), f, Online() ? kText : kWarn);
+		return y + int(f * 1.6f) + int(H * 0.018f);
+	}
+
+	// first character of a UTF-8 string (icon fallback)
+	std::string FirstChar(const std::string& a_text)
+	{
+		if (a_text.empty()) return {};
+		const auto c0 = static_cast<unsigned char>(a_text[0]);
+		const std::size_t n = c0 < 0x80 ? 1 : (c0 >> 5) == 0x6 ? 2 : (c0 >> 4) == 0xE ? 3 : 4;
+		return a_text.substr(0, std::min(n, a_text.size()));
+	}
+
+	void DrawWebBookmarks(Canvas& c, const State&, int a_y)
+	{
+		const float H = float(c.h), W = float(c.w);
+		const int   pad = Pad(c);
+		const int   bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+		int         y = Header(c, a_y, Tr("星网"));
+		y = AddressBar(c, y, "sn://");
+		const auto& sites = Web::Sites();
+		const int   n = int(sites.size());
+		const float f = std::max(13.0f, H * 0.042f);
+		if (!n) {
+			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("没有网站"), f, kDim);
+			return;
+		}
+		const int rowH = int(H * 0.105f);
+		const int limit = bottom - int(H * 0.01f);
+		const int fits = std::max(1, (limit - y) / rowH);
+		const int sel = std::clamp(g_webBookmark, 0, n - 1);
+		const int first = std::clamp(sel - fits + 1, 0, std::max(0, n - fits));
+		ListArea(y, limit);
+		const FRect box = SelBox(kWebPage, { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
+		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+		for (int i = first; i < n && i < first + fits; ++i) {
+			const auto& site = sites[std::size_t(i)];
+			const int   ry = y + (i - first) * rowH;
+			RowMark(i, ry);
+			const bool on = Covered(box, pad, ry, c.w - 2 * pad, rowH - 4);
+			const int  tile = rowH - int(H * 0.025f);
+			const int  tx = pad + int(W * 0.02f), ty = ry + (rowH - 4 - tile) / 2;
+			Rect(c, tx, ty, tile, tile, on ? kSelText : kPanel, on ? 1.0f : 0.9f);
+			Frame(c, tx, ty, tile, tile, 1, kLine);
+			if (HasIcon(site.icon)) {
+				Icon(c, tx + tile / 2, ty + tile / 2, site.icon, tile * 0.5f, on ? kSelBg : kText);
+			} else {
+				TextCentered(c, tx + tile / 2, ty + tile / 2 - int(tile * 0.26f), FirstChar(site.title.Get()).c_str(), tile * 0.45f, on ? kSelBg : kText);
+			}
+			const int   lx = tx + tile + int(W * 0.04f);
+			const int   lw = c.w - pad - lx - int(W * 0.03f);
+			const float sf = f * 0.75f;
+			Text(c, lx, ry + int(rowH * 0.14f), Fit(site.title.Get(), f, lw).c_str(), f, on ? kSelText : kText);
+			Text(c, lx, ry + int(rowH * 0.14f) + int(f * 1.3f), Fit(site.sub.Get(), sf, lw).c_str(), sf, on ? kSelText : kDim);
+		}
+	}
+
+	// one laid-out block of a site page (content coordinates: y = 0 at the top of the scrolled area)
+	struct WebItem
+	{
+		const Web::Block*        block = nullptr;
+		int                      y = 0, h = 0;
+		std::vector<std::string> lines, sub;  // wrapped text; link sub line / pair value lines
+		std::string              a, b;        // pair label / value
+		const Thumb*             image = nullptr;
+		int                      link = -1;
+	};
+
+	const Thumb* WebImage(const Web::Site& a_site, const std::string& a_file, int a_maxW, int a_maxH)
+	{
+		std::wstring path;
+		for (char ch : a_site.dir + "\\" + a_file) path += wchar_t(static_cast<unsigned char>(ch));  // ASCII paths
+		auto it = g_webImages.find(path);
+		if (it == g_webImages.end() || (!it->second.px.empty() && it->second.w > a_maxW)) {
+			Thumb t;
+			if (!Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h)) t = {};
+			it = g_webImages.insert_or_assign(path, std::move(t)).first;
+		}
+		return &it->second;
+	}
+
+	void DrawWebSite(Canvas& c, const State&, int a_y)
+	{
+		const float H = float(c.h), W = float(c.w);
+		const int   pad = Pad(c);
+		auto&       cur = g_webCur;
+		const auto& site = Web::Sites()[std::size_t(cur.site)];
+		const auto  key = WebKey(cur);
+		const int   bottom = Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+		const float tf = std::max(18.0f, H * 0.062f);
+		int         y = Header(c, a_y, Fit(WebTitle(cur), tf, c.w - 2 * pad - int(tf * 1.2f)).c_str());
+		y = AddressBar(c, y, "sn://" + site.id + "/" + cur.page);
+		const int   top = y, limit = bottom - int(H * 0.01f);
+		const float f = std::max(13.0f, H * 0.04f);
+		g_webDrawnKey = key;
+		g_webLinks.clear();
+		g_webViewH = std::max(1, limit - top);
+		g_webContentH = 0;
+		if (!Online() && !g_webVisited.count(key)) {
+			if (HasIcon(0xE871)) Icon(c, c.w / 2, top + int(H * 0.12f), 0xE871, H * 0.08f, kDim);
+			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("无法连接到星网"), std::max(16.0f, H * 0.05f), kText);
+			int ly = top + int(H * 0.28f);
+			for (const auto& l : Wrap(Tr("当前没有信号。回到飞船附近，或去人多的定居点再试。"), f * 0.85f, c.w - 4 * pad)) {
+				TextCentered(c, c.w / 2, ly, l.c_str(), f * 0.85f, kDim);
+				ly += int(f * 1.25f);
+			}
+			return;
+		}
+		// the page's blocks, live pages filled in
+		std::vector<Web::Block> blocks;
+		auto addLive = [&](const std::string& a_id) {
+			const auto it = g_webLive.find(a_id);
+			if (it == g_webLive.end()) {
+				blocks.push_back(Web::Note(Tr(Online() ? "正在连接…" : "离线，暂无内容")));
+				return;
+			}
+			if (!Online()) blocks.push_back(Web::Note(Tr("离线 · 显示的是缓存内容")));
+			blocks.insert(blocks.end(), it->second.begin(), it->second.end());
+		};
+		if (!cur.page.empty() && cur.page[0] == '@') {
+			addLive(cur.page);
+		} else if (const auto* page = WebPageOf(cur)) {
+			for (const auto& b : page->blocks) {
+				if (b.kind == Web::Kind::kInclude) addLive(b.target);
+				else blocks.push_back(b);
+			}
+		} else {
+			blocks.push_back(Web::Heading("404"));
+			blocks.push_back(Web::Paragraph(Tr("页面不存在。")));
+		}
+		// layout
+		const int   inner = int(W * 0.025f);
+		const int   avail = c.w - 2 * pad - 2 * inner;
+		const float lineH = f * 1.38f, subF = f * 0.78f, noteF = f * 0.8f;
+		const int   barH = std::max(3, int(H * 0.008f));
+		std::vector<WebItem> items;
+		items.reserve(blocks.size());
+		int cy = 0;
+		for (const auto& b : blocks) {
+			WebItem it;
+			it.block = &b;
+			it.y = cy;
+			const auto text = Web::Expand(b.text.Get(), g_webVars);
+			switch (b.kind) {
+			case Web::Kind::kHeading:
+				it.lines = Wrap(text, f * 0.85f, avail);
+				it.h = int(f * 0.6f) + int(f * 0.85f * 1.35f) * int(it.lines.size()) + int(f * 0.45f);
+				break;
+			case Web::Kind::kParagraph:
+				it.lines = Wrap(text, f, avail);
+				it.h = int(lineH) * int(it.lines.size()) + int(f * 0.45f);
+				break;
+			case Web::Kind::kPair: {
+				it.a = text;
+				it.b = Web::Expand(b.value.Get(), g_webVars);
+				const bool two = TextWidth(it.a.c_str(), f) + int(f) + TextWidth(it.b.c_str(), f) > avail;
+				if (two) it.sub = Wrap(it.b, f, avail);
+				it.h = int(f * 1.5f) + int(f * 1.3f) * int(it.sub.size()) + (b.fraction >= 0 ? barH + int(f * 0.4f) : 0) + int(f * 0.35f);
+				break;
+			}
+			case Web::Kind::kLink: {
+				it.link = int(g_webLinks.size());
+				it.lines = Wrap(text, f, avail - int(f * 1.4f));
+				if (const auto sub = Web::Expand(b.value.Get(), g_webVars); !sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
+				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
+				g_webLinks.push_back({ cy, rowH, b.target, text });
+				it.h = rowH + int(f * 0.3f);  // gap under the row
+				break;
+			}
+			case Web::Kind::kRule: it.h = int(f * 0.9f); break;
+			case Web::Kind::kNote:
+				it.lines = Wrap(text, noteF, avail);
+				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
+				break;
+			case Web::Kind::kImage:
+				if (!site.dir.empty()) it.image = WebImage(site, b.target, avail, int(H * 0.45f));
+				it.h = (it.image && !it.image->px.empty() ? it.image->h : int(f * 2.4f)) + int(f * 0.5f);
+				break;
+			default: it.h = 0; break;
+			}
+			cy += it.h;
+			items.push_back(std::move(it));
+		}
+		g_webContentH = cy;
+		const int maxScroll = std::max(0, cy - g_webViewH);
+		cur.scroll = std::clamp(cur.scroll, 0, maxScroll);
+		if (cur.sel >= int(g_webLinks.size())) cur.sel = -1;
+		// selection box over the selected link
+		FRect box{ -1, -1, 0, 0 };
+		if (cur.sel >= 0) {
+			const auto& l = g_webLinks[std::size_t(cur.sel)];
+			box = SelBox(kWebPage, { pad, top + l.y - cur.scroll, c.w - 2 * pad, l.h });
+		} else {
+			g_sel.page = -1;  // the next selection appears in place
+		}
+		ListArea(top, limit);
+		RowMark(-1 - cur.scroll, top);  // differs per scroll position: a scroll step animates (see Render)
+		const int saveY0 = c.clipY0, saveY1 = c.clipY1;
+		c.clipY0 = top;
+		c.clipY1 = limit;
+		if (cur.sel >= 0) {
+			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+		}
+		for (std::size_t i = 0; i < items.size(); ++i) {
+			const auto& it = items[i];
+			const int   iy = top + it.y - cur.scroll;
+			if (iy + it.h < top || iy > limit) continue;
+			RowMark(int(i), iy);
+			const auto& b = *it.block;
+			switch (b.kind) {
+			case Web::Kind::kHeading: {
+				const float hf = f * 0.85f;
+				int         ty = iy + int(f * 0.6f);
+				for (const auto& l : it.lines) {
+					Text(c, pad, ty, l.c_str(), hf, kStripe[1]);
+					ty += int(hf * 1.35f);
+				}
+				if (it.lines.size() == 1) {
+					const int gw = TextWidth(it.lines[0].c_str(), hf) + int(hf * 0.6f);
+					if (gw < c.w - 2 * pad) Rect(c, pad + gw, iy + int(f * 0.6f) + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
+				}
+				break;
+			}
+			case Web::Kind::kParagraph: {
+				int ty = iy;
+				for (const auto& l : it.lines) {
+					Text(c, pad + inner, ty, l.c_str(), f, kText);
+					ty += int(lineH);
+				}
+				break;
+			}
+			case Web::Kind::kPair: {
+				Text(c, pad + inner, iy, Fit(it.a, f, avail).c_str(), f, kDim);
+				int yy = iy;
+				if (it.sub.empty()) {
+					Text(c, c.w - pad - inner - TextWidth(it.b.c_str(), f), iy, it.b.c_str(), f, kText);
+				} else {
+					for (const auto& l : it.sub) {
+						yy += int(f * 1.3f);
+						Text(c, pad + inner, yy, l.c_str(), f, kText);
+					}
+				}
+				if (b.fraction >= 0) {
+					const int by = yy + int(f * 1.4f);
+					Rect(c, pad + inner, by, avail, barH, kPanel);
+					Rect(c, pad + inner, by, int(avail * b.fraction), barH, b.fraction < 0.25f ? kWarn : kText);
+				}
+				Rect(c, pad, iy + it.h - int(f * 0.2f), c.w - 2 * pad, 1, kLine, 0.5f);
+				break;
+			}
+			case Web::Kind::kLink: {
+				const auto& l = g_webLinks[std::size_t(it.link)];
+				const bool  on = cur.sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				if (!on) {
+					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
+					Rect(c, pad, iy, 3, l.h, kStripe[3]);
+				}
+				int ty = iy + int(f * 0.55f);
+				for (const auto& t : it.lines) {
+					Text(c, pad + inner, ty, t.c_str(), f, on ? kSelText : kText);
+					ty += int(lineH);
+				}
+				for (const auto& t : it.sub) {
+					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
+					ty += int(subF * 1.35f);
+				}
+				Text(c, c.w - pad - inner - TextWidth("›", f * 1.2f), iy + l.h / 2 - int(f * 0.75f), "›", f * 1.2f, on ? kSelText : kDim);
+				break;
+			}
+			case Web::Kind::kRule: Rect(c, pad, iy + it.h / 2, c.w - 2 * pad, 1, kLine); break;
+			case Web::Kind::kNote: {
+				int ty = iy;
+				for (const auto& l : it.lines) {
+					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
+					ty += int(noteF * 1.4f);
+				}
+				break;
+			}
+			case Web::Kind::kImage: {
+				if (it.image && !it.image->px.empty()) {
+					const auto& im = *it.image;
+					const int   ox = pad + inner + (avail - im.w) / 2;
+					for (int yy = 0; yy < im.h; ++yy) {
+						for (int xx = 0; xx < im.w; ++xx) {
+							const auto* p = &im.px[(std::size_t(yy) * im.w + xx) * 4];
+							c.Blend(ox + xx, iy + yy, { p[0], p[1], p[2] }, p[3] / 255.0f);
+						}
+					}
+				} else {
+					const int bh = int(f * 2.4f);
+					Frame(c, pad + inner, iy, avail, bh, 1, kLine);
+					TextCentered(c, c.w / 2, iy + bh / 2 - int(f * 0.45f), Tr("图片无法加载"), f * 0.75f, kDim);
+				}
+				break;
+			}
+			default: break;
+			}
+		}
+		c.clipY0 = saveY0;
+		c.clipY1 = saveY1;
+		// scroll bar
+		if (maxScroll > 0) {
+			const int sx = c.w - pad / 2 - 1;
+			const int th = std::max(int(H * 0.04f), g_webViewH * g_webViewH / std::max(1, cy));
+			const int ty = top + int(float(g_webViewH - th) * float(cur.scroll) / float(maxScroll));
+			Rect(c, sx, top, 2, g_webViewH, kLine, 0.5f);
+			Rect(c, sx, ty, 2, th, kText);
+		}
+	}
+
+	void DrawWeb(Canvas& c, const State& s, int a_y)
+	{
+		if (g_webCur.site < 0 || g_webCur.site >= int(Web::Sites().size())) {
+			g_webCur.site = -1;
+			DrawWebBookmarks(c, s, a_y);
+		} else {
+			DrawWebSite(c, s, a_y);
+		}
+	}
+
 	void DrawPlaceholder(Canvas& c, const State& s, int a_y)
 	{
 		const float H = float(c.h);
@@ -2238,6 +2670,7 @@ namespace
 		case kCalendarPage: DrawCalendar(c, s, y); break;
 		case kMessagesPage: DrawMessages(c, s, y); break;
 		case kMusicPage: DrawMusic(c, s, y); break;
+		case kWebPage: DrawWeb(c, s, y); break;
 		default: DrawPlaceholder(c, s, y); break;
 		}
 		// the banner is a separate layer (see Compose / Render) so it can slide
@@ -2377,6 +2810,7 @@ namespace Ui
 		const int       n = int(std::size(kApps));
 		const int       cols = 4;
 		Action          act = Action::kNone;
+		int             webMove = 0;  // browser page change inside the app: 1 forward, -1 back
 		switch (st.page) {
 		case kHome:
 			switch (a_key) {
@@ -2424,6 +2858,11 @@ namespace Ui
 				}
 				if (st.page == kMusicPage) {
 					Music::Rescan();
+				}
+				if (st.page == kWebPage) {
+					g_webCur = {};
+					g_webBack.clear();
+					g_webBookmark = 0;
 				}
 				break;
 			default: return Action::kNone;
@@ -2731,6 +3170,117 @@ namespace Ui
 			default: return Action::kNone;
 			}
 			break;
+		case kWebPage: {
+			auto&       w = g_webCur;
+			const auto& sites = Web::Sites();
+			auto        go = [&](WebLoc a_to) {
+				g_webBack.push_back(w);
+				if (g_webBack.size() > 40) g_webBack.erase(g_webBack.begin());
+				w = std::move(a_to);
+				if (Online()) g_webVisited.insert(WebKey(w));
+				g_sel.page = -1;
+				webMove = 1;
+			};
+			if (w.site < 0) {  // bookmarks
+				const int ns = int(sites.size());
+				switch (a_key) {
+				case Key::kUp:
+					if (ns) g_webBookmark = (g_webBookmark + ns - 1) % ns;
+					break;
+				case Key::kDown:
+					if (ns) g_webBookmark = (g_webBookmark + 1) % ns;
+					break;
+				case Key::kEnter: {
+					if (!ns) return Action::kNone;
+					WebLoc to;
+					to.site = std::clamp(g_webBookmark, 0, ns - 1);
+					to.page = sites[std::size_t(to.site)].home;
+					go(std::move(to));
+					break;
+				}
+				case Key::kBack:
+					if (g_webBack.empty()) {
+						st.page = kHome;
+					} else {
+						w = g_webBack.back();
+						g_webBack.pop_back();
+						webMove = -1;
+					}
+					break;
+				default: return Action::kNone;
+				}
+				break;
+			}
+			const bool laid = g_webDrawnKey == WebKey(w);
+			const int  nl = laid ? int(g_webLinks.size()) : 0;
+			const int  view = g_webViewH;
+			const int  step = std::max(1, view * 2 / 5);
+			const int  maxScroll = laid ? std::max(0, g_webContentH - view) : 0;
+			switch (a_key) {
+			case Key::kDown: {
+				int next = w.sel + 1;
+				if (w.sel < 0) {
+					next = 0;
+					while (next < nl && g_webLinks[std::size_t(next)].y < w.scroll) ++next;
+				}
+				if (next < nl && g_webLinks[std::size_t(next)].y < w.scroll + view + view / 2) {
+					w.sel = next;
+					const auto& l = g_webLinks[std::size_t(next)];
+					if (l.y + l.h > w.scroll + view) w.scroll = std::min(maxScroll, l.y + l.h - view);
+					if (l.y < w.scroll) w.scroll = l.y;
+				} else {
+					if (w.scroll >= maxScroll) return Action::kNone;
+					w.scroll = std::min(maxScroll, w.scroll + step);
+					if (w.sel >= 0 && g_webLinks[std::size_t(w.sel)].y < w.scroll) w.sel = -1;
+				}
+				break;
+			}
+			case Key::kUp: {
+				int prev = w.sel - 1;
+				if (w.sel < 0) {
+					prev = nl - 1;
+					while (prev >= 0 && g_webLinks[std::size_t(prev)].y + g_webLinks[std::size_t(prev)].h > w.scroll + view) --prev;
+				}
+				if (prev >= 0 && g_webLinks[std::size_t(prev)].y + g_webLinks[std::size_t(prev)].h > w.scroll - view / 2) {
+					w.sel = prev;
+					const auto& l = g_webLinks[std::size_t(prev)];
+					if (l.y < w.scroll) w.scroll = std::max(0, l.y);
+					if (l.y + l.h > w.scroll + view) w.scroll = std::min(maxScroll, l.y + l.h - view);
+				} else if (w.scroll > 0) {
+					w.scroll = std::max(0, w.scroll - step);
+					if (w.sel >= 0 && g_webLinks[std::size_t(w.sel)].y + g_webLinks[std::size_t(w.sel)].h > w.scroll + view) w.sel = -1;
+				} else if (w.sel >= 0) {
+					w.sel = -1;
+				} else {
+					return Action::kNone;
+				}
+				break;
+			}
+			case Key::kEnter: {
+				if (w.sel < 0 || w.sel >= nl) return Action::kNone;
+				WebLoc to;
+				if (!WebResolve(w, g_webLinks[std::size_t(w.sel)].target, to)) {
+					Log("web: link target '%s' not found", g_webLinks[std::size_t(w.sel)].target.c_str());
+					return Action::kNone;
+				}
+				if (!to.page.empty() && to.page[0] == '@') to.title = g_webLinks[std::size_t(w.sel)].label;
+				go(std::move(to));
+				break;
+			}
+			case Key::kBack:
+				if (g_webBack.empty()) {
+					st.page = kHome;
+				} else {
+					w = g_webBack.back();
+					g_webBack.pop_back();
+					g_sel.page = -1;
+					webMove = -1;
+				}
+				break;
+			default: return Action::kNone;
+			}
+			break;
+		}
 		case kRadarPage:
 			switch (a_key) {
 			case Key::kLeft: st.radarRange = std::max(0, st.radarRange - 1); break;
@@ -2751,6 +3301,11 @@ namespace Ui
 			              a_key == Key::kEnter ? Feedback::kAction :
 			              a_key == Key::kBack  ? Feedback::kBack :
 			                                     Feedback::kMove;
+		}
+		if (webMove && st.page == before) {
+			if (a_feedback) *a_feedback = webMove > 0 ? Feedback::kOpen : Feedback::kBack;
+			g_pending = webMove > 0 ? Anim::kPush : Anim::kPop;
+			g_animating = true;
 		}
 		if (st.page != before) {
 			g_pending = before == kHome ? Anim::kLaunch :
@@ -2905,6 +3460,45 @@ namespace Ui
 		g_infoRows = std::move(a_rows);
 		g_state.infoScroll = std::clamp(g_state.infoScroll, 0, std::max(0, int(g_infoRows.size()) - 1));
 		++g_version;
+	}
+
+	void LoadWeb(const char* a_folder)
+	{
+		std::lock_guard lk(g_lock);
+		Web::Load(a_folder, g_log);
+		Log("web: %d sites", int(Web::Sites().size()));
+	}
+
+	void SetSignal(int a_bars, std::string a_source)
+	{
+		std::lock_guard lk(g_lock);
+		a_bars = std::clamp(a_bars, 0, 4);
+		if (a_bars == g_signal && a_source == g_signalSource) return;
+		g_signal = a_bars;
+		g_signalSource = std::move(a_source);
+		if (g_state.page == kWebPage && a_bars > 0 && g_webCur.site >= 0) g_webVisited.insert(WebKey(g_webCur));
+		++g_version;
+	}
+
+	std::string WantsWeb()
+	{
+		std::lock_guard lk(g_lock);
+		return g_state.page == kWebPage && Online() ? WebLiveId(g_webCur) : std::string{};
+	}
+
+	void SetWeb(const std::string& a_id, std::vector<Web::Block> a_blocks)
+	{
+		std::lock_guard lk(g_lock);
+		g_webLive[a_id] = std::move(a_blocks);
+		if (g_state.page == kWebPage && WebLiveId(g_webCur) == a_id) ++g_version;
+	}
+
+	void SetWebVars(std::map<std::string, std::string> a_vars)
+	{
+		std::lock_guard lk(g_lock);
+		if (a_vars == g_webVars) return;
+		g_webVars = std::move(a_vars);
+		if (g_state.page == kWebPage) ++g_version;
 	}
 
 	void PushMessage(std::string a_title, std::string a_text)

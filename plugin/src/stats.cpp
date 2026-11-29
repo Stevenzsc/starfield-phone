@@ -674,6 +674,67 @@ namespace Stats
 		return rows;
 	}
 
+	Signal NetSignal()
+	{
+		Signal sig;
+		auto*  p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return sig;
+		using ship_t = void* (*)(void*, bool);
+		if (reinterpret_cast<ship_t>(kGetSpaceship.address())(p, true)) {
+			return { 3, "飞船中继" };
+		}
+		// friendly living people within 150 m
+		const auto me = PosOf(p);
+		int        people = 0;
+		for (const auto h : HighActors()) {
+			RefPtr a(h);
+			if (!a.ref || a.ref == p || At<std::uint8_t>(a.ref, 0x2E) != kTypeACHR) continue;
+			if (!(Distance(PosOf(a.ref), me) <= 150.0f) || IsDead(a.ref) || IsHostile(a.ref, p)) continue;
+			++people;
+		}
+		if (people >= 12) sig = { 4, "城市网络" };
+		else if (people >= 5) sig = { 3, "定居点网络" };
+		else if (people >= 2) sig = { 1, "附近设备" };
+		// the home ship's relay, outside on the same planet
+		if (!Interior(p)) {
+			HomeShip ship;
+			void*    planet = PlanetOf(p);
+			if (ship.ref && planet && PlanetOf(ship.ref) == planet) {
+				const float d = Distance(PosOf(ship.ref), me);
+				const int   bars = d < 300.0f ? 3 : d < 1500.0f ? 2 : d < 4000.0f ? 1 : 0;
+				if (bars > sig.bars) sig = { bars, "飞船中继" };
+			}
+		}
+		return sig;
+	}
+
+	std::map<std::string, std::string> WebVars()
+	{
+		std::map<std::string, std::string> v;
+		auto*                               p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return v;
+		const auto name = RefName(p);
+		v["name"] = name.empty() ? Tr("旅行者") : name;
+		v["level"] = std::to_string(PlayerLevel());
+		using gold_t = int (*)(void*, std::uint32_t, void*);
+		v["credits"] = std::to_string(reinterpret_cast<gold_t>(kGetGoldAmount.address())(nullptr, 0, p));
+		const auto geo = CurrentGeo();
+		v["system"] = geo.system.empty() ? "—" : geo.system;
+		v["planet"] = geo.planet.empty() ? Tr("太空") : geo.planet;
+		v["place"] = !geo.place.empty() ? geo.place : !geo.planet.empty() ? geo.planet : Tr("太空");
+		v["date"] = geo.date;
+		return v;
+	}
+
+	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows)
+	{
+		std::vector<Web::Block> out;
+		for (const auto& r : a_rows) {
+			out.push_back(r.header ? Web::Heading(r.label) : Web::Pair(r.label, r.value, r.fraction));
+		}
+		return out;
+	}
+
 	void HudNotify(const std::string& a_utf8) { RunNative(kNotification, a_utf8); }
 
 	int WeaponState()

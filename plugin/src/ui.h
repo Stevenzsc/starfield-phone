@@ -1,6 +1,9 @@
 #pragma once
 
+#include "web.h"
+
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -143,6 +146,15 @@ namespace Ui
 	// add a message (stamped with the current game date / time); shows a banner while the phone is open
 	void PushMessage(std::string a_title, std::string a_text);
 	int  UnreadMessages();
+
+	// ---- SolNet browser (sites: web.h) ----
+	void LoadWeb(const char* a_folder);                // built-in sites + a_folder\*.json; call before the phone opens
+	void SetSignal(int a_bars, std::string a_source);  // 0..4 bars; a_source = Chinese source text ("飞船中继")
+	// the live page shown or included by the open browser page ("@news", "@story:0001ABCD", "@here", ...), "" if none
+	// or no signal; feed it with SetWeb
+	std::string WantsWeb();
+	void        SetWeb(const std::string& a_id, std::vector<Web::Block> a_blocks);
+	void        SetWebVars(std::map<std::string, std::string> a_vars);  // {name}, {credits}, ...
 
 	// ---- Camera app (fed from the Present hook, see camera.cpp) ----
 	// true while the Camera page is shown; a_w x a_h = viewfinder size in canvas pixels (its aspect sets the crop)
