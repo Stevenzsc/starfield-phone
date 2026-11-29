@@ -376,6 +376,30 @@ namespace
 
 	bool Perform(const Binding& a_b);
 
+	// A game menu that takes the controls is up (pause menu, console, ...). The phone ignores its keys and buttons
+	// then: B closes the pause menu and must not also put the phone away (the engine refuses the close while the menu
+	// is up, which looked like a stale phone and gave the controls back with the phone still in hand).
+	bool GameMenuOpen()
+	{
+		static const RE::BSFixedString kMenus[] = { "PauseMenu", "Console", "MessageBoxMenu", "LoadingMenu", "DataMenu",
+			"InventoryMenu", "MainMenu" };
+		static auto next = std::chrono::steady_clock::time_point{};
+		static bool open = false;
+		const auto  now = std::chrono::steady_clock::now();
+		if (now < next) return open;
+		next = now + std::chrono::milliseconds(50);
+		open = false;
+		if (auto* ui = RE::UI::GetSingleton()) {
+			for (const auto& m : kMenus) {
+				if (ui->IsMenuOpen(m)) {
+					open = true;
+					break;
+				}
+			}
+		}
+		return open;
+	}
+
 	void QueuePreloadOpen()
 	{
 		using namespace std::chrono_literals;
@@ -475,6 +499,8 @@ namespace
 			Screen::SetActive(g_open);
 			Camera::SetActive(g_open);
 			BlockGameInput(g_open);
+		} else if (g_open && a_b.formID != 0x0001901F && GameMenuOpen()) {
+			REX::INFO("phone: close refused while a game menu is open; the phone stays out");
 		} else if (g_open && a_b.formID != 0x0001901F) {
 			// The engine refuses to close a slate the player is not holding. That happens after a save was
 			// loaded while the phone was open: our state survives the load, the player's hands do not.
@@ -864,11 +890,13 @@ namespace
 		if (!g_ready.load()) {
 			return;
 		}
+		// a game menu has the controls: keys and buttons are its own (edges are still consumed)
+		const bool menu = GameMenuOpen();
 		// open key (Settings app; default F7) toggles the phone; F8 also puts it away
-		if (KeyEdge(Ui::OpenKeyVk(Ui::GetSettings().openKey), g_openKeyDown) && g_steps.empty()) {
+		if (KeyEdge(Ui::OpenKeyVk(Ui::GetSettings().openKey), g_openKeyDown) && g_steps.empty() && !menu) {
 			TogglePhone();
 		}
-		if (KeyEdge(kBindings[1].vkey, g_down[1]) && g_open) {
+		if (KeyEdge(kBindings[1].vkey, g_down[1]) && g_open && !menu) {
 			Perform(kBindings[1]);
 		}
 
@@ -882,11 +910,13 @@ namespace
 		}
 		// the gesture only takes the phone out; with the pad, B puts it away (on the home screen). Holding D-pad down to
 		// scroll must not close it.
-		if (Gamepad::OpenGesture(Gamepad::Open(Ui::GetSettings().padOpen)) && g_steps.empty() && !g_open) {
+		if (Gamepad::OpenGesture(Gamepad::Open(Ui::GetSettings().padOpen)) && g_steps.empty() && !g_open && !menu) {
 			TogglePhone();
 			g_padNavHold = true;  // the gesture's buttons are still down: no navigation until they are released
 		}
-		if (g_padNavHold && Gamepad::Any() == 0) {
+		if (menu) {
+			g_padNavHold = true;  // buttons pressed in the menu (B closes it) do nothing on the phone until released
+		} else if (g_padNavHold && Gamepad::Any() == 0) {
 			g_padNavHold = false;
 		}
 
@@ -897,7 +927,7 @@ namespace
 				{ 0x27, Ui::Key::kRight }, { 0x0D, Ui::Key::kEnter }, { 0x08, Ui::Key::kBack },
 			};
 			for (std::size_t i = 0; i < std::size(nav); ++i) {
-				if (KeyEdge(nav[i].first, g_navDown[i])) {
+				if (KeyEdge(nav[i].first, g_navDown[i]) && !menu) {
 					Ui::SetPadPrompts(false);
 					Navigate(nav[i].second);
 				}
@@ -906,9 +936,9 @@ namespace
 			{
 				static std::chrono::steady_clock::time_point since{};
 				static bool                                  done = false;
-				if (!(GetAsyncKeyState(0x08) & 0x8000)) {
+				if (!(GetAsyncKeyState(0x08) & 0x8000) || menu) {
 					since = {};
-					done = false;
+					done = menu;  // held through the menu: not a new press
 				} else if (since == std::chrono::steady_clock::time_point{}) {
 					since = std::chrono::steady_clock::now();
 				} else if (!done && std::chrono::steady_clock::now() - since >= std::chrono::duration<float>(kBackHoldSeconds)) {
