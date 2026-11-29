@@ -835,14 +835,6 @@ namespace
 		const auto   act = Ui::Input(a_key, &fb);
 		PlayFeedback(fb);
 		switch (act) {
-		case Ui::Action::kToggleTrack: {
-			const auto sel = Ui::SelectedQuest();
-			if (sel.formID) {
-				Quests::SetTracked(sel.formID, !sel.tracked);
-				Ui::SetQuests(Quests::CollectActive(40));  // show the new state right away
-			}
-			break;
-		}
 		case Ui::Action::kTakePhoto:
 			// the photo comes from the same source as the viewfinder (the second view once it renders)
 			Camera::RequestPhoto();
@@ -1203,6 +1195,13 @@ namespace
 	// screen; the return value is the delay until the next refresh (ms)
 	void InstallProviders()
 	{
+		// Quests app: track / untrack ("track:<form ID>:<0|1>"), then show the new state at once
+		OS::Handle("track:", [](const std::string& a_cmd) {
+			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 6, nullptr, 16));
+			if (!id) return;
+			Quests::SetTracked(id, a_cmd.back() == '1');
+			Ui::SetQuests(Quests::CollectActive(40));
+		});
 		// Contacts app: a call brings the crew member to the player
 		OS::Handle("summon:", [](const std::string& a_cmd) {
 			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 7, nullptr, 16));

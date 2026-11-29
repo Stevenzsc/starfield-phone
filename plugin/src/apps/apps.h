@@ -9,6 +9,9 @@ namespace OS
 namespace Apps
 {
 	OS::App& MessagesApp();
+	OS::App& QuestsApp();
+	OS::App& ProfileApp();
+	OS::App& MapApp();
 	OS::App& CalendarApp();
 	OS::App& ContactsApp();
 	OS::App& ScannerApp();

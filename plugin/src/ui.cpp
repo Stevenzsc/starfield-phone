@@ -166,8 +166,6 @@ namespace
 		// Charge app: 0 asking, 1 the game is faded out (any key fills the battery)
 		int  chargeStep = 0;
 		// quests
-		int questScroll = 0;  // selected quest (drawn first, highlighted)
-		int detailScroll = 0; // first objective row on the quest details page
 		// gallery
 		int  galIndex = 0;         // shown photo in the open album (0 = newest)
 		bool galConfirm = false;   // Enter pressed once: the next Enter deletes
@@ -176,8 +174,6 @@ namespace
 		// music track list
 		int  musicSel = 0;
 		// info pages / messages
-		int  infoScroll = 0;       // first row shown
-		int  infoTab = 0;          // Profile app: 0 character, 1 ship, 2 outposts
 		// safe area (fractions of the upright screen)
 		float insetL = 0, insetT = 0, insetR = 0, insetB = 0;
 	};
@@ -185,12 +181,9 @@ namespace
 	enum Page
 	{
 		kHome,
-		kQuestsPage,
 		kCameraPage,
 		kGalleryPage,
 		kPlaceholderPage,
-		kQuestDetailPage,
-		kInfoPage,
 		kAppPage,  // a ConstellationOS app (OS::App): it draws and handles its own page
 		kPhotoPage,      // one album's photos (kGalleryPage is the album list)
 		kMusicPage,
@@ -212,9 +205,6 @@ namespace
 		if (a_app >= kBuiltinApps) return kExtPage;
 		if (g_native[a_app]) return kAppPage;
 		switch (a_app) {
-		case kAppQuests: return kQuestsPage;
-		case kAppProfile:
-		case kAppMap: return kInfoPage;
 		case kAppCamera: return kCameraPage;
 		case kAppGallery: return kGalleryPage;
 		case kAppMusic: return kMusicListPage;
@@ -224,23 +214,6 @@ namespace
 		}
 	}
 
-	// Profile app tabs (Left / Right)
-	constexpr const char* kProfileTabs[] = { "角色", "飞船", "前哨站" };
-	constexpr int         kProfileTabCount = int(std::size(kProfileTabs));
-
-	Ui::Info InfoFor(int a_app, int a_tab)
-	{
-		switch (a_app) {
-		case kAppProfile:
-			switch (a_tab) {
-			case 1: return Ui::Info::kShip;
-			case 2: return Ui::Info::kOutposts;
-			default: return Ui::Info::kCharacter;
-			}
-		case kAppMap: return Ui::Info::kMap;
-		default: return Ui::Info::kNone;
-		}
-	}
 
 
 	std::mutex& g_lock = OS::Lock();  // the OS lock (os/os.h)
@@ -250,12 +223,6 @@ namespace
 	int        g_drawnMinute = -1;
 	std::atomic<unsigned> g_version{ 1 };  // bumped on every navigation / settings change (OS::Invalidate)
 	unsigned   g_drawnVersion = 0;
-	std::vector<Ui::QuestEntry> g_quests;   // guarded by g_lock
-	bool                        g_questsLoaded = false;
-	int                         g_questFirst = 0;  // first quest shown on the Quests page (render side)
-	// info pages (g_lock)
-	Ui::Info                 g_infoPage = Ui::Info::kNone;  // page g_infoRows belongs to
-	std::vector<Ui::InfoRow> g_infoRows;
 	Canvas     g_canvas;  // whole upright screen
 	Canvas     g_inner;   // safe area
 
@@ -1312,111 +1279,6 @@ namespace
 		}
 	}
 
-	void DrawQuests(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const float nameF = std::max(13.0f, H * 0.044f);
-		const float objF = std::max(11.0f, H * 0.035f);
-		const bool  any = g_questsLoaded && !g_quests.empty();
-		const int   selIdx = any ? std::clamp(s.questScroll, 0, int(g_quests.size()) - 1) : 0;
-		const int   bottom = any ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("详情") }, { Tr("退格"), Tr("返回") } }) :
-		                           Prompts(c, { { Tr("退格"), Tr("返回") } });
-		char        note[32] = "";
-		if (any) {
-			std::snprintf(note, sizeof(note), "%d / %d", selIdx + 1, int(g_quests.size()));
-		}
-		int y = Header(c, a_y, Tr("任务"), any ? note : nullptr);
-		if (!g_questsLoaded) {
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("读取中…"), nameF, kDim);
-			return;
-		}
-		if (g_quests.empty()) {
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("没有进行中的任务"), nameF, kDim);
-			return;
-		}
-		const int limit = bottom - int(H * 0.01f);
-		const int inner = int(W * 0.025f);  // text inset inside the selection block
-		const int n = int(g_quests.size());
-		// layout of every quest: section header (where the type changes), wrapped name and objectives
-		struct Block
-		{
-			bool                                  header = false;
-			std::vector<std::string>              name;
-			std::vector<std::vector<std::string>> obj;
-			int                                   h = 0;  // name + objectives
-		};
-		std::vector<Block> blocks(static_cast<std::size_t>(n));  // not std::size_t(n): that parses as a function declaration
-		for (int i = 0; i < n; ++i) {
-			const auto& q = g_quests[i];
-			auto&       b = blocks[i];
-			b.name = Wrap(q.tracked ? "◆ " + q.name : q.name, nameF, c.w - 2 * pad - 2 * inner);
-			b.h = int(nameF * 1.3f) * int(b.name.size());
-			for (const auto& o : q.objectives) {
-				b.obj.push_back(Wrap(o, objF, c.w - 2 * pad - 2 * inner - int(objF * 1.2f)));
-				b.h += int(objF * 1.3f) * int(b.obj.back().size());
-			}
-		}
-		const int headerH = int(objF * 1.6f), gapH = int(H * 0.028f);
-		auto hasHeader = [&](int i, int a_first) { return !g_quests[i].group.empty() && (i == a_first || g_quests[i].group != g_quests[i - 1].group); };
-		// first quest shown: keep the previous one, scroll only as far as needed to show the selected quest whole
-		int first = std::clamp(g_questFirst, 0, selIdx);
-		for (;;) {
-			int h = 0;
-			for (int i = first; i <= selIdx; ++i) h += (hasHeader(i, first) ? headerH : 0) + blocks[i].h + (i < selIdx ? gapH : 0);
-			if (first >= selIdx || y + h <= limit) break;
-			++first;
-		}
-		g_questFirst = first;
-		// the selection box (slides between quests)
-		int selY = y;
-		for (int i = first; i < selIdx; ++i) selY += (hasHeader(i, first) ? headerH : 0) + blocks[i].h + gapH;
-		selY += hasHeader(selIdx, first) ? headerH : 0;
-		const FRect box = SelBox(kQuestsPage, { pad, selY - int(H * 0.008f), c.w - 2 * pad,
-		                                          std::min(blocks[selIdx].h, limit - selY) + int(H * 0.016f) });
-		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		int shown = 0;
-		ListArea(y - int(H * 0.008f), limit + int(H * 0.008f));
-		for (int i = first; i < n; ++i) {
-			const auto& q = g_quests[i];
-			RowMark(i, y);
-			// section header at the top of the page and wherever the quest type changes
-			if (hasHeader(i, first)) {
-				if (shown > 0 && y + int(objF * 1.8f) + int(nameF * 1.3f) > limit) {
-					break;
-				}
-				Text(c, pad, y, q.group.c_str(), objF * 0.92f, kStripe[1]);
-				const int gw = TextWidth(q.group.c_str(), objF * 0.92f) + int(objF * 0.6f);
-				Rect(c, pad + gw, y + int(objF * 0.62f), c.w - 2 * pad - gw, 1, kLine);
-				y += headerH;
-			}
-			const auto& nameLines = blocks[i].name;
-			const auto& objLines = blocks[i].obj;
-			const int   blockH = blocks[i].h;
-			if (shown > 0 && y + int(nameF * 1.3f) * int(nameLines.size()) > limit) {
-				break;
-			}
-			const bool sel = Covered(box, pad, y - int(H * 0.008f), c.w - 2 * pad, std::min(blockH, limit - y) + int(H * 0.016f));
-			const Rgb nameColor = sel ? kSelText : (q.tracked ? kGold : kText);
-			const Rgb objColor = sel ? Rgb{ 70, 76, 84 } : kDim;
-			for (const auto& l : nameLines) {
-				Text(c, pad + inner, y, l.c_str(), nameF, nameColor);
-				y += int(nameF * 1.3f);
-			}
-			for (const auto& lines : objLines) {
-				for (std::size_t k = 0; k < lines.size(); ++k) {
-					if (y + int(objF * 1.3f) > limit) break;
-					if (k == 0) Text(c, pad + inner, y, "·", objF, objColor);
-					Text(c, pad + inner + int(objF * 1.2f), y, lines[k].c_str(), objF, objColor);
-					y += int(objF * 1.3f);
-				}
-			}
-			y += int(H * 0.028f);
-			++shown;
-			if (y > limit) break;
-		}
-	}
-
 }
 namespace Kit
 {
@@ -1432,134 +1294,7 @@ namespace
 {
 
 	// one quest: name, tracking, every displayed objective (open box = in progress, check = done, cross = failed)
-	void DrawQuestDetail(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h);
-		const int   pad = Pad(c);
-		const float nameF = std::max(15.0f, H * 0.05f);
-		const float objF = std::max(11.0f, H * 0.037f);
-		if (g_quests.empty()) {
-			Prompts(c, { { Tr("退格"), Tr("返回") } });
-			const int y = Header(c, a_y, Tr("任务详情"));
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("没有进行中的任务"), nameF * 0.85f, kDim);
-			return;
-		}
-		const auto& q = g_quests[std::clamp(s.questScroll, 0, int(g_quests.size()) - 1)];
-		const int   bottom = Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", q.tracked ? Tr("取消追踪") : Tr("追踪") }, { Tr("退格"), Tr("返回") } });
-		int         y = Header(c, a_y, Tr("任务详情"), q.group.c_str());
-		for (const auto& l : Wrap(q.name, nameF, c.w - 2 * pad)) {
-			Text(c, pad, y, l.c_str(), nameF, q.tracked ? kGold : kText);
-			y += int(nameF * 1.3f);
-		}
-		Text(c, pad, y + int(objF * 0.2f), q.tracked ? Tr("◆ 正在追踪") : Tr("未追踪"), objF, q.tracked ? kGold : kDim);
-		y += int(objF * 1.9f);
-		Rect(c, pad, y, c.w - 2 * pad, 1, kLine);
-		y += int(H * 0.02f);
-		const int limit = bottom - int(H * 0.01f);
-		const int indent = int(objF * 1.6f);
-		const int n = int(q.details.size());
-		ListArea(y, limit);
-		for (int i = std::clamp(s.detailScroll, 0, std::max(0, n - 1)); i < n; ++i) {
-			const auto& o = q.details[i];
-			RowMark(i, y);
-			if (y + int(objF * 1.3f) > limit) break;
-			const Rgb col = o.state == 1 ? kText : (o.state == 2 ? kDim : kWarn);
-			const int ms = int(objF * 0.6f), mx = pad + int(objF * 0.2f), my = y + int(objF * 0.35f);
-			if (o.state == 1) {
-				Frame(c, mx, my, ms, ms, 2, kText);
-			} else if (o.state == 2) {
-				if (HasIcon(0xE73E)) Icon(c, mx + ms / 2, my + ms / 2, 0xE73E, objF * 0.8f, kDim);
-				else Rect(c, mx, my, ms, ms, kDim);
-			} else {
-				Text(c, mx, y, "×", objF, kWarn);
-			}
-			for (const auto& l : Wrap(o.text, objF, c.w - 2 * pad - indent)) {
-				if (y + int(objF * 1.3f) > limit) break;
-				Text(c, pad + indent, y, l.c_str(), objF, col);
-				y += int(objF * 1.3f);
-			}
-			y += int(objF * 0.55f);
-		}
-	}
-
 	// label / value rows with optional bars and section headers (Character, Ship, Star map)
-	void DrawInfo(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const bool  tabs = s.openedApp == kAppProfile;
-		const int   bottom = tabs ? Prompts(c, { { "←→", Tr("切换") }, { "↑↓", Tr("滚动") }, { Tr("退格"), Tr("返回") } }) :
-		                            Prompts(c, { { "↑↓", Tr("滚动") }, { Tr("退格"), Tr("返回") } });
-		int         y = Header(c, a_y, Tr(kApps[s.openedApp].label));
-		const float f = std::max(13.0f, H * 0.042f);
-		if (tabs) {
-			// tab strip: Character | Ship | Outposts, the open one filled
-			const float tf = f * 0.85f;
-			const int   th = int(tf * 1.9f);
-			const int   tw = (c.w - 2 * pad) / kProfileTabCount;
-			for (int i = 0; i < kProfileTabCount; ++i) {
-				const int  tx = pad + i * tw;
-				const bool on = i == s.infoTab;
-				Rect(c, tx + 2, y, tw - 4, th, on ? kSelBg : kPanel, on ? 1.0f : 0.75f);
-				TextCentered(c, tx + tw / 2, y + int((th - tf * 1.2f) / 2), Tr(kProfileTabs[i]), tf, on ? kSelText : kDim);
-			}
-			y += th + int(H * 0.02f);
-		}
-		const auto want = InfoFor(s.openedApp, s.infoTab);
-		if (g_infoPage != want) {
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("读取中…"), f, kDim);
-			return;
-		}
-		if (g_infoRows.empty()) {
-			TextCentered(c, c.w / 2, y + int(H * 0.1f), want == Ui::Info::kShip ? Tr("没有家园飞船") : want == Ui::Info::kOutposts ? Tr("没有找到前哨站") : Tr("暂无数据"), f, kDim);
-			return;
-		}
-		const int limit = bottom - int(H * 0.01f);
-		const int inner = int(W * 0.02f);
-		const int barH = std::max(3, int(H * 0.008f));
-		const int n = int(g_infoRows.size());
-		ListArea(y, limit);
-		for (int i = std::clamp(s.infoScroll, 0, n - 1); i < n; ++i) {
-			const auto& r = g_infoRows[i];
-			RowMark(i, y);
-			if (r.header) {
-				if (y + int(f * 1.7f) > limit) break;
-				y += int(f * 0.3f);
-				const float hf = f * 0.8f;
-				Text(c, pad, y, r.label.c_str(), hf, kStripe[1]);
-				const int gw = TextWidth(r.label.c_str(), hf) + int(hf * 0.6f);
-				Rect(c, pad + gw, y + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
-				y += int(f * 1.4f);
-				continue;
-			}
-			const int lw = TextWidth(r.label.c_str(), f);
-			const int avail = c.w - 2 * pad - 2 * inner;
-			const int vw = TextWidth(r.value.c_str(), f);
-			const bool twoLines = lw + int(f) + vw > avail;
-			const auto valueLines = twoLines ? Wrap(r.value, f, avail) : std::vector<std::string>{ r.value };
-			int h = int(f * 1.5f) + (twoLines ? int(f * 1.3f) * int(valueLines.size()) : 0) + (r.fraction >= 0 ? barH + int(f * 0.4f) : 0);
-			if (y + h > limit) break;
-			Text(c, pad + inner, y, r.label.c_str(), f, kDim);
-			int yy = y;
-			if (twoLines) {
-				for (const auto& l : valueLines) {
-					yy += int(f * 1.3f);
-					Text(c, pad + inner, yy, l.c_str(), f, kText);
-				}
-			} else {
-				Text(c, c.w - pad - inner - vw, y, r.value.c_str(), f, kText);
-			}
-			if (r.fraction >= 0) {
-				const int by = yy + int(f * 1.4f);
-				const int bw = c.w - 2 * pad - 2 * inner;
-				Rect(c, pad + inner, by, bw, barH, kPanel);
-				Rect(c, pad + inner, by, int(bw * r.fraction), barH, r.fraction < 0.25f ? kWarn : kText);
-			}
-			y += h + int(f * 0.35f);
-			Rect(c, pad, y - int(f * 0.2f), c.w - 2 * pad, 1, kLine, 0.5f);
-		}
-	}
-
 
 	// new-message banner under the status bar (any page)
 	void DrawBanner(Canvas& c, int a_y)
@@ -2778,8 +2513,7 @@ namespace
 	{
 		switch (a_page) {
 		case kHome: return 0;
-		case kQuestDetailPage:
-		case kGridPage:
+		case kGridPage: return 2;
 		case kPhotoPage: return 3;
 		default: return 1;
 		}
@@ -2903,9 +2637,6 @@ namespace
 		case kGalleryPage: DrawAlbums(c, s, y); break;
 		case kPhotoPage: DrawPhoto(c, s, y); break;
 		case kGridPage: DrawGrid(c, s, y); break;
-		case kQuestsPage: DrawQuests(c, s, y); break;
-		case kQuestDetailPage: DrawQuestDetail(c, s, y); break;
-		case kInfoPage: DrawInfo(c, s, y); break;
 		case kAppPage: g_native[s.openedApp]->Draw(c, y); break;
 		case kMusicPage: DrawMusic(c, s, y); break;
 		case kMusicListPage: DrawMusicList(c, s, y); break;
@@ -3024,6 +2755,9 @@ namespace Ui
 		g_fontOk = LoadFont();
 		Apps::RegisterAll();
 		g_native[kAppMessages] = OS::Find("messages");
+		g_native[kAppQuests] = OS::Find("quests");
+		g_native[kAppProfile] = OS::Find("profile");
+		g_native[kAppMap] = OS::Find("map");
 		g_native[kAppCalendar] = OS::Find("calendar");
 		g_native[kAppContacts] = OS::Find("contacts");
 		g_native[kAppScanner] = OS::Find("scanner");
@@ -3152,17 +2886,6 @@ namespace Ui
 				st.openedApp = st.homeSel;
 				st.page = PageFor(st.homeSel);
 				if (st.page == kAppPage) launched = g_native[st.openedApp];
-				st.questScroll = 0;
-				st.detailScroll = 0;
-				st.infoScroll = 0;
-				if (st.page == kQuestsPage) {
-					g_questsLoaded = false;
-					g_questFirst = 0;
-				}
-				if (st.page == kInfoPage) {
-					g_infoPage = Ui::Info::kNone;  // "loading" until the game thread fills it
-					g_infoRows.clear();
-				}
 				if (st.page == kGalleryPage) {
 					ReloadPhotos(st.galFilter);
 					st.albumSel = 0;
@@ -3182,53 +2905,6 @@ namespace Ui
 					g_webStartCol = 0;
 				}
 				break;
-			default: return Action::kNone;
-			}
-			break;
-		case kQuestsPage:
-			switch (a_key) {
-			case Key::kUp: st.questScroll = std::max(0, st.questScroll - 1); break;
-			case Key::kDown: st.questScroll = std::min(std::max(0, int(g_quests.size()) - 1), st.questScroll + 1); break;
-			case Key::kEnter:
-				if (g_quests.empty()) {
-					return Action::kNone;
-				}
-				st.page = kQuestDetailPage;
-				st.detailScroll = 0;
-				break;
-			case Key::kBack: st.page = kHome; break;
-			default: return Action::kNone;
-			}
-			break;
-		case kQuestDetailPage: {
-			const int nd = g_quests.empty() ? 0 : int(g_quests[std::clamp(st.questScroll, 0, int(g_quests.size()) - 1)].details.size());
-			switch (a_key) {
-			case Key::kUp: st.detailScroll = std::max(0, st.detailScroll - 1); break;
-			case Key::kDown: st.detailScroll = std::min(std::max(0, nd - 1), st.detailScroll + 1); break;
-			case Key::kEnter:
-				if (g_quests.empty()) {
-					return Action::kNone;
-				}
-				act = Action::kToggleTrack;
-				break;
-			case Key::kBack: st.page = kQuestsPage; break;
-			default: return Action::kNone;
-			}
-			break;
-		}
-		case kInfoPage:
-			switch (a_key) {
-			case Key::kUp: st.infoScroll = std::max(0, st.infoScroll - 1); break;
-			case Key::kDown: st.infoScroll = std::min(std::max(0, int(g_infoRows.size()) - 1), st.infoScroll + 1); break;
-			case Key::kLeft:
-			case Key::kRight:
-				if (st.openedApp != kAppProfile) return Action::kNone;
-				st.infoTab = (st.infoTab + (a_key == Key::kRight ? 1 : kProfileTabCount - 1)) % kProfileTabCount;
-				st.infoScroll = 0;
-				g_infoPage = Ui::Info::kNone;  // "loading" until the game thread fills the new tab
-				g_infoRows.clear();
-				break;
-			case Key::kBack: st.page = kHome; break;
 			default: return Action::kNone;
 			}
 			break;
@@ -4107,30 +3783,6 @@ namespace Ui
 		++g_version;
 	}
 
-	bool WantsQuests()
-	{
-		std::lock_guard lk(g_lock);
-		return g_state.page == kQuestsPage || g_state.page == kQuestDetailPage;
-	}
-
-	Info WantsInfo()
-	{
-		std::lock_guard lk(g_lock);
-		return g_state.page == kInfoPage ? InfoFor(g_state.openedApp, g_state.infoTab) : Info::kNone;
-	}
-
-	void SetInfo(Info a_page, std::vector<InfoRow> a_rows)
-	{
-		std::lock_guard lk(g_lock);
-		if (g_state.page != kInfoPage || InfoFor(g_state.openedApp, g_state.infoTab) != a_page) {
-			return;  // the page changed meanwhile
-		}
-		g_infoPage = a_page;
-		g_infoRows = std::move(a_rows);
-		g_state.infoScroll = std::clamp(g_state.infoScroll, 0, std::max(0, int(g_infoRows.size()) - 1));
-		++g_version;
-	}
-
 	void LoadWeb(const char* a_folder)
 	{
 		std::lock_guard lk(g_lock);
@@ -4211,35 +3863,6 @@ namespace Ui
 	{
 		std::lock_guard lk(g_lock);
 		return Svc::Notify::Unread();
-	}
-
-	QuestEntry SelectedQuest()
-	{
-		std::lock_guard lk(g_lock);
-		if ((g_state.page != kQuestsPage && g_state.page != kQuestDetailPage) || g_quests.empty()) {
-			return {};
-		}
-		return g_quests[std::clamp(g_state.questScroll, 0, int(g_quests.size()) - 1)];
-	}
-
-	void SetQuests(std::vector<QuestEntry> a_quests)
-	{
-		std::lock_guard lk(g_lock);
-		const std::uint32_t selected = (!g_quests.empty() && g_state.questScroll < int(g_quests.size())) ?
-		                                   g_quests[g_state.questScroll].formID :
-		                                   0;
-		g_quests = std::move(a_quests);
-		for (int i = 0; selected && i < int(g_quests.size()); ++i) {
-			if (g_quests[i].formID == selected) {
-				g_state.questScroll = i;
-				break;
-			}
-		}
-		g_questsLoaded = true;
-		if (g_state.questScroll >= int(g_quests.size())) {
-			g_state.questScroll = std::max(0, int(g_quests.size()) - 1);
-		}
-		++g_version;
 	}
 
 	Settings GetSettings()
@@ -4456,14 +4079,6 @@ namespace OS
 			{
 				std::lock_guard lk(g_lock);
 				if (g_openApp) g_openApp->Wants(topics);
-			}
-			if (Ui::WantsQuests()) topics.emplace_back("quests");
-			switch (Ui::WantsInfo()) {
-			case Ui::Info::kCharacter: topics.emplace_back("info:character"); break;
-			case Ui::Info::kShip: topics.emplace_back("info:ship"); break;
-			case Ui::Info::kMap: topics.emplace_back("info:map"); break;
-			case Ui::Info::kOutposts: topics.emplace_back("info:outposts"); break;
-			default: break;
 			}
 			for (auto& id : Ui::WantsWeb()) topics.push_back(std::move(id));  // live pages: "@news", ...
 		}

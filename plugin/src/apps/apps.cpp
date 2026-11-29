@@ -6,6 +6,9 @@ namespace Apps
 	void RegisterAll()
 	{
 		OS::Register(MessagesApp());
+		OS::Register(QuestsApp());
+		OS::Register(ProfileApp());
+		OS::Register(MapApp());
 		OS::Register(CalendarApp());
 		OS::Register(ContactsApp());
 		OS::Register(ScannerApp());

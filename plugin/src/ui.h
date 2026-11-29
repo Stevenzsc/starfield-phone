@@ -37,7 +37,6 @@ namespace Ui
 		kNone,
 		kOpenPhotoMode,    // camera app: put the phone away, then open the game's photo mode
 		kTakePhoto,        // camera app: save the viewfinder picture (Camera::RequestPhoto)
-		kToggleTrack,      // Quests page: track / untrack SelectedQuest()
 		kStartCharge,      // Charge app: fade the game to black (the next key press fills the battery)
 		kFinishCharge,     // a key during the black screen: fill the battery, fade back in, put the phone away
 		kPutAway,          // empty battery: Back puts the phone away
@@ -81,8 +80,6 @@ namespace Ui
 		bool                     tracked = false;  // Quest.IsActive: shown in the HUD / compass
 	};
 	// the quest under the selection on the Quests page (formID 0 if none)
-	QuestEntry SelectedQuest();
-	bool WantsQuests();                                 // the Quests page is open: feed it with SetQuests
 	void SetQuests(std::vector<QuestEntry> a_quests);  // from the game's task thread
 
 	// ---- info apps (Character, Ship, Star map): label / value rows, optional bar, section headers ----
@@ -101,7 +98,6 @@ namespace Ui
 		kMap,
 		kOutposts,
 	};
-	Info WantsInfo();                                       // which info page is shown (feed it with SetInfo)
 	void SetInfo(Info a_page, std::vector<InfoRow> a_rows);  // empty = not available
 
 	// ---- Contacts app (crew of the home ship) ----
