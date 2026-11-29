@@ -1,6 +1,7 @@
 #pragma once
 
 #include "os/input.h"
+#include "os/svc/settings.h"
 #include "web.h"
 
 #include <cstdint>
@@ -36,7 +37,6 @@ namespace Ui
 		kNone,
 		kOpenPhotoMode,    // camera app: put the phone away, then open the game's photo mode
 		kTakePhoto,        // camera app: save the viewfinder picture (Camera::RequestPhoto)
-		kSettingsChanged,  // save GetSettings() to the ini
 		kToggleTrack,      // Quests page: track / untrack SelectedQuest()
 		kSummonContact,    // call screen: bring SelectedContact() to the player
 		kStartCharge,      // Charge app: fade the game to black (the next key press fills the battery)
@@ -59,17 +59,7 @@ namespace Ui
 	void   SetPadPrompts(bool a_pad);  // button prompts as controller buttons (A / B) instead of keys
 
 	// ---- settings (Settings app; saved in PhoneTest.ini) ----
-	struct Settings
-	{
-		int  brightness = 100;   // percent, 30..100
-		int  openKey = 0;        // index into the open-key choices
-		bool sound = true;       // button sounds
-		bool vibration = true;   // controller rumble
-		int  musicVolume = 60;   // Music app, percent
-		int  language = 2;       // 0 auto (game text language), 1 中文, 2 English (default)
-		int  padOpen = 1;        // Gamepad::Open: how the controller takes the phone out (0 off)
-		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
-	};
+	using Settings = Svc::Settings::Values;
 	Settings    GetSettings();
 	void        SetSettings(const Settings& a_settings);
 	int         OpenKeyCount();

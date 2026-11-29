@@ -17,7 +17,25 @@ namespace OS
 		return m;
 	}
 
-	void Register(App& a_app) { g_apps.push_back(&a_app); }
+	void Register(App& a_app)
+	{
+		a_app.m_slot = int(g_apps.size());
+		g_apps.push_back(&a_app);
+	}
+
+	void App::Push(int a_screen)
+	{
+		if (m_depth == kMaxDepth) return;  // deeper than any app goes: stay
+		m_nav[m_depth++] = a_screen;
+		Transition(1);
+	}
+
+	void App::Pop()
+	{
+		if (m_depth == 1) return;
+		--m_depth;
+		Transition(-1);
+	}
 
 	std::span<App* const> Apps() { return g_apps; }
 

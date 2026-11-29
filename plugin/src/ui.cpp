@@ -19,6 +19,7 @@
 #include "os/log.h"
 #include "os/os.h"
 #include "os/app.h"
+#include "os/svc/settings.h"
 #include "os/svc/time.h"
 #include "apps/apps.h"
 
@@ -157,17 +158,7 @@ namespace
 		// navigation
 		int page = 0;      // Page
 		int homeSel = 0;   // selected app on the home screen
-		int setSel = 0;    // selected row in Settings
 		int openedApp = 0; // app whose page is shown (for placeholder titles)
-		// settings
-		int  brightness = 100;
-		int  openKey = 0;
-		bool sound = true;
-		bool vibration = true;
-		int  musicVolume = 60;
-		int  language = 2;  // Lang mode: 0 auto, 1 中文, 2 English (default)
-		int  padOpen = 1;   // Gamepad::Open
-		int  battery = 1;   // Battery::Mode: 0 off, 1 light, 2 real
 		// Charge app: 0 asking, 1 the game is faded out (any key fills the battery)
 		int  chargeStep = 0;
 		// quests
@@ -195,7 +186,6 @@ namespace
 	enum Page
 	{
 		kHome,
-		kSettingsPage,
 		kQuestsPage,
 		kCameraPage,
 		kGalleryPage,
@@ -238,7 +228,6 @@ namespace
 		case kAppGallery: return kGalleryPage;
 		case kAppMusic: return kMusicListPage;
 		case kAppWeb: return kWebPage;
-		case kAppSettings: return kSettingsPage;
 		case kAppCharge: return kChargePage;
 		default: return kPlaceholderPage;
 		}
@@ -262,17 +251,6 @@ namespace
 		}
 	}
 
-	struct OpenKey
-	{
-		int         vk;
-		const char* name;
-	};
-	// numpad keys are taken by the placement tuner; F5 / F9 are quicksave / quickload
-	constexpr OpenKey kOpenKeys[] = {
-		{ 0x76, "F7" }, { 0x75, "F6" }, { 0x79, "F10" }, { 0x2D, "Insert" }, { 0x24, "Home" }, { 0x23, "End" },
-	};
-	constexpr int kSettingsRows = 7;  // brightness, open key, button sounds, rumble, language, controller open, battery
-	constexpr const char* kBatteryModes[] = { "关闭", "轻度", "真实" };
 
 	std::mutex& g_lock = OS::Lock();  // the OS lock (os/os.h)
 	State      g_state;     // latest values (guarded)
@@ -960,39 +938,6 @@ namespace
 				Rect(c, x + tile - bw + off, y - off, bw, bh, kWarn);
 				TextCentered(c, x + tile - bw / 2 + off, y - off + int(bf * 0.1f), n, bf, kText);
 			}
-		}
-	}
-
-	void DrawSettings(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
-		int         y = Header(c, a_y, Tr("设置"));
-		const int   rowH = int(H * 0.095f);
-		const float f = std::max(13.0f, H * 0.044f);
-		char        bright[16];
-		std::snprintf(bright, sizeof(bright), "%d%%", s.brightness);
-		const char* labels[kSettingsRows] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"), Lang::English() ? "Language" : "语言 / Language",
-			Tr("手柄打开"), Tr("电池消耗") };
-		const char* values[kSettingsRows] = { bright, kOpenKeys[s.openKey].name, s.sound ? Tr("开") : Tr("关"), s.vibration ? Tr("开") : Tr("关"),
-			Lang::ModeName(s.language), Tr(Gamepad::OpenName(Gamepad::Open(s.padOpen))), Tr(kBatteryModes[std::clamp(s.battery, 0, 2)]) };
-		const FRect box = SelBox(kSettingsPage, { pad, y + s.setSel * rowH, c.w - 2 * pad, rowH - 2 });
-		for (int i = 0; i < kSettingsRows; ++i) {
-			if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {
-				Rect(c, pad, y + i * rowH + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
-			}
-		}
-		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		for (int i = 0; i < kSettingsRows; ++i) {
-			const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
-			const int  ty = y + rowH / 2 - int(f * 0.62f);
-			const Rgb  fg = sel ? kSelText : kText;
-			Text(c, pad + int(W * 0.03f), ty, labels[i], f, fg);
-			char val[40];
-			std::snprintf(val, sizeof(val), sel ? "‹  %s  ›" : "%s", values[i]);
-			Text(c, c.w - pad - int(W * 0.03f) - TextWidth(val, f), ty, val, f, sel ? kSelText : kDim);
-			y += rowH;
 		}
 	}
 
@@ -3239,7 +3184,6 @@ namespace
 		g_statusBottom = y;
 		switch (s.page) {
 		case kHome: DrawHome(c, s, y); break;
-		case kSettingsPage: DrawSettings(c, s, y); break;
 		case kCameraPage: DrawCamera(c, s, y); break;
 		case kGalleryPage: DrawAlbums(c, s, y); break;
 		case kPhotoPage: DrawPhoto(c, s, y); break;
@@ -3369,6 +3313,7 @@ namespace Ui
 		g_fontOk = LoadFont();
 		Apps::RegisterAll();
 		g_native[kAppCalendar] = OS::Find("calendar");
+		g_native[kAppSettings] = OS::Find("settings");
 		return g_fontOk;
 	}
 
@@ -3461,7 +3406,7 @@ namespace Ui
 		const int       n = AppCount();
 		const int       cols = g_homeCols;  // as last drawn (8 in landscape)
 		Action          act = Action::kNone;
-		int             webMove = 0;  // browser page change inside the app: 1 forward, -1 back
+		int             webMove = 0;  // page change inside the app (browser, app screens): 1 deeper, -1 back
 		OS::App*        launched = nullptr;  // an OS::App opened from the home screen by this key
 		if (g_battery <= 0 && st.page != kChargePage) {  // empty: only the Charge page
 			st.page = kChargePage;
@@ -3471,7 +3416,8 @@ namespace Ui
 		if (a_key == Key::kBackHold) {  // back to the open app's first page: open it again from the home screen
 			if (st.page == kHome || st.page == kChargePage) return Action::kNone;
 			const bool deepWeb = st.page == kWebPage && (g_webCur.site >= 0 || g_kbd.open || g_webPopup >= 0);
-			if (st.page == PageFor(st.openedApp) && !deepWeb) return Action::kNone;
+			const bool deepApp = st.page == kAppPage && g_native[st.openedApp]->Depth() > 1;
+			if (st.page == PageFor(st.openedApp) && !deepWeb && !deepApp) return Action::kNone;
 			st.homeSel = st.openedApp;
 			st.page = kHome;
 			a_key = Key::kEnter;
@@ -3492,7 +3438,6 @@ namespace Ui
 				st.openedApp = st.homeSel;
 				st.page = PageFor(st.homeSel);
 				if (st.page == kAppPage) launched = g_native[st.openedApp];
-				st.setSel = 0;
 				st.questScroll = 0;
 				st.detailScroll = 0;
 				st.infoScroll = 0;
@@ -3535,38 +3480,6 @@ namespace Ui
 					g_webStartCol = 0;
 				}
 				break;
-			default: return Action::kNone;
-			}
-			break;
-		case kSettingsPage:
-			switch (a_key) {
-			case Key::kUp: st.setSel = (st.setSel + kSettingsRows - 1) % kSettingsRows; break;
-			case Key::kDown: st.setSel = (st.setSel + 1) % kSettingsRows; break;
-			case Key::kLeft:
-			case Key::kRight: {
-				const int dir = a_key == Key::kRight ? 1 : -1;
-				if (st.setSel == 0) {
-					st.brightness = std::clamp(st.brightness + dir * 10, 30, 100);
-				} else if (st.setSel == 1) {
-					const int k = int(std::size(kOpenKeys));
-					st.openKey = (st.openKey + dir + k) % k;
-				} else if (st.setSel == 2) {
-					st.sound = !st.sound;
-				} else if (st.setSel == 3) {
-					st.vibration = !st.vibration;
-				} else if (st.setSel == 4) {
-					st.language = (st.language + dir + 3) % 3;  // auto / 中文 / English
-					Lang::SetMode(st.language);
-				} else if (st.setSel == 5) {
-					const int k = int(Gamepad::Open::kCount);
-					st.padOpen = (st.padOpen + dir + k) % k;
-				} else {
-					st.battery = (st.battery + dir + 3) % 3;  // off / light / real
-				}
-				act = Action::kSettingsChanged;
-				break;
-			}
-			case Key::kBack: st.page = kHome; break;
 			default: return Action::kNone;
 			}
 			break;
@@ -3843,10 +3756,13 @@ namespace Ui
 			case Key::kEnter: Music::Toggle(); break;
 			case Key::kUp:
 			case Key::kDown:
-				st.musicVolume = std::clamp(st.musicVolume + (a_key == Key::kUp ? 10 : -10), 0, 100);
-				Music::SetVolume(st.musicVolume);
-				act = Action::kSettingsChanged;
+			{
+				auto v = Svc::Settings::Get();
+				v.musicVolume += a_key == Key::kUp ? 10 : -10;
+				Svc::Settings::Set(v);
+				Svc::Settings::Changed();
 				break;
+			}
 			case Key::kBack:
 				st.page = kMusicListPage;
 				st.musicSel = std::max(0, Music::Get().index);
@@ -4148,11 +4064,22 @@ namespace Ui
 			}
 			break;
 		}
-		case kAppPage:
-			if (g_native[st.openedApp]->OnKey(a_key)) break;
+		case kAppPage: {
+			OS::App& app = *g_native[st.openedApp];
+			const int depth = app.Depth();
+			if (app.OnKey(a_key)) {
+				webMove = app.Depth() - depth;  // Push / Pop: the sound of a deeper / shallower page
+				break;
+			}
 			if (a_key != Key::kBack) return Action::kNone;
+			if (depth > 1) {  // Back: the previous screen, the home screen from the root
+				app.Pop();
+				webMove = -1;
+				break;
+			}
 			st.page = kHome;
 			break;
+		}
 		case kExtPage: {  // an external app: links and Back go to the app as events (Ui::ExtPump)
 			const int slot = st.openedApp - kBuiltinApps;
 			if (slot < 0 || slot >= int(g_ext.size())) {
@@ -4248,7 +4175,10 @@ namespace Ui
 		// app lifecycle: OnClose for the app that left the screen, OnOpen for the one launched (again, after Back held)
 		if (OS::App* const shown = st.page == kAppPage ? g_native[st.openedApp] : nullptr; shown != g_openApp || launched) {
 			if (g_openApp) g_openApp->OnClose();
-			if (shown) shown->OnOpen();
+			if (shown) {
+				shown->ResetNav();
+				shown->OnOpen();
+			}
 			g_openApp = shown;
 		}
 		g_camOpen = st.page == kCameraPage;
@@ -4490,6 +4420,7 @@ namespace Ui
 			if (handlers[i]) handlers[i](events[i]);
 		}
 		if (tick) tick->Tick();  // without the OS lock (App::Tick)
+		Svc::Settings::SaveIfChanged();
 	}
 
 	bool CameraTarget(int& a_w, int& a_h)
@@ -4744,23 +4675,13 @@ namespace Ui
 	Settings GetSettings()
 	{
 		std::lock_guard lk(g_lock);
-		return { g_state.brightness, g_state.openKey, g_state.sound, g_state.vibration, g_state.musicVolume, g_state.language, g_state.padOpen,
-			g_state.battery };
+		return Svc::Settings::Get();
 	}
 
 	void SetSettings(const Settings& a_settings)
 	{
 		std::lock_guard lk(g_lock);
-		g_state.brightness = std::clamp(a_settings.brightness, 30, 100);
-		g_state.openKey = std::clamp(a_settings.openKey, 0, int(std::size(kOpenKeys)) - 1);
-		g_state.sound = a_settings.sound;
-		g_state.vibration = a_settings.vibration;
-		g_state.musicVolume = std::clamp(a_settings.musicVolume, 0, 100);
-		g_state.language = std::clamp(a_settings.language, 0, 2);
-		Lang::SetMode(g_state.language);
-		g_state.padOpen = std::clamp(a_settings.padOpen, 0, int(Gamepad::Open::kCount) - 1);
-		g_state.battery = std::clamp(a_settings.battery, 0, 2);
-		Music::SetVolume(g_state.musicVolume);
+		Svc::Settings::Set(a_settings);
 		++g_version;
 	}
 
@@ -4794,16 +4715,18 @@ namespace Ui
 		if (!same && g_state.page == kChargePage) ++g_version;
 	}
 
-	int OpenKeyCount() { return int(std::size(kOpenKeys)); }
+	int OpenKeyCount() { return int(Svc::Settings::OpenKeys().size()); }
 
 	int OpenKeyVk(int a_index)
 	{
-		return kOpenKeys[std::clamp(a_index, 0, int(std::size(kOpenKeys)) - 1)].vk;
+		const auto keys = Svc::Settings::OpenKeys();
+		return keys[std::size_t(std::clamp(a_index, 0, int(keys.size()) - 1))].vk;
 	}
 
 	const char* OpenKeyName(int a_index)
 	{
-		return kOpenKeys[std::clamp(a_index, 0, int(std::size(kOpenKeys)) - 1)].name;
+		const auto keys = Svc::Settings::OpenKeys();
+		return keys[std::size_t(std::clamp(a_index, 0, int(keys.size()) - 1))].name;
 	}
 
 	bool Render(std::uint8_t* a_dst, std::uint32_t a_pitch, std::uint32_t a_width, std::uint32_t a_height)
@@ -4911,7 +4834,7 @@ namespace Ui
 		const float bannerAge = std::chrono::duration<float>(now - (g_bannerUntil - std::chrono::seconds(4))).count();
 		const bool  bannerMoving = bannerOn && (bannerAge < kBannerIn || bannerAge > 4.0f - kBannerOut - 0.1f);
 		g_animating = g_anim.kind != Anim::kNone || g_pending != Anim::kNone || bannerMoving || g_selMoving || g_scroll.active;
-		const float bright = s.brightness / 100.0f * g_fade;
+		const float bright = Svc::Settings::Get().brightness / 100.0f * g_fade;
 		g_drawn = s;
 		g_drawnDay = int(Svc::Time::Get().day);
 		const float sy = float(ch) / float(th);  // canvas rows per upright texture row
@@ -4949,4 +4872,13 @@ namespace Ui
 namespace OS
 {
 	void Invalidate() { ++g_version; }
+}
+
+namespace OS
+{
+	void Transition(int a_dir)
+	{
+		g_pending = a_dir > 0 ? Anim::kPush : Anim::kPop;
+		g_animating = true;
+	}
 }

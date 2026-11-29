@@ -833,9 +833,6 @@ namespace
 		const auto   act = Ui::Input(a_key, &fb);
 		PlayFeedback(fb);
 		switch (act) {
-		case Ui::Action::kSettingsChanged:
-			SaveSettings();
-			break;
 		case Ui::Action::kToggleTrack: {
 			const auto sel = Ui::SelectedQuest();
 			if (sel.formID) {
@@ -1329,6 +1326,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 128 });
 	REX::INFO("PhoneTest loaded; PerformAction ptr at Starfield.exe+0x{:X}", kPerformActionPtr.offset());
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Svc::Settings::SetSaver([](const Svc::Settings::Values&) { SaveSettings(); });  // changes made on the phone
 	Ledger::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Feed::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Net::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });

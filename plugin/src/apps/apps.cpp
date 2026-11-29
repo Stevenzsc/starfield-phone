@@ -6,5 +6,6 @@ namespace Apps
 	void RegisterAll()
 	{
 		OS::Register(CalendarApp());
+		OS::Register(SettingsApp());
 	}
 }

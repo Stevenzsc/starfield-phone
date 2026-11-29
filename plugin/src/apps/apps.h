@@ -9,6 +9,7 @@ namespace OS
 namespace Apps
 {
 	OS::App& CalendarApp();
+	OS::App& SettingsApp();
 
 	void RegisterAll();  // once at startup
 }

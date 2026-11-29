@@ -276,6 +276,13 @@ namespace
 			{ "暂无数据", "No data" },
 			{ "开", "On" },
 			{ "关", "Off" },
+			// Settings: About phone
+			{ "关于手机", "About phone" },
+			{ "设备", "Device" },
+			{ "系统", "System" },
+			{ "版本", "Version" },
+			{ "构建", "Build" },
+			{ "内置应用", "Built-in apps" },
 			{ "，", ", " },
 			{ "未知", "Unknown" },
 			// settings

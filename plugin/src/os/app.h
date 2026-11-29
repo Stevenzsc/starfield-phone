@@ -43,6 +43,24 @@ namespace OS
 		virtual bool OnKey(Key) { return false; }
 		virtual void Draw(Gfx::Canvas& c, int a_top) = 0;
 		virtual void Tick() {}
+
+		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
+		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system
+		// pops a screen, and closes the app at the root. Reopening the app (from the home screen) starts at the root.
+		int         Screen() const { return m_nav[m_depth - 1]; }
+		int         Depth() const { return m_depth; }
+		void        Push(int a_screen);
+		void        Pop();
+		void        ResetNav() { m_depth = 1; }
+		// a selection-box id for SelBox that is unique to this app's screen (the box slides only within one screen)
+		int         SelId() const { return 0x10000 + (m_slot << 8) + Screen(); }
+
+	private:
+		friend void Register(App& a_app);
+		static constexpr int kMaxDepth = 8;
+		int                  m_nav[kMaxDepth]{};
+		int                  m_depth = 1;
+		int                  m_slot = 0;  // registry index
 	};
 
 	// app registry: the built-in apps in tile order (filled once at startup, before the phone opens)
@@ -51,4 +69,7 @@ namespace OS
 	App*                 Find(const char* a_id);
 
 	void Invalidate();  // redraw the screen (any thread)
+
+	// window manager: slide the next frame in as a deeper page (a_dir > 0) or back out (a_dir < 0); OS lock held
+	void Transition(int a_dir);
 }
