@@ -40,7 +40,7 @@ target("StarPhoneHello")
 -- UiPreview: renders the phone UI (src/ui.cpp) to PNG contact sheets of the page transitions; run by CI
 target("UiPreview")
     set_kind("binary")
-    add_files("src/ui.cpp", "src/music.cpp", "src/lang.cpp", "src/gamepad.cpp", "src/web.cpp", "preview/main.cpp")
+    add_files("src/ui.cpp", "src/music.cpp", "src/lang.cpp", "src/gamepad.cpp", "src/web.cpp", "src/os/**.cpp", "src/apps/**.cpp", "preview/main.cpp")
     add_includedirs("src", "include")
     add_packages("stb", "nlohmann_json", "zlib")
     add_cxflags("/utf-8")

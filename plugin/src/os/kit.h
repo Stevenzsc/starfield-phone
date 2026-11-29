@@ -1,0 +1,54 @@
+#pragma once
+
+#include "os/gfx.h"
+
+#include <initializer_list>
+#include <string>
+
+// ConstellationOS UI kit: the widgets every page is built from, in the game's menu style. Draw calls only, made while
+// the OS draws a page (OS lock held). The selection box and smooth list scrolling keep their animation state in the
+// window manager: a page reports what it shows (SelBox, ListArea, RowMark) and the system animates it.
+// This file does not use CommonLibSF.
+namespace Kit
+{
+	using Gfx::Canvas;
+
+	struct IRect
+	{
+		int x = 0, y = 0, w = 0, h = 0;
+	};
+	struct FRect
+	{
+		float x = 0, y = 0, w = 0, h = 0;
+	};
+
+	int Pad(const Canvas& c);  // side margin
+
+	// page title with the stripe badge and a rule, optional right-aligned note; returns where content starts
+	int Header(Canvas& c, int a_y, const char* a_title, const char* a_note = nullptr);
+
+	// button prompts, right-aligned like the game's ([Enter] Select). a_top < 0: bar along the bottom, returns its top y;
+	// a_top >= 0: bar starting there (rule below it), returns the y under it. Keys show as controller buttons (A / B)
+	// while the controller is in use.
+	struct Prompt
+	{
+		const char* key;
+		const char* label;
+	};
+	int         Prompts(Canvas& c, std::initializer_list<Prompt> a_list, int a_top = -1);
+	const char* PromptKey(const char* a_key);  // a key label as shown now ("Enter" -> "A" with the controller)
+	void        KeyCap(Canvas& c, int a_x, int a_y, int a_w, int a_h, const char* a_key, float a_px, int a_dx, int a_dy);
+
+	std::string Fit(const std::string& a_text, float a_px, int a_maxW);  // first wrapped line, "…" when cut
+	void        ScrollBar(Canvas& c, int a_top, int a_view, int a_content, int a_offset);
+
+	// the white selection box: slides from the last target of the same a_page id to a_target; draw it before the items
+	// and colour each item by Covered (dark text where the box is)
+	FRect SelBox(int a_page, const IRect& a_target);
+	bool  Covered(const FRect& a_box, int x, int y, int w, int h);
+
+	// smooth list scrolling: the list's area, then the top y of every item drawn (index, y); when the first item
+	// changes between two frames of the same page the system slides between them
+	void ListArea(int a_top, int a_bottom);
+	void RowMark(int a_index, int a_y);
+}

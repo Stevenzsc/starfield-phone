@@ -1,5 +1,6 @@
 #pragma once
 
+#include "os/input.h"
 #include "web.h"
 
 #include <cstdint>
@@ -29,16 +30,7 @@ namespace Ui
 	void SetInsets(float a_left, float a_top, float a_right, float a_bottom);
 
 	// ---- navigation ----
-	enum class Key
-	{
-		kUp,
-		kDown,
-		kLeft,
-		kRight,
-		kEnter,
-		kBack,
-		kBackHold  // Back held down: the open app's first page
-	};
+	using Key = OS::Key;
 	enum class Action
 	{
 		kNone,

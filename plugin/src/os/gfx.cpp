@@ -1,0 +1,321 @@
+// ConstellationOS graphics (os/gfx.h): fonts through stb_truetype, text, shapes.
+
+#include "os/gfx.h"
+#include "os/log.h"
+
+#define STB_TRUETYPE_IMPLEMENTATION
+#if __has_include(<stb_truetype.h>)
+#	include <stb_truetype.h>
+#else
+#	include <stb/stb_truetype.h>
+#endif
+
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <initializer_list>
+#include <iterator>
+#include <string_view>
+#include <unordered_map>
+
+namespace Gfx
+{
+	// ---- fonts ----
+	// Latin text and digits use Bahnschrift (DIN-like, close to the game's UI font), app icons use the Segoe Fluent /
+	// MDL2 icon font, everything else (CJK) uses a Chinese system font. All are loaded from the user's Windows fonts.
+	struct Face
+	{
+		std::vector<unsigned char> data;
+		stbtt_fontinfo             info{};
+		bool                       ok = false;
+	};
+	Face g_cjk, g_latin, g_icons;
+	bool g_fontOk = false;
+
+	bool LoadFace(Face& a_face, std::initializer_list<const char*> a_paths, const char* a_what)
+	{
+		for (const char* path : a_paths) {
+			std::ifstream in(path, std::ios::binary);
+			if (!in) {
+				continue;
+			}
+			a_face.data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+			const int offset = stbtt_GetFontOffsetForIndex(a_face.data.data(), 0);
+			if (offset >= 0 && stbtt_InitFont(&a_face.info, a_face.data.data(), offset)) {
+				a_face.ok = true;
+				OS::Log("ui: %s font %s (%zu bytes)", a_what, path, a_face.data.size());
+				return true;
+			}
+		}
+		OS::Log("ui: no %s font found", a_what);
+		return false;
+	}
+
+	bool LoadFont()
+	{
+		// .ttc files hold several faces, face 0 is the regular one
+		LoadFace(g_latin, { "C:\\Windows\\Fonts\\bahnschrift.ttf", "C:\\Windows\\Fonts\\segoeui.ttf" }, "latin");
+		LoadFace(g_icons, { "C:\\Windows\\Fonts\\SegoeIcons.ttf", "C:\\Windows\\Fonts\\segmdl2.ttf" }, "icon");
+		return LoadFace(g_cjk,
+			{ "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simhei.ttf", "C:\\Windows\\Fonts\\simsun.ttc",
+				"C:\\Windows\\Fonts\\segoeui.ttf" },
+			"text");
+	}
+
+	// face and glyph for a code point: icons (private use area) -> latin (below U+2000) -> CJK
+	const Face& FaceFor(int a_cp, int& a_glyph)
+	{
+		if (a_cp >= 0xE000 && a_cp <= 0xF8FF && g_icons.ok) {
+			if ((a_glyph = stbtt_FindGlyphIndex(&g_icons.info, a_cp)) != 0) {
+				return g_icons;
+			}
+		}
+		if (a_cp < 0x2000 && g_latin.ok) {
+			if ((a_glyph = stbtt_FindGlyphIndex(&g_latin.info, a_cp)) != 0) {
+				return g_latin;
+			}
+		}
+		a_glyph = stbtt_FindGlyphIndex(&g_cjk.info, a_cp);
+		return g_cjk;
+	}
+
+	bool HasIcon(int a_cp)
+	{
+		return g_icons.ok && stbtt_FindGlyphIndex(&g_icons.info, a_cp) != 0;
+	}
+
+	// UTF-8 -> code points
+	std::vector<int> Decode(const char* a_utf8)
+	{
+		std::vector<int> out;
+		const auto*      s = reinterpret_cast<const unsigned char*>(a_utf8);
+		while (*s) {
+			int cp = 0, extra = 0;
+			if (*s < 0x80) {
+				cp = *s++;
+			} else if ((*s >> 5) == 0x6) {
+				cp = *s++ & 0x1F, extra = 1;
+			} else if ((*s >> 4) == 0xE) {
+				cp = *s++ & 0x0F, extra = 2;
+			} else if ((*s >> 3) == 0x1E) {
+				cp = *s++ & 0x07, extra = 3;
+			} else {
+				++s;
+				continue;
+			}
+			while (extra-- > 0 && (*s & 0xC0) == 0x80) {
+				cp = (cp << 6) | (*s++ & 0x3F);
+			}
+			out.push_back(cp);
+		}
+		return out;
+	}
+
+	Rgb Mix(Rgb a, Rgb b, float t)
+	{
+		return { std::uint8_t(a.r + (b.r - a.r) * t), std::uint8_t(a.g + (b.g - a.g) * t), std::uint8_t(a.b + (b.b - a.b) * t) };
+	}
+
+	void FillBackground(Canvas& c)
+	{
+		for (int y = 0; y < c.h; ++y) {
+			Rgb row = Mix(kBgTop, kBgBottom, float(y) / float(c.h - 1));
+			if (y % 4 == 0) {  // faint scan lines
+				row = Mix(row, kText, 0.025f);
+			}
+			for (int x = 0; x < c.w; ++x) {
+				auto* p = &c.px[(std::size_t(y) * c.w + x) * 4];
+				p[0] = row.r, p[1] = row.g, p[2] = row.b, p[3] = 255;
+			}
+		}
+	}
+
+	// sharp-cornered filled rectangle
+	void Rect(Canvas& c, int x0, int y0, int w, int h, Rgb col, float alpha)
+	{
+		for (int y = std::max(0, y0); y < std::min(c.h, y0 + h); ++y)
+			for (int x = std::max(0, x0); x < std::min(c.w, x0 + w); ++x)
+				c.Blend(x, y, col, alpha);
+	}
+
+	// rectangle outline of thickness t
+	void Frame(Canvas& c, int x0, int y0, int w, int h, int t, Rgb col, float alpha)
+	{
+		Rect(c, x0, y0, w, t, col, alpha);
+		Rect(c, x0, y0 + h - t, w, t, col, alpha);
+		Rect(c, x0, y0 + t, t, h - 2 * t, col, alpha);
+		Rect(c, x0 + w - t, y0 + t, t, h - 2 * t, col, alpha);
+	}
+
+	// four short corner brackets (viewfinder / photo frame)
+	void Brackets(Canvas& c, int x0, int y0, int w, int h, int len, int t, Rgb col)
+	{
+		Rect(c, x0, y0, len, t, col), Rect(c, x0, y0, t, len, col);
+		Rect(c, x0 + w - len, y0, len, t, col), Rect(c, x0 + w - t, y0, t, len, col);
+		Rect(c, x0, y0 + h - t, len, t, col), Rect(c, x0, y0 + h - len, t, len, col);
+		Rect(c, x0 + w - len, y0 + h - t, len, t, col), Rect(c, x0 + w - t, y0 + h - len, t, len, col);
+	}
+
+	// the game's four-colour stripe badge: four vertical bars of width a_bw, gap a_gap
+	void Stripes(Canvas& c, int x0, int y0, int a_bw, int h, int a_gap)
+	{
+		for (int i = 0; i < 4; ++i) {
+			Rect(c, x0 + i * (a_bw + a_gap), y0, a_bw, h, kStripe[i]);
+		}
+	}
+
+	// anti-aliased rounded rectangle (circles for the shutter)
+	void RoundRect(Canvas& c, int x0, int y0, int w, int h, int r, Rgb top, Rgb bottom, float alpha)
+	{
+		for (int y = y0; y < y0 + h; ++y) {
+			const Rgb col = Mix(top, bottom, h > 1 ? float(y - y0) / float(h - 1) : 0.0f);
+			for (int x = x0; x < x0 + w; ++x) {
+				// distance outside the rounded corner
+				const float cx = float(std::clamp(x, x0 + r, x0 + w - 1 - r));
+				const float cy = float(std::clamp(y, y0 + r, y0 + h - 1 - r));
+				const float d = std::hypot(float(x) - cx, float(y) - cy) - float(r);
+				const float cover = std::clamp(0.5f - d, 0.0f, 1.0f);
+				c.Blend(x, y, col, cover * alpha);
+			}
+		}
+	}
+
+	int TextWidth(const char* a_utf8, float a_px)
+	{
+		const auto cps = Decode(a_utf8);
+		float      x = 0;
+		for (std::size_t i = 0; i < cps.size(); ++i) {
+			int         glyph = 0;
+			const Face& f = FaceFor(cps[i], glyph);
+			const float scale = stbtt_ScaleForPixelHeight(&f.info, a_px);
+			int         adv = 0, lsb = 0;
+			stbtt_GetGlyphHMetrics(&f.info, glyph, &adv, &lsb);
+			x += adv * scale;
+			if (i + 1 < cps.size()) {
+				int         g2 = 0;
+				const Face& f2 = FaceFor(cps[i + 1], g2);
+				if (&f2 == &f) {
+					x += scale * stbtt_GetGlyphKernAdvance(&f.info, glyph, g2);
+				}
+			}
+		}
+		return int(std::ceil(x));
+	}
+
+	// ---- glyph bitmaps, cached per thread (the UI redraws the same few hundred glyphs at a handful of sizes) ----
+	struct Glyph
+	{
+		int                        x0 = 0, y0 = 0, w = 0, h = 0;  // bitmap box relative to the pen / baseline
+		std::vector<unsigned char> bmp;
+	};
+	const Glyph& CachedGlyph(const Face& a_face, int a_glyph, float a_px, float a_scale)
+	{
+		thread_local std::unordered_map<std::uint64_t, Glyph> cache;
+		const std::uint64_t key = std::uint64_t(std::uint32_t(a_glyph)) | std::uint64_t(std::lround(a_px * 8.0f)) << 32 |
+		                          std::uint64_t(&a_face == &g_icons ? 1 : &a_face == &g_latin ? 2 : 0) << 60;
+		if (const auto it = cache.find(key); it != cache.end()) return it->second;
+		if (cache.size() >= 4096) cache.clear();  // many sizes (zoom animations): start over rather than grow
+		Glyph g;
+		int   bx1 = 0, by1 = 0;
+		stbtt_GetGlyphBitmapBox(&a_face.info, a_glyph, a_scale, a_scale, &g.x0, &g.y0, &bx1, &by1);
+		g.w = std::max(0, bx1 - g.x0);
+		g.h = std::max(0, by1 - g.y0);
+		if (g.w > 0 && g.h > 0) {
+			g.bmp.resize(std::size_t(g.w) * g.h);
+			stbtt_MakeGlyphBitmap(&a_face.info, g.bmp.data(), g.w, g.h, g.w, a_scale, a_scale, a_glyph);
+		}
+		return cache.emplace(key, std::move(g)).first->second;
+	}
+
+	void BlitGlyph(Canvas& c, const Glyph& g, int a_ox, int a_oy, Rgb a_color, float a_alpha)
+	{
+		const unsigned char* src = g.bmp.data();
+		for (int yy = 0; yy < g.h; ++yy, src += g.w) {
+			for (int xx = 0; xx < g.w; ++xx) {
+				if (src[xx]) c.Blend(a_ox + xx, a_oy + yy, a_color, a_alpha * src[xx] * (1.0f / 255.0f));
+			}
+		}
+	}
+
+	// a_y = top of the text line; the baseline comes from the CJK face so mixed text lines up
+	void Text(Canvas& c, int a_x, int a_y, const char* a_utf8, float a_px, Rgb a_color, float a_alpha)
+	{
+		int ascent = 0, descent = 0, gap = 0;
+		stbtt_GetFontVMetrics(&g_cjk.info, &ascent, &descent, &gap);
+		const int  baseline = a_y + int(std::round(ascent * stbtt_ScaleForPixelHeight(&g_cjk.info, a_px)));
+		const auto cps = Decode(a_utf8);
+		float      x = float(a_x);
+		for (std::size_t i = 0; i < cps.size(); ++i) {
+			int         glyph = 0;
+			const Face& f = FaceFor(cps[i], glyph);
+			const float scale = stbtt_ScaleForPixelHeight(&f.info, a_px);
+			int         adv = 0, lsb = 0;
+			stbtt_GetGlyphHMetrics(&f.info, glyph, &adv, &lsb);
+			const Glyph& g = CachedGlyph(f, glyph, a_px, scale);
+			if (!g.bmp.empty()) BlitGlyph(c, g, int(std::round(x)) + g.x0, baseline + g.y0, a_color, a_alpha);
+			x += adv * scale;
+			if (i + 1 < cps.size()) {
+				int         g2 = 0;
+				const Face& f2 = FaceFor(cps[i + 1], g2);
+				if (&f2 == &f) {
+					x += scale * stbtt_GetGlyphKernAdvance(&f.info, glyph, g2);
+				}
+			}
+		}
+	}
+
+	// one icon glyph centred on (a_cx, a_cy) by its own bitmap box
+	void Icon(Canvas& c, int a_cx, int a_cy, int a_cp, float a_px, Rgb a_color)
+	{
+		if (!g_icons.ok) return;
+		const int glyph = stbtt_FindGlyphIndex(&g_icons.info, a_cp);
+		if (!glyph) return;
+		const Glyph& g = CachedGlyph(g_icons, glyph, a_px, stbtt_ScaleForPixelHeight(&g_icons.info, a_px));
+		if (!g.bmp.empty()) BlitGlyph(c, g, a_cx - g.w / 2, a_cy - g.h / 2, a_color, 1.0f);
+	}
+
+	std::vector<std::string> Wrap(const std::string& a_utf8, float a_px, int a_maxW)
+	{
+		std::vector<std::string> lines;
+		std::string              line;
+		int                      lineW = 0;  // width of line (sum of its characters; kerning checked near the edge)
+		const auto*              p = reinterpret_cast<const unsigned char*>(a_utf8.c_str());
+		// closing punctuation never starts a line (it may overhang the edge a little instead)
+		static constexpr std::string_view kNoStart[] = { "。", "，", "、", "！", "？", "；", "：", "）", "」", "』", "…", ".", ",", "!", "?", ";", ":", ")" };
+		const int slack = int(a_px * 0.5f);  // kerning never adds this much: below it the sum is enough
+		while (*p) {
+			int len = 1;
+			if ((*p >> 5) == 0x6) len = 2;
+			else if ((*p >> 4) == 0xE) len = 3;
+			else if ((*p >> 3) == 0x1E) len = 4;
+			std::string ch(reinterpret_cast<const char*>(p), std::min<std::size_t>(len, std::strlen(reinterpret_cast<const char*>(p))));
+			p += ch.size();
+			const bool closing = std::find(std::begin(kNoStart), std::end(kNoStart), std::string_view(ch)) != std::end(kNoStart);
+			const int  chW = TextWidth(ch.c_str(), a_px);
+			if (!line.empty() && !closing && lineW + chW > a_maxW - slack && TextWidth((line + ch).c_str(), a_px) > a_maxW) {
+				// inside a Latin word: break at the line's last space and carry the word over (CJK breaks anywhere)
+				const auto sp = line.rfind(' ');
+				const bool latin = ch.size() == 1 && ch != " " && static_cast<unsigned char>(line.back()) < 0x80;
+				if (latin && sp != std::string::npos && sp > 0) {
+					lines.push_back(line.substr(0, sp));
+					line.erase(0, sp + 1);
+					lineW = TextWidth(line.c_str(), a_px);
+				} else {
+					lines.push_back(line);
+					line.clear();
+					lineW = 0;
+					if (ch == " ") continue;
+				}
+			}
+			line += ch;
+			lineW += chW;
+		}
+		if (!line.empty()) lines.push_back(line);
+		return lines;
+	}
+
+	void TextCentered(Canvas& c, int a_cx, int a_y, const char* a_utf8, float a_px, Rgb a_color, float a_alpha)
+	{
+		Text(c, a_cx - TextWidth(a_utf8, a_px) / 2, a_y, a_utf8, a_px, a_color, a_alpha);
+	}
+}

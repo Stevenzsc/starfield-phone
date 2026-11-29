@@ -14,12 +14,13 @@
 #include "music.h"
 #include "web.h"
 
-#define STB_TRUETYPE_IMPLEMENTATION
-#if __has_include(<stb_truetype.h>)
-#	include <stb_truetype.h>
-#else
-#	include <stb/stb_truetype.h>
-#endif
+#include "os/gfx.h"
+#include "os/kit.h"
+#include "os/log.h"
+#include "os/os.h"
+#include "os/app.h"
+#include "os/svc/time.h"
+#include "apps/apps.h"
 
 #include <algorithm>
 #include <atomic>
@@ -62,330 +63,9 @@ namespace
 		g_log(buf);
 	}
 
-	struct Rgb
-	{
-		std::uint8_t r, g, b;
-	};
-
-	// ---- fonts ----
-	// Latin text and digits use Bahnschrift (DIN-like, close to the game's UI font), app icons use the Segoe Fluent /
-	// MDL2 icon font, everything else (CJK) uses a Chinese system font. All are loaded from the user's Windows fonts.
-	struct Face
-	{
-		std::vector<unsigned char> data;
-		stbtt_fontinfo             info{};
-		bool                       ok = false;
-	};
-	Face g_cjk, g_latin, g_icons;
+	using namespace Gfx;
+	using namespace Kit;
 	bool g_fontOk = false;
-
-	bool LoadFace(Face& a_face, std::initializer_list<const char*> a_paths, const char* a_what)
-	{
-		for (const char* path : a_paths) {
-			std::ifstream in(path, std::ios::binary);
-			if (!in) {
-				continue;
-			}
-			a_face.data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-			const int offset = stbtt_GetFontOffsetForIndex(a_face.data.data(), 0);
-			if (offset >= 0 && stbtt_InitFont(&a_face.info, a_face.data.data(), offset)) {
-				a_face.ok = true;
-				Log("ui: %s font %s (%zu bytes)", a_what, path, a_face.data.size());
-				return true;
-			}
-		}
-		Log("ui: no %s font found", a_what);
-		return false;
-	}
-
-	bool LoadFont()
-	{
-		// .ttc files hold several faces, face 0 is the regular one
-		LoadFace(g_latin, { "C:\\Windows\\Fonts\\bahnschrift.ttf", "C:\\Windows\\Fonts\\segoeui.ttf" }, "latin");
-		LoadFace(g_icons, { "C:\\Windows\\Fonts\\SegoeIcons.ttf", "C:\\Windows\\Fonts\\segmdl2.ttf" }, "icon");
-		return LoadFace(g_cjk,
-			{ "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simhei.ttf", "C:\\Windows\\Fonts\\simsun.ttc",
-				"C:\\Windows\\Fonts\\segoeui.ttf" },
-			"text");
-	}
-
-	// face and glyph for a code point: icons (private use area) -> latin (below U+2000) -> CJK
-	const Face& FaceFor(int a_cp, int& a_glyph)
-	{
-		if (a_cp >= 0xE000 && a_cp <= 0xF8FF && g_icons.ok) {
-			if ((a_glyph = stbtt_FindGlyphIndex(&g_icons.info, a_cp)) != 0) {
-				return g_icons;
-			}
-		}
-		if (a_cp < 0x2000 && g_latin.ok) {
-			if ((a_glyph = stbtt_FindGlyphIndex(&g_latin.info, a_cp)) != 0) {
-				return g_latin;
-			}
-		}
-		a_glyph = stbtt_FindGlyphIndex(&g_cjk.info, a_cp);
-		return g_cjk;
-	}
-
-	bool HasIcon(int a_cp)
-	{
-		return g_icons.ok && stbtt_FindGlyphIndex(&g_icons.info, a_cp) != 0;
-	}
-
-	// UTF-8 -> code points
-	std::vector<int> Decode(const char* a_utf8)
-	{
-		std::vector<int> out;
-		const auto*      s = reinterpret_cast<const unsigned char*>(a_utf8);
-		while (*s) {
-			int cp = 0, extra = 0;
-			if (*s < 0x80) {
-				cp = *s++;
-			} else if ((*s >> 5) == 0x6) {
-				cp = *s++ & 0x1F, extra = 1;
-			} else if ((*s >> 4) == 0xE) {
-				cp = *s++ & 0x0F, extra = 2;
-			} else if ((*s >> 3) == 0x1E) {
-				cp = *s++ & 0x07, extra = 3;
-			} else {
-				++s;
-				continue;
-			}
-			while (extra-- > 0 && (*s & 0xC0) == 0x80) {
-				cp = (cp << 6) | (*s++ & 0x3F);
-			}
-			out.push_back(cp);
-		}
-		return out;
-	}
-
-	// ---- canvas (logical, upright) ----
-	struct Canvas
-	{
-		int                       w = 0, h = 0;
-		std::vector<std::uint8_t> px;  // RGBA
-		int                       clipY0 = 0, clipY1 = 1 << 30;  // rows drawn (a scrolling list sets these)
-
-		void Resize(int a_w, int a_h)
-		{
-			w = a_w;
-			h = a_h;
-			px.assign(std::size_t(w) * h * 4, 0);
-		}
-		void Blend(int x, int y, Rgb c, float a)
-		{
-			if (x < 0 || y < clipY0 || x >= w || y >= h || y >= clipY1 || a <= 0) {
-				return;
-			}
-			a = std::min(a, 1.0f);
-			auto* p = &px[(std::size_t(y) * w + x) * 4];
-			p[0] = std::uint8_t(p[0] + (c.r - p[0]) * a);
-			p[1] = std::uint8_t(p[1] + (c.g - p[1]) * a);
-			p[2] = std::uint8_t(p[2] + (c.b - p[2]) * a);
-			p[3] = 255;
-		}
-	};
-
-	Rgb Mix(Rgb a, Rgb b, float t)
-	{
-		return { std::uint8_t(a.r + (b.r - a.r) * t), std::uint8_t(a.g + (b.g - a.g) * t), std::uint8_t(a.b + (b.b - a.b) * t) };
-	}
-
-	// ---- palette (Starfield menus: near-black panels, off-white text, white selection, the four-colour stripe) ----
-	constexpr Rgb kBgTop{ 11, 14, 19 };
-	constexpr Rgb kBgBottom{ 20, 25, 32 };
-	constexpr Rgb kPanel{ 30, 36, 45 };
-	constexpr Rgb kLine{ 78, 88, 100 };
-	constexpr Rgb kText{ 236, 236, 230 };
-	constexpr Rgb kDim{ 150, 158, 168 };
-	constexpr Rgb kSelBg{ 236, 236, 230 };
-	constexpr Rgb kSelText{ 14, 17, 22 };
-	constexpr Rgb kStripe[4] = { { 214, 66, 44 }, { 234, 139, 44 }, { 243, 198, 62 }, { 48, 128, 194 } };
-	constexpr Rgb kWarn{ 214, 66, 44 };
-	constexpr Rgb kGold{ 243, 198, 62 };
-
-	void FillBackground(Canvas& c)
-	{
-		for (int y = 0; y < c.h; ++y) {
-			Rgb row = Mix(kBgTop, kBgBottom, float(y) / float(c.h - 1));
-			if (y % 4 == 0) {  // faint scan lines
-				row = Mix(row, kText, 0.025f);
-			}
-			for (int x = 0; x < c.w; ++x) {
-				auto* p = &c.px[(std::size_t(y) * c.w + x) * 4];
-				p[0] = row.r, p[1] = row.g, p[2] = row.b, p[3] = 255;
-			}
-		}
-	}
-
-	// sharp-cornered filled rectangle
-	void Rect(Canvas& c, int x0, int y0, int w, int h, Rgb col, float alpha = 1.0f)
-	{
-		for (int y = std::max(0, y0); y < std::min(c.h, y0 + h); ++y)
-			for (int x = std::max(0, x0); x < std::min(c.w, x0 + w); ++x)
-				c.Blend(x, y, col, alpha);
-	}
-
-	// rectangle outline of thickness t
-	void Frame(Canvas& c, int x0, int y0, int w, int h, int t, Rgb col, float alpha = 1.0f)
-	{
-		Rect(c, x0, y0, w, t, col, alpha);
-		Rect(c, x0, y0 + h - t, w, t, col, alpha);
-		Rect(c, x0, y0 + t, t, h - 2 * t, col, alpha);
-		Rect(c, x0 + w - t, y0 + t, t, h - 2 * t, col, alpha);
-	}
-
-	// four short corner brackets (viewfinder / photo frame)
-	void Brackets(Canvas& c, int x0, int y0, int w, int h, int len, int t, Rgb col)
-	{
-		Rect(c, x0, y0, len, t, col), Rect(c, x0, y0, t, len, col);
-		Rect(c, x0 + w - len, y0, len, t, col), Rect(c, x0 + w - t, y0, t, len, col);
-		Rect(c, x0, y0 + h - t, len, t, col), Rect(c, x0, y0 + h - len, t, len, col);
-		Rect(c, x0 + w - len, y0 + h - t, len, t, col), Rect(c, x0 + w - t, y0 + h - len, t, len, col);
-	}
-
-	// the game's four-colour stripe badge: four vertical bars of width a_bw, gap a_gap
-	void Stripes(Canvas& c, int x0, int y0, int a_bw, int h, int a_gap)
-	{
-		for (int i = 0; i < 4; ++i) {
-			Rect(c, x0 + i * (a_bw + a_gap), y0, a_bw, h, kStripe[i]);
-		}
-	}
-
-	// anti-aliased rounded rectangle (circles for the shutter)
-	void RoundRect(Canvas& c, int x0, int y0, int w, int h, int r, Rgb top, Rgb bottom, float alpha = 1.0f)
-	{
-		for (int y = y0; y < y0 + h; ++y) {
-			const Rgb col = Mix(top, bottom, h > 1 ? float(y - y0) / float(h - 1) : 0.0f);
-			for (int x = x0; x < x0 + w; ++x) {
-				// distance outside the rounded corner
-				const float cx = float(std::clamp(x, x0 + r, x0 + w - 1 - r));
-				const float cy = float(std::clamp(y, y0 + r, y0 + h - 1 - r));
-				const float d = std::hypot(float(x) - cx, float(y) - cy) - float(r);
-				const float cover = std::clamp(0.5f - d, 0.0f, 1.0f);
-				c.Blend(x, y, col, cover * alpha);
-			}
-		}
-	}
-
-	int TextWidth(const char* a_utf8, float a_px)
-	{
-		const auto cps = Decode(a_utf8);
-		float      x = 0;
-		for (std::size_t i = 0; i < cps.size(); ++i) {
-			int         glyph = 0;
-			const Face& f = FaceFor(cps[i], glyph);
-			const float scale = stbtt_ScaleForPixelHeight(&f.info, a_px);
-			int         adv = 0, lsb = 0;
-			stbtt_GetGlyphHMetrics(&f.info, glyph, &adv, &lsb);
-			x += adv * scale;
-			if (i + 1 < cps.size()) {
-				int         g2 = 0;
-				const Face& f2 = FaceFor(cps[i + 1], g2);
-				if (&f2 == &f) {
-					x += scale * stbtt_GetGlyphKernAdvance(&f.info, glyph, g2);
-				}
-			}
-		}
-		return int(std::ceil(x));
-	}
-
-	// a_y = top of the text line; the baseline comes from the CJK face so mixed text lines up
-	void Text(Canvas& c, int a_x, int a_y, const char* a_utf8, float a_px, Rgb a_color, float a_alpha = 1.0f)
-	{
-		int ascent = 0, descent = 0, gap = 0;
-		stbtt_GetFontVMetrics(&g_cjk.info, &ascent, &descent, &gap);
-		const int  baseline = a_y + int(std::round(ascent * stbtt_ScaleForPixelHeight(&g_cjk.info, a_px)));
-		const auto cps = Decode(a_utf8);
-		float      x = float(a_x);
-		std::vector<unsigned char> bmp;
-		for (std::size_t i = 0; i < cps.size(); ++i) {
-			int         glyph = 0;
-			const Face& f = FaceFor(cps[i], glyph);
-			const float scale = stbtt_ScaleForPixelHeight(&f.info, a_px);
-			int         adv = 0, lsb = 0;
-			stbtt_GetGlyphHMetrics(&f.info, glyph, &adv, &lsb);
-			int bx0, by0, bx1, by1;
-			stbtt_GetGlyphBitmapBox(&f.info, glyph, scale, scale, &bx0, &by0, &bx1, &by1);
-			const int gw = bx1 - bx0, gh = by1 - by0;
-			if (gw > 0 && gh > 0) {
-				bmp.assign(std::size_t(gw) * gh, 0);
-				stbtt_MakeGlyphBitmap(&f.info, bmp.data(), gw, gh, gw, scale, scale, glyph);
-				const int ox = int(std::round(x)) + bx0, oy = baseline + by0;
-				for (int yy = 0; yy < gh; ++yy)
-					for (int xx = 0; xx < gw; ++xx)
-						c.Blend(ox + xx, oy + yy, a_color, a_alpha * bmp[std::size_t(yy) * gw + xx] / 255.0f);
-			}
-			x += adv * scale;
-			if (i + 1 < cps.size()) {
-				int         g2 = 0;
-				const Face& f2 = FaceFor(cps[i + 1], g2);
-				if (&f2 == &f) {
-					x += scale * stbtt_GetGlyphKernAdvance(&f.info, glyph, g2);
-				}
-			}
-		}
-	}
-
-	// one icon glyph centred on (a_cx, a_cy) by its own bitmap box
-	void Icon(Canvas& c, int a_cx, int a_cy, int a_cp, float a_px, Rgb a_color)
-	{
-		const int glyph = stbtt_FindGlyphIndex(&g_icons.info, a_cp);
-		if (!g_icons.ok || !glyph) {
-			return;
-		}
-		const float scale = stbtt_ScaleForPixelHeight(&g_icons.info, a_px);
-		int         bx0, by0, bx1, by1;
-		stbtt_GetGlyphBitmapBox(&g_icons.info, glyph, scale, scale, &bx0, &by0, &bx1, &by1);
-		const int gw = bx1 - bx0, gh = by1 - by0;
-		if (gw <= 0 || gh <= 0) {
-			return;
-		}
-		std::vector<unsigned char> bmp(std::size_t(gw) * gh, 0);
-		stbtt_MakeGlyphBitmap(&g_icons.info, bmp.data(), gw, gh, gw, scale, scale, glyph);
-		const int ox = a_cx - gw / 2, oy = a_cy - gh / 2;
-		for (int yy = 0; yy < gh; ++yy)
-			for (int xx = 0; xx < gw; ++xx)
-				c.Blend(ox + xx, oy + yy, a_color, bmp[std::size_t(yy) * gw + xx] / 255.0f);
-	}
-
-	std::vector<std::string> Wrap(const std::string& a_utf8, float a_px, int a_maxW)
-	{
-		std::vector<std::string> lines;
-		std::string              line;
-		const auto*              p = reinterpret_cast<const unsigned char*>(a_utf8.c_str());
-		while (*p) {
-			int len = 1;
-			if ((*p >> 5) == 0x6) len = 2;
-			else if ((*p >> 4) == 0xE) len = 3;
-			else if ((*p >> 3) == 0x1E) len = 4;
-			std::string ch(reinterpret_cast<const char*>(p), std::min<std::size_t>(len, std::strlen(reinterpret_cast<const char*>(p))));
-			p += ch.size();
-			// closing punctuation never starts a line (it may overhang the edge a little instead)
-			static const std::string_view kNoStart[] = { "。", "，", "、", "！", "？", "；", "：", "）", "」", "』", "…", ".", ",", "!", "?", ";", ":", ")" };
-			const bool closing = std::find(std::begin(kNoStart), std::end(kNoStart), std::string_view(ch)) != std::end(kNoStart);
-			if (!line.empty() && !closing && TextWidth((line + ch).c_str(), a_px) > a_maxW) {
-				// inside a Latin word: break at the line's last space and carry the word over (CJK breaks anywhere)
-				const auto sp = line.rfind(' ');
-				const bool latin = ch.size() == 1 && ch != " " && static_cast<unsigned char>(line.back()) < 0x80;
-				if (latin && sp != std::string::npos && sp > 0) {
-					lines.push_back(line.substr(0, sp));
-					line.erase(0, sp + 1);
-				} else {
-					lines.push_back(line);
-					line.clear();
-					if (ch == " ") continue;
-				}
-			}
-			line += ch;
-		}
-		if (!line.empty()) lines.push_back(line);
-		return lines;
-	}
-
-	void TextCentered(Canvas& c, int a_cx, int a_y, const char* a_utf8, float a_px, Rgb a_color, float a_alpha = 1.0f)
-	{
-		Text(c, a_cx - TextWidth(a_utf8, a_px) / 2, a_y, a_utf8, a_px, a_color, a_alpha);
-	}
 
 	// ---- home screen ----
 	struct App
@@ -471,8 +151,6 @@ namespace
 
 	struct State
 	{
-		std::uint32_t year = 2330, month = 0, day = 1;
-		float         hour = 12.0f;
 		int           rotate = 0;
 		bool          mirror = false;
 		float         aspect = 1.0f;  // visible screen height / width (upright)
@@ -524,7 +202,7 @@ namespace
 		kPlaceholderPage,
 		kQuestDetailPage,
 		kInfoPage,
-		kCalendarPage,
+		kAppPage,  // a ConstellationOS app (OS::App): it draws and handles its own page
 		kMessagesPage,
 		kPhotoPage,      // one album's photos (kGalleryPage is the album list)
 		kContactsPage,
@@ -540,10 +218,15 @@ namespace
 
 	constexpr float kRadarRanges[] = { 25.0f, 50.0f, 100.0f, 200.0f };
 
+	// built-in apps already moved to OS::App (apps/*.cpp), by tile index; the rest are still drawn here
+	OS::App* g_native[kBuiltinApps]{};
+	OS::App* g_openApp = nullptr;  // the OS::App on screen (OnOpen sent, OnClose not yet), g_lock
+
 	// app index -> page (order of kApps)
 	int PageFor(int a_app)
 	{
 		if (a_app >= kBuiltinApps) return kExtPage;
+		if (g_native[a_app]) return kAppPage;
 		switch (a_app) {
 		case kAppMessages: return kMessagesPage;
 		case kAppQuests: return kQuestsPage;
@@ -551,7 +234,6 @@ namespace
 		case kAppMap: return kInfoPage;
 		case kAppContacts: return kContactsPage;
 		case kAppScanner: return kRadarPage;
-		case kAppCalendar: return kCalendarPage;
 		case kAppCamera: return kCameraPage;
 		case kAppGallery: return kGalleryPage;
 		case kAppMusic: return kMusicListPage;
@@ -592,11 +274,12 @@ namespace
 	constexpr int kSettingsRows = 7;  // brightness, open key, button sounds, rumble, language, controller open, battery
 	constexpr const char* kBatteryModes[] = { "关闭", "轻度", "真实" };
 
-	std::mutex g_lock;
+	std::mutex& g_lock = OS::Lock();  // the OS lock (os/os.h)
 	State      g_state;     // latest values (guarded)
 	State      g_drawn;     // values the canvas was drawn with
+	int        g_drawnDay = -1;  // calendar day the canvas was drawn on
 	int        g_drawnMinute = -1;
-	unsigned   g_version = 1;  // bumped on every navigation / settings change
+	std::atomic<unsigned> g_version{ 1 };  // bumped on every navigation / settings change (OS::Invalidate)
 	unsigned   g_drawnVersion = 0;
 	std::vector<Ui::QuestEntry> g_quests;   // guarded by g_lock
 	bool                        g_questsLoaded = false;
@@ -794,10 +477,6 @@ namespace
 		std::chrono::steady_clock::time_point start{};
 		float                                 seconds = 0.4f;
 	};
-	struct IRect
-	{
-		int x = 0, y = 0, w = 0, h = 0;
-	};
 	Anim             g_pending = Anim::kNone;  // set by Input / OnOpen, started by the next Render (g_lock)
 	int              g_pendingTile = 0;
 	Transition       g_anim;
@@ -914,10 +593,6 @@ namespace
 	// ---- selection box: slides to the new item with a little overshoot ----
 	// Pages with a white selection block draw it through SelBox before their items, and colour each item by Covered
 	// (dark text where the box is). While the box moves, Render redraws the page every frame (g_selMoving).
-	struct FRect
-	{
-		float x = 0, y = 0, w = 0, h = 0;
-	};
 	struct SelAnim
 	{
 		int                                   page = -1;
@@ -931,6 +606,9 @@ namespace
 
 	FRect ToF(const IRect& r) { return { float(r.x), float(r.y), float(r.w), float(r.h) }; }
 
+}
+namespace Kit
+{
 	FRect SelBox(int a_page, const IRect& a_target)
 	{
 		const auto  now = std::chrono::steady_clock::now();
@@ -969,6 +647,9 @@ namespace
 		const float iy = std::max(0.0f, std::min(a_box.y + a_box.h, float(y + h)) - std::max(a_box.y, float(y)));
 		return w > 0 && h > 0 && ix * iy > 0.5f * float(w) * float(h);
 	}
+}
+namespace
+{
 
 	// ---- smooth scrolling ----
 	// List pages report their list area and the top y of every item they draw (RowMark). When the first item changes
@@ -992,6 +673,9 @@ namespace
 	Canvas          g_scrollFrom;
 	constexpr float kScrollSeconds = 0.3f;
 
+}
+namespace Kit
+{
 	void ListArea(int a_top, int a_bottom)
 	{
 		g_rows.top = a_top;
@@ -1001,16 +685,14 @@ namespace
 
 	// ---- shared chrome ----
 	int Pad(const Canvas& c) { return int(c.w * 0.05f); }
+}
+namespace
+{
 
-	void ClockText(const State& s, char (&a_out)[16])
-	{
-		const int hh = int(s.hour) % 24;
-		const int mm = int((s.hour - std::floor(s.hour)) * 60.0f) % 60;
-		std::snprintf(a_out, sizeof(a_out), "%02d:%02d", hh, mm);
-	}
 
-	const char* PromptKey(const char* a_key);  // below: key label as shown (A / B while the controller is in use)
-
+}
+namespace Kit
+{
 	// one key cap of a prompt bar: keys in a framed box; controller face buttons as round buttons in their colours
 	void KeyCap(Canvas& c, int a_x, int a_y, int a_w, int a_h, const char* a_key, float a_px, int a_dx, int a_dy)
 	{
@@ -1031,6 +713,9 @@ namespace
 		Frame(c, a_x, a_y, a_w, a_h, 2, kText, 0.9f);
 		Text(c, a_x + a_dx, a_y + a_dy, a_key, a_px, kText);
 	}
+}
+namespace
+{
 
 	// status bar: time left, network + signal + battery right, thin rule below; returns the y under it
 	int StatusBar(Canvas& c, const State& s)
@@ -1040,7 +725,7 @@ namespace
 		const float f = std::max(14.0f, H * 0.04f);
 		const int   y = int(H * 0.018f);
 		char        clock[16];
-		ClockText(s, clock);
+		Svc::Time::Clock(clock);
 		Text(c, pad, y, clock, f, kText);
 		int afterClock = pad + TextWidth(clock, f) + int(f * 0.6f);
 		if (g_unread > 0) {  // unread messages: envelope + count after the clock
@@ -1116,8 +801,11 @@ namespace
 		return line + 1;
 	}
 
+}
+namespace Kit
+{
 	// page title with the stripe badge and a rule; optional right-aligned note; returns where content starts
-	int Header(Canvas& c, int a_y, const char* a_title, const char* a_note = nullptr)
+	int Header(Canvas& c, int a_y, const char* a_title, const char* a_note)
 	{
 		const float H = float(c.h);
 		const int   pad = Pad(c);
@@ -1134,12 +822,10 @@ namespace
 		Rect(c, pad, line, c.w - 2 * pad, 1, kLine);
 		return line + int(H * 0.025f);
 	}
+}
+namespace
+{
 
-	struct Prompt
-	{
-		const char* key;
-		const char* label;
-	};
 
 	// button prompts along the bottom, right-aligned like the game's ([Enter] Select); returns the bar's top y
 	// a_top < 0: bar along the bottom, returns its top y; a_top >= 0: bar starting at a_top (rule below it), returns
@@ -1147,6 +833,9 @@ namespace
 	std::atomic_bool g_padPrompts{ false };  // last navigation came from the controller
 
 	// key label as shown: the controller's button when the pad is in use
+}
+namespace Kit
+{
 	const char* PromptKey(const char* a_key)
 	{
 		if (!g_padPrompts.load()) return a_key;
@@ -1156,7 +845,7 @@ namespace
 		return a_key;  // arrows stay (D-pad)
 	}
 
-	int Prompts(Canvas& c, std::initializer_list<Prompt> a_list, int a_top = -1)
+	int Prompts(Canvas& c, std::initializer_list<Prompt> a_list, int a_top)
 	{
 		std::vector<Prompt> a_items(a_list);
 		for (auto& p : a_items) p.key = PromptKey(p.key);
@@ -1191,6 +880,9 @@ namespace
 		}
 		return atTop ? top + barH : top;
 	}
+}
+namespace
+{
 
 	void DrawHome(Canvas& c, const State& s, int a_y)
 	{
@@ -1200,7 +892,7 @@ namespace
 
 		// big clock, date, stripe badge
 		char clock[16];
-		ClockText(s, clock);
+		Svc::Time::Clock(clock);
 		// four rows of apps (portrait, 13 apps): a smaller clock leaves the tiles room
 		const int   nApps = AppCount();
 		const bool  fourRows = !(W > H * 1.3f) && nApps > 12;
@@ -1210,7 +902,7 @@ namespace
 		const int bw = std::max(4, int(H * 0.014f)), gap = std::max(2, bw / 2);
 		Stripes(c, c.w - pad - 4 * bw - 3 * gap, cy + int(clockF * 0.28f), bw, int(clockF * 0.72f), gap);
 		char date[64];
-		std::snprintf(date, sizeof(date), "%s", Lang::Date(s.year, s.month, s.day).c_str());
+		std::snprintf(date, sizeof(date), "%s", Lang::Date(Svc::Time::Get().year, Svc::Time::Get().month, Svc::Time::Get().day).c_str());
 		const float dateF = std::max(13.0f, H * 0.042f);
 		const int   dy = cy + int(clockF * 1.08f);
 		Text(c, pad, dy, date, dateF, kDim);
@@ -1350,7 +1042,6 @@ namespace
 		RoundRect(c, c.w / 2 - in / 2, sy + (d - in) / 2, in, in, in / 2, kText, kText);
 	}
 
-	std::string Fit(const std::string& a_text, float a_px, int a_maxW);
 
 	const char* kGalFilters[] = { "全部", "手机", "拍照模式" };
 
@@ -1842,6 +1533,9 @@ namespace
 		}
 	}
 
+}
+namespace Kit
+{
 	// first wrapped line, with "…" when the text is longer
 	std::string Fit(const std::string& a_text, float a_px, int a_maxW)
 	{
@@ -1849,6 +1543,9 @@ namespace
 		if (lines.empty()) return {};
 		return lines.size() > 1 ? lines[0] + "…" : lines[0];
 	}
+}
+namespace
+{
 
 	// one quest: name, tracking, every displayed objective (open box = in progress, check = done, cross = failed)
 	void DrawQuestDetail(Canvas& c, const State& s, int a_y)
@@ -1979,72 +1676,6 @@ namespace
 		}
 	}
 
-	bool Leap(int a_y) { return (a_y % 4 == 0 && a_y % 100 != 0) || a_y % 400 == 0; }
-
-	int DaysIn(int a_y, int a_m0)
-	{
-		constexpr int d[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-		return a_m0 == 1 && Leap(a_y) ? 29 : d[std::clamp(a_m0, 0, 11)];
-	}
-
-	// 0 = Sunday (Sakamoto)
-	int Weekday(int a_y, int a_m0, int a_d)
-	{
-		constexpr int t[] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
-		const int     m = std::clamp(a_m0, 0, 11);
-		const int     y = m < 2 ? a_y - 1 : a_y;
-		return (y + y / 4 - y / 100 + y / 400 + t[m] + a_d) % 7;
-	}
-
-
-	void DrawCalendar(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		Prompts(c, { { Tr("退格"), Tr("返回") } });
-		char note[16];
-		std::snprintf(note, sizeof(note), "%s", Lang::Year(s.year).c_str());
-		int y = Header(c, a_y, Tr("日历"), note);
-		const int year = int(s.year), m0 = int(s.month), day = int(s.day);
-		// time and the full date
-		char clock[16];
-		ClockText(s, clock);
-		const float clockF = std::min(H * 0.1f, W * 0.16f);
-		Text(c, pad, y, clock, clockF, kText);
-		y += int(clockF * 1.05f);
-		char date[64];
-		std::snprintf(date, sizeof(date), "%s  %s", Lang::Date(unsigned(year), unsigned(m0), unsigned(day)).c_str(), Lang::WeekdayLong(Weekday(year, m0, day)));
-		const float dateF = std::max(13.0f, H * 0.038f);
-		Text(c, pad, y, date, dateF, kDim);
-		y += int(dateF * 1.8f);
-		// month grid
-		char month[16];
-		std::snprintf(month, sizeof(month), "%s", Lang::Month(unsigned(m0)).c_str());
-		const float mf = std::max(13.0f, H * 0.042f);
-		Text(c, pad, y, month, mf, kStripe[1]);
-		const int mw = TextWidth(month, mf) + int(mf * 0.6f);
-		Rect(c, pad + mw, y + int(mf * 0.62f), c.w - 2 * pad - mw, 1, kLine);
-		y += int(mf * 1.6f);
-		const int   cellW = (c.w - 2 * pad) / 7;
-		const float cf = std::max(11.0f, std::min(H * 0.036f, cellW * 0.42f));
-		const int   cellH = int(cf * 2.0f);
-		for (int i = 0; i < 7; ++i) {
-			TextCentered(c, pad + i * cellW + cellW / 2, y, Lang::WeekdayShort(i), cf * 0.9f, i == 0 || i == 6 ? kStripe[1] : kDim);
-		}
-		y += int(cf * 1.7f);
-		const int first = Weekday(year, m0, 1);
-		const int days = DaysIn(year, m0);
-		for (int d = 1; d <= days; ++d) {
-			const int slot = first + d - 1;
-			const int x = pad + (slot % 7) * cellW, cy = y + (slot / 7) * cellH;
-			char      num[4];
-			std::snprintf(num, sizeof(num), "%d", d);
-			if (d == day) {
-				Rect(c, x + int(cellW * 0.08f), cy - int(cf * 0.3f), cellW - int(cellW * 0.16f), int(cf * 1.6f), kSelBg);
-			}
-			TextCentered(c, x + cellW / 2, cy, num, cf, d == day ? kSelText : kText);
-		}
-	}
 
 	void DrawMessages(Canvas& c, const State& s, int a_y)
 	{
@@ -2539,6 +2170,9 @@ namespace
 	}
 
 	// scroll bar in the right margin of a list: a_view of a_content pixels shown from a_offset
+}
+namespace Kit
+{
 	void ScrollBar(Canvas& c, int a_top, int a_view, int a_content, int a_offset)
 	{
 		if (a_content <= a_view || a_view <= 0) return;
@@ -2550,6 +2184,9 @@ namespace
 		RoundRect(c, x, a_top, w, a_view, w / 2, kPanel, kPanel, 0.9f);
 		RoundRect(c, x, ty, w, th, w / 2, kText, kText, 0.95f);
 	}
+}
+namespace
+{
 
 	bool WebIsFav(const std::string& a_key)
 	{
@@ -3613,7 +3250,7 @@ namespace
 		case kQuestsPage: DrawQuests(c, s, y); break;
 		case kQuestDetailPage: DrawQuestDetail(c, s, y); break;
 		case kInfoPage: DrawInfo(c, s, y); break;
-		case kCalendarPage: DrawCalendar(c, s, y); break;
+		case kAppPage: g_native[s.openedApp]->Draw(c, y); break;
 		case kMessagesPage: DrawMessages(c, s, y); break;
 		case kMusicPage: DrawMusic(c, s, y); break;
 		case kMusicListPage: DrawMusicList(c, s, y); break;
@@ -3728,18 +3365,17 @@ namespace Ui
 	bool Init(LogFn a_log)
 	{
 		g_log = a_log;
+		OS::SetLog(a_log);
 		g_fontOk = LoadFont();
+		Apps::RegisterAll();
+		g_native[kAppCalendar] = OS::Find("calendar");
 		return g_fontOk;
 	}
 
 	void SetGameTime(std::uint32_t a_year, std::uint32_t a_month, std::uint32_t a_day, float a_hour)
 	{
 		std::lock_guard lk(g_lock);
-		// the GameYear global holds 330 for the year the game shows as 2330 (seen in game)
-		g_state.year = a_year < 1000 ? a_year + 2000 : a_year;
-		g_state.month = a_month;
-		g_state.day = a_day;
-		g_state.hour = a_hour;
+		Svc::Time::Set(a_year, a_month, a_day, a_hour);
 	}
 
 	void SetOrientation(int a_rotateDeg, bool a_mirror, float a_aspect)
@@ -3826,6 +3462,7 @@ namespace Ui
 		const int       cols = g_homeCols;  // as last drawn (8 in landscape)
 		Action          act = Action::kNone;
 		int             webMove = 0;  // browser page change inside the app: 1 forward, -1 back
+		OS::App*        launched = nullptr;  // an OS::App opened from the home screen by this key
 		if (g_battery <= 0 && st.page != kChargePage) {  // empty: only the Charge page
 			st.page = kChargePage;
 			st.openedApp = kAppCharge;
@@ -3854,6 +3491,7 @@ namespace Ui
 			case Key::kEnter:
 				st.openedApp = st.homeSel;
 				st.page = PageFor(st.homeSel);
+				if (st.page == kAppPage) launched = g_native[st.openedApp];
 				st.setSel = 0;
 				st.questScroll = 0;
 				st.detailScroll = 0;
@@ -4510,6 +4148,11 @@ namespace Ui
 			}
 			break;
 		}
+		case kAppPage:
+			if (g_native[st.openedApp]->OnKey(a_key)) break;
+			if (a_key != Key::kBack) return Action::kNone;
+			st.page = kHome;
+			break;
 		case kExtPage: {  // an external app: links and Back go to the app as events (Ui::ExtPump)
 			const int slot = st.openedApp - kBuiltinApps;
 			if (slot < 0 || slot >= int(g_ext.size())) {
@@ -4602,6 +4245,12 @@ namespace Ui
 			g_pendingTile = st.openedApp;
 			g_animating = true;  // raise the screen writer's frame rate before the next Render
 		}
+		// app lifecycle: OnClose for the app that left the screen, OnOpen for the one launched (again, after Back held)
+		if (OS::App* const shown = st.page == kAppPage ? g_native[st.openedApp] : nullptr; shown != g_openApp || launched) {
+			if (g_openApp) g_openApp->OnClose();
+			if (shown) shown->OnOpen();
+			g_openApp = shown;
+		}
 		g_camOpen = st.page == kCameraPage;
 		++g_version;
 		return act;
@@ -4610,6 +4259,10 @@ namespace Ui
 	void OnOpen()
 	{
 		std::lock_guard lk(g_lock);
+		if (g_openApp) {  // still open from before the phone was put away (ExtPump closes it as the phone goes)
+			g_openApp->OnClose();
+			g_openApp = nullptr;
+		}
 		g_state.page = g_battery <= 0 ? kChargePage : kHome;
 		g_state.openedApp = g_battery <= 0 ? int(kAppCharge) : g_state.openedApp;
 		g_state.chargeStep = 0;
@@ -4803,6 +4456,7 @@ namespace Ui
 	void ExtPump(bool a_phoneOut)
 	{
 		std::vector<ExtEvent>                            events;
+		OS::App*                                         tick = nullptr;
 		std::vector<std::function<int(const ExtEvent&)>> handlers;
 		{
 			std::lock_guard lk(g_lock);
@@ -4820,7 +4474,12 @@ namespace Ui
 			if (shown != g_extShown && shown >= 0) g_extQueue.push_back({ kExtOpen, shown });
 			g_extShown = shown;
 			g_extPhoneOut = a_phoneOut;
-			if (g_extQueue.empty()) return;
+			// built-in apps: the open one closes when the phone is put away; it ticks while shown
+			if (!a_phoneOut && g_openApp) {
+				g_openApp->OnClose();
+				g_openApp = nullptr;
+			}
+			tick = g_openApp;
 			events.swap(g_extQueue);
 			for (const auto& ev : events) {
 				handlers.push_back(ev.app >= 0 && ev.app < int(g_ext.size()) ? g_ext[std::size_t(ev.app)].desc.onEvent : nullptr);
@@ -4830,6 +4489,7 @@ namespace Ui
 		for (std::size_t i = 0; i < events.size(); ++i) {
 			if (handlers[i]) handlers[i](events[i]);
 		}
+		if (tick) tick->Tick();  // without the OS lock (App::Tick)
 	}
 
 	bool CameraTarget(int& a_w, int& a_h)
@@ -5009,8 +4669,8 @@ namespace Ui
 		std::lock_guard lk(g_lock);
 		char            stamp[48];
 		char            clock[16];
-		ClockText(g_state, clock);
-		std::snprintf(stamp, sizeof(stamp), "%s %s", Lang::MonthDay(g_state.month, g_state.day).c_str(), clock);
+		Svc::Time::Clock(clock);
+		std::snprintf(stamp, sizeof(stamp), "%s %s", Lang::MonthDay(Svc::Time::Get().month, Svc::Time::Get().day).c_str(), clock);
 		g_bannerTitle = a_title;
 		g_bannerText = a_text;
 		g_bannerUntil = std::chrono::steady_clock::now() + std::chrono::seconds(4);
@@ -5159,7 +4819,7 @@ namespace Ui
 		const int   th = sideways ? int(a_width) : int(a_height);  // upright height in texture pixels
 		const int   cw = tw;
 		const int   ch = std::max(16, int(std::lround(cw * s.aspect)));
-		const int   minute = int(s.hour * 60.0f);
+		const int   minute = Svc::Time::Minute();
 		const auto  now = std::chrono::steady_clock::now();
 		const int   ix = std::clamp(int(cw * s.insetL), 0, cw - 16), iy = std::clamp(int(ch * s.insetT), 0, ch - 16);
 		const int   iw = std::max(16, cw - ix - int(cw * s.insetR)), ih = std::max(16, ch - iy - int(ch * s.insetB));
@@ -5172,7 +4832,7 @@ namespace Ui
 		static bool     musicPlaying = false;
 		const bool      nowPlaying = Music::Get().playing;
 		if (g_canvas.w != cw || g_canvas.h != ch || g_inner.w != iw || g_inner.h != ih || minute != g_drawnMinute ||
-			s.day != g_drawn.day || g_version != g_drawnVersion || g_selMoving || nowPlaying != musicPlaying ||
+			int(Svc::Time::Get().day) != g_drawnDay || g_version != g_drawnVersion || g_selMoving || nowPlaying != musicPlaying ||
 			((s.page == kMusicPage || s.page == kMusicListPage) && Music::Seq() != musicSeq) ||
 			((s.page == kCameraPage || s.page == kPhotoPage || s.page == kGridPage) && g_camSeq.load() != g_drawnCamSeq)) {
 			g_drawnCamSeq = g_camSeq.load();
@@ -5253,6 +4913,7 @@ namespace Ui
 		g_animating = g_anim.kind != Anim::kNone || g_pending != Anim::kNone || bannerMoving || g_selMoving || g_scroll.active;
 		const float bright = s.brightness / 100.0f * g_fade;
 		g_drawn = s;
+		g_drawnDay = int(Svc::Time::Get().day);
 		const float sy = float(ch) / float(th);  // canvas rows per upright texture row
 		for (std::uint32_t ty = 0; ty < a_height; ++ty) {
 			auto* row = a_dst + std::size_t(ty) * a_pitch;
@@ -5283,4 +4944,9 @@ namespace Ui
 		}
 		return true;
 	}
+}
+
+namespace OS
+{
+	void Invalidate() { ++g_version; }
 }
