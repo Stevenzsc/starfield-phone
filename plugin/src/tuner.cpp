@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cctype>
+#include <optional>
 #include <string>
 #include <chrono>
 #include <cmath>
@@ -214,19 +216,37 @@ namespace
 	//   +0x08  pointer to the holder's node pointer; node +0x138 = the holder's reference handle (ID 944496 holds the
 	//          invalid handle value); FUN_14034E1F0 (ID 37964, node) looks the reference up (borrowed pointer: it
 	//          takes and releases its own reference)
-	//   +0x20  the ANIO's TESModel component (anio + 0x30); the path is read from it at once (component +0x08)
-	// For the player's data slate the request gets a copy of that component with the phone's path for the length of
-	// the call; every other holder (NPCs reading a datapad) loads the form's own vanilla model.
+	//   +0x20  a model component; its +0x08 is the model path (BSFixedString), read at once. In game it was NOT the
+	//          ANIO's own component (anio + 0x30): matched by the path's end instead (case-insensitive, any prefix).
+	// For the player's data slate the path in that component is the phone's for the length of the call (same prefix,
+	// the vanilla file name replaced); every other holder (NPCs reading a datapad) loads the vanilla model.
 	constexpr std::ptrdiff_t kLoadCallOffset = 0x2AD;
 	constexpr REL::ID        kRefOfNode{ 37964 };
 	constexpr REL::ID        kInvalidHandle{ 944496 };
-	constexpr std::size_t    kModelCompSize = 0x28;  // BGSModelMaterialSwap (TESObjectANIO +0x30 .. +0x58)
 	using Load_t = bool (*)(void* a_obj, void* a_request, std::uint32_t a_3);
-	Load_t                                   g_loadOrig = nullptr;
-	std::mutex                               g_slateLock;
-	const void*                              g_slateComp = nullptr;  // the ANIO's model component (anio + 0x30)
-	alignas(16) std::array<std::byte, 0x40>  g_phoneComp{};          // its copy, model path = the phone
-	bool                                     g_phoneCompReady = false;
+	Load_t      g_loadOrig = nullptr;
+	std::mutex  g_slateLock;
+	std::string g_vanillaTail;  // the form's model path, lower case ("animobjects\animobjectdataslate.nif")
+	std::string g_phonePath;    // the player's model path as in the ini
+
+	std::string Lower(std::string a_s)
+	{
+		for (auto& ch : a_s) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+		return a_s;
+	}
+
+	// prefix of a_path when it ends with g_vanillaTail (case-insensitive), else nullopt
+	std::optional<std::string> SlatePrefix(const char* a_path)
+	{
+		if (!a_path || g_vanillaTail.empty()) return std::nullopt;
+		const std::string low = Lower(a_path);
+		if (low.size() < g_vanillaTail.size() || low.compare(low.size() - g_vanillaTail.size(), g_vanillaTail.size(), g_vanillaTail) != 0) {
+			return std::nullopt;
+		}
+		const auto cut = low.size() - g_vanillaTail.size();
+		if (cut > 0 && a_path[cut - 1] != '\\' &&a_path[cut - 1] != '/') return std::nullopt;  // a longer file name
+		return std::string(a_path, cut);
+	}
 
 	bool PlayerRequest(const void* a_request)
 	{
@@ -244,25 +264,24 @@ namespace
 
 	bool Load_Hook(void* a_obj, void* a_request, std::uint32_t a_3)
 	{
-		auto** slot = reinterpret_cast<const void**>(reinterpret_cast<std::uintptr_t>(a_request) + 0x20);
+		auto* const comp = a_request ? *reinterpret_cast<void* const*>(reinterpret_cast<std::uintptr_t>(a_request) + 0x20) : nullptr;
+		auto* const path = comp ? reinterpret_cast<RE::BSFixedString*>(reinterpret_cast<std::uintptr_t>(comp) + 0x08) : nullptr;
 		std::unique_lock lk(g_slateLock);
-		// the ANIO's own component, or any model component with the same (interned) path string
-		const bool slate = g_phoneCompReady && a_request && *slot &&
-		                   (*slot == g_slateComp || *reinterpret_cast<void* const*>(reinterpret_cast<std::uintptr_t>(*slot) + 0x08) ==
-		                                               *reinterpret_cast<void* const*>(reinterpret_cast<std::uintptr_t>(g_slateComp) + 0x08));
-		const bool player = slate && PlayerRequest(a_request);
-		if (slate) {
-			static std::atomic_int logged{ 0 };
-			if (logged.fetch_add(1) < 6) REX::INFO("model: data slate load for {} (request {})", player ? "the player" : "another holder", a_request);
+		const char* const now = path ? path->c_str() : nullptr;
+		const auto        prefix = SlatePrefix(now);
+		const bool        player = prefix && !g_phonePath.empty() && PlayerRequest(a_request);
+		static std::atomic_int logged{ 0 };
+		if (logged.fetch_add(1) < 12 || prefix) {  // the first loads and every data slate load (rare)
+			REX::INFO("model: AnimObject load '{}'{}", now ? now : "(none)", prefix ? (player ? " -> player: phone" : " -> another holder: vanilla") : "");
 		}
 		if (!player) {
 			lk.unlock();
 			return g_loadOrig(a_obj, a_request, a_3);
 		}
-		const void* own = *slot;
-		*slot = g_phoneComp.data();
+		const RE::BSFixedString own = *path;  // keeps the vanilla string alive
+		*path = (*prefix + g_phonePath).c_str();
 		const bool r = g_loadOrig(a_obj, a_request, a_3);
-		*slot = own;
+		*path = own;
 		return r;
 	}
 
@@ -1385,19 +1404,10 @@ namespace Tuner
 	{
 		if (!a_anio) return;
 		std::lock_guard lk(g_slateLock);
-		const auto comp = reinterpret_cast<std::uintptr_t>(a_anio) + 0x30;
-		auto*      path = reinterpret_cast<RE::BSFixedString*>(g_phoneComp.data() + 0x08);
-		if (!g_phoneCompReady) {
-			// copy the component as the engine sees it (vtable, flags, material swaps); the model path field gets a
-			// string of its own (the copied one is not ours: it is replaced without releasing it)
-			std::memcpy(g_phoneComp.data(), reinterpret_cast<const void*>(comp), kModelCompSize);
-			new (path) RE::BSFixedString(a_model.c_str());
-			g_slateComp = reinterpret_cast<const void*>(comp);
-			g_phoneCompReady = true;
-		} else {
-			*path = a_model.c_str();
-		}
-		REX::INFO("model: player's data slate uses '{}', NPCs keep '{}'", path->c_str(), a_anio->model.c_str() ? a_anio->model.c_str() : "");
+		const char* own = a_anio->model.c_str();
+		g_vanillaTail = Lower(own ? own : "");
+		g_phonePath = a_model;
+		REX::INFO("model: player's data slate uses '{}', NPCs keep '{}'", g_phonePath, g_vanillaTail);
 	}
 
 	// Setting the cull bit (NiAVObject flags +0x118) on the 1st-person [Root] did not hide anything in game: the renderer keeps
