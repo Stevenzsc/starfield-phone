@@ -200,7 +200,7 @@ namespace
    { "kv": [ { "zh": "人群中（附近 12 人以上）", "en": "In a crowd (12+ people near)" }, "{bars:4}" ] },
    { "kv": [ { "zh": "空间站 / 飞船上", "en": "Space station / aboard a ship" }, "{bars:3}" ] },
    { "kv": [ { "zh": "前哨站、自己的房产", "en": "Outpost, your own home" }, "{bars:2}" ] },
-   { "kv": [ { "zh": "飞船附近（4 公里内）", "en": "Near your ship (within 4 km)" }, "{bars:3-1}" ] },
+   { "kv": [ { "zh": "飞船附近（800 米内）", "en": "Near your ship (within 800 m)" }, "{bars:3-1}" ] },
    { "kv": [ { "zh": "有人定居的星球，城镇以外", "en": "Settled planet, outside towns" }, "{bars:1}" ] },
    { "kv": [ { "zh": "荒野、深处室内", "en": "Wilderness, deep inside" }, "{bars:0}" ] },
    { "p": { "zh": "没有信号时，你仍然可以看到本次已经打开过的页面（离线缓存），但实时数据不会更新。",

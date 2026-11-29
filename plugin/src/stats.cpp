@@ -719,7 +719,7 @@ namespace Stats
 			void*    planet = PlanetOf(p);
 			if (ship.ref && planet && PlanetOf(ship.ref) == planet) {
 				const float d = Distance(PosOf(ship.ref), me);
-				const int   bars = d < 300.0f ? 3 : d < 1500.0f ? 2 : d < 4000.0f ? 1 : 0;
+				const int   bars = d < 200.0f ? 3 : d < 400.0f ? 2 : d < 800.0f ? 1 : 0;  // 600..800 m: still one bar
 				if (bars > sig.bars) sig = { bars, "飞船中继" };
 			}
 		}
