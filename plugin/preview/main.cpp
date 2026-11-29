@@ -147,6 +147,7 @@ int main(int argc, char** argv)
 		std::printf("no font\n");
 		return 1;
 	}
+	Ui::LoadWeb("");  // built-in sites only
 	Ui::SetGameTime(330, 10, 28, 14.5f);
 	Ui::SetOrientation(0, false, 1332.0f / 756.0f);
 	Ui::SetInsets(0.02f, 0.06f, 0.02f, 0.02f);
