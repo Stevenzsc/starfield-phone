@@ -2082,8 +2082,13 @@ namespace
 		if (type == kTypeWEAP || type == kTypeARMO) {
 			static const char* const zh[] = { "普通", "稀有", "史诗", "传奇" };
 			static const char* const en[] = { "Common", "Rare", "Epic", "Legendary" };
-			const auto i = std::min<std::size_t>(a_v.effects.size(), 3);
-			return Lang::English() ? en[i] : zh[i];
+			// stars = legendary effects, as the game shows them (up to four: ap_Legendary_rank_4 on four-star items)
+			const auto  stars = a_v.effects.size();
+			const auto  i = std::min<std::size_t>(stars, 3);
+			std::string out = Lang::English() ? en[i] : zh[i];
+			if (stars) out += " ";
+			for (std::size_t s = 0; s < stars; ++s) out += "\xE2\x98\x85";  // ★
+			return out;
 		}
 		static const char* const zh[] = { "普通", "罕见", "稀有", "奇异", "独特" };
 		static const char* const en[] = { "Common", "Uncommon", "Rare", "Exotic", "Unique" };
