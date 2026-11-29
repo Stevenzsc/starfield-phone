@@ -293,7 +293,7 @@ int main(int argc, char** argv)
 	Sheet(out + "/r-web-weather.png", 12, 40);
 	Ui::Input(Ui::Key::kLeft);
 	Settle();
-	Ui::Input(Ui::Key::kEnter);  // weather again: the sixth page opened shows a pop-up ad
+	Ui::Input(Ui::Key::kEnter);  // weather again (a pop-up ad comes by chance)
 	Sheet(out + "/s-web-popup.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);  // close the pop-up
 	Settle();

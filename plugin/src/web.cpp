@@ -361,7 +361,7 @@ namespace
    { "p": { "zh": "你的余额：{credits} 信用点", "en": "Your balance: {credits} credits" } },
    { "include": "@sell" },
    { "rule": 1 },
-   { "note": { "zh": "买家按物品价值的六成收购，信用点当场到账。只列出资源、杂物、补给和弹药。", "en": "Buyers pay 60% of an item's value, paid at once. Only resources, misc items, aid and ammo are listed." } }
+   { "note": { "zh": "挂单价和游戏里商店的收购价相同。物品挂出后离开背包，买家在几个小时（游戏时间）内付款，信用点自动到账。只列出资源、杂物、补给和弹药。", "en": "Listings are priced like a trader would pay you. Listed items leave your pack; a buyer pays within a few in-game hours. Only resources, misc items, aid and ammo are listed." } }
   ] }
  }
 })JSON";

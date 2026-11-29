@@ -728,7 +728,8 @@ namespace
 		// market, bounties, weather, homes
 		if (a_id == "@sell") return Stats::Market();
 		if (a_id.rfind("@sellitem:", 0) == 0) return Stats::MarketItem(std::uint32_t(std::strtoul(a_id.c_str() + 10, nullptr, 16)));
-		if (a_id.rfind("@sellpay:", 0) == 0) return Stats::MarketSell(a_id);
+		if (a_id.rfind("@list:", 0) == 0) return Stats::MarketSell(a_id);
+		if (a_id.rfind("@unlist:", 0) == 0) return Stats::MarketCancel(a_id);
 		if (a_id == "@bounty") return Stats::Bounty();
 		if (a_id.rfind("@paybounty:", 0) == 0) return Stats::PayBounty(a_id);
 		if (a_id == "@planet") return Stats::Planet();
@@ -974,11 +975,11 @@ namespace
 				const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
 				                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
 				                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
-				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@sell" || id == "@bounty" || id == "@homes";
+				                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@bounty" || id == "@homes";
 				const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
-				                  id.rfind("@sellpay:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
+				                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
 				// pages that hand out pay tokens keep them for a while
-				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty";
+				const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty" || id == "@sell";
 				it->second = now + (once ? std::chrono::hours(24) : std::chrono::seconds(order ? 30 : slow ? 5 : 1));
 				if (added) REX::INFO("web: live page {}", id);
 				Ui::SetWeb(id, LivePage(id));
@@ -1050,6 +1051,7 @@ namespace
 			gameHours = hours;
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline
+			Stats::MarketTick();      // second-hand market sales
 			if (g_acceptWatch) {
 				if (Quests::HasShownObjective(g_acceptWatch)) {
 					// the player confirmed: track it like the board does, so its target shows on the HUD and the map

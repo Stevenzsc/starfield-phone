@@ -60,7 +60,9 @@ namespace Stats
 	// SolNet game pages
 	std::vector<Web::Block> Market();                               // "@sell": what the player can sell
 	std::vector<Web::Block> MarketItem(std::uint32_t a_id);         // "@sellitem:<id>"
-	std::vector<Web::Block> MarketSell(const std::string& a_id);    // "@sellpay:<id>:<count>:<price>:<token>"
+	std::vector<Web::Block> MarketSell(const std::string& a_id);    // "@list:<id>:<count>:<price>:<token>": list for sale
+	std::vector<Web::Block> MarketCancel(const std::string& a_id);  // "@unlist:<n>:<token>"
+	void                    MarketTick();  // once a second: buyers pay for listings
 	std::vector<Web::Block> Bounty();                               // "@bounty": crime gold per faction
 	std::vector<Web::Block> PayBounty(const std::string& a_id);     // "@paybounty:<faction>:<token>"
 	std::vector<Web::Block> Planet();                               // "@planet": conditions and forecast

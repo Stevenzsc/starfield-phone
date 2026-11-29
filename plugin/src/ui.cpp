@@ -38,6 +38,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <mutex>
+#include <random>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -667,7 +668,8 @@ namespace
 	};
 	Kbd g_kbd;
 	int g_webPopup = -1;  // index in Web::Ads() shown as a pop-up, -1 none
-	int g_webOpens = 0;   // pages opened: every sixth shows a pop-up
+	int g_webOpens = 0;   // pages opened since the last pop-up ad
+	constexpr float kPopupChance = 0.15f;  // chance that opening a page shows a pop-up ad
 
 	// ---- transitions (iOS-like) ----
 	// A page change snapshots what is on screen (g_shown), draws the new page once into g_inner, and then only
@@ -2715,7 +2717,7 @@ namespace
 		if (a_loc.site < 0 || a_loc.site >= int(sites.size()) || Web::Ads().empty()) return false;
 		const auto& id = sites[std::size_t(a_loc.site)].id;
 		if (id == "bank" || id == "mail") return false;
-		for (const char* p : { "@pay:", "@buy:", "@sellitem:", "@sellpay:", "@paybounty:", "@accept:", "@refresh:" }) {
+		for (const char* p : { "@pay:", "@buy:", "@sellitem:", "@list:", "@unlist:", "@paybounty:", "@accept:", "@refresh:" }) {
 			if (a_loc.page.rfind(p, 0) == 0) return false;
 		}
 		return true;
@@ -3675,8 +3677,13 @@ namespace Ui
 				r.title = WebTitle(w);
 				g_webRecent.insert(g_webRecent.begin(), std::move(r));
 				if (g_webRecent.size() > 20) g_webRecent.pop_back();
-				// every sixth page opened shows a pop-up ad
-				if (++g_webOpens % 6 == 0 && ShowsAds(w)) g_webPopup = int((g_webOpens / 6) % Web::Ads().size());
+				// a pop-up ad by chance (kPopupChance), never within three pages of the last one
+				static std::minstd_rand rng(std::uint32_t(std::chrono::steady_clock::now().time_since_epoch().count()));
+				++g_webOpens;
+				if (g_webOpens >= 3 && ShowsAds(w) && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < kPopupChance) {
+					g_webPopup = int(std::uniform_int_distribution<std::size_t>(0, Web::Ads().size() - 1)(rng));
+					g_webOpens = 0;
+				}
 			};
 			auto search = [&](const std::string& a_query) {
 				const int site = Web::Find("search");

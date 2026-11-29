@@ -1794,7 +1794,33 @@ namespace
 		return g_wares;
 	}
 
-	int SellPrice(int a_value) { return std::max(1, int(std::lround(a_value * 0.6))); }
+	// What a trader pays the player for one item, like the game's barter menu (FUN_140D834A0, ID 69504, seller /
+	// buyer handles): the value, through the seller's perk entry point 0x3C ("modify sell price", the Commerce skill;
+	// BGSEntryPoint handler FUN_140C94060, ID 67378: (entry point, perk owner, { other actor, ... }, float* value)),
+	// times the game setting fVendorSellPriceMult (Setting ID 908998, value at +8; 0.5 by default), at least 1.
+	constexpr REL::ID kHandleEntryPoint{ 67378 };
+	constexpr REL::ID kVendorSellMult{ 908998 };
+
+	int SellPrice(int a_value)
+	{
+		auto* p = Player();
+		float price = float(a_value);
+		if (p) {
+			void* target[2] = { p, nullptr };  // the buyer is unknown on the phone: the player stands in
+			using fn_t = void (*)(std::uint32_t, void*, void**, float*);
+			float perked = price;
+			reinterpret_cast<fn_t>(kHandleEntryPoint.address())(0x3C, p, target, &perked);
+			if (std::isfinite(perked) && perked > 0.0f && perked < price * 4.0f) price = perked;
+		}
+		float mult = *reinterpret_cast<const float*>(kVendorSellMult.address() + 8);
+		if (!std::isfinite(mult) || mult <= 0.0f || mult > 4.0f) mult = 0.5f;
+		static bool logged = false;
+		if (!logged) {
+			logged = true;
+			REX::INFO("market: value {} -> perked {} x fVendorSellPriceMult {}", a_value, price, mult);
+		}
+		return std::max(1, int(std::lround(price * mult)));
+	}
 
 	struct Held
 	{
@@ -1818,27 +1844,156 @@ namespace
 		return out;
 	}
 
+	// ---- listings: the items leave the player when listed and a buyer pays after some game hours ----
+	// Stored in market.tsv of the character's folder. A save from before an event undoes it: a listing made after
+	// the loaded game time disappears (the items are still in that save), a sale or a cancellation after it is
+	// pending again.
+	struct Listing
+	{
+		std::uint64_t n = 0;
+		std::uint32_t item = 0;
+		int           count = 0, price = 0;  // price: the whole lot
+		double        listed = 0, sellAt = 0, paid = -1, cancelled = -1;
+		std::string   name;
+	};
+	std::vector<Listing>                             g_listings;
+	std::string                                      g_listingsKey;  // character folder they belong to
 	std::map<std::uint32_t, std::vector<Web::Block>> g_saleReceipts;  // token -> receipt
+
+	std::filesystem::path ListingFile() { return g_charDir / L"market.tsv"; }
+
+	void SaveListings()
+	{
+		if (g_charDir.empty()) return;
+		std::ofstream out(ListingFile(), std::ios::binary | std::ios::trunc);
+		for (const auto& l : g_listings) {
+			char line[256];
+			std::snprintf(line, sizeof(line), "%llu\t%08X\t%d\t%d\t%.4f\t%.4f\t%.4f\t%.4f\t", static_cast<unsigned long long>(l.n), l.item, l.count, l.price,
+				l.listed, l.sellAt, l.paid, l.cancelled);
+			std::string name = l.name;
+			for (auto& ch : name) {
+				if (ch == '\t' || ch == '\n' || ch == '\r') ch = ' ';
+			}
+			out << line << name << '\n';
+		}
+	}
+
+	void LoadListings()
+	{
+		g_listings.clear();
+		g_listingsKey = g_bankKey;
+		std::ifstream in(ListingFile(), std::ios::binary);
+		std::string   line;
+		while (std::getline(in, line)) {
+			if (!line.empty() && line.back() == '\r') line.pop_back();
+			Listing     l;
+			char        name[200] = {};
+			unsigned long long n = 0;
+			if (std::sscanf(line.c_str(), "%llu\t%X\t%d\t%d\t%lf\t%lf\t%lf\t%lf\t%199[^\n]", &n, &l.item, &l.count, &l.price, &l.listed, &l.sellAt, &l.paid,
+					&l.cancelled, name) >= 8) {
+				l.n = n;
+				l.name = name;
+				g_listings.push_back(std::move(l));
+			}
+		}
+	}
+
+	std::vector<Listing>& Listings()
+	{
+		if (g_listingsKey != g_bankKey) LoadListings();
+		return g_listings;
+	}
+
+	// game hours until a buyer turns up: 1 to 12, longer for big lots
+	double WaitHours(std::uint32_t a_item, int a_price, double a_now)
+	{
+		const auto h = Mix(a_item, std::uint64_t(a_now * 60.0));
+		return 1.0 + double(h % 1000) / 1000.0 * (a_price > 5000 ? 11.0 : a_price > 1000 ? 7.0 : 4.0);
+	}
+
+	std::string HoursLeft(double a_hours)
+	{
+		if (a_hours < 1.0) return Fill(Tr("约 {n} 分钟"), { { "n", std::to_string(std::max(1, int(a_hours * 60.0))) } });
+		return Fill(Tr("约 {n} 小时"), { { "n", std::to_string(int(std::ceil(a_hours))) } });
+	}
 }
 
 namespace Stats
 {
+	// once a second: undo listings a loaded save does not know yet, pay the ones whose buyer arrived
+	void MarketTick()
+	{
+		if (g_bankKey.empty() || g_charDir.empty()) return;
+		const double now = GameHours();
+		if (now < 0) return;
+		auto& list = Listings();
+		bool  changed = false;
+		for (auto it = list.begin(); it != list.end();) {
+			if (it->listed > now + 0.01) {  // listed after the loaded save
+				it = list.erase(it);
+				changed = true;
+				continue;
+			}
+			if (it->paid > now + 0.01) it->paid = -1, changed = true;
+			if (it->cancelled > now + 0.01) it->cancelled = -1, changed = true;
+			++it;
+		}
+		for (auto& l : list) {
+			if (l.paid >= 0 || l.cancelled >= 0 || now < l.sellAt) continue;
+			l.paid = now;
+			changed = true;
+			const auto what = Tr("二手市场：") + l.name + " ×" + std::to_string(l.count);
+			ExpectCredits(l.price, what);
+			RunNative(kExecuteConsole, "player.additem 0000000F " + std::to_string(l.price));
+			REX::INFO("market: listing {} sold: {:08X} x{} for {}", l.n, l.item, l.count, l.price);
+			HudNotify(Tr("二手市场成交：") + l.name + " ×" + std::to_string(l.count) + " +" + Grouped(l.price));
+			Net::SendMail("sell", l.name + " ×" + std::to_string(l.count), Grouped(l.price), NetCtx());
+			Net::OnEvent("sell", l.name + " ×" + std::to_string(l.count), "", NetCtx());
+		}
+		// keep finished listings for a few game days
+		const auto before = list.size();
+		std::erase_if(list, [&](const Listing& a_l) {
+			const double done = a_l.paid >= 0 ? a_l.paid : a_l.cancelled;
+			return done >= 0 && now - done > 72.0;
+		});
+		if (changed || list.size() != before) SaveListings();
+	}
+
 	std::vector<Web::Block> Market()
 	{
 		std::vector<Web::Block> out;
-		const auto              held = Holdings();
+		const double            now = GameHours();
+		std::vector<const Listing*> open, done;
+		for (const auto& l : Listings()) {
+			if (l.cancelled >= 0) continue;
+			(l.paid >= 0 ? done : open).push_back(&l);
+		}
+		if (!open.empty()) {
+			out.push_back(Web::Heading(Tr("挂单中")));
+			for (auto it = open.rbegin(); it != open.rend(); ++it) {
+				const auto* l = *it;
+				char        target[64];
+				std::snprintf(target, sizeof(target), "@unlist:%llu:%u", static_cast<unsigned long long>(l->n), ++g_payToken);
+				out.push_back(Web::Link(l->name + " ×" + std::to_string(l->count), target,
+					Grouped(l->price) + Tr(" 信用点") + " · " + Tr("等待买家，") + HoursLeft(std::max(0.0, l->sellAt - now)) + " · " + Tr("选中可撤回")));
+			}
+		}
+		if (!done.empty()) {
+			out.push_back(Web::Heading(Tr("最近成交")));
+			for (auto it = done.rbegin(); it != done.rend(); ++it) {
+				out.push_back(Web::Pair((*it)->name + " ×" + std::to_string((*it)->count), "+" + Grouped((*it)->price)));
+			}
+		}
+		const auto held = Holdings();
+		out.push_back(Web::Heading(Tr("你的物品")));
 		if (held.empty()) {
 			out.push_back(Web::Paragraph(Tr("你身上没有可以出售的物品。")));
 			return out;
 		}
-		long long total = 0;
-		for (const auto& h : held) total += (long long)h.count * h.price;
-		out.push_back(Web::Pair(Tr("全部估价"), Grouped(total) + Tr(" 信用点")));
-		out.push_back(Web::Heading(Tr("你的物品")));
 		for (std::size_t i = 0; i < held.size() && i < 80; ++i) {
 			const auto& h = held[i];
 			out.push_back(Web::Link(h.name + " ×" + std::to_string(h.count), "@sellitem:" + Hex8(h.id),
-				Fill(Tr("每件 {p} 信用点 · 共 {t}"), { { "p", Grouped(h.price) }, { "t", Grouped((long long)h.count * h.price) } })));
+				Fill(Tr("商店收购价 {p} 信用点 / 件"), { { "p", Grouped(h.price) } })));
 		}
 		return out;
 	}
@@ -1858,20 +2013,22 @@ namespace Stats
 		out.push_back(Web::Heading(Name(f)));
 		out.push_back(Web::Pair(Tr("持有"), "×" + std::to_string(n)));
 		out.push_back(Web::Pair(Tr("物品价值"), Grouped(value) + Tr(" 信用点")));
-		out.push_back(Web::Pair(Tr("买家出价"), Grouped(price) + Tr(" 信用点 / 件")));
+		out.push_back(Web::Pair(Tr("挂单价"), Grouped(price) + Tr(" 信用点 / 件")));
+		out.push_back(Web::Note(Tr("挂单价和商店收购价相同（含你的商业技能）。物品挂出后离开背包，买家几小时内（游戏时间）付款；成交前可以撤回。")));
 		out.push_back(Web::Rule());
 		auto offer = [&](int a_count, const char* a_label) {
 			char target[80];
-			std::snprintf(target, sizeof(target), "@sellpay:%08X:%d:%d:%u", a_id, a_count, price * a_count, ++g_payToken);
-			out.push_back(Web::Link(std::string(Tr(a_label)) + " ×" + std::to_string(a_count), target, "+" + Grouped((long long)price * a_count) + Tr(" 信用点")));
+			std::snprintf(target, sizeof(target), "@list:%08X:%d:%d:%u", a_id, a_count, price * a_count, ++g_payToken);
+			out.push_back(Web::Link(std::string(Tr(a_label)) + " ×" + std::to_string(a_count), target, Grouped((long long)price * a_count) + Tr(" 信用点")));
 		};
-		offer(1, "出售");
-		if (n >= 4) offer(n / 2, "出售一半");
-		if (n >= 2) offer(n, "全部出售");
+		offer(1, "挂出");
+		if (n >= 4) offer(n / 2, "挂出一半");
+		if (n >= 2) offer(n, "全部挂出");
 		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 		return out;
 	}
 
+	// "@list:<item>:<count>:<price>:<token>": the items leave the player now, the buyer pays later (MarketTick)
 	std::vector<Web::Block> MarketSell(const std::string& a_id)
 	{
 		const auto o = ParseOrder(a_id);
@@ -1880,7 +2037,8 @@ namespace Stats
 		auto*                   f = RE::TESForm::LookupByID(o.item);
 		auto*                   p = Player();
 		const auto              name = Name(f);
-		if (!o.token || o.token > g_payToken || !ValidOrder(o, f, name) || !p) {
+		const double            now = GameHours();
+		if (!o.token || o.token > g_payToken || !ValidOrder(o, f, name) || !p || now < 0 || g_charDir.empty()) {
 			out.push_back(Web::Paragraph(Tr("订单无效。")));
 			out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 			return out;
@@ -1892,21 +2050,64 @@ namespace Stats
 			g_saleReceipts[o.token] = out;
 			return out;
 		}
-		const auto what = Tr("二手市场：") + name + " ×" + std::to_string(o.count);
-		ExpectCredits(o.price, what);
+		auto&   list = Listings();
+		Listing l;
+		l.n = list.empty() ? 1 : list.back().n + 1;
+		l.item = o.item;
+		l.count = o.count;
+		l.price = o.price;
+		l.listed = now;
+		l.sellAt = now + WaitHours(o.item, o.price, now);
+		l.name = name;
 		RunNative(kExecuteConsole, "player.removeitem " + Hex8(o.item) + " " + std::to_string(o.count));
-		RunNative(kExecuteConsole, "player.additem 0000000F " + std::to_string(o.price));
-		REX::INFO("market: sold {:08X} x{} for {}", o.item, o.count, o.price);
-		HudNotify(what + " +" + Grouped(o.price));
-		Net::SendMail("sell", name + " ×" + std::to_string(o.count), Grouped(o.price), NetCtx());
-		Net::OnEvent("sell", name + " ×" + std::to_string(o.count), "", NetCtx());
-		out.push_back(Web::Heading(Tr("成交")));
+		list.push_back(l);
+		SaveListings();
+		REX::INFO("market: listed {:08X} x{} for {}, sells at {:.2f} (now {:.2f})", o.item, o.count, o.price, l.sellAt, now);
+		out.push_back(Web::Heading(Tr("已挂出")));
 		out.push_back(Web::Pair(Tr("物品"), name + " ×" + std::to_string(o.count)));
-		out.push_back(Web::Pair(Tr("到账"), "+" + Grouped(o.price) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("挂单价"), Grouped(o.price) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("预计成交"), HoursLeft(l.sellAt - now)));
+		out.push_back(Web::Note(Tr("成交后信用点自动到账，并会收到星邮通知。")));
 		out.push_back(Web::Rule());
-		out.push_back(Web::Link(Tr("继续出售"), "market:"));
-		out.push_back(Web::Link(Tr("查看账户"), "bank:"));
+		out.push_back(Web::Link(Tr("继续挂单"), "market:"));
 		g_saleReceipts[o.token] = out;
+		return out;
+	}
+
+	// "@unlist:<n>:<token>": take a listing back, the items return to the player
+	std::vector<Web::Block> MarketCancel(const std::string& a_id)
+	{
+		const auto  colon = a_id.find(':');
+		const char* s = colon == std::string::npos ? "" : a_id.c_str() + colon + 1;
+		char*       end = nullptr;
+		const auto  n = std::strtoull(s, &end, 10);
+		const auto  token = end && *end == ':' ? std::uint32_t(std::strtoul(end + 1, nullptr, 10)) : 0u;
+		if (auto it = g_saleReceipts.find(token); token && it != g_saleReceipts.end()) return it->second;
+		std::vector<Web::Block> out;
+		Listing*                l = nullptr;
+		for (auto& x : Listings()) {
+			if (x.n == n) l = &x;
+		}
+		const double now = GameHours();
+		if (!token || token > g_payToken || !l || now < 0) {
+			out.push_back(Web::Paragraph(Tr("订单无效。")));
+		} else if (l->paid >= 0) {
+			out.push_back(Web::Paragraph(Tr("已经成交，无法撤回。")));
+		} else if (l->cancelled >= 0) {
+			out.push_back(Web::Paragraph(Tr("这笔挂单已经撤回了。")));
+		} else {
+			l->cancelled = now;
+			RunNative(kExecuteConsole, "player.additem " + Hex8(l->item) + " " + std::to_string(l->count));
+			SaveListings();
+			REX::INFO("market: listing {} cancelled, {:08X} x{} returned", l->n, l->item, l->count);
+			out.push_back(Web::Heading(Tr("已撤回")));
+			out.push_back(Web::Pair(Tr("物品"), l->name + " ×" + std::to_string(l->count)));
+			out.push_back(Web::Note(Tr("物品已放回你的背包。")));
+		}
+		out.push_back(Web::Rule());
+		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
+		while (g_saleReceipts.size() >= 50) g_saleReceipts.erase(g_saleReceipts.begin());
+		if (token) g_saleReceipts[token] = out;
 		return out;
 	}
 }
