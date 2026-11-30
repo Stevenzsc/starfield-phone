@@ -1568,6 +1568,19 @@ namespace
 		if (Feed::Meet(person)) FeedEvent("meet", person.name, "");
 	}
 
+	// the player's location or one it lies in is a settled planet (LocTypeSettledPlanet: 11 planets with towns)
+	bool OnSettledPlanet()
+	{
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return false;
+		using fn_t = void* (*)(void*);
+		void* loc = reinterpret_cast<fn_t>(kGetCurrentLocation.address())(p);
+		for (int i = 0; loc && i < 12; ++i, loc = At<void*>(loc, 0xC0)) {
+			if (HasKeyword(loc, kKwSettledPlanet)) return true;
+		}
+		return false;
+	}
+
 	void FeedTick(bool a_silent)
 	{
 		if (!Feed::IsOpen()) return;
@@ -1593,10 +1606,11 @@ namespace
 		static std::string lastPlace;
 		if (tick % 5 == 0) {
 			const auto geo = Stats::CurrentGeo();
-			// a new planet or moon, not every building or district (a villa got its own "welcome" mail)
+			// a new planet or moon, once the player is outside on it (geo.gps): not every building or district (a villa
+			// got its own "welcome" mail), not an orbit after a grav jump
 			const auto place = geo.planet;
-			if (!place.empty() && place != lastPlace) {
-				if (!lastPlace.empty() && !a_silent) FeedEvent("arrive", place, "");
+			if (geo.gps && !place.empty() && place != lastPlace) {
+				if (!lastPlace.empty() && !a_silent) FeedEvent("arrive", place, OnSettledPlanet() ? "settled" : "");
 				lastPlace = place;
 			}
 		}
@@ -1836,6 +1850,9 @@ namespace
 			Gallery::QueueShotGeo(geo);
 			REX::INFO("photomode: shutter at '{}' gps {} {:.5f} {:.5f} (camera {} {:.1f} {:.1f} {:.1f}, player {:.1f} {:.1f} {:.1f})",
 				Gallery::PlaceTitle(geo), geo.gps, geo.lat, geo.lon, useCam, cam.x, cam.y, cam.z, me.x, me.y, me.z);
+		} else {
+			Gallery::QueueShotGeo(Gallery::CurrentGeo());  // no player position now: the last known place
+			REX::INFO("photomode: shutter (player not placed; last known location)");
 		}
 		return g_origSnapshot(a_sink, a_event, a_source);
 	}

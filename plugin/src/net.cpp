@@ -557,7 +557,7 @@ namespace Net
 		// mails
 		if (a_kind == "level" || a_kind == "buy" || a_kind == "mission") {
 			AddMail(a_kind, a_a, a_b, a_ctx, seed);
-		} else if (a_kind == "arrive" && (seed >> 12) % 100 < 35) {
+		} else if (a_kind == "arrive" && a_b == "settled") {  // a tourism board only where there are towns
 			for (const auto& m : g_mails) {
 				if (m.kind == "arrive" && m.a == a_a) return;  // one welcome per place
 			}

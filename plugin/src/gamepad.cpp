@@ -8,7 +8,9 @@
 #include <xinput.h>
 
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <mutex>
 
 namespace
@@ -32,6 +34,8 @@ namespace
 	// the game's button events (FeedGame, any thread): a held button sends an event every game frame, so a button not
 	// heard of for kGameStale counts as released (a release event the hooks did not see must not leave it stuck)
 	std::mutex        g_gameLock;
+	std::uint64_t     g_gameEvents = 0;  // button events heard (diagnostics)
+	bool              g_xinputSeen = false;  // an XInput pad was found at some point (diagnostics)
 	std::uint32_t     g_gameHeld = 0;   // down in the last event of each button
 	std::uint32_t     g_gameTaps = 0;   // went down since the last Update (a press and release between two Updates)
 	clock::time_point g_gameSeen[32]{};
@@ -91,17 +95,12 @@ namespace
 		bool          ok = false;
 		if (g_pad >= 0) {
 			b = Read(g_pad, ok);
-			if (!ok) g_pad = -1;
+			if (!ok) g_pad = -1;  // unplugged: scan again
 		}
 		if (g_pad < 0) {
 			g_stickActive = false;
 			if (a_now < g_nextScan) return 0;
 			g_nextScan = a_now + kScanEvery;
-			{
-				// the game's events already bring this pad's buttons: no XInput scan needed
-				std::lock_guard lk(g_gameLock);
-				if (g_gameLast != clock::time_point{} && a_now - g_gameLast < kGameConnected) return 0;
-			}
 			const int i = g_nextSlot;
 			g_nextSlot = (g_nextSlot + 1) % 4;
 			b = Read(i, ok);
@@ -110,6 +109,7 @@ namespace
 				return 0;
 			}
 			g_pad = i;
+			g_xinputSeen = true;
 		}
 		return b;
 	}
@@ -145,6 +145,7 @@ namespace Gamepad
 		const auto now = clock::now();
 		std::lock_guard lk(g_gameLock);
 		g_gameLast = now;
+		++g_gameEvents;
 		const int i = Bit(m);
 		if (down) {
 			// a new press (not a hold that went stale over a long frame, which would press the button a second time)
@@ -192,6 +193,17 @@ namespace Gamepad
 		return g_gameLast != clock::time_point{} && clock::now() - g_gameLast < kGameConnected;
 	}
 	bool          Active() { return g_active; }
+
+	std::string DebugLine()
+	{
+		char buf[160];
+		std::lock_guard lk(g_gameLock);
+		const long long ago = g_gameLast == clock::time_point{} ? -1 :
+		                      std::chrono::duration_cast<std::chrono::milliseconds>(clock::now() - g_gameLast).count();
+		std::snprintf(buf, sizeof(buf), "xinput slot %d (found before %d), game button events %llu (last %lld ms ago), buttons down %X",
+			g_pad, g_xinputSeen ? 1 : 0, static_cast<unsigned long long>(g_gameEvents), ago, g_now);
+		return buf;
+	}
 	bool          Down(std::uint32_t a_buttons) { return a_buttons && (g_now & a_buttons) == a_buttons; }
 	bool          Pressed(std::uint32_t a_button) { return (g_pressed & a_button) != 0; }
 	bool          Repeat(std::uint32_t a_button) { return (g_repeat & a_button) != 0; }

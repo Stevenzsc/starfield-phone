@@ -901,6 +901,13 @@ namespace
 
 		// controller: the chosen gesture toggles the phone; D-pad / A / B navigate while it is out
 		Gamepad::Update();
+		{
+			static auto nextPadLog = std::chrono::steady_clock::now();
+			if (g_open && std::chrono::steady_clock::now() >= nextPadLog) {
+				nextPadLog = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+				REX::INFO("pad: {}", Gamepad::DebugLine());
+			}
+		}
 		// button prompts follow the device in use: any pad button or stick -> A / B; any key or mouse button -> keys
 		if (Gamepad::Active()) {
 			Ui::SetPadPrompts(true);
@@ -1051,6 +1058,11 @@ namespace
 				g_viewRestoreAt = now + kViewRestoreDelay;
 			}
 			wasOpen = g_open;
+			// the phone did not come out after the switch (a menu at that moment, crouching, a failed open): go back to
+			// 3rd person anyway, instead of keeping the flag for some later 1st-person session
+			if (g_restoreThird && g_viewWaitUntil == tp{} && g_viewRestoreAt == tp{} && !g_open && g_steps.empty() && !g_holstering) {
+				g_viewRestoreAt = now + kViewRestoreDelay;
+			}
 			if (g_viewRestoreAt != tp{} && now >= g_viewRestoreAt && !g_open && g_steps.empty() && !g_holstering && !menu) {
 				g_viewRestoreAt = {};
 				g_restoreThird = false;
@@ -1159,7 +1171,8 @@ namespace
 			Gallery::SetCurrentGeo(here);
 			// external apps (StarPhoneAPI Query / StoreGet): game data and the save folders, only while any app is
 			// registered
-			if (Ui::ExtCount() > 0) {
+			static int extTick = 0;
+			if (Ui::ExtCount() > 0 && (g_open || ++extTick % 10 == 0)) {  // every second while the phone is out
 				auto data = Stats::WebVars();
 				char buf[64];
 				data["gps"] = here.gps ? "1" : "0";
@@ -1423,6 +1436,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 256 });
 	REX::INFO("PhoneTest loaded; PerformAction ptr at Starfield.exe+0x{:X}", kPerformActionPtr.offset());
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Ui::ExtSetDataDirs(std::filesystem::path("Data\\SFSE\\Plugins\\PhoneTest\\appdata").wstring(), {});  // apps' saved values
 	Svc::Settings::SetSaver([](const Svc::Settings::Values&) { SaveSettings(); });  // changes made on the phone
 	Ledger::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Feed::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });

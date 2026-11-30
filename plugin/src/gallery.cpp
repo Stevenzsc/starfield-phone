@@ -287,17 +287,20 @@ namespace Gallery
 	bool                   g_modeBaseline = false;
 	std::wstring           g_modeDir;
 
-	// g_modeLock held: read the folder once and remember what is there (false: no photo mode folder)
+	// g_modeLock held: remember the photo mode files there are now, once; false while the folder does not exist. A
+	// missing folder is an empty baseline: the game makes it with the first photo, which must count as new.
 	bool ModeBaselineLocked()
 	{
-		if (g_modeBaseline) return true;
 		if (g_modeDir.empty()) g_modeDir = PhotoModeDir();
-		if (g_modeDir.empty()) return false;
-		std::vector<Photo> now;
-		Scan(g_modeDir, L"Photo_*.png", Source::kPhotoMode, now, false);
-		for (const auto& p : now) g_modeKnown.insert(p.path);
-		g_modeBaseline = true;
-		return true;
+		if (!g_modeBaseline) {
+			if (!g_modeDir.empty()) {
+				std::vector<Photo> now;
+				Scan(g_modeDir, L"Photo_*.png", Source::kPhotoMode, now, false);
+				for (const auto& p : now) g_modeKnown.insert(p.path);
+			}
+			g_modeBaseline = true;
+		}
+		return !g_modeDir.empty();
 	}
 
 	void QueueShotGeo(const Geo& a_geo)

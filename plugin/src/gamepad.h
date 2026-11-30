@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 // Controller input for the phone from two sources: the game's own button events (FeedGame, from padhook.cpp: every
 // pad the game supports, PlayStation pads included) and XInput (the game reads the same pad; XInput allows several
@@ -37,6 +38,7 @@ namespace Gamepad
 	void Update();
 	bool Connected();
 	bool Active();  // a button went down or a stick is pushed in the last Update (the player uses the pad)
+	std::string DebugLine();  // XInput slot, game events heard, buttons down (PhoneTest.log)
 
 	bool Down(std::uint32_t a_buttons);     // all of them held now
 	bool Pressed(std::uint32_t a_button);   // went down in the last Update
