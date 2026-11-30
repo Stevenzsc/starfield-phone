@@ -30,6 +30,8 @@ namespace
 		}
 
 		void OnClose() override { Svc::Notify::SetReading(false); }
+		int  Badge() const override { return Svc::Notify::Unread(); }
+		bool Banners() const override { return false; }  // the new message shows in the list
 
 		bool OnKey(OS::Key a_key) override
 		{

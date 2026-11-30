@@ -15,6 +15,7 @@ namespace Apps
 		OS::Register(MusicApp());
 		OS::Register(ContactsApp());
 		OS::Register(ScannerApp());
+		OS::Register(WebApp());
 		OS::Register(SettingsApp());
 		OS::Register(ChargeApp());
 	}

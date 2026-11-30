@@ -3,6 +3,7 @@
 #include "os/gfx.h"
 #include "os/input.h"
 
+#include <functional>
 #include <span>
 #include <string>
 #include <utility>
@@ -39,7 +40,7 @@ namespace OS
 		App(const App&) = delete;
 		App& operator=(const App&) = delete;
 
-		const AppInfo info;
+		AppInfo info;  // fixed for a built-in app; an external app (apps/ext.cpp) renames itself when it registers again
 
 		virtual void OnOpen() {}
 		virtual void OnClose() {}
@@ -57,6 +58,11 @@ namespace OS
 		// button prompts drawn in the status bar instead of along the bottom (an app whose bottom edge is hidden, e.g. the
 		// Camera in the photo pose): (key, label) as for Kit::Prompts; asked while drawing, OS lock held
 		virtual void BarPrompts(std::vector<std::pair<const char*, const char*>>&) const {}
+		// the tile: its label (nullptr = Tr(info.nameZh)) and the number on its corner (0 = none); asked while drawing
+		virtual const char* Label() const { return nullptr; }
+		virtual int         Badge() const { return 0; }
+		// new-message banners may drop over the app (Messages: no, it shows the list)
+		virtual bool Banners() const { return true; }
 
 		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
 		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system
@@ -77,7 +83,8 @@ namespace OS
 		int                  m_slot = 0;  // registry index
 	};
 
-	// app registry: the built-in apps in tile order (filled once at startup, before the phone opens)
+	// app registry in tile order: the built-in apps at startup (before the phone opens), then external apps as they
+	// register (OS lock held)
 	void                 Register(App& a_app);
 	std::span<App* const> Apps();
 	App*                 Find(const char* a_id);
@@ -89,4 +96,21 @@ namespace OS
 
 	// window manager, from OnKey: leave the app for the home screen (the system sends OnClose)
 	void GoHome();
+
+	// the app on screen (nullptr: the home screen); OS lock held
+	App* Shown();
+
+	// ---- system UI over the app on screen (os/sysui.cpp), from OnKey: it takes the keys until it closes, and closes
+	// with the app. Callbacks run on the game thread with the OS lock held. ----
+	// on-screen keyboard; Enter on its search key calls a_done with the text (spaces trimmed, never empty). a_hint:
+	// Chinese source text shown while the field is empty. Back deletes, and closes it when the text is empty.
+	void OpenKeyboard(const char* a_hint, std::function<void(const std::string&)> a_done);
+	// a dialog with two buttons: a_done(0 or 1), -1 for Back
+	struct Dialog
+	{
+		std::string               badge, title, text;  // badge: small gold line at the top ('广告')
+		std::string               buttons[2];
+		std::function<void(int)> done;
+	};
+	void OpenDialog(Dialog a_dialog);
 }

@@ -1,0 +1,58 @@
+#pragma once
+
+#include "os/gfx.h"
+#include "os/input.h"
+#include "web.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+// ConstellationOS block pages: a page of SolNet blocks (web.h: headings, text, label / value pairs, links, sliders,
+// charts, pictures) drawn as a scrolling list whose links take the selection. The SolNet browser and every external
+// app (StarPhoneAPI.h) show their pages through it. Draw and key calls with the OS lock held.
+// This file does not use CommonLibSF.
+namespace Kit
+{
+	// a link (or slider) of the last layout, content coordinates (y = 0 at the top of the scrolled area)
+	struct BlockLink
+	{
+		int         y = 0, h = 0;
+		std::string target, label;  // a slider: with its number filled in
+		bool        slider = false;  // a number picker (Web::Kind::kSlider): Left / Right change it
+		int         lo = 0, hi = 0, value = 0;
+	};
+
+	// what a page looked like when it was last drawn: keys move the selection over it
+	struct BlockLayout
+	{
+		std::string            key;  // the page drawn (empty: none yet)
+		std::vector<BlockLink> links;
+		int                    contentH = 0, viewH = 1;
+
+		bool Laid(const std::string& a_key) const { return !key.empty() && key == a_key; }
+		// the selected link of this page's layout, or nullptr
+		const BlockLink* Link(const std::string& a_key, int a_sel) const
+		{
+			return Laid(a_key) && a_sel >= 0 && a_sel < int(links.size()) ? &links[std::size_t(a_sel)] : nullptr;
+		}
+	};
+
+	struct BlockSource
+	{
+		const std::string*                        dir = nullptr;   // folder for relative picture paths (UTF-8)
+		const std::map<std::string, std::string>* vars = nullptr;  // {name} variables to expand (SolNet only)
+	};
+
+	// a_blocks between a_top and a_limit; a_key names the page (layout, slider values); a_sel / a_scroll: the selected
+	// link (-1 none) and the content pixels scrolled, clamped to the page; a_selId: the selection box id (SelBox)
+	void DrawBlocks(Gfx::Canvas& c, int a_top, int a_limit, const std::vector<Web::Block>& a_blocks, const BlockSource& a_src,
+		const std::string& a_key, int& a_sel, int& a_scroll, int a_selId, BlockLayout& a_layout);
+
+	// Up / Down: the next link on screen, else scroll; false when nothing moved
+	bool BlockNav(const BlockLayout& a_layout, const std::string& a_key, OS::Key a_dir, int& a_sel, int& a_scroll);
+	// Left / Right on a selected slider: its number (held down: bigger steps); false when it did not change
+	bool SliderStep(const BlockLayout& a_layout, const std::string& a_key, int a_sel, bool a_right);
+	// the stored number of slider a_index on page a_key goes back to the page's start value
+	void ForgetSlider(const std::string& a_key, int a_index);
+}

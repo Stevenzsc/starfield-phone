@@ -1,5 +1,7 @@
-// Phone UI in the game's menu style: dark panels, thin rules, white selection, the four-colour stripe and button
-// prompts. Status bar, home (clock, date, app tiles) and the app pages.
+// ConstellationOS window manager: the status bar, the home screen (clock, date, one tile per registered app), the app
+// on screen with its system UI (keyboard, dialogs: os/sysui.cpp), page transitions, the message banner, and the
+// app lifecycle (OnOpen / OnClose / keys). In the game's menu style: dark panels, thin rules, white selection, the
+// four-colour stripe and button prompts.
 // Rendered on the CPU with stb_truetype into a cached canvas; the canvas is rebuilt only when the shown minute or
 // the orientation changes, and copied into the screen texture on every write.
 //
@@ -9,7 +11,6 @@
 #include "ui.h"
 #include "gamepad.h"
 #include "lang.h"
-#include "gallery.h"
 #include "music.h"
 #include "web.h"
 
@@ -24,6 +25,7 @@
 #include "os/svc/settings.h"
 #include "os/svc/signal.h"
 #include "os/svc/time.h"
+#include "os/sysui.h"
 #include "apps/apps.h"
 
 #include <algorithm>
@@ -71,87 +73,9 @@ namespace
 	using namespace Kit;
 	bool g_fontOk = false;
 
-	// ---- home screen ----
-	struct App
-	{
-		const char* label;
-		const char* glyph;  // fallback when the icon font is missing
-		int         icon;   // Segoe Fluent / MDL2 code point
-		float       drain;  // battery drain while the app is shown, on top of the screen (screen at full brightness = 1);
-		                    // every app needs one (checked below)
-	};
-	constexpr App kApps[] = {
-		{ "消息", "信", 0xE8BD, 0.10f },    // Message
-		{ "任务", "务", 0xE7C1, 0.10f },    // Flag
-		{ "档案", "档", 0xE77B, 0.15f },    // Contact: character / ship / outposts tabs
-		{ "星图", "星", 0xE774, 0.25f },    // Globe
-		{ "日历", "历", 0xE787, 0.05f },    // Calendar
-		{ "相机", "相", 0xE722, 1.00f },    // Camera: the viewfinder renders the game a second time
-		{ "相册", "册", 0xE8B9, 0.15f },    // Picture
-		{ "音乐", "乐", 0xE8D6, 0.10f },    // Audio (playback itself is Battery::kMusicDrain, also in the background)
-		{ "联系人", "人", 0xE716, 0.10f },  // People
-		{ "扫描仪", "扫", 0xE721, 0.50f },  // Search
-		{ "星网", "网", 0xE909, 0.30f },    // World: radio and data
-		{ "设置", "设", 0xE713, 0.05f },    // Settings
-		{ "充电", "电", 0xE945, 0.05f },    // LightningBolt
-	};
-	// a new app without a drain fails to build
-	constexpr bool EveryAppDrains()
-	{
-		for (const auto& a : kApps) {
-			if (!(a.drain > 0.0f)) return false;
-		}
-		return true;
-	}
-	static_assert(EveryAppDrains(), "every app in kApps needs a battery drain (App::drain > 0)");
-	enum AppId
-	{
-		kAppMessages,
-		kAppQuests,
-		kAppProfile,
-		kAppMap,
-		kAppCalendar,
-		kAppCamera,
-		kAppGallery,
-		kAppMusic,
-		kAppContacts,
-		kAppScanner,
-		kAppWeb,
-		kAppSettings,
-		kAppCharge,
-	};
-	constexpr int kBuiltinApps = int(std::size(kApps));
-
-	// ---- external apps (StarPhoneAPI.h): tiles after the built-in ones, app index = kBuiltinApps + slot ----
-	constexpr int kMaxExtApps = 8;  // 21 tiles at most: five rows in portrait
-	struct ExtApp
-	{
-		Ui::ExtAppDesc desc;
-		std::string    glyph;  // first character of the Chinese name (no icon font, or icon 0)
-		Web::Page      page;
-		Web::PageExtra extra;
-		bool           hasPage = false;
-		int            sel = -1, scroll = 0;  // selected link and scroll position on its page
-		int            badge = 0;             // number on the tile (Ui::ExtSetBadge)
-	};
-	std::vector<ExtApp>        g_ext;  // g_lock; slots never move (an id registered again updates its slot)
-	std::vector<Ui::ExtEvent>  g_extQueue;           // events for the game thread (g_lock), sent by Ui::ExtPump
-	int                        g_extShown = -1;      // slot whose page was on screen at the last ExtPump
-	bool                       g_extPhoneOut = false; // phone out at the last ExtPump (g_lock)
-	int                        g_extLanguage = 0;    // language at the last ExtPump, 0 = not sent yet (g_lock)
-	int                        g_homeCols = 4;       // tile columns of the last drawn home screen (g_lock)
-
-	int AppCount() { return kBuiltinApps + int(g_ext.size()); }
-
-	// a tile: built-in or external (g_lock held; the pointers last until the next ExtRegister)
-	App AppAt(int a_app)
-	{
-		if (a_app < kBuiltinApps) return kApps[std::max(0, a_app)];
-		const auto& e = g_ext[std::size_t(a_app - kBuiltinApps)];
-		// the app's own name in the UI language (not through Tr: a built-in translation of the same Chinese name would win)
-		const auto& name = Lang::English() ? e.desc.nameEn : e.desc.nameZh;
-		return { name.c_str(), e.glyph.c_str(), e.desc.icon, e.desc.drain };
-	}
+	// ---- home screen: one tile per registered app (OS::Apps: the built-in apps, then external ones) ----
+	constexpr int kMaxTiles = 32;
+	int           g_homeCols = 4;  // tile columns of the last drawn home screen (g_lock)
 
 	struct State
 	{
@@ -160,8 +84,8 @@ namespace
 		float         aspect = 1.0f;  // visible screen height / width (upright)
 		// navigation
 		int page = 0;      // Page
-		int homeSel = 0;   // selected app on the home screen
-		int openedApp = 0; // app whose page is shown (for placeholder titles)
+		int homeSel = 0;   // selected tile on the home screen
+		int openedApp = 0; // tile (index in OS::Apps) of the app on screen
 		// safe area (fractions of the upright screen)
 		float insetL = 0, insetT = 0, insetR = 0, insetB = 0;
 	};
@@ -169,29 +93,13 @@ namespace
 	enum Page
 	{
 		kHome,
-		kPlaceholderPage,
-		kAppPage,  // a ConstellationOS app (OS::App): it draws and handles its own page
-		kWebPage,   // SolNet browser: bookmarks (g_webCur.site < 0) or a site page
-		kExtPage,        // an external app's page (StarPhoneAPI.h)
+		kAppPage,  // the app of tile State::openedApp: it draws and handles its own page
 	};
 
+	OS::App* g_openApp = nullptr;  // the app on screen (OnOpen sent, OnClose not yet), g_lock
+	int      g_charge = 0;         // tile of the Charge app (an empty battery shows only it)
 
-	// built-in apps already moved to OS::App (apps/*.cpp), by tile index; the rest are still drawn here
-	OS::App* g_native[kBuiltinApps]{};
-	OS::App* g_openApp = nullptr;  // the OS::App on screen (OnOpen sent, OnClose not yet), g_lock
-
-	// app index -> page (order of kApps)
-	int PageFor(int a_app)
-	{
-		if (a_app >= kBuiltinApps) return kExtPage;
-		if (g_native[a_app]) return kAppPage;
-		switch (a_app) {
-		case kAppWeb: return kWebPage;
-		default: return kPlaceholderPage;
-		}
-	}
-
-
+	OS::App& AppOf(int a_tile) { return *OS::Apps()[std::size_t(a_tile)]; }
 
 	std::mutex& g_lock = OS::Lock();  // the OS lock (os/os.h)
 	State      g_state;     // latest values (guarded)
@@ -202,71 +110,7 @@ namespace
 	unsigned   g_drawnVersion = 0;
 	Canvas     g_canvas;  // whole upright screen
 	Canvas     g_inner;   // safe area
-
-	// a decoded picture (SolNet)
-	struct Thumb
-	{
-		std::vector<std::uint8_t> px;  // RGBA8; empty = could not be decoded
-		int                       w = 0, h = 0;
-	};
-	std::map<std::wstring, Thumb> g_webImages;        // SolNet pictures by path (g_lock)
-	std::deque<std::wstring>      g_webImageOrder;    // g_webImages paths, least recently used first (g_lock)
-	constexpr std::size_t         kWebImageCache = 32;  // pictures kept decoded
-	std::set<std::wstring>        g_webImagePending;  // being decoded by a worker thread (g_lock)
-	// ---- SolNet browser (g_lock) ----
-	struct WebLoc
-	{
-		int         site = -1;  // index in Web::Sites(); -1 = the bookmarks
-		std::string page;       // page key, or a live page id ("@here")
-		std::string title;      // live pages: the label of the link that opened them
-		int         sel = -1;   // selected link (index in g_webLinks), -1 none
-		int         scroll = 0; // content pixels scrolled
-	};
-	WebLoc                                         g_webCur;
-	std::vector<WebLoc>                            g_webBack;      // history
-	int                                            g_webBookmark = 0;
-	std::map<std::string, std::vector<Web::Block>> g_webLive;      // live pages by id, as last fed
-	std::map<std::string, std::string>             g_webVars;      // {name} etc.
-	std::set<std::string>                          g_webVisited;   // "site/page" opened online: readable offline
-	// links of the last drawn site page, content coordinates (Input moves the selection over them)
-	struct WebLinkPos
-	{
-		int         y = 0, h = 0;
-		std::string target, label;
-		bool        slider = false;  // a number picker (Web::Kind::kSlider): Left / Right change it
-		int         lo = 0, hi = 0;  // its range
-		int         value = 0;       // the number it shows
-	};
-	std::vector<WebLinkPos> g_webLinks;
-	int                     g_webContentH = 0, g_webViewH = 1;
-	std::string             g_webDrawnKey;  // page g_webLinks belongs to
-	// start page: favourites (favorites.tsv next to the web folder) and the pages opened this session
-	struct WebFav
-	{
-		WebLoc      loc;
-		std::string title;
-	};
-	std::vector<WebFav> g_webFavs;
-	std::vector<WebFav> g_webRecent;   // newest first
-	std::string         g_webFavFile;  // UTF-8 path
-	// on-screen keyboard: SolSearch ("#search") or a site's own search ("#kbd:<site>:<page prefix>")
-	struct Kbd
-	{
-		bool        open = false;
-		std::string text;
-		int         row = 1, col = 0;
-		std::string site = "search", prefix = "@search:";  // the results page: site, page id = prefix + query
-		const char* title = "星搜：";                       // results page title (source text) before the query
-	};
-	Kbd g_kbd;
-	int g_webPopup = -1;    // index in Web::Ads() shown as a pop-up, -1 none
-	int g_webPopupSel = 0;  // pop-up button: 0 open the ad page, 1 close
-	int g_webOpens = 0;     // forum pages opened since the last pop-up ad
-	constexpr float kPopupChance = 0.02f;  // chance that opening a forum page shows a pop-up ad
-	// slider values by "page key#link index"; a slider not in here shows its start value
-	std::map<std::string, int> g_webSliders;
-	int                        g_sliderStreak = 0;  // Left / Right presses in a row on a slider (faster steps)
-	std::chrono::steady_clock::time_point g_sliderLast{};
+	int        g_navDir = 0;  // OS::Transition during the key being handled: 1 deeper, -1 back (Input's sound)
 
 	// ---- transitions (iOS-like) ----
 	// A page change snapshots what is on screen (g_shown), draws the new page once into g_inner, and then only
@@ -297,7 +141,7 @@ namespace
 	Canvas           g_view;    // g_shown + banner
 	Canvas           g_bg;      // full-screen background
 	int              g_statusBottom = 0;  // safe-area row under the status bar of the last drawn page
-	IRect            g_tiles[kBuiltinApps + kMaxExtApps]{};  // home tiles of the last drawn home screen (safe-area coordinates)
+	IRect            g_tiles[kMaxTiles]{};            // home tiles of the last drawn home screen (safe-area coordinates)
 	float            g_fade = 1.0f;       // screen brightness factor of the last composite (kWake)
 	bool             g_bannerWasOn = false;
 
@@ -327,7 +171,6 @@ namespace
 		return 1.0f - std::exp(-z * w * a_t) * (std::cos(wd * a_t) + z / std::sqrt(1 - z * z) * std::sin(wd * a_t));
 	}
 
-	int Depth(int a_page);
 
 	// copy rows [y0, y1) of a_src into a_dst shifted by a_ox, darkened by a_dim (0..1)
 	void BlitShift(Canvas& a_dst, const Canvas& a_src, int a_ox, int a_y0, int a_y1, float a_dim)
@@ -457,6 +300,7 @@ namespace Kit
 	}
 
 	void KeepDrawing() { g_selMoving = true; }
+	void SelReset() { g_sel.page = -1; }
 
 	// the box covers most of the item: draw it in the selected colours
 	bool Covered(const FRect& a_box, int x, int y, int w, int h)
@@ -583,7 +427,7 @@ namespace
 		// the hand in the photo pose), between the clock and the carrier; right-aligned, shrunk to fit
 		thread_local std::vector<std::pair<const char*, const char*>> items;
 		items.clear();
-		if (s.page == kAppPage) g_native[s.openedApp]->BarPrompts(items);
+		if (s.page == kAppPage) AppOf(s.openedApp).BarPrompts(items);
 		if (!items.empty()) {
 			for (auto& it : items) it.first = PromptKey(it.first);
 			const int left = afterIcons + int(f * 0.4f), right = netX - int(f * 0.8f);
@@ -708,7 +552,7 @@ namespace
 		char clock[16];
 		Svc::Time::Clock(clock);
 		// four rows of apps (portrait, 13 apps): a smaller clock leaves the tiles room
-		const int   nApps = AppCount();
+		const int   nApps = std::min(int(OS::Apps().size()), kMaxTiles);
 		const bool  fourRows = !(W > H * 1.3f) && nApps > 12;
 		const float clockF = std::min(H * (fourRows ? 0.13f : 0.17f), W * 0.24f);
 		const int   cy = a_y + int(H * 0.02f);
@@ -749,21 +593,22 @@ namespace
 		const FRect box = SelBox(kHome, g_tiles[std::clamp(s.homeSel, 0, nApps - 1)]);
 		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 		for (int i = 0; i < nApps; ++i) {
-			const App   a = AppAt(i);
+			const OS::App& a = AppOf(i);
+			const char*    label = a.Label() ? a.Label() : Tr(a.info.nameZh);
 			const int   x = g_tiles[i].x, y = g_tiles[i].y;
 			const bool  sel = Covered(box, x, y, tile, tile);
 			const Rgb   fg = sel ? kSelText : kText;
-			if (a.icon && HasIcon(a.icon)) {
-				Icon(c, x + tile / 2, y + tile / 2, a.icon, tile * 0.58f, fg);  // big glyph, same tile
+			if (a.info.icon && HasIcon(a.info.icon)) {
+				Icon(c, x + tile / 2, y + tile / 2, a.info.icon, tile * 0.58f, fg);  // big glyph, same tile
 			} else {
-				TextCentered(c, x + tile / 2, y + tile / 2 - int(tile * 0.32f), a.glyph, tile * 0.56f, fg);  // same size as the icons
+				TextCentered(c, x + tile / 2, y + tile / 2 - int(tile * 0.32f), a.info.glyph, tile * 0.56f, fg);  // same size as the icons
 			}
 			// shrink a label that is wider than its column (English names)
 			float lf = labelF;
-			while (lf > 8.0f && TextWidth(Tr(a.label), lf) > pitch - std::max(4, gapX / 2)) lf *= 0.94f;
-			TextCentered(c, x + tile / 2, y + tile + int(labelF * 0.3f) + int((labelF - lf) * 0.5f), Tr(a.label), lf, sel ? kText : kDim);
-			// unread badge on the Messages tile; external apps set their own
-			const int badge = i == kAppMessages ? Svc::Notify::Unread() : i >= kBuiltinApps ? g_ext[std::size_t(i - kBuiltinApps)].badge : 0;
+			while (lf > 8.0f && TextWidth(label, lf) > pitch - std::max(4, gapX / 2)) lf *= 0.94f;
+			TextCentered(c, x + tile / 2, y + tile + int(labelF * 0.3f) + int((labelF - lf) * 0.5f), label, lf, sel ? kText : kDim);
+			// unread messages, an external app's own number
+			const int badge = a.Badge();
 			if (badge > 0) {
 				char n[8];
 				std::snprintf(n, sizeof(n), "%d", std::min(badge, 99));
@@ -808,88 +653,6 @@ namespace
 		Text(c, pad + inner, y + int(f * 0.25f), Fit(Svc::Notify::LastBanner().title, f * 0.82f, c.w - 2 * pad - 2 * inner).c_str(), f * 0.82f, kStripe[1]);
 		Text(c, pad + inner, y + int(f * 1.45f), Fit(Svc::Notify::LastBanner().text, f, c.w - 2 * pad - 2 * inner).c_str(), f, kText);
 	}
-
-
-	// ---- SolNet browser ----
-	std::string WebKey(const WebLoc& a_loc)
-	{
-		const auto& sites = Web::Sites();
-		return a_loc.site < 0 || a_loc.site >= int(sites.size()) ? std::string{} : sites[a_loc.site].id + "/" + a_loc.page;
-	}
-
-	bool Online() { return Svc::Signal::Bars() > 0; }  // -1 (not measured since the phone came out) is not online
-
-	const Web::Page* WebPageOf(const WebLoc& a_loc)
-	{
-		const auto& sites = Web::Sites();
-		if (a_loc.site < 0 || a_loc.site >= int(sites.size()) || a_loc.page.empty() || a_loc.page[0] == '@') return nullptr;
-		const auto& pages = sites[a_loc.site].pages;
-		const auto  it = pages.find(a_loc.page);
-		return it == pages.end() ? nullptr : &it->second;
-	}
-
-	// link target -> location: "page", "site:page", "site:" (home), "@live[:arg]" (same site)
-	bool WebResolve(const WebLoc& a_from, const std::string& a_target, WebLoc& a_to)
-	{
-		a_to = {};
-		if (a_target.empty()) return false;
-		const auto colon = a_target.find(':');
-		if (a_target[0] == '@' || colon == std::string::npos) {
-			a_to.site = a_from.site;
-			a_to.page = a_target;
-			return a_to.site >= 0;
-		}
-		const int site = Web::Find(a_target.substr(0, colon));
-		if (site < 0) return false;
-		a_to.site = site;
-		a_to.page = a_target.substr(colon + 1);
-		if (a_to.page.empty()) a_to.page = Web::Sites()[std::size_t(site)].home;
-		return true;
-	}
-
-	// the live pages a location shows or includes
-	std::vector<std::string> WebLiveIds(const WebLoc& a_loc)
-	{
-		std::vector<std::string> ids;
-		if (a_loc.site < 0) return ids;
-		if (!a_loc.page.empty() && a_loc.page[0] == '@') {
-			ids.push_back(a_loc.page);
-		} else if (const auto* p = WebPageOf(a_loc)) {
-			for (const auto& b : p->blocks) {
-				if (b.kind == Web::Kind::kInclude && std::find(ids.begin(), ids.end(), b.target) == ids.end()) ids.push_back(b.target);
-			}
-		}
-		return ids;
-	}
-
-	std::string WebTitle(const WebLoc& a_loc)
-	{
-		if (!a_loc.title.empty()) return a_loc.title;
-		if (const auto* p = WebPageOf(a_loc); p && !p->title.Empty()) return Web::Expand(p->title.Get(), g_webVars);
-		const auto& sites = Web::Sites();
-		return a_loc.site >= 0 && a_loc.site < int(sites.size()) ? sites[std::size_t(a_loc.site)].title.Get() : std::string(Tr("星网"));
-	}
-
-	// address line under the page header (the signal shows in the status bar); returns the y under it. a_fav: the page
-	// is in the favourites (a star at the right end)
-	int AddressBar(Canvas& c, int a_y, const std::string& a_address, bool a_fav = false)
-	{
-		const float H = float(c.h);
-		const int   pad = Pad(c);
-		const float f = std::max(11.0f, H * 0.03f);
-		const int   y = a_y - int(H * 0.012f);
-		const int   bh = int(f * 1.6f);
-		Rect(c, pad, y, c.w - 2 * pad, bh, kPanel, 0.8f);
-		const int star = a_fav ? int(f * 1.6f) : 0;
-		Text(c, pad + int(f * 0.5f), y + int(f * 0.25f), Fit(a_address, f, c.w - 2 * pad - int(f) - star).c_str(), f, kDim);
-		if (a_fav) {
-			if (HasIcon(0xE735)) Icon(c, c.w - pad - star / 2 - int(f * 0.2f), y + bh / 2, 0xE735, f * 0.95f, kGold);
-			else Text(c, c.w - pad - star, y + int(f * 0.25f), "*", f, kGold);
-		}
-		return y + bh + int(H * 0.018f);
-	}
-
-	// scroll bar in the right margin of a list: a_view of a_content pixels shown from a_offset
 }
 namespace Kit
 {
@@ -908,953 +671,21 @@ namespace Kit
 namespace
 {
 
-	bool WebIsFav(const std::string& a_key)
-	{
-		return std::any_of(g_webFavs.begin(), g_webFavs.end(), [&](const WebFav& a_f) { return WebKey(a_f.loc) == a_key; });
-	}
-
-	void SaveFavs()
-	{
-		if (g_webFavFile.empty()) return;
-		std::ofstream out(std::filesystem::path(std::u8string(g_webFavFile.begin(), g_webFavFile.end())), std::ios::binary | std::ios::trunc);
-		const auto&   sites = Web::Sites();
-		for (const auto& f : g_webFavs) {
-			if (f.loc.site < 0 || f.loc.site >= int(sites.size())) continue;
-			out << sites[std::size_t(f.loc.site)].id << '\t' << f.loc.page << '\t' << f.title << '\n';
-		}
-	}
-
-	void LoadFavs()
-	{
-		g_webFavs.clear();
-		if (g_webFavFile.empty()) return;
-		std::ifstream in(std::filesystem::path(std::u8string(g_webFavFile.begin(), g_webFavFile.end())), std::ios::binary);
-		std::string   line;
-		while (std::getline(in, line)) {
-			if (!line.empty() && line.back() == '\r') line.pop_back();
-			const auto t1 = line.find('\t');
-			const auto t2 = t1 == std::string::npos ? std::string::npos : line.find('\t', t1 + 1);
-			if (t2 == std::string::npos) continue;
-			WebFav f;
-			f.loc.site = Web::Find(line.substr(0, t1));
-			f.loc.page = line.substr(t1 + 1, t2 - t1 - 1);
-			f.title = line.substr(t2 + 1);
-			if (f.loc.site < 0 || f.loc.page.empty()) continue;
-			if (f.loc.page[0] == '@') f.loc.title = f.title;
-			g_webFavs.push_back(std::move(f));
-		}
-	}
-
-	// The start page is a portal (like an in-game web portal): the search box, the sites as icon tiles grouped by
-	// category, then favourites and recent pages. Rows are drawn top to bottom; a tile row holds up to four sites.
-	struct StartCell
-	{
-		std::string title, sub;
-		int         icon = 0;
-		WebLoc      loc;
-		int         index = -1;  // favourite index (kind 1)
-	};
-	struct StartRow
-	{
-		int                    kind = 0;  // 0 search box, 1 favourite, 2 recent, 4 heading, 5 tiles
-		std::string            title;     // heading text
-		std::vector<StartCell> cells;     // one cell, or up to four tiles
-	};
-	constexpr int kPortalCols = 4;
-
-	struct PortalCategory
-	{
-		const char* name;
-		const char* ids[4];
-	};
-	const PortalCategory kPortal[] = {
-		{ "资讯", { "news", "weather", "forum", "wiki" } },
-		{ "生活", { "shop", "market", "homes", "bank" } },
-		{ "社交与工作", { "mail", "social", "bounty", nullptr } },
-	};
-
-	std::vector<StartRow> StartRows()
-	{
-		std::vector<StartRow> rows;
-		const auto&           sites = Web::Sites();
-		rows.push_back({ 0, {}, { { Tr("搜索星网…"), {}, 0xE721 } } });
-		auto cellOf = [&](int a_site) {
-			StartCell c;
-			c.title = sites[std::size_t(a_site)].title.Get();
-			c.sub = sites[std::size_t(a_site)].sub.Get();
-			c.icon = sites[std::size_t(a_site)].icon;
-			c.loc.site = a_site;
-			c.loc.page = sites[std::size_t(a_site)].home;
-			return c;
-		};
-		auto addTiles = [&](const char* a_heading, const std::vector<int>& a_sites) {
-			if (a_sites.empty()) return;
-			rows.push_back({ 4, Tr(a_heading) });
-			for (std::size_t i = 0; i < a_sites.size(); i += kPortalCols) {
-				StartRow r{ 5 };
-				for (std::size_t k = i; k < a_sites.size() && k < i + kPortalCols; ++k) r.cells.push_back(cellOf(a_sites[k]));
-				rows.push_back(std::move(r));
-			}
-		};
-		std::vector<bool> placed(sites.size(), false);
-		if (const int s = Web::Find("search"); s >= 0) placed[std::size_t(s)] = true;  // the search box is its entry
-		for (const auto& cat : kPortal) {
-			std::vector<int> list;
-			for (const char* id : cat.ids) {
-				if (!id) continue;
-				if (const int s = Web::Find(id); s >= 0 && !placed[std::size_t(s)]) {
-					list.push_back(s);
-					placed[std::size_t(s)] = true;
-				}
-			}
-			addTiles(cat.name, list);
-		}
-		std::vector<int> more;  // sites added by other mods
-		for (std::size_t i = 0; i < sites.size(); ++i) {
-			if (!placed[i] && !sites[i].hidden) more.push_back(int(i));
-		}
-		addTiles("更多网站", more);
-		auto siteName = [&](const WebLoc& a_l) {
-			return a_l.site >= 0 && a_l.site < int(sites.size()) ? sites[std::size_t(a_l.site)].title.Get() : std::string{};
-		};
-		if (!g_webFavs.empty()) {
-			rows.push_back({ 4, Tr("收藏夹") });
-			for (std::size_t i = 0; i < g_webFavs.size(); ++i) {
-				const auto& f = g_webFavs[i];
-				rows.push_back({ 1, {}, { { f.title, siteName(f.loc), 0xE734, f.loc, int(i) } } });
-			}
-		}
-		if (!g_webRecent.empty()) {
-			rows.push_back({ 4, Tr("最近访问") });
-			for (std::size_t i = 0; i < g_webRecent.size() && i < 5; ++i) {
-				const auto& r = g_webRecent[i];
-				rows.push_back({ 2, {}, { { r.title, siteName(r.loc), 0xE81C, r.loc } } });
-			}
-		}
-		return rows;
-	}
-
-	// next selectable row from a_from in direction a_dir (no wrap); a_from itself if none
-	int StartStep(const std::vector<StartRow>& a_rows, int a_from, int a_dir)
-	{
-		for (int i = a_from + a_dir; i >= 0 && i < int(a_rows.size()); i += a_dir) {
-			if (a_rows[std::size_t(i)].kind != 4) return i;
-		}
-		return a_from;
-	}
-
-	int g_webStartCol = 0;  // selected tile in a tile row
-
-	void DrawWebBookmarks(Canvas& c, const State&, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const auto  rows = StartRows();
-		const int   n = int(rows.size());
-		int         sel = std::clamp(g_webBookmark, 0, n - 1);
-		if (rows[std::size_t(sel)].kind == 4) sel = StartStep(rows, sel, 1);
-		g_webBookmark = sel;
-		const auto& selRow = rows[std::size_t(sel)];
-		const int   col = std::clamp(g_webStartCol, 0, int(selRow.cells.size()) - 1);
-		const bool  favSel = selRow.kind == 1;
-		const int   bottom = favSel ? Prompts(c, { { "↑↓", Tr("选择") }, { "→", Tr("移除") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
-		                     selRow.kind == 5 ? Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
-		                                        Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
-		int         y = Header(c, a_y, Tr("星网"));
-		y = AddressBar(c, y, "sn://");
-		const float f = std::max(13.0f, H * 0.042f);
-		const int   rowH = int(H * 0.095f), headH = int(f * 1.7f), tileH = int(H * 0.17f), searchH = int(H * 0.08f);
-		auto        height = [&](int a_i) {
-            const int k = rows[std::size_t(a_i)].kind;
-            return k == 4 ? headH : k == 5 ? tileH : k == 0 ? searchH + int(H * 0.01f) : rowH;
-		};
-		const int limit = bottom - int(H * 0.01f);
-		const int view = limit - y;
-		// first row: the selected row (with the heading above it) must be visible
-		int first = sel;
-		if (first > 0 && rows[std::size_t(first - 1)].kind == 4) --first;
-		for (int used = 0, i = sel; i >= 0; --i) {
-			used += height(i);
-			if (used > view) break;
-			first = i;
-		}
-		if (first <= 1) first = 0;
-		int content = 0, before = 0;
-		for (int i = 0; i < n; ++i) {
-			if (i < first) before += height(i);
-			content += height(i);
-		}
-		ListArea(y, limit);
-		ScrollBar(c, y, view, content, before);
-		const int tileW = (c.w - 2 * pad) / kPortalCols;
-		// the selection box: a tile, or a whole row
-		int sy = y;
-		for (int i = first; i < sel; ++i) sy += height(i);
-		const IRect target = selRow.kind == 5 ? IRect{ pad + col * tileW + 2, sy, tileW - 4, tileH - 6 } :
-		                     selRow.kind == 0 ? IRect{ pad, sy, c.w - 2 * pad, searchH } :
-		                                        IRect{ pad, sy, c.w - 2 * pad, rowH - 4 };
-		const FRect box = SelBox(kWebPage, target);
-		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		int ry = y;
-		for (int i = first; i < n; ++i) {
-			const auto& r = rows[std::size_t(i)];
-			const int   h = height(i);
-			if (ry + h > limit) break;
-			RowMark(i, ry);
-			if (r.kind == 4) {
-				const float hf = f * 0.75f;
-				const int   ty = ry + int(f * 0.55f);
-				Text(c, pad, ty, r.title.c_str(), hf, kStripe[1]);
-				const int gw = TextWidth(r.title.c_str(), hf) + int(hf * 0.6f);
-				Rect(c, pad + gw, ty + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
-			} else if (r.kind == 0) {  // search box
-				const bool on = Covered(box, pad, ry, c.w - 2 * pad, searchH);
-				if (!on) {
-					Rect(c, pad, ry, c.w - 2 * pad, searchH, kPanel, 0.9f);
-					Frame(c, pad, ry, c.w - 2 * pad, searchH, 1, kLine);
-				}
-				const int ix = pad + int(W * 0.06f);
-				if (HasIcon(0xE721)) Icon(c, ix, ry + searchH / 2, 0xE721, f, on ? kSelText : kDim);
-				Text(c, ix + int(f * 1.1f), ry + searchH / 2 - int(f * 0.62f), r.cells[0].title.c_str(), f, on ? kSelText : kDim);
-			} else if (r.kind == 5) {  // tiles: icon box and name under it
-				const float nf = f * 0.62f;
-				for (int k = 0; k < int(r.cells.size()); ++k) {
-					const auto& cell = r.cells[std::size_t(k)];
-					const int   tx = pad + k * tileW;
-					const bool  on = Covered(box, tx + 2, ry, tileW - 4, tileH - 6);
-					const int   icon = int(tileH * 0.5f);
-					const int   ix = tx + (tileW - icon) / 2, iy = ry + int(tileH * 0.08f);
-					Rect(c, ix, iy, icon, icon, on ? kSelText : kPanel, on ? 1.0f : 0.9f);
-					Frame(c, ix, iy, icon, icon, 1, kLine);
-					if (HasIcon(cell.icon)) {
-						Icon(c, ix + icon / 2, iy + icon / 2, cell.icon, icon * 0.5f, on ? kSelBg : kText);
-					} else {
-						TextCentered(c, ix + icon / 2, iy + icon / 2 - int(icon * 0.26f), FirstChar(cell.title).c_str(), icon * 0.45f, on ? kSelBg : kText);
-					}
-					auto lines = Wrap(cell.title, nf, tileW - 8);  // the name in up to two lines
-					if (lines.size() > 2) {
-						lines[1] = Fit(lines[1] + lines[2], nf, tileW - 8);
-						lines.resize(2);
-					}
-					int ly = iy + icon + int(tileH * 0.05f);
-					for (const auto& l : lines) {
-						TextCentered(c, tx + tileW / 2, ly, l.c_str(), nf, on ? kSelText : kText);
-						ly += int(nf * 1.2f);
-					}
-				}
-			} else {  // favourite / recent page
-				const auto& cell = r.cells[0];
-				const bool  on = Covered(box, pad, ry, c.w - 2 * pad, rowH - 4);
-				const int   tile = rowH - int(H * 0.025f);
-				const int   tx = pad + int(W * 0.02f), ty = ry + (rowH - 4 - tile) / 2;
-				Rect(c, tx, ty, tile, tile, on ? kSelText : kPanel, on ? 1.0f : 0.9f);
-				Frame(c, tx, ty, tile, tile, 1, kLine);
-				if (HasIcon(cell.icon)) Icon(c, tx + tile / 2, ty + tile / 2, cell.icon, tile * 0.5f, on ? kSelBg : r.kind == 1 ? kGold : kText);
-				const int   lx = tx + tile + int(W * 0.04f);
-				const int   lw = c.w - pad - lx - int(W * 0.03f);
-				const float sf = f * 0.75f;
-				Text(c, lx, ry + int(rowH * 0.1f), Fit(cell.title, f, lw).c_str(), f, on ? kSelText : kText);
-				Text(c, lx, ry + int(rowH * 0.1f) + int(f * 1.3f), Fit(cell.sub, sf, lw).c_str(), sf, on ? kSelText : kDim);
-			}
-			ry += h;
-		}
-	}
-
-	// ---- on-screen keyboard (SolSearch) ----
-	struct KbdKey
-	{
-		const char* label;  // shown ("" = the value)
-		char        value;  // typed character; '\b' delete, ' ' space, '\n' search
-		int         span;   // width in key units (10 per row)
-	};
-	const std::vector<std::vector<KbdKey>>& KbdRows()
-	{
-		static const std::vector<std::vector<KbdKey>> rows = {
-			{ { "", '1', 1 }, { "", '2', 1 }, { "", '3', 1 }, { "", '4', 1 }, { "", '5', 1 }, { "", '6', 1 }, { "", '7', 1 }, { "", '8', 1 }, { "", '9', 1 }, { "", '0', 1 } },
-			{ { "", 'Q', 1 }, { "", 'W', 1 }, { "", 'E', 1 }, { "", 'R', 1 }, { "", 'T', 1 }, { "", 'Y', 1 }, { "", 'U', 1 }, { "", 'I', 1 }, { "", 'O', 1 }, { "", 'P', 1 } },
-			{ { "", 'A', 1 }, { "", 'S', 1 }, { "", 'D', 1 }, { "", 'F', 1 }, { "", 'G', 1 }, { "", 'H', 1 }, { "", 'J', 1 }, { "", 'K', 1 }, { "", 'L', 1 }, { "DEL", '\b', 1 } },
-			{ { "", 'Z', 1 }, { "", 'X', 1 }, { "", 'C', 1 }, { "", 'V', 1 }, { "", 'B', 1 }, { "", 'N', 1 }, { "", 'M', 1 }, { "搜索", '\n', 3 } },
-			{ { "空格", ' ', 10 } },
-		};
-		return rows;
-	}
-
-	int KbdUnit(const std::vector<KbdKey>& a_row, int a_key)
-	{
-		int u = 0;
-		for (int i = 0; i < a_key && i < int(a_row.size()); ++i) u += a_row[std::size_t(i)].span;
-		return u;
-	}
-
-	int KbdKeyAt(const std::vector<KbdKey>& a_row, int a_unit)
-	{
-		int u = 0;
-		for (int i = 0; i < int(a_row.size()); ++i) {
-			u += a_row[std::size_t(i)].span;
-			if (a_unit < u) return i;
-		}
-		return int(a_row.size()) - 1;
-	}
-
-	void DrawKeyboard(Canvas& c)
-	{
-		const float H = float(c.h);
-		const int   pad = Pad(c);
-		const auto& rows = KbdRows();
-		const float f = std::max(12.0f, H * 0.036f);
-		const int   keyH = int(H * 0.068f), gap = std::max(3, int(H * 0.008f));
-		const int   fieldH = int(f * 2.0f);
-		const int   promptH = int(H * 0.08f);
-		const int   kbH = fieldH + gap * 3 + int(rows.size()) * (keyH + gap);
-		const int   top = c.h - promptH - int(H * 0.015f) - kbH - gap;
-		Rect(c, 0, top - gap, c.w, c.h - top + gap, kBgBottom, 0.97f);
-		Rect(c, 0, top - gap, c.w, 1, kLine);
-		// the query field
-		const int fx = pad, fw = c.w - 2 * pad;
-		Rect(c, fx, top, fw, fieldH, kPanel);
-		Frame(c, fx, top, fw, fieldH, 1, kGold);
-		const std::string shown = g_kbd.text.empty() ? std::string(Tr("输入关键词或拼音首字母")) : g_kbd.text;
-		const int         tw = TextWidth(shown.c_str(), f);
-		Text(c, fx + int(f * 0.5f), top + (fieldH - int(f * 1.25f)) / 2, Fit(shown, f, fw - int(f * 1.5f)).c_str(), f, g_kbd.text.empty() ? kDim : kText);
-		if (!g_kbd.text.empty() && tw < fw - int(f * 1.5f)) {
-			Rect(c, fx + int(f * 0.55f) + tw, top + int(fieldH * 0.2f), 2, int(fieldH * 0.6f), kText);  // cursor
-		}
-		// keys
-		const int   unitW = (c.w - 2 * pad - 9 * gap) / 10;
-		int         ky = top + fieldH + gap * 2;
-		const float kf = f * 0.9f;
-		for (int r = 0; r < int(rows.size()); ++r) {
-			const auto& row = rows[std::size_t(r)];
-			int         kx = pad;
-			for (int k = 0; k < int(row.size()); ++k) {
-				const auto& key = row[std::size_t(k)];
-				const int   kw = unitW * key.span + gap * (key.span - 1);
-				const bool  on = r == g_kbd.row && k == g_kbd.col;
-				Rect(c, kx, ky, kw, keyH, on ? kSelBg : kPanel, on ? 1.0f : 0.95f);
-				if (!on) Frame(c, kx, ky, kw, keyH, 1, kLine, 0.6f);
-				char        one[2] = { key.value, 0 };
-				const char* label = *key.label ? Tr(key.label) : one;
-				float       lf = *key.label ? kf * 0.8f : kf;
-				while (lf > 7.0f && TextWidth(label, lf) > kw - 6) lf *= 0.9f;
-				TextCentered(c, kx + kw / 2, ky + (keyH - int(lf * 1.25f)) / 2, label, lf, on ? kSelText : key.value == '\n' ? kGold : kText);
-				kx += kw + gap;
-			}
-			ky += keyH + gap;
-		}
-		Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr("输入") }, { Tr("退格"), Tr("删除") } });
-	}
-
-	// ---- sponsored content ----
-	// pages without ads: money, mail and the browser's own pages
-	bool ShowsAds(const WebLoc& a_loc)
-	{
-		const auto& sites = Web::Sites();
-		if (a_loc.site < 0 || a_loc.site >= int(sites.size()) || Web::Ads().empty()) return false;
-		const auto& id = sites[std::size_t(a_loc.site)].id;
-		if (id == "bank" || id == "mail" || id == "ads") return false;
-		for (const char* p : { "@pay:", "@buy:", "@sellitem:", "@list:", "@unlist:", "@paybounty:", "@accept:", "@refresh:" }) {
-			if (a_loc.page.rfind(p, 0) == 0) return false;
-		}
-		return true;
-	}
-
-	std::size_t AdFor(const std::string& a_key)
-	{
-		std::uint64_t h = 1469598103934665603ull;
-		for (const unsigned char ch : a_key) h = (h ^ ch) * 1099511628211ull;
-		return std::size_t(h % Web::Ads().size());
-	}
-
-	void DrawPopup(Canvas& c)
-	{
-		const auto& ads = Web::Ads();
-		if (g_webPopup < 0 || g_webPopup >= int(ads.size())) return;
-		const auto& ad = ads[std::size_t(g_webPopup)];
-		const float H = float(c.h);
-		const int   pad = Pad(c);
-		Rect(c, 0, 0, c.w, c.h, { 0, 0, 0 }, 0.6f);
-		const float f = std::max(14.0f, H * 0.045f);
-		const int   cw = c.w - 4 * pad;
-		const auto  title = Wrap(ad.title.Get(), f * 1.1f, cw - 2 * pad);
-		const auto  sub = Wrap(ad.sub.Get(), f * 0.8f, cw - 2 * pad);
-		const int   ch = int(f * 2.2f) + int(title.size()) * int(f * 1.5f) + int(sub.size()) * int(f * 1.15f) + int(f * 3.2f);
-		const int   cx = 2 * pad, cy = (c.h - ch) / 2;
-		Rect(c, 0, c.h - int(H * 0.1f), c.w, int(H * 0.1f), kBgBottom);  // under the pop-up's own prompts
-		RoundRect(c, cx, cy, cw, ch, int(f * 0.4f), kPanel, kBgBottom);
-		Frame(c, cx, cy, cw, ch, 2, kGold);
-		Rect(c, cx, cy, cw, int(f * 0.25f), kGold);
-		int y = cy + int(f * 0.8f);
-		Text(c, cx + pad, y, Tr("广告"), f * 0.65f, kGold);
-		Text(c, cx + cw - pad - TextWidth("×", f), y - int(f * 0.2f), "×", f, kDim);
-		y += int(f * 1.3f);
-		for (const auto& l : title) {
-			Text(c, cx + pad, y, l.c_str(), f * 1.1f, kText);
-			y += int(f * 1.5f);
-		}
-		for (const auto& l : sub) {
-			Text(c, cx + pad, y, l.c_str(), f * 0.8f, kDim);
-			y += int(f * 1.15f);
-		}
-		y += int(f * 0.6f);
-		const int bw = (cw - 3 * pad) / 2, bh = int(f * 1.6f);
-		const char* labels[2] = { Tr("查看广告"), Tr("关闭") };
-		for (int i = 0; i < 2; ++i) {
-			const int  bx = cx + pad + i * (bw + pad);
-			const bool on = g_webPopupSel == i;
-			if (on) Rect(c, bx, y, bw, bh, kSelBg);
-			else Frame(c, bx, y, bw, bh, 1, kLine);
-			TextCentered(c, bx + bw / 2, y + (bh - int(f * 0.9f)) / 2, labels[i], f * 0.75f, on ? kSelText : kText);
-		}
-		Prompts(c, { { "←→", Tr("选择") }, { "Enter", Tr("确定") }, { Tr("退格"), Tr("关闭") } });
-	}
-
-	// one laid-out block of a site page (content coordinates: y = 0 at the top of the scrolled area)
-	struct WebItem
-	{
-		const Web::Block*        block = nullptr;
-		int                      y = 0, h = 0;
-		std::vector<std::string> lines, sub;  // wrapped text; link sub line / pair value lines
-		std::string              a, b;        // pair label / value
-		const Thumb*             image = nullptr;
-		int                      link = -1;
-		float                    series = 0.0f;  // slider: the knob position 0..1
-	};
-
-	// the decoded picture (px empty: it could not be loaded), or nullptr while a worker thread decodes it (g_lock held)
-	const Thumb* WebImage(const std::string& a_dir, const std::string& a_file, int a_maxW, int a_maxH)
-	{
-		const bool         absolute = a_file.size() > 2 && (a_file[1] == ':' || (a_file[0] == '\\' && a_file[1] == '\\'));
-		const std::string  u8 = a_dir.empty() || absolute ? a_file : a_dir + "\\" + a_file;
-		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
-		const auto         it = g_webImages.find(path);
-		if (it != g_webImages.end() && (it->second.px.empty() || it->second.w <= a_maxW)) {
-			// used now: to the back of the eviction order
-			if (g_webImageOrder.empty() || g_webImageOrder.back() != path) {
-				std::erase(g_webImageOrder, path);
-				g_webImageOrder.push_back(path);
-			}
-			return &it->second;
-		}
-		if (g_webImagePending.insert(path).second) {
-			std::thread([path, u8, a_maxW, a_maxH]() {
-				Thumb      t;
-				const bool ok = Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h);
-				std::lock_guard lk(g_lock);
-				if (!ok) {
-					t = {};
-					Log("web: image '%s' could not be loaded", u8.c_str());
-				}
-				g_webImages.insert_or_assign(path, std::move(t));
-				g_webImagePending.erase(path);
-				// keep the newest kWebImageCache pictures (apps write a changed picture under a new name)
-				std::erase(g_webImageOrder, path);
-				g_webImageOrder.push_back(path);
-				while (g_webImageOrder.size() > kWebImageCache) {
-					g_webImages.erase(g_webImageOrder.front());
-					g_webImageOrder.pop_front();
-				}
-				++g_version;
-			}).detach();
-		}
-		return nullptr;
-	}
-
-	// a label / value value "{bars:3}" or "{bars:3-1}" (a range) is drawn as signal bars like the status bar's
-	struct BarsSpec
-	{
-		int hi = -1, lo = -1;  // lo < 0: one icon
-	};
-	BarsSpec ParseBars(const std::string& a_value)
-	{
-		BarsSpec s;
-		if (a_value.size() < 8 || a_value.rfind("{bars:", 0) != 0 || a_value.back() != '}') return s;
-		const char* p = a_value.c_str() + 6;
-		if (*p < '0' || *p > '4') return s;
-		s.hi = *p++ - '0';
-		if (*p == '-' && p[1] >= '0' && p[1] <= '4') {
-			s.lo = p[1] - '0';
-			p += 2;
-		}
-		if (*p != '}') s = {};
-		return s;
-	}
-
-	int BarsIconWidth(float a_f) { return 3 * int(a_f * 0.3f) + std::max(2, int(a_f * 0.17f)); }
-
-	int BarsWidth(const BarsSpec& a_s, float a_f)
-	{
-		if (a_s.hi < 0) return 0;
-		if (a_s.hi == 0) return TextWidth(Tr("无服务"), a_f * 0.85f) + int(a_f * 0.45f) + BarsIconWidth(a_f);
-		return a_s.lo < 0 ? BarsIconWidth(a_f) : 2 * BarsIconWidth(a_f) + TextWidth(" – ", a_f);
-	}
-
-	// one signal icon with its left edge at a_x, on a text line starting at a_y
-	void BarsIcon(Canvas& c, int a_x, int a_y, float a_f, int a_bars)
-	{
-		const int bh = int(a_f * 0.8f), by = a_y + int(a_f * 1.05f) - bh;
-		for (int i = 0; i < 4; ++i) {
-			const int h = int(bh * (0.3f + 0.233f * i));
-			Rect(c, a_x + i * int(a_f * 0.3f), by + bh - h, std::max(2, int(a_f * 0.17f)), h, i < a_bars ? kText : kLine);
-		}
-	}
-
-	// right-aligned at a_right
-	void DrawBars(Canvas& c, int a_right, int a_y, float a_f, const BarsSpec& a_s)
-	{
-		int x = a_right - BarsWidth(a_s, a_f);
-		if (a_s.hi == 0) {
-			Text(c, x, a_y + int(a_f * 0.1f), Tr("无服务"), a_f * 0.85f, kDim);
-			x += TextWidth(Tr("无服务"), a_f * 0.85f) + int(a_f * 0.45f);
-		}
-		BarsIcon(c, x, a_y, a_f, a_s.hi);
-		if (a_s.lo >= 0) {
-			x += BarsIconWidth(a_f);
-			Text(c, x, a_y, " – ", a_f, kDim);
-			BarsIcon(c, x + TextWidth(" – ", a_f), a_y, a_f, a_s.lo);
-		}
-	}
-
-	// a page of blocks between a_top and a_limit (site pages and external apps): lays them out into g_webLinks /
-	// g_webContentH / g_webViewH for Input, a_key names the page (g_webDrawnKey; slider values), a_dir resolves
-	// relative pictures, a_selPage animates the selection box
-	void DrawBlocks(Canvas& c, int top, int limit, const std::vector<Web::Block>& blocks, const std::string& a_dir,
-		const std::string& key, int& a_sel, int& a_scroll, int a_selPage, bool a_expand);
-
-	void DrawWebSite(Canvas& c, const State&, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		auto&       cur = g_webCur;
-		const auto& site = Web::Sites()[std::size_t(cur.site)];
-		const auto  key = WebKey(cur);
-		const bool  fav = WebIsFav(key);
-		// the selection from the last layout of this page: a slider takes Left / Right
-		const bool  onSlider = g_webDrawnKey == key && cur.sel >= 0 && cur.sel < int(g_webLinks.size()) && g_webLinks[std::size_t(cur.sel)].slider;
-		const int   bottom = onSlider ? Prompts(c, { { "←→", Tr("调整数量") }, { "Enter", Tr("确认") }, { Tr("退格"), Tr("返回") } }) :
-		                                Prompts(c, { { "→", fav ? Tr("取消收藏") : Tr("收藏") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
-		const float tf = std::max(18.0f, H * 0.062f);
-		int         y = Header(c, a_y, Fit(WebTitle(cur), tf, c.w - 2 * pad - int(tf * 1.2f)).c_str());
-		std::string path = cur.page;
-		if (!path.empty() && path[0] == '@') {
-			path.erase(0, 1);
-			for (auto& ch : path) {
-				if (ch == ':') ch = '/';
-			}
-		}
-		y = AddressBar(c, y, "sn://" + site.id + "/" + path, fav);
-		const int   top = y, limit = bottom - int(H * 0.01f);
-		const float f = std::max(13.0f, H * 0.04f);
-		g_webDrawnKey = key;
-		g_webLinks.clear();
-		g_webViewH = std::max(1, limit - top);
-		g_webContentH = 0;
-		if (Svc::Signal::Bars() < 0 && !g_webVisited.count(key)) {
-			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("正在搜索信号…"), f, kDim);
-			return;
-		}
-		if (!Online() && !g_webVisited.count(key)) {
-			if (HasIcon(0xE871)) Icon(c, c.w / 2, top + int(H * 0.12f), 0xE871, H * 0.08f, kDim);
-			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("无法连接到星网"), std::max(16.0f, H * 0.05f), kText);
-			int ly = top + int(H * 0.28f);
-			for (const auto& l : Wrap(Tr("当前没有信号。回到飞船附近，或去人多的定居点再试。"), f * 0.85f, c.w - 4 * pad)) {
-				TextCentered(c, c.w / 2, ly, l.c_str(), f * 0.85f, kDim);
-				ly += int(f * 1.25f);
-			}
-			return;
-		}
-		// the page's blocks, live pages filled in
-		std::vector<Web::Block> blocks;
-		auto addLive = [&](const std::string& a_id) {
-			const auto it = g_webLive.find(a_id);
-			if (it == g_webLive.end()) {
-				blocks.push_back(Web::Note(Tr(Online() ? "正在连接…" : "离线，暂无内容")));
-				return;
-			}
-			if (!Online()) blocks.push_back(Web::Note(Tr("离线 · 显示的是缓存内容")));
-			blocks.insert(blocks.end(), it->second.begin(), it->second.end());
-		};
-		if (!cur.page.empty() && cur.page[0] == '@') {
-			addLive(cur.page);
-		} else if (const auto* page = WebPageOf(cur)) {
-			for (const auto& b : page->blocks) {
-				if (b.kind == Web::Kind::kInclude) addLive(b.target);
-				else blocks.push_back(b);
-			}
-		} else {
-			blocks.push_back(Web::Heading("404"));
-			blocks.push_back(Web::Paragraph(Tr("页面不存在。")));
-		}
-		// one sponsored link per page, at the end
-		if (ShowsAds(cur) && blocks.size() >= 2) {
-			const auto& ad = Web::Ads()[AdFor(key)];
-			blocks.push_back(Web::Block{ Web::Kind::kAd, ad.title, ad.sub, ad.target });
-		}
-		DrawBlocks(c, top, limit, blocks, site.dir, key, cur.sel, cur.scroll, kWebPage, true);
-	}
-
-	void DrawBlocks(Canvas& c, int top, int limit, const std::vector<Web::Block>& blocks, const std::string& a_dir,
-		const std::string& key, int& a_sel, int& a_scroll, int a_selPage, bool a_expand)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const float f = std::max(13.0f, H * 0.04f);
-		g_webDrawnKey = key;
-		g_webLinks.clear();
-		g_webViewH = std::max(1, limit - top);
-		g_webContentH = 0;
-		// SolNet {name}-style variables: site pages only (an external app's text is shown as it is)
-		auto ex = [&](const std::string& a_text) { return a_expand ? Web::Expand(a_text, g_webVars) : a_text; };
-		// layout
-		const int   inner = int(W * 0.025f);
-		const int   avail = c.w - 2 * pad - 2 * inner;
-		const float lineH = f * 1.38f, subF = f * 0.78f, noteF = f * 0.8f;
-		const int   barH = std::max(3, int(H * 0.008f));
-		std::vector<WebItem> items;
-		items.reserve(blocks.size());
-		int cy = 0;
-		for (const auto& b : blocks) {
-			WebItem it;
-			it.block = &b;
-			it.y = cy;
-			const auto text = ex(b.text.Get());
-			switch (b.kind) {
-			case Web::Kind::kHeading:
-				it.lines = Wrap(text, f * 0.85f, avail);
-				it.h = int(f * 0.6f) + int(f * 0.85f * 1.35f) * int(it.lines.size()) + int(f * 0.45f);
-				break;
-			case Web::Kind::kParagraph:
-				it.lines = Wrap(text, f, avail);
-				it.h = int(lineH) * int(it.lines.size()) + int(f * 0.45f);
-				break;
-			case Web::Kind::kPair: {
-				it.a = text;
-				it.b = ex(b.value.Get());
-				const auto bars = ParseBars(it.b);
-				const int  vw = bars.hi >= 0 ? BarsWidth(bars, f) : TextWidth(it.b.c_str(), f);
-				const bool two = bars.hi < 0 && TextWidth(it.a.c_str(), f) + int(f) + vw > avail;
-				if (two) it.sub = Wrap(it.b, f, avail);
-				it.h = int(f * 1.5f) + int(f * 1.3f) * int(it.sub.size()) + (b.fraction >= 0 ? barH + int(f * 0.4f) : 0) + int(f * 0.35f);
-				break;
-			}
-			case Web::Kind::kLink:
-			case Web::Kind::kAd: {
-				it.link = int(g_webLinks.size());
-				it.lines = Wrap(text, f, avail - int(f * 1.4f));
-				const auto sub = (b.kind == Web::Kind::kAd ? std::string(Tr("广告")) + " · " : std::string{}) + ex(b.value.Get());
-				if (!sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
-				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
-				g_webLinks.push_back({ cy, rowH, b.target, text });
-				it.h = rowH + int(f * 0.3f);  // gap under the row
-				break;
-			}
-			case Web::Kind::kSlider: {
-				it.link = int(g_webLinks.size());
-				const int lo = b.series.size() >= 4 ? int(b.series[0]) : 1;
-				const int hi = b.series.size() >= 4 ? int(b.series[1]) : 1;
-				const int unit = b.series.size() >= 4 ? int(b.series[3]) : 0;
-				const auto vk = key + "#" + std::to_string(it.link);
-				const auto found = g_webSliders.find(vk);
-				const int  v = std::clamp(found != g_webSliders.end() ? found->second : (b.series.size() >= 4 ? int(b.series[2]) : lo), lo, std::max(lo, hi));
-				it.a = text;
-				it.b = std::to_string(v) + " / " + std::to_string(hi);
-				it.sub = Wrap(Web::SliderText(ex(b.value.Get()), v, unit), subF, avail - int(f * 1.4f));
-				it.series = float(hi > lo ? float(v - lo) / float(hi - lo) : 1.0f);
-				const int rowH = int(f * 0.55f) * 2 + int(lineH) + int(f * 1.1f) + int(subF * 1.35f) * int(it.sub.size());
-				WebLinkPos lp{ cy, rowH, Web::SliderText(b.target, v, unit), Web::SliderText(text, v, unit) };
-				lp.slider = true;
-				lp.lo = lo;
-				lp.hi = std::max(lo, hi);
-				lp.value = v;
-				g_webLinks.push_back(std::move(lp));
-				it.h = rowH + int(f * 0.3f);
-				break;
-			}
-			case Web::Kind::kRule: it.h = int(f * 0.9f); break;
-			case Web::Kind::kChart:
-				if (!text.empty()) it.lines = Wrap(text, noteF, avail);
-				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(H * 0.17f) + int(f * 0.6f);
-				break;
-			case Web::Kind::kNote:
-				it.lines = Wrap(text, noteF, avail);
-				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
-				break;
-			case Web::Kind::kImage:
-				it.image = WebImage(a_dir, b.target, avail, int(H * 0.45f));
-				it.h = (it.image && !it.image->px.empty() ? it.image->h : int(f * 2.4f)) + int(f * 0.5f);
-				break;
-			default: it.h = 0; break;
-			}
-			cy += it.h;
-			items.push_back(std::move(it));
-		}
-		g_webContentH = cy;
-		const int maxScroll = std::max(0, cy - g_webViewH);
-		a_scroll = std::clamp(a_scroll, 0, maxScroll);
-		if (a_sel >= int(g_webLinks.size())) a_sel = -1;
-		// selection box over the selected link
-		FRect box{ -1, -1, 0, 0 };
-		if (a_sel >= 0) {
-			const auto& l = g_webLinks[std::size_t(a_sel)];
-			box = SelBox(a_selPage, { pad, top + l.y - a_scroll, c.w - 2 * pad, l.h });
-		} else {
-			g_sel.page = -1;  // the next selection appears in place
-		}
-		ListArea(top, limit);
-		RowMark(-1 - a_scroll, top);  // differs per scroll position: a scroll step animates (see Render)
-		const int saveY0 = c.clipY0, saveY1 = c.clipY1;
-		c.clipY0 = top;
-		c.clipY1 = limit;
-		if (a_sel >= 0) {
-			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		}
-		for (std::size_t i = 0; i < items.size(); ++i) {
-			const auto& it = items[i];
-			const int   iy = top + it.y - a_scroll;
-			if (iy + it.h < top || iy > limit) continue;
-			RowMark(int(i), iy);
-			const auto& b = *it.block;
-			switch (b.kind) {
-			case Web::Kind::kHeading: {
-				const float hf = f * 0.85f;
-				int         ty = iy + int(f * 0.6f);
-				for (const auto& l : it.lines) {
-					Text(c, pad, ty, l.c_str(), hf, kStripe[1]);
-					ty += int(hf * 1.35f);
-				}
-				if (it.lines.size() == 1) {
-					const int gw = TextWidth(it.lines[0].c_str(), hf) + int(hf * 0.6f);
-					if (gw < c.w - 2 * pad) Rect(c, pad + gw, iy + int(f * 0.6f) + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
-				}
-				break;
-			}
-			case Web::Kind::kParagraph: {
-				int ty = iy;
-				for (const auto& l : it.lines) {
-					Text(c, pad + inner, ty, l.c_str(), f, kText);
-					ty += int(lineH);
-				}
-				break;
-			}
-			case Web::Kind::kPair: {
-				const auto bars = ParseBars(it.b);
-				Text(c, pad + inner, iy, Fit(it.a, f, bars.hi >= 0 ? avail - BarsWidth(bars, f) - int(f * 0.6f) : avail).c_str(), f, kDim);
-				int yy = iy;
-				if (bars.hi >= 0) {
-					DrawBars(c, c.w - pad - inner, iy, f, bars);
-				} else if (it.sub.empty()) {
-					Text(c, c.w - pad - inner - TextWidth(it.b.c_str(), f), iy, it.b.c_str(), f, kText);
-				} else {
-					for (const auto& l : it.sub) {
-						yy += int(f * 1.3f);
-						Text(c, pad + inner, yy, l.c_str(), f, kText);
-					}
-				}
-				if (b.fraction >= 0) {
-					const int by = yy + int(f * 1.4f);
-					Rect(c, pad + inner, by, avail, barH, kPanel);
-					Rect(c, pad + inner, by, int(avail * b.fraction), barH, b.fraction < 0.25f ? kWarn : kText);
-				}
-				Rect(c, pad, iy + it.h - int(f * 0.2f), c.w - 2 * pad, 1, kLine, 0.5f);
-				break;
-			}
-			case Web::Kind::kLink:
-			case Web::Kind::kAd: {
-				const auto& l = g_webLinks[std::size_t(it.link)];
-				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
-				if (!on) {
-					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
-					Rect(c, pad, iy, 3, l.h, b.kind == Web::Kind::kAd ? kGold : kStripe[3]);
-				}
-				int ty = iy + int(f * 0.55f);
-				for (const auto& t : it.lines) {
-					Text(c, pad + inner, ty, t.c_str(), f, on ? kSelText : kText);
-					ty += int(lineH);
-				}
-				for (const auto& t : it.sub) {
-					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
-					ty += int(subF * 1.35f);
-				}
-				Text(c, c.w - pad - inner - TextWidth("›", f * 1.2f), iy + l.h / 2 - int(f * 0.75f), "›", f * 1.2f, on ? kSelText : kDim);
-				break;
-			}
-			case Web::Kind::kSlider: {
-				const auto& l = g_webLinks[std::size_t(it.link)];
-				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
-				if (!on) {
-					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
-					Rect(c, pad, iy, 3, l.h, kStripe[3]);
-				}
-				int ty = iy + int(f * 0.55f);
-				Text(c, pad + inner, ty, Fit(it.a, f, avail / 2).c_str(), f, on ? kSelText : kText);
-				const std::string shown = on ? "‹ " + it.b + " ›" : it.b;
-				Text(c, c.w - pad - inner - TextWidth(shown.c_str(), f), ty, shown.c_str(), f, on ? kSelText : kText);
-				ty += int(lineH);
-				const int bx = pad + inner, bw = avail, by = ty + int(f * 0.35f), bh = std::max(4, barH);
-				Rect(c, bx, by, bw, bh, on ? kSelText : kLine, on ? 0.35f : 1.0f);
-				Rect(c, bx, by, int(bw * it.series), bh, on ? kSelText : kStripe[3]);
-				const int knob = int(f * 0.7f);
-				Rect(c, bx + int((bw - knob) * it.series), by + bh / 2 - knob / 2, knob, knob, on ? kSelText : kText);
-				ty += int(f * 1.1f);
-				for (const auto& t : it.sub) {
-					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
-					ty += int(subF * 1.35f);
-				}
-				break;
-			}
-			case Web::Kind::kRule: Rect(c, pad, iy + it.h / 2, c.w - 2 * pad, 1, kLine); break;
-			case Web::Kind::kChart: {
-				int ty = iy;
-				for (const auto& l : it.lines) {
-					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
-					ty += int(noteF * 1.4f);
-				}
-				const int gx = pad + inner, gw = avail, gh = int(H * 0.17f), gy = ty + int(f * 0.15f);
-				Rect(c, gx, gy, gw, gh, kPanel, 0.75f);
-				const auto& v = b.series;
-				if (v.size() < 2) {
-					TextCentered(c, gx + gw / 2, gy + gh / 2 - int(noteF * 0.6f), Tr("数据不足"), noteF, kDim);
-					break;
-				}
-				float lo = *std::min_element(v.begin(), v.end()), hi = *std::max_element(v.begin(), v.end());
-				if (hi - lo < 1e-3f) hi = lo + 1.0f;
-				const float ctop = float(gy) + gh * 0.12f, span = gh * 0.76f;
-				auto px = [&](std::size_t a_i) { return float(gx) + float(gw - 1) * float(a_i) / float(v.size() - 1); };
-				auto py = [&](float a_v) { return ctop + span * (1.0f - (a_v - lo) / (hi - lo)); };
-				for (int x = gx; x < gx + gw; ++x) {  // area under the line
-					const float t = float(x - gx) / float(gw - 1) * float(v.size() - 1);
-					const std::size_t i0 = std::min(v.size() - 2, std::size_t(t));
-					const float yv = py(v[i0] + (v[i0 + 1] - v[i0]) * (t - float(i0)));
-					for (int y = int(yv); y < gy + gh; ++y) c.Blend(x, y, kStripe[3], 0.18f);
-				}
-				for (std::size_t i = 0; i + 1 < v.size(); ++i) {  // the line, 2 px
-					const float x0 = px(i), y0 = py(v[i]), x1 = px(i + 1), y1 = py(v[i + 1]);
-					const int   steps = int(std::max(std::abs(x1 - x0), std::abs(y1 - y0)) * 2.0f) + 1;
-					for (int k = 0; k <= steps; ++k) {
-						const float t = float(k) / float(steps);
-						const int   x = int(x0 + (x1 - x0) * t), y = int(y0 + (y1 - y0) * t);
-						c.Blend(x, y, kText, 1.0f), c.Blend(x, y + 1, kText, 1.0f);
-					}
-				}
-				Rect(c, int(px(v.size() - 1)) - 3, int(py(v.back())) - 3, 7, 7, kGold);
-				char buf[32];
-				std::snprintf(buf, sizeof(buf), "%.0f", hi);
-				Text(c, gx + gw - int(noteF * 0.3f) - TextWidth(buf, noteF * 0.85f), gy + int(noteF * 0.1f), buf, noteF * 0.85f, kDim);
-				std::snprintf(buf, sizeof(buf), "%.0f", lo);
-				Text(c, gx + gw - int(noteF * 0.3f) - TextWidth(buf, noteF * 0.85f), gy + gh - int(noteF * 1.2f), buf, noteF * 0.85f, kDim);
-				break;
-			}
-			case Web::Kind::kNote: {
-				int ty = iy;
-				for (const auto& l : it.lines) {
-					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
-					ty += int(noteF * 1.4f);
-				}
-				break;
-			}
-			case Web::Kind::kImage: {
-				if (it.image && !it.image->px.empty()) {
-					const auto& im = *it.image;
-					const int   ox = pad + inner + (avail - im.w) / 2;
-					for (int yy = 0; yy < im.h; ++yy) {
-						for (int xx = 0; xx < im.w; ++xx) {
-							const auto* p = &im.px[(std::size_t(yy) * im.w + xx) * 4];
-							c.Blend(ox + xx, iy + yy, { p[0], p[1], p[2] }, p[3] / 255.0f);
-						}
-					}
-				} else {
-					const int bh = int(f * 2.4f);
-					Frame(c, pad + inner, iy, avail, bh, 1, kLine);
-					TextCentered(c, c.w / 2, iy + bh / 2 - int(f * 0.45f), it.image ? Tr("图片无法加载") : Tr("图片加载中…"), f * 0.75f, kDim);
-				}
-				break;
-			}
-			default: break;
-			}
-		}
-		c.clipY0 = saveY0;
-		c.clipY1 = saveY1;
-		if (maxScroll > 0) ScrollBar(c, top, g_webViewH, cy, a_scroll);
-	}
-
-	// the page key of an external app's page (g_webDrawnKey, slider values)
-	std::string ExtKey(int a_slot)
-	{
-		const auto& e = g_ext[std::size_t(a_slot)];
-		return "ext:" + e.desc.id + "/" + e.extra.id;
-	}
-
-	// the selected link of the last layout is a slider (g_lock held)
-	bool OnSlider(const std::string& a_key, int a_sel)
-	{
-		return g_webDrawnKey == a_key && a_sel >= 0 && a_sel < int(g_webLinks.size()) && g_webLinks[std::size_t(a_sel)].slider;
-	}
-
-	// an external app's page (StarPhoneAPI.h): the blocks it last gave, drawn like a SolNet page
-	void DrawExt(Canvas& c, const State& s, int a_y)
-	{
-		const int slot = s.openedApp - kBuiltinApps;
-		if (slot < 0 || slot >= int(g_ext.size())) return;
-		auto&       e = g_ext[std::size_t(slot)];
-		const float H = float(c.h);
-		const int   pad = Pad(c);
-		const auto  key = ExtKey(slot);
-		const auto  backLabel = Tr("返回");
-		const int   bottom = OnSlider(key, e.sel) ? Prompts(c, { { "←→", Tr("调整数量") }, { "Enter", Tr("确认") }, { Tr("退格"), backLabel } }) :
-		                                            Prompts(c, { { "Enter", Tr("打开") }, { Tr("退格"), backLabel } });
-		const float tf = std::max(18.0f, H * 0.062f);
-		const auto  title = e.page.title.Empty() ? (Lang::English() ? e.desc.nameEn : e.desc.nameZh) : e.page.title.Get();
-		const int   top = Header(c, a_y, Fit(title, tf, c.w - 2 * pad).c_str());
-		if (!e.hasPage) {
-			g_webDrawnKey.clear();
-			g_webLinks.clear();
-			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("加载中…"), std::max(13.0f, H * 0.04f), kDim);
-			return;
-		}
-		DrawBlocks(c, top, bottom - int(H * 0.01f), e.page.blocks, e.desc.dir, key, e.sel, e.scroll, kExtPage, false);
-	}
-
-	void DrawWeb(Canvas& c, const State& s, int a_y)
-	{
-		if (g_webCur.site < 0 || g_webCur.site >= int(Web::Sites().size())) {
-			g_webCur.site = -1;
-			DrawWebBookmarks(c, s, a_y);
-		} else {
-			DrawWebSite(c, s, a_y);
-		}
-		if (g_kbd.open) DrawKeyboard(c);
-		else if (g_webPopup >= 0) DrawPopup(c);
-	}
-
-	void DrawPlaceholder(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h);
-		Prompts(c, { { Tr("退格"), Tr("返回") } });
-		const int y = Header(c, a_y, Tr(kApps[s.openedApp].label));
-		TextCentered(c, c.w / 2, y + int(H * 0.14f), Tr("即将推出"), std::max(16.0f, H * 0.055f), kDim);
-	}
-
-	int Depth(int a_page) { return a_page == kHome ? 0 : 1; }
-
 	// the page under the status bar (a full-screen app: the whole screen)
 	void DrawPage(Canvas& c, const State& s)
 	{
 		g_rows.page = s.page;
 		g_rows.items.clear();
 		g_rows.top = g_rows.bottom = 0;
-		if (s.page == kAppPage && g_native[s.openedApp]->FullScreen()) {  // e.g. Charge with an empty battery
-			g_statusBottom = 0;
-			g_native[s.openedApp]->Draw(c, 0);
+		if (s.page == kHome) {
+			g_statusBottom = StatusBar(c, s);
+			DrawHome(c, s, g_statusBottom);
 			return;
 		}
-		const int y = StatusBar(c, s);
-		g_statusBottom = y;
-		switch (s.page) {
-		case kHome: DrawHome(c, s, y); break;
-		case kAppPage: g_native[s.openedApp]->Draw(c, y); break;
-		case kWebPage: DrawWeb(c, s, y); break;
-		case kExtPage: DrawExt(c, s, y); break;
-		default: DrawPlaceholder(c, s, y); break;
-		}
+		OS::App& app = AppOf(s.openedApp);
+		g_statusBottom = app.FullScreen() ? 0 : StatusBar(c, s);  // full screen: e.g. Charge with an empty battery
+		app.Draw(c, g_statusBottom);
+		SysUi::Draw(c);  // the keyboard or a dialog over the page
 		// the banner is a separate layer (see Compose / Render) so it can slide
 	}
 
@@ -1962,11 +793,12 @@ namespace
 	// the new one OnOpen at its root screen (g_lock held)
 	void ShowApp(int a_tile)
 	{
-		OS::App* const next = g_native[a_tile];
+		OS::App* const next = &AppOf(a_tile);
+		if (g_openApp != next) SysUi::Close();
 		if (g_openApp && g_openApp != next) g_openApp->OnClose();
-		g_state.page = PageFor(a_tile);
+		g_state.page = kAppPage;
 		g_state.openedApp = a_tile;
-		if (next && next != g_openApp) {
+		if (next != g_openApp) {
 			next->ResetNav();
 			next->OnOpen();
 		}
@@ -1982,18 +814,9 @@ namespace Ui
 		OS::SetLog(a_log);
 		g_fontOk = LoadFont();
 		Apps::RegisterAll();
-		g_native[kAppMessages] = OS::Find("messages");
-		g_native[kAppQuests] = OS::Find("quests");
-		g_native[kAppProfile] = OS::Find("profile");
-		g_native[kAppMap] = OS::Find("map");
-		g_native[kAppCalendar] = OS::Find("calendar");
-		g_native[kAppCamera] = OS::Find("camera");
-		g_native[kAppGallery] = OS::Find("gallery");
-		g_native[kAppMusic] = OS::Find("music");
-		g_native[kAppContacts] = OS::Find("contacts");
-		g_native[kAppScanner] = OS::Find("scanner");
-		g_native[kAppSettings] = OS::Find("settings");
-		g_native[kAppCharge] = OS::Find("charge");
+		for (std::size_t i = 0; i < OS::Apps().size(); ++i) {
+			if (OS::Apps()[i] == OS::Find("charge")) g_charge = int(i);
+		}
 		return g_fontOk;
 	}
 
@@ -2011,94 +834,24 @@ namespace Ui
 		g_state.aspect = std::clamp(a_aspect, 0.2f, 5.0f);
 	}
 
-	// Up / Down over the links of the last laid-out block page (g_webLinks, g_lock held): the next link in view, else
-	// a scroll step; false when nothing moved
-	static bool BlockNav(Key a_key, bool a_laid, int& a_sel, int& a_scroll)
-	{
-		const int nl = a_laid ? int(g_webLinks.size()) : 0;
-		const int view = g_webViewH;
-		const int step = std::max(1, view * 2 / 5);
-		const int maxScroll = a_laid ? std::max(0, g_webContentH - view) : 0;
-		if (a_key == Key::kDown) {
-			int next = a_sel + 1;
-			if (a_sel < 0) {
-				next = 0;
-				while (next < nl && g_webLinks[std::size_t(next)].y < a_scroll) ++next;
-			}
-			if (next < nl && g_webLinks[std::size_t(next)].y < a_scroll + view + view / 2) {
-				a_sel = next;
-				const auto& l = g_webLinks[std::size_t(next)];
-				if (l.y + l.h > a_scroll + view) a_scroll = std::min(maxScroll, l.y + l.h - view);
-				if (l.y < a_scroll) a_scroll = l.y;
-			} else {
-				if (a_scroll >= maxScroll) return false;
-				a_scroll = std::min(maxScroll, a_scroll + step);
-				if (a_sel >= 0 && a_sel < nl && g_webLinks[std::size_t(a_sel)].y < a_scroll) a_sel = -1;
-			}
-			return true;
-		}
-		int prev = a_sel - 1;
-		if (a_sel < 0) {
-			prev = nl - 1;
-			while (prev >= 0 && g_webLinks[std::size_t(prev)].y + g_webLinks[std::size_t(prev)].h > a_scroll + view) --prev;
-		}
-		if (prev >= 0 && prev < nl && g_webLinks[std::size_t(prev)].y + g_webLinks[std::size_t(prev)].h > a_scroll - view / 2) {
-			a_sel = prev;
-			const auto& l = g_webLinks[std::size_t(prev)];
-			if (l.y < a_scroll) a_scroll = std::max(0, l.y);
-			if (l.y + l.h > a_scroll + view) a_scroll = std::min(maxScroll, l.y + l.h - view);
-		} else if (a_scroll > 0) {
-			a_scroll = std::max(0, a_scroll - step);
-			if (a_sel >= 0 && a_sel < nl && g_webLinks[std::size_t(a_sel)].y + g_webLinks[std::size_t(a_sel)].h > a_scroll + view) a_sel = -1;
-		} else if (a_sel >= 0) {
-			a_sel = -1;
-		} else {
-			return false;
-		}
-		return true;
-	}
-
-	// Left / Right on the selected slider of the last laid-out page (g_lock held): its number; false when the
-	// selection is no slider or the number is at its end
-	static bool SliderStep(const std::string& a_pageKey, int a_sel, bool a_right)
-	{
-		if (!OnSlider(a_pageKey, a_sel)) return false;
-		const auto& l = g_webLinks[std::size_t(a_sel)];
-		const auto  now = std::chrono::steady_clock::now();
-		g_sliderStreak = now - g_sliderLast < std::chrono::milliseconds(250) ? g_sliderStreak + 1 : 0;
-		g_sliderLast = now;
-		// held down: steps grow (1, then a fiftieth, then a tenth of the range)
-		const int range = l.hi - l.lo;
-		const int step = g_sliderStreak < 8 ? 1 : g_sliderStreak < 24 ? std::max(1, range / 50) : std::max(1, range / 10);
-		const int next = std::clamp(l.value + (a_right ? step : -step), l.lo, l.hi);
-		if (next == l.value) return false;
-		g_webSliders[a_pageKey + "#" + std::to_string(a_sel)] = next;
-		if (g_webSliders.size() > 200) g_webSliders.erase(g_webSliders.begin());
-		return true;
-	}
-
 	void Input(Key a_key, Feedback* a_feedback)
 	{
 		if (a_feedback) *a_feedback = Feedback::kNone;
 		std::lock_guard lk(g_lock);
 		auto&           st = g_state;
 		const int       before = st.page;
-		const int       n = AppCount();
+		const int       n = std::min(int(OS::Apps().size()), kMaxTiles);
 		const int       cols = g_homeCols;  // as last drawn (8 in landscape)
-		int             webMove = 0;  // page change inside the app (browser, app screens): 1 deeper, -1 back
-		OS::App*        launched = nullptr;  // an OS::App opened from the home screen by this key
-		if (Svc::Power::Percent() <= 0 && !(st.page == kAppPage && st.openedApp == kAppCharge)) ShowApp(kAppCharge);  // empty: only Charge
+		bool            launched = false;   // an app opened from the home screen by this key
+		g_navDir = 0;
+		if (Svc::Power::Percent() <= 0 && !(st.page == kAppPage && st.openedApp == g_charge)) ShowApp(g_charge);  // empty: only Charge
 		if (a_key == Key::kBackHold) {  // back to the open app's first page: open it again from the home screen
-			if (st.page == kHome) return;
-			const bool deepWeb = st.page == kWebPage && (g_webCur.site >= 0 || g_kbd.open || g_webPopup >= 0);
-			const bool deepApp = st.page == kAppPage && g_native[st.openedApp]->Depth() > 1;
-			if (st.page == PageFor(st.openedApp) && !deepWeb && !deepApp) return;
+			if (st.page == kHome || (AppOf(st.openedApp).Depth() == 1 && !SysUi::Open())) return;
 			st.homeSel = st.openedApp;
 			st.page = kHome;
 			a_key = Key::kEnter;
 		}
-		switch (st.page) {
-		case kHome:
+		if (st.page == kHome) {
 			switch (a_key) {
 			case Key::kLeft: st.homeSel = (st.homeSel + n - 1) % n; break;
 			case Key::kRight: st.homeSel = (st.homeSel + 1) % n; break;
@@ -2110,367 +863,34 @@ namespace Ui
 				else if (st.homeSel / cols < (n - 1) / cols) st.homeSel = n - 1;  // short last row
 				break;
 			case Key::kEnter:
-				st.openedApp = st.homeSel;
-				st.page = PageFor(st.homeSel);
-				if (st.page == kAppPage) launched = g_native[st.openedApp];
-				if (st.page == kWebPage) {
-					g_webCur = {};
-					g_webBack.clear();
-					g_kbd = {};
-					g_webPopup = -1;
-					g_webBookmark = 0;
-					g_webStartCol = 0;
-				}
+				st.openedApp = std::clamp(st.homeSel, 0, n - 1);
+				st.page = kAppPage;
+				launched = true;
 				break;
 			default: return;
 			}
-			break;
-		case kWebPage: {
-			auto&       w = g_webCur;
-			const auto& sites = Web::Sites();
-			auto        go = [&](WebLoc a_to) {
-				g_webBack.push_back(w);
-				if (g_webBack.size() > 40) g_webBack.erase(g_webBack.begin());
-				w = std::move(a_to);
-				if (Online()) g_webVisited.insert(WebKey(w));
-				g_sel.page = -1;
-				webMove = 1;
-				// recent pages (newest first, one entry per page)
-				const auto key = WebKey(w);
-				std::erase_if(g_webRecent, [&](const WebFav& a_f) { return WebKey(a_f.loc) == key; });
-				WebFav r;
-				r.loc = w;
-				r.loc.sel = -1;
-				r.loc.scroll = 0;
-				r.title = WebTitle(w);
-				g_webRecent.insert(g_webRecent.begin(), std::move(r));
-				if (g_webRecent.size() > 20) g_webRecent.pop_back();
-				// a pop-up ad by chance (kPopupChance), only on forum pages and never on two forum pages in a row
-				static std::minstd_rand rng(std::uint32_t(std::chrono::steady_clock::now().time_since_epoch().count()));
-				if (w.site >= 0 && w.site < int(sites.size()) && sites[std::size_t(w.site)].id == "forum") {
-					++g_webOpens;
-					if (g_webOpens >= 2 && ShowsAds(w) && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng) < kPopupChance) {
-						g_webPopup = int(std::uniform_int_distribution<std::size_t>(0, Web::Ads().size() - 1)(rng));
-						g_webPopupSel = 0;
-						g_webOpens = 0;
-					}
-				}
-			};
-			// the keyboard's query: its results page
-			auto search = [&](const std::string& a_query) {
-				const int site = Web::Find(g_kbd.site);
-				if (site < 0) return;
-				WebLoc to;
-				to.site = site;
-				to.page = g_kbd.prefix + a_query;
-				to.title = std::string(Tr(g_kbd.title)) + a_query;
-				go(std::move(to));
-			};
-			// a link that opens the keyboard: "#search" (SolSearch) or "#kbd:<site>:<page prefix>"
-			auto keyboard = [&](const std::string& a_target) {
-				if (a_target == "#search") {
-					g_kbd = {};
-				} else if (a_target.rfind("#kbd:", 0) == 0) {
-					const auto colon = a_target.find(':', 5);
-					if (colon == std::string::npos) return false;
-					g_kbd = {};
-					g_kbd.site = a_target.substr(5, colon - 5);
-					g_kbd.prefix = a_target.substr(colon + 1);
-					g_kbd.title = g_kbd.site == "market" ? "搜索物品：" : "搜索：";
-				} else {
-					return false;
-				}
-				g_kbd.open = true;
-				return true;
-			};
-			if (g_kbd.open) {  // on-screen keyboard
-				const auto& rows = KbdRows();
-				auto&       k = g_kbd;
-				switch (a_key) {
-				case Key::kLeft: k.col = (k.col + int(rows[std::size_t(k.row)].size()) - 1) % int(rows[std::size_t(k.row)].size()); break;
-				case Key::kRight: k.col = (k.col + 1) % int(rows[std::size_t(k.row)].size()); break;
-				case Key::kUp:
-				case Key::kDown: {
-					const int unit = KbdUnit(rows[std::size_t(k.row)], k.col);
-					k.row = (k.row + (a_key == Key::kDown ? 1 : int(rows.size()) - 1)) % int(rows.size());
-					k.col = KbdKeyAt(rows[std::size_t(k.row)], unit);
-					break;
-				}
-				case Key::kEnter: {
-					const char v = rows[std::size_t(k.row)][std::size_t(k.col)].value;
-					if (v == '\b') {
-						if (!k.text.empty()) k.text.pop_back();
-					} else if (v == '\n') {
-						std::string q = k.text;
-						while (!q.empty() && q.back() == ' ') q.pop_back();
-						while (!q.empty() && q.front() == ' ') q.erase(0, 1);
-						if (q.empty()) return;
-						for (auto& ch : q) {
-							if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
-						}
-						k.open = false;
-						search(q);
-						if (a_feedback) *a_feedback = Feedback::kOpen;
-						break;
-					} else if (k.text.size() < 24 && !(v == ' ' && (k.text.empty() || k.text.back() == ' '))) {
-						k.text += v;
-					}
-					if (a_feedback) *a_feedback = Feedback::kAction;
-					break;
-				}
-				case Key::kBack:
-					if (!k.text.empty()) {
-						k.text.pop_back();
-					} else {
-						k.open = false;
-						if (a_feedback) *a_feedback = Feedback::kBack;
-					}
-					break;
-				default: return;
-				}
-				break;
-			}
-			if (g_webPopup >= 0) {  // pop-up ad: pick "view" or "close"; Back closes it
-				const auto& ads = Web::Ads();
-				const int   ad = g_webPopup;
-				switch (a_key) {
-				case Key::kLeft:
-				case Key::kRight:
-				case Key::kUp:
-				case Key::kDown: g_webPopupSel = 1 - g_webPopupSel; break;
-				case Key::kEnter:
-					g_webPopup = -1;
-					if (g_webPopupSel == 0 && ad < int(ads.size())) {
-						WebLoc to;
-						WebLoc from = w;
-						if (from.site < 0) from.site = 0;
-						if (WebResolve(from, ads[std::size_t(ad)].target, to)) {
-							go(std::move(to));
-							g_webPopup = -1;  // never two in a row
-							if (a_feedback) *a_feedback = Feedback::kOpen;
-							break;
-						}
-					}
-					if (a_feedback) *a_feedback = Feedback::kBack;
-					break;
-				case Key::kBack:
-					g_webPopup = -1;
-					if (a_feedback) *a_feedback = Feedback::kBack;
-					break;
-				default: return;
-				}
-				break;
-			}
-			if (w.site < 0) {  // start page (portal)
-				const auto rows = StartRows();
-				const int  nr = int(rows.size());
-				int        sel = std::clamp(g_webBookmark, 0, nr - 1);
-				if (rows[std::size_t(sel)].kind == 4) sel = StartStep(rows, sel, 1);
-				const auto& row = rows[std::size_t(sel)];
-				const int   col = std::clamp(g_webStartCol, 0, int(row.cells.size()) - 1);
-				// Up / Down keep the column in tile rows (nearest tile when the row is shorter)
-				auto vertical = [&](int a_dir) {
-					const int next = StartStep(rows, sel, a_dir);
-					if (next == sel) return false;
-					const int from = row.kind == 5 ? col : 0;
-					g_webBookmark = next;
-					g_webStartCol = std::min(from, int(rows[std::size_t(next)].cells.size()) - 1);
-					return true;
-				};
-				switch (a_key) {
-				case Key::kUp:
-					if (!vertical(-1)) return;
-					break;
-				case Key::kDown:
-					if (!vertical(1)) return;
-					break;
-				case Key::kLeft:
-					if (row.kind != 5 || col <= 0) return;
-					g_webStartCol = col - 1;
-					break;
-				case Key::kRight: {
-					if (row.kind == 5) {
-						if (col + 1 >= int(row.cells.size())) return;
-						g_webStartCol = col + 1;
-						break;
-					}
-					const auto& cell = row.cells[0];
-					if (row.kind != 1 || cell.index < 0 || cell.index >= int(g_webFavs.size())) return;
-					g_webFavs.erase(g_webFavs.begin() + cell.index);
-					SaveFavs();
-					{  // stay on the favourites: the next one moves up into this row, else the row above
-						const auto after = StartRows();
-						int        next = std::clamp(sel, 0, int(after.size()) - 1);
-						if (after[std::size_t(next)].kind != 1) next = StartStep(after, next, -1);
-						g_webBookmark = next;
-						g_webStartCol = 0;
-					}
-					break;
-				}
-				case Key::kEnter: {
-					if (row.kind == 0) {
-						g_kbd = {};
-						g_kbd.open = true;
-						break;
-					}
-					const auto& cell = row.cells[std::size_t(col)];
-					if (cell.loc.site < 0 || cell.loc.site >= int(sites.size())) return;
-					WebLoc to = cell.loc;
-					to.sel = -1;
-					to.scroll = 0;
-					go(std::move(to));
-					break;
-				}
-				case Key::kBack:  // the start page is the top of the browser
-					g_webBack.clear();
-					st.page = kHome;
-					break;
-				default: return;
-				}
-				break;
-			}
-			const bool laid = g_webDrawnKey == WebKey(w);
-			const int  nl = laid ? int(g_webLinks.size()) : 0;
-			switch (a_key) {
-			case Key::kDown:
-			case Key::kUp:
-				if (!BlockNav(a_key, laid, w.sel, w.scroll)) return;
-				break;
-			case Key::kEnter: {
-				if (w.sel < 0 || w.sel >= nl) return;
-				const auto& link = g_webLinks[std::size_t(w.sel)];
-				if (keyboard(link.target)) {  // a search box: the on-screen keyboard
-					if (a_feedback) *a_feedback = Feedback::kOpen;
-					break;
-				}
-				WebLoc to;
-				if (!WebResolve(w, link.target, to)) {
-					Log("web: link target '%s' not found", link.target.c_str());
-					return;
-				}
-				if (!to.page.empty() && to.page[0] == '@') to.title = link.label;
-				go(std::move(to));
-				break;
-			}
-			case Key::kLeft:
-			case Key::kRight: {
-				if (OnSlider(WebKey(w), w.sel)) {  // a number picker
-					if (!SliderStep(WebKey(w), w.sel, a_key == Key::kRight)) return;
-					break;
-				}
-				if (a_key == Key::kLeft) return;  // Back goes back
-				// Right: add to / remove from the favourites
-				const auto key = WebKey(w);
-				const auto it = std::find_if(g_webFavs.begin(), g_webFavs.end(), [&](const WebFav& a_f) { return WebKey(a_f.loc) == key; });
-				if (it != g_webFavs.end()) {
-					g_webFavs.erase(it);
-				} else {
-					WebFav f;
-					f.loc = w;
-					f.loc.sel = -1;
-					f.loc.scroll = 0;
-					f.title = WebTitle(w);
-					g_webFavs.push_back(std::move(f));
-				}
-				SaveFavs();
-				if (a_feedback) *a_feedback = Feedback::kAction;
-				break;
-			}
-			case Key::kBack: {
-				// like a phone browser: the previous page (where it was scrolled to), the start page when there is none
-				if (!g_webBack.empty()) {
-					w = g_webBack.back();
-					g_webBack.pop_back();
-				} else {
-					w = {};
-				}
-				g_sel.page = -1;
-				webMove = -1;
-				break;
-			}
-			default: return;
-			}
-			break;
-		}
-		case kAppPage: {
-			OS::App& app = *g_native[st.openedApp];
-			const int depth = app.Depth();
-			if (app.OnKey(a_key)) {
-				webMove = app.Depth() - depth;  // Push / Pop: the sound of a deeper / shallower page
-				break;
-			}
+		} else if (SysUi::Open()) {  // the keyboard or a dialog over the app takes every key
+			if (!SysUi::Key(a_key)) return;
+		} else if (OS::App& app = AppOf(st.openedApp); !app.OnKey(a_key)) {
 			if (a_key != Key::kBack) return;
-			if (depth > 1) {  // Back: the previous screen, the home screen from the root
-				app.Pop();
-				webMove = -1;
-				break;
-			}
-			st.page = kHome;
-			break;
-		}
-		case kExtPage: {  // an external app: links and Back go to the app as events (Ui::ExtPump)
-			const int slot = st.openedApp - kBuiltinApps;
-			if (slot < 0 || slot >= int(g_ext.size())) {
-				st.page = kHome;
-				break;
-			}
-			auto&      e = g_ext[std::size_t(slot)];
-			const auto key = ExtKey(slot);
-			const bool laid = g_webDrawnKey == key;
-			switch (a_key) {
-			case Key::kDown:
-			case Key::kUp:
-				if (!BlockNav(a_key, laid, e.sel, e.scroll)) return;
-				break;
-			case Key::kLeft:
-			case Key::kRight:
-				if (!SliderStep(key, e.sel, a_key == Key::kRight)) return;
-				break;
-			case Key::kEnter:
-				if (!laid || e.sel < 0 || e.sel >= int(g_webLinks.size())) return;
-				g_extQueue.push_back({ kExtLink, slot, g_webLinks[std::size_t(e.sel)].target });
-				break;
-			case Key::kBack:
-				if (!e.extra.back.empty()) {
-					g_extQueue.push_back({ kExtLink, slot, e.extra.back });
-					if (a_feedback) *a_feedback = Feedback::kBack;
-					++g_version;
-					return;
-				}
-				st.page = kHome;
-				break;
-			default: return;
-			}
-			break;
-		}
-		default:
-			if (a_key != Key::kBack) {
-				return;
-			}
-			st.page = kHome;
-			break;
+			if (app.Depth() > 1) app.Pop();  // Back: the previous screen, the home screen from the root
+			else st.page = kHome;
 		}
 		if (a_feedback) {
-			*a_feedback = st.page != before ? (Depth(st.page) > Depth(before) ? Feedback::kOpen : Feedback::kBack) :
+			*a_feedback = st.page != before ? (st.page == kAppPage ? Feedback::kOpen : Feedback::kBack) :
+			              g_navDir != 0        ? (g_navDir > 0 ? Feedback::kOpen : Feedback::kBack) :
 			              a_key == Key::kEnter ? Feedback::kAction :
 			              a_key == Key::kBack  ? Feedback::kBack :
 			                                     Feedback::kMove;
 		}
-		if (webMove && st.page == before) {
-			if (a_feedback) *a_feedback = webMove > 0 ? Feedback::kOpen : Feedback::kBack;
-			g_pending = webMove > 0 ? Anim::kPush : Anim::kPop;
-			g_animating = true;
-		}
 		if (st.page != before) {
-			g_pending = before == kHome ? Anim::kLaunch :
-			            st.page == kHome ? Anim::kClose :
-			            Depth(st.page) > Depth(before) ? Anim::kPush :
-			                                              Anim::kPop;
+			g_pending = st.page == kAppPage ? Anim::kLaunch : Anim::kClose;
 			g_pendingTile = st.openedApp;
 			g_animating = true;  // raise the screen writer's frame rate before the next Render
 		}
 		// app lifecycle: OnClose for the app that left the screen, OnOpen for the one launched (again, after Back held)
-		if (OS::App* const shown = st.page == kAppPage ? g_native[st.openedApp] : nullptr; shown != g_openApp || launched) {
+		if (OS::App* const shown = st.page == kAppPage ? &AppOf(st.openedApp) : nullptr; shown != g_openApp || launched) {
+			SysUi::Close();
 			if (g_openApp) g_openApp->OnClose();
 			if (shown) {
 				shown->ResetNav();
@@ -2479,18 +899,18 @@ namespace Ui
 			g_openApp = shown;
 		}
 		++g_version;
-		return;
 	}
 
 	void OnOpen()
 	{
 		std::lock_guard lk(g_lock);
+		SysUi::Close();
 		if (g_openApp) {  // still open from before the phone was put away (OS::Pump closes it as the phone goes)
 			g_openApp->OnClose();
 			g_openApp = nullptr;
 		}
 		g_state.page = kHome;
-		if (Svc::Power::Percent() <= 0) ShowApp(kAppCharge);  // empty: only the Charge app
+		if (Svc::Power::Percent() <= 0) ShowApp(g_charge);  // empty: only the Charge app
 		Svc::Signal::Reset();  // measured again by the game thread (the player may have moved since)
 		g_anim.kind = Anim::kNone;
 		g_pending = Anim::kWake;
@@ -2517,204 +937,15 @@ namespace Ui
 	void ShownApp(std::string& a_name, float& a_drain)
 	{
 		std::lock_guard lk(g_lock);
-		const int app = g_state.openedApp;
-		if (g_state.page == kHome || app < 0 || app >= AppCount()) {
+		if (g_state.page == kHome) {
 			a_name = "主屏幕";
 			a_drain = 0.0f;
 			return;
 		}
-		const App a = AppAt(app);
 		// battery usage is kept by Chinese name (the Charge page shows Tr(name)); external names are registered there
-		a_name = app >= kBuiltinApps ? g_ext[std::size_t(app - kBuiltinApps)].desc.nameZh : std::string(a.label);
-		a_drain = a.drain;
-	}
-
-	// ---- external apps ----
-	int ExtRegister(const ExtAppDesc& a_desc)
-	{
-		if (a_desc.id.empty() || a_desc.nameZh.empty()) {
-			Log("app api: an app needs an id and a Chinese name");
-			return -1;
-		}
-		ExtAppDesc d = a_desc;
-		d.drain = d.drain > 0.0f ? std::clamp(d.drain, 0.05f, 1.0f) : 0.1f;
-		if (d.nameEn.empty()) d.nameEn = d.nameZh;
-		Lang::AddRuntime(d.nameZh, d.nameEn);
-		// the first UTF-8 character of the name, the tile's letter when there is no icon
-		std::size_t len = 1;
-		const auto  lead = static_cast<unsigned char>(d.nameZh[0]);
-		if (lead >= 0xF0) len = 4;
-		else if (lead >= 0xE0) len = 3;
-		else if (lead >= 0xC0) len = 2;
-		std::string glyph = d.nameZh.substr(0, len);
-		std::lock_guard lk(g_lock);
-		int slot = -1;
-		for (std::size_t i = 0; i < g_ext.size(); ++i) {
-			if (g_ext[i].desc.id == d.id) slot = int(i);
-		}
-		if (slot < 0) {
-			if (int(g_ext.size()) >= kMaxExtApps) {
-				Log("app api: '%s' not added, the phone has room for %d apps", d.id.c_str(), kMaxExtApps);
-				return -1;
-			}
-			slot = int(g_ext.size());
-			g_ext.emplace_back();
-		}
-		auto& e = g_ext[std::size_t(slot)];
-		e.desc = std::move(d);
-		e.glyph = std::move(glyph);
-		Log("app api: app %d '%s' (%s) registered", slot, e.desc.id.c_str(), e.desc.nameEn.c_str());
-		++g_version;
-		return slot;
-	}
-
-	bool ExtSetPage(int a_app, const std::string& a_json)
-	{
-		Web::Page      page;
-		Web::PageExtra extra;
-		std::string    error;
-		const bool     ok = Web::ParsePage(a_json, page, extra, error);  // outside the lock: pages can be long
-		std::lock_guard lk(g_lock);
-		if (a_app < 0 || a_app >= int(g_ext.size())) return false;
-		auto& e = g_ext[std::size_t(a_app)];
-		if (!ok) {
-			Log("app api: '%s' page not shown: %s", e.desc.id.c_str(), error.c_str());
-			return false;
-		}
-		// a slider whose "start" the app changed (or on a new page) shows the app's number, not the player's last pick;
-		// slider values are kept by link index (links and sliders, in page order), see DrawBlocks
-		auto starts = [](const Web::Page& a_page) {
-			std::vector<float> v;
-			for (const auto& b : a_page.blocks) {
-				if (b.kind == Web::Kind::kLink) v.push_back(-1e30f);
-				else if (b.kind == Web::Kind::kSlider) v.push_back(b.series.size() >= 4 ? b.series[2] : 0.0f);
-			}
-			return v;
-		};
-		const auto before = e.hasPage && extra.id == e.extra.id ? starts(e.page) : std::vector<float>{};
-		const auto now = starts(page);
-		const auto prefix = "ext:" + e.desc.id + "/" + extra.id + "#";
-		for (std::size_t i = 0; i < now.size(); ++i) {
-			if (now[i] > -1e29f && (i >= before.size() || before[i] != now[i])) g_webSliders.erase(prefix + std::to_string(i));
-		}
-		if (!e.hasPage || extra.id != e.extra.id) {  // another page: from the top
-			e.sel = -1;
-			e.scroll = 0;
-		}
-		// "anim": slide like the built-in pages, only while this app is on screen
-		if (extra.anim != 0 && g_state.page == kExtPage && g_state.openedApp == kBuiltinApps + a_app) {
-			g_sel.page = -1;  // the selection box appears in place on the new page
-			g_pending = extra.anim > 0 ? Anim::kPush : Anim::kPop;
-			g_animating = true;
-		}
-		e.page = std::move(page);
-		e.extra = std::move(extra);
-		e.hasPage = true;
-		++g_version;
-		return true;
-	}
-
-	void ExtSetBadge(int a_app, int a_count)
-	{
-		std::lock_guard lk(g_lock);
-		if (a_app < 0 || a_app >= int(g_ext.size())) return;
-		auto& b = g_ext[std::size_t(a_app)].badge;
-		if (b == std::max(0, a_count)) return;
-		b = std::max(0, a_count);
-		++g_version;
-	}
-
-	ExtState ExtGetState()
-	{
-		std::lock_guard lk(g_lock);
-		ExtState s;
-		s.battery = std::clamp(Svc::Power::Percent(), 0, 100);
-		s.canCharge = Svc::Power::CanCharge();
-		s.signal = Svc::Signal::Bars();
-		s.language = Lang::English() ? 2 : 1;
-		s.phoneOut = g_extPhoneOut;
-		s.shownApp = g_extShown;
-		return s;
-	}
-
-	bool ExtKeyFirst(Key a_key)
-	{
-		static constexpr int kCodes[] = { 1, 2, 3, 4, 5, 6 };  // Key::kUp .. kBack -> STARPHONE_KEY_*
-		if (a_key == Key::kBackHold) return false;  // always back to the app's first page
-		std::function<int(const ExtEvent&)> fn;
-		ExtEvent                            ev;
-		{
-			std::lock_guard lk(g_lock);
-			const int slot = g_state.openedApp - kBuiltinApps;
-			if (g_state.page != kExtPage || Svc::Power::Percent() <= 0 || slot < 0 || slot >= int(g_ext.size())) return false;
-			const auto& e = g_ext[std::size_t(slot)];
-			fn = e.desc.onEvent;
-			ev.type = kExtKey;
-			ev.app = slot;
-			ev.key = kCodes[int(a_key)];
-			if (g_webDrawnKey == ExtKey(slot) && e.sel >= 0 && e.sel < int(g_webLinks.size())) ev.target = g_webLinks[std::size_t(e.sel)].target;
-		}
-		// outside the lock: the handler may call ExtSetPage
-		return fn && fn(ev) != 0;
-	}
-
-	void ExtLog(const char* a_text) { Log("%s", a_text); }
-
-	bool ExtShown(int a_app)
-	{
-		std::lock_guard lk(g_lock);
-		return a_app >= 0 && a_app == g_extShown;
-	}
-
-	void ExtNotify(int a_app, std::string a_title, std::string a_text)
-	{
-		{
-			std::lock_guard lk(g_lock);
-			if (a_app < 0 || a_app >= int(g_ext.size())) return;
-			const auto& d = g_ext[std::size_t(a_app)].desc;
-			if (a_title.empty()) a_title = Lang::English() ? d.nameEn : d.nameZh;
-		}
-		PushMessage(std::move(a_title), std::move(a_text));
-	}
-
-	void ExtPump(bool a_phoneOut)
-	{
-		std::vector<ExtEvent>                            events;
-		OS::App*                                         tick = nullptr;
-		std::vector<std::function<int(const ExtEvent&)>> handlers;
-		{
-			std::lock_guard lk(g_lock);
-			// to every app: phone taken out / put away, language changed (the first pump only notes the language)
-			auto everyone = [&](int a_type, int a_value) {
-				for (int i = 0; i < int(g_ext.size()); ++i) g_extQueue.push_back({ a_type, i, {}, 0, a_value });
-			};
-			const int lang = Lang::English() ? 2 : 1;
-			if (g_extLanguage != 0 && lang != g_extLanguage) everyone(kExtLanguage, lang);
-			g_extLanguage = lang;
-			// close before "put away", "taken out" before open
-			const int shown = a_phoneOut && g_state.page == kExtPage ? g_state.openedApp - kBuiltinApps : -1;
-			if (shown != g_extShown && g_extShown >= 0) g_extQueue.push_back({ kExtClose, g_extShown });
-			if (a_phoneOut != g_extPhoneOut) everyone(kExtPhone, a_phoneOut ? 1 : 0);
-			if (shown != g_extShown && shown >= 0) g_extQueue.push_back({ kExtOpen, shown });
-			g_extShown = shown;
-			g_extPhoneOut = a_phoneOut;
-			// built-in apps: the open one closes when the phone is put away; it ticks while shown
-			if (!a_phoneOut && g_openApp) {
-				g_openApp->OnClose();
-				g_openApp = nullptr;
-			}
-			tick = g_openApp;
-			events.swap(g_extQueue);
-			for (const auto& ev : events) {
-				handlers.push_back(ev.app >= 0 && ev.app < int(g_ext.size()) ? g_ext[std::size_t(ev.app)].desc.onEvent : nullptr);
-			}
-		}
-		// outside the lock: a handler may call ExtSetPage
-		for (std::size_t i = 0; i < events.size(); ++i) {
-			if (handlers[i]) handlers[i](events[i]);
-		}
-		if (tick) tick->Tick();  // without the OS lock (App::Tick)
-		Svc::Settings::SaveIfChanged();
+		const auto& info = AppOf(g_state.openedApp).info;
+		a_name = info.nameZh;
+		a_drain = info.drain;
 	}
 
 	void SetInsets(float a_left, float a_top, float a_right, float a_bottom)
@@ -2727,72 +958,17 @@ namespace Ui
 		++g_version;
 	}
 
-	void LoadWeb(const char* a_folder)
-	{
-		std::lock_guard lk(g_lock);
-		Web::Load(a_folder, g_log);
-		Log("web: %d sites", int(Web::Sites().size()));
-		if (a_folder && *a_folder) {
-			const std::string folder = a_folder;
-			const auto        file = std::filesystem::path(std::u8string(folder.begin(), folder.end())).parent_path() / "favorites.tsv";
-			const auto        u8 = file.u8string();
-			g_webFavFile.assign(u8.begin(), u8.end());
-			LoadFavs();
-		}
-	}
-
 	void SetSignal(int a_bars, std::string a_source)
 	{
 		std::lock_guard lk(g_lock);
 		if (!Svc::Signal::Set(a_bars, std::move(a_source))) return;
-		if (g_state.page == kWebPage && Svc::Signal::Bars() > 0 && g_webCur.site >= 0) g_webVisited.insert(WebKey(g_webCur));
 		++g_version;
-	}
-
-	std::vector<std::string> WantsWeb()
-	{
-		std::lock_guard lk(g_lock);
-		return g_state.page == kWebPage && Online() ? WebLiveIds(g_webCur) : std::vector<std::string>{};
-	}
-
-	void SetWeb(const std::string& a_id, std::vector<Web::Block> a_blocks)
-	{
-		std::lock_guard lk(g_lock);
-		g_webLive[a_id] = std::move(a_blocks);
-		const auto shown = WebLiveIds(g_webCur);
-		if (g_state.page == kWebPage && std::find(shown.begin(), shown.end(), a_id) != shown.end()) ++g_version;
-		// 7. keep only live pages the current page or the history can show again
-		if (g_webLive.size() > 32) {
-			std::set<std::string> keep(shown.begin(), shown.end());
-			for (const auto& loc : g_webBack) {
-				for (auto& id : WebLiveIds(loc)) keep.insert(std::move(id));
-			}
-			for (auto it = g_webLive.begin(); it != g_webLive.end();) {
-				it = keep.count(it->first) ? std::next(it) : g_webLive.erase(it);
-			}
-		}
-	}
-
-	void SetWebVars(std::map<std::string, std::string> a_vars)
-	{
-		std::lock_guard lk(g_lock);
-		if (a_vars == g_webVars) return;
-		g_webVars = std::move(a_vars);
-		if (g_state.page == kWebPage) ++g_version;
 	}
 
 	void PushMessage(std::string a_title, std::string a_text)
 	{
 		std::lock_guard lk(g_lock);
 		Svc::Notify::Push(std::move(a_title), std::move(a_text));
-		++g_version;
-	}
-
-	void ShowAdPopup(int a_ad)
-	{
-		std::lock_guard lk(g_lock);
-		g_webPopup = a_ad >= 0 && a_ad < int(Web::Ads().size()) ? a_ad : -1;
-		g_webPopupSel = 0;
 		++g_version;
 	}
 
@@ -2827,14 +1003,14 @@ namespace Ui
 		std::lock_guard lk(g_lock);
 		const int change = Svc::Power::Set(a_percent, a_canCharge);
 		if (change == Svc::Power::kSame) return;
-		if (change & Svc::Power::kRanOut) ShowApp(kAppCharge);  // just ran out: only the Charge app
+		if (change & Svc::Power::kRanOut) ShowApp(g_charge);  // just ran out: only the Charge app
 		++g_version;
 	}
 
 	void SetBatteryUsage(std::vector<std::pair<std::string, double>> a_uses, double a_screenSeconds, bool a_drainOff)
 	{
 		std::lock_guard lk(g_lock);
-		if (Svc::Power::SetUses({ std::move(a_uses), a_screenSeconds, a_drainOff }) && g_state.page == kAppPage && g_state.openedApp == kAppCharge) ++g_version;
+		if (Svc::Power::SetUses({ std::move(a_uses), a_screenSeconds, a_drainOff }) && g_state.page == kAppPage && g_state.openedApp == g_charge) ++g_version;
 	}
 
 	int OpenKeyCount() { return int(Svc::Settings::OpenKeys().size()); }
@@ -2878,8 +1054,8 @@ namespace Ui
 		const bool      nowPlaying = Music::Get().playing;
 		if (g_canvas.w != cw || g_canvas.h != ch || g_inner.w != iw || g_inner.h != ih || minute != g_drawnMinute ||
 			int(Svc::Time::Get().day) != g_drawnDay || g_version != g_drawnVersion || g_selMoving || nowPlaying != musicPlaying ||
-			(s.page == kAppPage && g_native[s.openedApp]->Seq() != appSeq)) {
-			appSeq = s.page == kAppPage ? g_native[s.openedApp]->Seq() : 0;
+			(s.page == kAppPage && AppOf(s.openedApp).Seq() != appSeq)) {
+			appSeq = s.page == kAppPage ? AppOf(s.openedApp).Seq() : 0;
 			musicPlaying = nowPlaying;
 			const Rows before = g_rows;
 			bool       transition = false;
@@ -2923,7 +1099,7 @@ namespace Ui
 			g_drawnVersion = g_version;
 			compose = true;
 		}
-		const float bannerPos = s.page == kAppPage && s.openedApp == kAppMessages ? -1.0f : BannerPos(now);  // no banner over the list
+		const float bannerPos = s.page == kAppPage && !AppOf(s.openedApp).Banners() ? -1.0f : BannerPos(now);  // no banner over the list
 		const bool  bannerOn = bannerPos >= 0.0f;
 		if (g_anim.kind != Anim::kNone || g_scroll.active || bannerOn || bannerOn != g_bannerWasOn || g_canvas.w != cw ||
 			g_canvas.h != ch) {
@@ -2992,39 +1168,43 @@ namespace Ui
 namespace OS
 {
 	void Invalidate() { ++g_version; }
-}
 
-namespace OS
-{
 	void Transition(int a_dir)
 	{
 		g_pending = a_dir > 0 ? Anim::kPush : Anim::kPop;
+		g_navDir = a_dir > 0 ? 1 : -1;
 		g_animating = true;
 	}
-}
 
-namespace OS
-{
+	void GoHome() { g_state.page = kHome; }
+
+	App* Shown() { return g_openApp; }
+
 	void Pump(bool a_phoneOut)
 	{
+		App* tick = nullptr;
+		{
+			std::lock_guard lk(g_lock);
+			// the open app closes when the phone is put away (before Ui::ExtPump tells external apps it went away)
+			if (!a_phoneOut && g_openApp) {
+				SysUi::Close();
+				g_openApp->OnClose();
+				g_openApp = nullptr;
+			}
+			tick = g_openApp;
+		}
 		Ui::ExtPump(a_phoneOut);
-		// data feeds for the page on screen (each Wants* takes the OS lock briefly)
+		if (tick) tick->Tick();  // without the OS lock (App::Tick)
+		Svc::Settings::SaveIfChanged();
+		// data feeds for the page on screen
 		std::vector<std::string> topics;
 		if (a_phoneOut) {
 			topics.reserve(8);
-			topics.emplace_back("signal");  // status bar, SolNet: while the phone is out
-			{
-				std::lock_guard lk(g_lock);
-				if (g_openApp) g_openApp->Wants(topics);
-			}
-			for (auto& id : Ui::WantsWeb()) topics.push_back(std::move(id));  // live pages: "@news", ...
+			topics.emplace_back("signal");  // status bar: while the phone is out
+			std::lock_guard lk(g_lock);
+			if (g_openApp) g_openApp->Wants(topics);
 		}
 		Feed(topics);
 		RunCommands();
 	}
-}
-
-namespace OS
-{
-	void GoHome() { g_state.page = kHome; }
 }

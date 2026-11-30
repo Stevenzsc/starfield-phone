@@ -1,0 +1,497 @@
+#include "os/blocks.h"
+
+#include "gallery.h"
+#include "lang.h"
+#include "os/app.h"
+#include "os/kit.h"
+#include "os/log.h"
+#include "os/os.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <deque>
+#include <filesystem>
+#include <set>
+#include <thread>
+
+namespace
+{
+	using namespace Gfx;
+	using namespace Kit;
+
+	// ---- pictures: decoded on worker threads, the newest kImageCache kept (OS lock) ----
+	struct Picture
+	{
+		std::vector<std::uint8_t> px;  // RGBA8; empty = could not be decoded
+		int                       w = 0, h = 0;
+	};
+	std::map<std::wstring, Picture> g_images;
+	std::deque<std::wstring>        g_imageOrder;  // g_images paths, least recently used first
+	constexpr std::size_t           kImageCache = 32;
+	std::set<std::wstring>          g_imagePending;
+
+	// the decoded picture (px empty: it could not be loaded), or nullptr while a worker thread decodes it
+	const Picture* Image(const std::string* a_dir, const std::string& a_file, int a_maxW, int a_maxH)
+	{
+		const bool         absolute = a_file.size() > 2 && (a_file[1] == ':' || (a_file[0] == '\\' && a_file[1] == '\\'));
+		const std::string  u8 = !a_dir || a_dir->empty() || absolute ? a_file : *a_dir + "\\" + a_file;
+		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
+		const auto         it = g_images.find(path);
+		if (it != g_images.end() && (it->second.px.empty() || it->second.w <= a_maxW)) {
+			// used now: to the back of the eviction order
+			if (g_imageOrder.empty() || g_imageOrder.back() != path) {
+				std::erase(g_imageOrder, path);
+				g_imageOrder.push_back(path);
+			}
+			return &it->second;
+		}
+		if (g_imagePending.insert(path).second) {
+			std::thread([path, u8, a_maxW, a_maxH]() {
+				Picture    t;
+				const bool ok = Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h);
+				std::lock_guard lk(OS::Lock());
+				if (!ok) {
+					t = {};
+					OS::Log("web: image '%s' could not be loaded", u8.c_str());
+				}
+				g_images.insert_or_assign(path, std::move(t));
+				g_imagePending.erase(path);
+				// keep the newest kImageCache pictures (apps write a changed picture under a new name)
+				std::erase(g_imageOrder, path);
+				g_imageOrder.push_back(path);
+				while (g_imageOrder.size() > kImageCache) {
+					g_images.erase(g_imageOrder.front());
+					g_imageOrder.pop_front();
+				}
+				OS::Invalidate();
+			}).detach();
+		}
+		return nullptr;
+	}
+
+	// slider values by "page key#link index"; a slider not in here shows its start value
+	std::map<std::string, int>  g_sliders;
+	int                         g_sliderStreak = 0;  // Left / Right presses in a row on a slider (faster steps)
+	std::chrono::steady_clock::time_point g_sliderLast{};
+
+	// ---- a label / value value "{bars:3}" or "{bars:3-1}" (a range) is drawn as signal bars like the status bar's ----
+	struct BarsSpec
+	{
+		int hi = -1, lo = -1;  // lo < 0: one icon
+	};
+	BarsSpec ParseBars(const std::string& a_value)
+	{
+		BarsSpec s;
+		if (a_value.size() < 8 || a_value.rfind("{bars:", 0) != 0 || a_value.back() != '}') return s;
+		const char* p = a_value.c_str() + 6;
+		if (*p < '0' || *p > '4') return s;
+		s.hi = *p++ - '0';
+		if (*p == '-' && p[1] >= '0' && p[1] <= '4') {
+			s.lo = p[1] - '0';
+			p += 2;
+		}
+		if (*p != '}') s = {};
+		return s;
+	}
+
+	int BarsIconWidth(float a_f) { return 3 * int(a_f * 0.3f) + std::max(2, int(a_f * 0.17f)); }
+
+	int BarsWidth(const BarsSpec& a_s, float a_f)
+	{
+		if (a_s.hi < 0) return 0;
+		if (a_s.hi == 0) return TextWidth(Tr("无服务"), a_f * 0.85f) + int(a_f * 0.45f) + BarsIconWidth(a_f);
+		return a_s.lo < 0 ? BarsIconWidth(a_f) : 2 * BarsIconWidth(a_f) + TextWidth(" – ", a_f);
+	}
+
+	// one signal icon with its left edge at a_x, on a text line starting at a_y
+	void BarsIcon(Canvas& c, int a_x, int a_y, float a_f, int a_bars)
+	{
+		const int bh = int(a_f * 0.8f), by = a_y + int(a_f * 1.05f) - bh;
+		for (int i = 0; i < 4; ++i) {
+			const int h = int(bh * (0.3f + 0.233f * i));
+			Rect(c, a_x + i * int(a_f * 0.3f), by + bh - h, std::max(2, int(a_f * 0.17f)), h, i < a_bars ? kText : kLine);
+		}
+	}
+
+	// right-aligned at a_right
+	void DrawBars(Canvas& c, int a_right, int a_y, float a_f, const BarsSpec& a_s)
+	{
+		int x = a_right - BarsWidth(a_s, a_f);
+		if (a_s.hi == 0) {
+			Text(c, x, a_y + int(a_f * 0.1f), Tr("无服务"), a_f * 0.85f, kDim);
+			x += TextWidth(Tr("无服务"), a_f * 0.85f) + int(a_f * 0.45f);
+		}
+		BarsIcon(c, x, a_y, a_f, a_s.hi);
+		if (a_s.lo >= 0) {
+			x += BarsIconWidth(a_f);
+			Text(c, x, a_y, " – ", a_f, kDim);
+			BarsIcon(c, x + TextWidth(" – ", a_f), a_y, a_f, a_s.lo);
+		}
+	}
+
+	// one laid-out block (content coordinates: y = 0 at the top of the scrolled area)
+	struct Item
+	{
+		const Web::Block*        block = nullptr;
+		int                      y = 0, h = 0;
+		std::vector<std::string> lines, sub;  // wrapped text; link sub line / pair value lines
+		std::string              a, b;        // pair label / value
+		const Picture*           image = nullptr;
+		int                      link = -1;
+		float                    series = 0.0f;  // slider: the knob position 0..1
+	};
+}
+
+namespace Kit
+{
+	void DrawBlocks(Canvas& c, int top, int limit, const std::vector<Web::Block>& blocks, const BlockSource& a_src,
+		const std::string& key, int& a_sel, int& a_scroll, int a_selId, BlockLayout& L)
+	{
+		const float H = float(c.h), W = float(c.w);
+		const int   pad = Pad(c);
+		const float f = std::max(13.0f, H * 0.04f);
+		L.key = key;
+		L.links.clear();
+		L.viewH = std::max(1, limit - top);
+		L.contentH = 0;
+		// SolNet {name}-style variables: site pages only (an external app's text is shown as it is)
+		auto ex = [&](const std::string& a_text) { return a_src.vars ? Web::Expand(a_text, *a_src.vars) : a_text; };
+		// layout
+		const int   inner = int(W * 0.025f);
+		const int   avail = c.w - 2 * pad - 2 * inner;
+		const float lineH = f * 1.38f, subF = f * 0.78f, noteF = f * 0.8f;
+		const int   barH = std::max(3, int(H * 0.008f));
+		std::vector<Item> items;
+		items.reserve(blocks.size());
+		int cy = 0;
+		for (const auto& b : blocks) {
+			Item it;
+			it.block = &b;
+			it.y = cy;
+			const auto text = ex(b.text.Get());
+			switch (b.kind) {
+			case Web::Kind::kHeading:
+				it.lines = Wrap(text, f * 0.85f, avail);
+				it.h = int(f * 0.6f) + int(f * 0.85f * 1.35f) * int(it.lines.size()) + int(f * 0.45f);
+				break;
+			case Web::Kind::kParagraph:
+				it.lines = Wrap(text, f, avail);
+				it.h = int(lineH) * int(it.lines.size()) + int(f * 0.45f);
+				break;
+			case Web::Kind::kPair: {
+				it.a = text;
+				it.b = ex(b.value.Get());
+				const auto bars = ParseBars(it.b);
+				const int  vw = bars.hi >= 0 ? BarsWidth(bars, f) : TextWidth(it.b.c_str(), f);
+				const bool two = bars.hi < 0 && TextWidth(it.a.c_str(), f) + int(f) + vw > avail;
+				if (two) it.sub = Wrap(it.b, f, avail);
+				it.h = int(f * 1.5f) + int(f * 1.3f) * int(it.sub.size()) + (b.fraction >= 0 ? barH + int(f * 0.4f) : 0) + int(f * 0.35f);
+				break;
+			}
+			case Web::Kind::kLink:
+			case Web::Kind::kAd: {
+				it.link = int(L.links.size());
+				it.lines = Wrap(text, f, avail - int(f * 1.4f));
+				const auto sub = (b.kind == Web::Kind::kAd ? std::string(Tr("广告")) + " · " : std::string{}) + ex(b.value.Get());
+				if (!sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
+				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
+				L.links.push_back({ cy, rowH, b.target, text });
+				it.h = rowH + int(f * 0.3f);  // gap under the row
+				break;
+			}
+			case Web::Kind::kSlider: {
+				it.link = int(L.links.size());
+				const int  lo = b.series.size() >= 4 ? int(b.series[0]) : 1;
+				const int  hi = b.series.size() >= 4 ? int(b.series[1]) : 1;
+				const int  unit = b.series.size() >= 4 ? int(b.series[3]) : 0;
+				const auto found = g_sliders.find(key + "#" + std::to_string(it.link));
+				const int  v = std::clamp(found != g_sliders.end() ? found->second : (b.series.size() >= 4 ? int(b.series[2]) : lo), lo, std::max(lo, hi));
+				it.a = text;
+				it.b = std::to_string(v) + " / " + std::to_string(hi);
+				it.sub = Wrap(Web::SliderText(ex(b.value.Get()), v, unit), subF, avail - int(f * 1.4f));
+				it.series = float(hi > lo ? float(v - lo) / float(hi - lo) : 1.0f);
+				const int rowH = int(f * 0.55f) * 2 + int(lineH) + int(f * 1.1f) + int(subF * 1.35f) * int(it.sub.size());
+				BlockLink lp{ cy, rowH, Web::SliderText(b.target, v, unit), Web::SliderText(text, v, unit) };
+				lp.slider = true;
+				lp.lo = lo;
+				lp.hi = std::max(lo, hi);
+				lp.value = v;
+				L.links.push_back(std::move(lp));
+				it.h = rowH + int(f * 0.3f);
+				break;
+			}
+			case Web::Kind::kRule: it.h = int(f * 0.9f); break;
+			case Web::Kind::kChart:
+				if (!text.empty()) it.lines = Wrap(text, noteF, avail);
+				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(H * 0.17f) + int(f * 0.6f);
+				break;
+			case Web::Kind::kNote:
+				it.lines = Wrap(text, noteF, avail);
+				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
+				break;
+			case Web::Kind::kImage:
+				it.image = Image(a_src.dir, b.target, avail, int(H * 0.45f));
+				it.h = (it.image && !it.image->px.empty() ? it.image->h : int(f * 2.4f)) + int(f * 0.5f);
+				break;
+			default: it.h = 0; break;
+			}
+			cy += it.h;
+			items.push_back(std::move(it));
+		}
+		L.contentH = cy;
+		const int maxScroll = std::max(0, cy - L.viewH);
+		a_scroll = std::clamp(a_scroll, 0, maxScroll);
+		if (a_sel >= int(L.links.size())) a_sel = -1;
+		// selection box over the selected link
+		FRect box{ -1, -1, 0, 0 };
+		if (a_sel >= 0) {
+			const auto& l = L.links[std::size_t(a_sel)];
+			box = SelBox(a_selId, { pad, top + l.y - a_scroll, c.w - 2 * pad, l.h });
+		} else {
+			SelReset();  // the next selection appears in place
+		}
+		ListArea(top, limit);
+		RowMark(-1 - a_scroll, top);  // differs per scroll position: a scroll step animates
+		const int saveY0 = c.clipY0, saveY1 = c.clipY1;
+		c.clipY0 = top;
+		c.clipY1 = limit;
+		if (a_sel >= 0) {
+			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+		}
+		for (std::size_t i = 0; i < items.size(); ++i) {
+			const auto& it = items[i];
+			const int   iy = top + it.y - a_scroll;
+			if (iy + it.h < top || iy > limit) continue;
+			RowMark(int(i), iy);
+			const auto& b = *it.block;
+			switch (b.kind) {
+			case Web::Kind::kHeading: {
+				const float hf = f * 0.85f;
+				int         ty = iy + int(f * 0.6f);
+				for (const auto& l : it.lines) {
+					Text(c, pad, ty, l.c_str(), hf, kStripe[1]);
+					ty += int(hf * 1.35f);
+				}
+				if (it.lines.size() == 1) {
+					const int gw = TextWidth(it.lines[0].c_str(), hf) + int(hf * 0.6f);
+					if (gw < c.w - 2 * pad) Rect(c, pad + gw, iy + int(f * 0.6f) + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
+				}
+				break;
+			}
+			case Web::Kind::kParagraph: {
+				int ty = iy;
+				for (const auto& l : it.lines) {
+					Text(c, pad + inner, ty, l.c_str(), f, kText);
+					ty += int(lineH);
+				}
+				break;
+			}
+			case Web::Kind::kPair: {
+				const auto bars = ParseBars(it.b);
+				Text(c, pad + inner, iy, Fit(it.a, f, bars.hi >= 0 ? avail - BarsWidth(bars, f) - int(f * 0.6f) : avail).c_str(), f, kDim);
+				int yy = iy;
+				if (bars.hi >= 0) {
+					DrawBars(c, c.w - pad - inner, iy, f, bars);
+				} else if (it.sub.empty()) {
+					Text(c, c.w - pad - inner - TextWidth(it.b.c_str(), f), iy, it.b.c_str(), f, kText);
+				} else {
+					for (const auto& l : it.sub) {
+						yy += int(f * 1.3f);
+						Text(c, pad + inner, yy, l.c_str(), f, kText);
+					}
+				}
+				if (b.fraction >= 0) {
+					const int by = yy + int(f * 1.4f);
+					Rect(c, pad + inner, by, avail, barH, kPanel);
+					Rect(c, pad + inner, by, int(avail * b.fraction), barH, b.fraction < 0.25f ? kWarn : kText);
+				}
+				Rect(c, pad, iy + it.h - int(f * 0.2f), c.w - 2 * pad, 1, kLine, 0.5f);
+				break;
+			}
+			case Web::Kind::kLink:
+			case Web::Kind::kAd: {
+				const auto& l = L.links[std::size_t(it.link)];
+				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				if (!on) {
+					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
+					Rect(c, pad, iy, 3, l.h, b.kind == Web::Kind::kAd ? kGold : kStripe[3]);
+				}
+				int ty = iy + int(f * 0.55f);
+				for (const auto& t : it.lines) {
+					Text(c, pad + inner, ty, t.c_str(), f, on ? kSelText : kText);
+					ty += int(lineH);
+				}
+				for (const auto& t : it.sub) {
+					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
+					ty += int(subF * 1.35f);
+				}
+				Text(c, c.w - pad - inner - TextWidth("›", f * 1.2f), iy + l.h / 2 - int(f * 0.75f), "›", f * 1.2f, on ? kSelText : kDim);
+				break;
+			}
+			case Web::Kind::kSlider: {
+				const auto& l = L.links[std::size_t(it.link)];
+				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				if (!on) {
+					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
+					Rect(c, pad, iy, 3, l.h, kStripe[3]);
+				}
+				int ty = iy + int(f * 0.55f);
+				Text(c, pad + inner, ty, Fit(it.a, f, avail / 2).c_str(), f, on ? kSelText : kText);
+				const std::string shown = on ? "‹ " + it.b + " ›" : it.b;
+				Text(c, c.w - pad - inner - TextWidth(shown.c_str(), f), ty, shown.c_str(), f, on ? kSelText : kText);
+				ty += int(lineH);
+				const int bx = pad + inner, bw = avail, by = ty + int(f * 0.35f), bh = std::max(4, barH);
+				Rect(c, bx, by, bw, bh, on ? kSelText : kLine, on ? 0.35f : 1.0f);
+				Rect(c, bx, by, int(bw * it.series), bh, on ? kSelText : kStripe[3]);
+				const int knob = int(f * 0.7f);
+				Rect(c, bx + int((bw - knob) * it.series), by + bh / 2 - knob / 2, knob, knob, on ? kSelText : kText);
+				ty += int(f * 1.1f);
+				for (const auto& t : it.sub) {
+					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
+					ty += int(subF * 1.35f);
+				}
+				break;
+			}
+			case Web::Kind::kRule: Rect(c, pad, iy + it.h / 2, c.w - 2 * pad, 1, kLine); break;
+			case Web::Kind::kChart: {
+				int ty = iy;
+				for (const auto& l : it.lines) {
+					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
+					ty += int(noteF * 1.4f);
+				}
+				const int gx = pad + inner, gw = avail, gh = int(H * 0.17f), gy = ty + int(f * 0.15f);
+				Rect(c, gx, gy, gw, gh, kPanel, 0.75f);
+				const auto& v = b.series;
+				if (v.size() < 2) {
+					TextCentered(c, gx + gw / 2, gy + gh / 2 - int(noteF * 0.6f), Tr("数据不足"), noteF, kDim);
+					break;
+				}
+				float lo = *std::min_element(v.begin(), v.end()), hi = *std::max_element(v.begin(), v.end());
+				if (hi - lo < 1e-3f) hi = lo + 1.0f;
+				const float ctop = float(gy) + gh * 0.12f, span = gh * 0.76f;
+				auto px = [&](std::size_t a_i) { return float(gx) + float(gw - 1) * float(a_i) / float(v.size() - 1); };
+				auto py = [&](float a_v) { return ctop + span * (1.0f - (a_v - lo) / (hi - lo)); };
+				for (int x = gx; x < gx + gw; ++x) {  // area under the line
+					const float       t = float(x - gx) / float(gw - 1) * float(v.size() - 1);
+					const std::size_t i0 = std::min(v.size() - 2, std::size_t(t));
+					const float       yv = py(v[i0] + (v[i0 + 1] - v[i0]) * (t - float(i0)));
+					for (int y = int(yv); y < gy + gh; ++y) c.Blend(x, y, kStripe[3], 0.18f);
+				}
+				for (std::size_t i = 0; i + 1 < v.size(); ++i) {  // the line, 2 px
+					const float x0 = px(i), y0 = py(v[i]), x1 = px(i + 1), y1 = py(v[i + 1]);
+					const int   steps = int(std::max(std::abs(x1 - x0), std::abs(y1 - y0)) * 2.0f) + 1;
+					for (int k = 0; k <= steps; ++k) {
+						const float t = float(k) / float(steps);
+						const int   x = int(x0 + (x1 - x0) * t), y = int(y0 + (y1 - y0) * t);
+						c.Blend(x, y, kText, 1.0f), c.Blend(x, y + 1, kText, 1.0f);
+					}
+				}
+				Rect(c, int(px(v.size() - 1)) - 3, int(py(v.back())) - 3, 7, 7, kGold);
+				char buf[32];
+				std::snprintf(buf, sizeof(buf), "%.0f", hi);
+				Text(c, gx + gw - int(noteF * 0.3f) - TextWidth(buf, noteF * 0.85f), gy + int(noteF * 0.1f), buf, noteF * 0.85f, kDim);
+				std::snprintf(buf, sizeof(buf), "%.0f", lo);
+				Text(c, gx + gw - int(noteF * 0.3f) - TextWidth(buf, noteF * 0.85f), gy + gh - int(noteF * 1.2f), buf, noteF * 0.85f, kDim);
+				break;
+			}
+			case Web::Kind::kNote: {
+				int ty = iy;
+				for (const auto& l : it.lines) {
+					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
+					ty += int(noteF * 1.4f);
+				}
+				break;
+			}
+			case Web::Kind::kImage: {
+				if (it.image && !it.image->px.empty()) {
+					const auto& im = *it.image;
+					const int   ox = pad + inner + (avail - im.w) / 2;
+					for (int yy = 0; yy < im.h; ++yy) {
+						for (int xx = 0; xx < im.w; ++xx) {
+							const auto* p = &im.px[(std::size_t(yy) * im.w + xx) * 4];
+							c.Blend(ox + xx, iy + yy, { p[0], p[1], p[2] }, p[3] / 255.0f);
+						}
+					}
+				} else {
+					const int bh = int(f * 2.4f);
+					Frame(c, pad + inner, iy, avail, bh, 1, kLine);
+					TextCentered(c, c.w / 2, iy + bh / 2 - int(f * 0.45f), it.image ? Tr("图片无法加载") : Tr("图片加载中…"), f * 0.75f, kDim);
+				}
+				break;
+			}
+			default: break;
+			}
+		}
+		c.clipY0 = saveY0;
+		c.clipY1 = saveY1;
+		if (maxScroll > 0) ScrollBar(c, top, L.viewH, cy, a_scroll);
+	}
+
+	bool BlockNav(const BlockLayout& a_layout, const std::string& a_key, OS::Key a_dir, int& a_sel, int& a_scroll)
+	{
+		const bool  laid = a_layout.Laid(a_key);
+		const auto& links = a_layout.links;
+		const int   nl = laid ? int(links.size()) : 0;
+		const int   view = a_layout.viewH;
+		const int   step = std::max(1, view * 2 / 5);
+		const int   maxScroll = laid ? std::max(0, a_layout.contentH - view) : 0;
+		if (a_dir == OS::Key::kDown) {
+			int next = a_sel + 1;
+			if (a_sel < 0) {
+				next = 0;
+				while (next < nl && links[std::size_t(next)].y < a_scroll) ++next;
+			}
+			if (next < nl && links[std::size_t(next)].y < a_scroll + view + view / 2) {
+				a_sel = next;
+				const auto& l = links[std::size_t(next)];
+				if (l.y + l.h > a_scroll + view) a_scroll = std::min(maxScroll, l.y + l.h - view);
+				if (l.y < a_scroll) a_scroll = l.y;
+			} else {
+				if (a_scroll >= maxScroll) return false;
+				a_scroll = std::min(maxScroll, a_scroll + step);
+				if (a_sel >= 0 && a_sel < nl && links[std::size_t(a_sel)].y < a_scroll) a_sel = -1;
+			}
+			return true;
+		}
+		int prev = a_sel - 1;
+		if (a_sel < 0) {
+			prev = nl - 1;
+			while (prev >= 0 && links[std::size_t(prev)].y + links[std::size_t(prev)].h > a_scroll + view) --prev;
+		}
+		if (prev >= 0 && prev < nl && links[std::size_t(prev)].y + links[std::size_t(prev)].h > a_scroll - view / 2) {
+			a_sel = prev;
+			const auto& l = links[std::size_t(prev)];
+			if (l.y < a_scroll) a_scroll = std::max(0, l.y);
+			if (l.y + l.h > a_scroll + view) a_scroll = std::min(maxScroll, l.y + l.h - view);
+		} else if (a_scroll > 0) {
+			a_scroll = std::max(0, a_scroll - step);
+			if (a_sel >= 0 && a_sel < nl && links[std::size_t(a_sel)].y + links[std::size_t(a_sel)].h > a_scroll + view) a_sel = -1;
+		} else if (a_sel >= 0) {
+			a_sel = -1;
+		} else {
+			return false;
+		}
+		return true;
+	}
+
+	bool SliderStep(const BlockLayout& a_layout, const std::string& a_key, int a_sel, bool a_right)
+	{
+		const BlockLink* l = a_layout.Link(a_key, a_sel);
+		if (!l || !l->slider) return false;
+		const auto now = std::chrono::steady_clock::now();
+		g_sliderStreak = now - g_sliderLast < std::chrono::milliseconds(250) ? g_sliderStreak + 1 : 0;
+		g_sliderLast = now;
+		// held down: steps grow (1, then a fiftieth, then a tenth of the range)
+		const int range = l->hi - l->lo;
+		const int step = g_sliderStreak < 8 ? 1 : g_sliderStreak < 24 ? std::max(1, range / 50) : std::max(1, range / 10);
+		const int next = std::clamp(l->value + (a_right ? step : -step), l->lo, l->hi);
+		if (next == l->value) return false;
+		g_sliders[a_key + "#" + std::to_string(a_sel)] = next;
+		if (g_sliders.size() > 200) g_sliders.erase(g_sliders.begin());
+		return true;
+	}
+
+	void ForgetSlider(const std::string& a_key, int a_index) { g_sliders.erase(a_key + "#" + std::to_string(a_index)); }
+}

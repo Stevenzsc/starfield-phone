@@ -46,6 +46,7 @@ namespace Kit
 	// and colour each item by Covered (dark text where the box is)
 	FRect SelBox(int a_page, const IRect& a_target);
 	bool  Covered(const FRect& a_box, int x, int y, int w, int h);
+	void  SelReset();  // the next SelBox appears in place (a new page) instead of sliding from the last one
 
 	// smooth list scrolling: the list's area, then the top y of every item drawn (index, y); when the first item
 	// changes between two frames of the same page the system slides between them
