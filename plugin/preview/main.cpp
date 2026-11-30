@@ -732,6 +732,94 @@ int main(int argc, char** argv)
 	OS::Pump(true);
 	Settle();
 	Sheet(out + "/dd3-dice-home.png", 6, 40);
+	// API v1 additions: new blocks, a canvas page, the home screen line, a permission dialog and Settings > App
+	// permissions, merged fetches. A third app with no handler of its own, so the pages stay as set here.
+	{
+		Ui::ExtAppDesc d;
+		d.id = "preview.apiv1";
+		d.nameZh = "接口";
+		d.nameEn = "API";
+		d.icon = 0xE943;
+		d.onEvent = [](const Ui::ExtEvent& a_ev) {
+			g_extLog += "v1:" + std::to_string(a_ev.type) + (a_ev.target.empty() ? "" : ":" + a_ev.target) + " ";
+			return 0;
+		};
+		const int app = Ui::ExtRegister(d);
+		Ui::ExtSetName(app, "ru", "API RU");
+		Ui::ExtSetWidget(app, "第 3 页 · 12%");
+		// two apps asking for the same data: one request with both answers to send
+		Ui::ExtFetch(app, "quests", "a");
+		Ui::ExtFetch(g_extApp, "quests", "b");
+		Ui::ExtFetch(app, "book:0001A2B3", "c");
+		std::printf("fetch: unknown key -> %d, unknown topic -> %d\n", Ui::ExtFetch(app, "nope", "x"), Ui::ExtSubscribe(app, "nope", true));
+		for (const auto& r : Ui::ExtTakeRequests()) std::printf("fetch: request '%s' for %zu asker(s)\n", r.key.c_str(), r.to.size());
+		Press(Ui::Key::kBack);
+		OS::Pump(true);
+		Settle();
+		Sheet(out + "/y0-home-widget.png", 6, 40);
+		Ui::ExtSetPage(app, R"({ "title": "v1 blocks", "blocks": [
+			{ "link": "Notes", "to": "n", "icon": "E70B", "sub": "an icon on the left" },
+			{ "link": "Picture", "to": "p", "thumb": "mem:dots", "sub": "a thumbnail" },
+			{ "ring": 0.62, "title": "Survey", "sub": "62 of 100 scanned" },
+			{ "ring": 0.12, "title": "Battery" },
+			{ "p": "Large text for reading: the quick brown fox jumps over the lazy dog.", "size": "l" },
+			{ "note": "Small note", "size": "s" },
+			{ "map": [[0.2, 0.3, "You"], [0.7, 0.6, "Outpost"], [0.5, 0.9, "Ship"]], "title": "Area" } ] })");
+		{
+			constexpr int             kW = 64, kH = 64;
+			std::vector<std::uint8_t> px(std::size_t(kW) * kH * 4, 255);
+			for (int i = 0; i < kW * kH; ++i) px[std::size_t(i) * 4 + 1] = std::uint8_t((i % kW) * 4);
+			Ui::ExtSetImage(app, "dots", std::move(px), kW, kH);
+		}
+		if (!Ui::ExtOpenApp("preview.apiv1", "deep/link")) std::printf("open app: failed\n");
+		OS::Pump(true);
+		Settle();
+		Sheet(out + "/y1-v1-blocks.png", 6, 40);
+		// a canvas page: the app's own picture over the whole area
+		{
+			constexpr int             kW = 378, kH = 600;
+			std::vector<std::uint8_t> px(std::size_t(kW) * kH * 4);
+			for (int y = 0; y < kH; ++y) {
+				for (int x = 0; x < kW; ++x) {
+					auto* q = &px[(std::size_t(y) * kW + x) * 4];
+					q[0] = std::uint8_t(x * 255 / kW), q[1] = std::uint8_t(y * 255 / kH), q[2] = ((x / 30 + y / 30) % 2) ? 200 : 40, q[3] = 255;
+				}
+			}
+			Ui::ExtSetImage(app, "screen", std::move(px), kW, kH);
+		}
+		Ui::ExtSetPage(app, R"({ "canvas": "mem:screen" })");
+		OS::Pump(true);
+		Settle();
+		Sheet(out + "/y2-canvas.png", 6, 40);
+		// a sensitive action: the phone asks the player (Enter = allow)
+		std::printf("action pay -> %d, unknown -> %d\n", Ui::ExtAction(app, "pay", R"({"amount": -100})", "t"), Ui::ExtAction(app, "fly", "", "t"));
+		OS::Pump(true);
+		Sheet(out + "/y3-permission.png", 6, 40);
+		Press(Ui::Key::kEnter);
+		OS::Pump(true);
+		for (const auto& r : Ui::ExtTakeRequests()) std::printf("action: request '%s' %s from %s\n", r.key.c_str(), r.args.c_str(), r.appId.c_str());
+		std::printf("action pay again -> %d (allowed, no dialog)\n", Ui::ExtAction(app, "pay", R"({"amount": 5})", "t2"));
+		Ui::ExtTakeRequests();
+		// Settings > App settings > App permissions
+		{
+			std::lock_guard lk(OS::Lock());
+			if (auto* settings = OS::Find("settings")) OS::Launch(*settings);
+		}
+		OS::Pump(true);
+		Settle();
+		for (int i = 0; i < 7; ++i) Press(Ui::Key::kDown);  // App settings
+		Press(Ui::Key::kEnter);
+		Settle();
+		Press(Ui::Key::kUp);  // the last row: App permissions
+		Press(Ui::Key::kEnter);
+		Settle();
+		Sheet(out + "/y4-permissions.png", 6, 40);
+		Press(Ui::Key::kBack);
+		Press(Ui::Key::kBack);
+		Press(Ui::Key::kBack);
+		OS::Pump(true);
+		Settle();
+	}
 
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
 	{

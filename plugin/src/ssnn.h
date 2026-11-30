@@ -12,6 +12,9 @@
 // This file does not use CommonLibSF; game state comes in through the StageDone callback.
 namespace Ssnn
 {
+	// one file out of a GNRL .ba2 archive (zlib), a_name with forward slashes ("strings/starfield_en.dlstrings")
+	bool ReadArchive(const std::filesystem::path& a_ba2, const std::string& a_name, std::vector<char>& a_out, std::string& a_err);
+
 	struct Story
 	{
 		std::uint32_t              scene = 0;

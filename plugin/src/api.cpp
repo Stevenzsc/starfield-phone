@@ -170,6 +170,23 @@ namespace
 		return CopyOut(v, a_buf, a_size);
 	}
 
+	int32_t __cdecl ApiFetch(int32_t a_app, const char* a_key, const char* a_tag) { return Ui::ExtFetch(a_app, Str(a_key), Str(a_tag)); }
+
+	int32_t __cdecl ApiAction(int32_t a_app, const char* a_action, const char* a_args, const char* a_tag)
+	{
+		return Ui::ExtAction(a_app, Str(a_action), Str(a_args), Str(a_tag));
+	}
+
+	int32_t __cdecl ApiSubscribe(int32_t a_app, const char* a_topic, int32_t a_on) { return Ui::ExtSubscribe(a_app, Str(a_topic), a_on != 0); }
+
+	int32_t __cdecl ApiSend(int32_t a_app, const char* a_to, const char* a_text) { return Ui::ExtSend(a_app, Str(a_to), Str(a_text)); }
+
+	int32_t __cdecl ApiSetName(int32_t a_app, const char* a_code, const char* a_name) { return Ui::ExtSetName(a_app, Str(a_code), Str(a_name)); }
+
+	int32_t __cdecl ApiSetWidget(int32_t a_app, const char* a_text) { return Ui::ExtSetWidget(a_app, Str(a_text)); }
+
+	int32_t __cdecl ApiPlayFile(int32_t a_app, const char* a_path) { return Ui::ExtPlayFile(a_app, Str(a_path)); }
+
 	const StarPhoneAPI kApi{
 		STARPHONE_API_VERSION,
 		sizeof(StarPhoneAPI),
@@ -190,6 +207,13 @@ namespace
 		ApiStoreGet,
 		ApiQuery,
 		LanguageCode,
+		ApiFetch,
+		ApiAction,
+		ApiSubscribe,
+		ApiSend,
+		ApiSetName,
+		ApiSetWidget,
+		ApiPlayFile,
 	};
 }
 

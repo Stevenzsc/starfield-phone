@@ -5,7 +5,8 @@
 // react to events. Not part of the release package.
 //
 // Pages: home (links to the others), controls (toggle / input / choice / slider), system (keyboard, dialog, timer,
-// sound, rumble), picture (a picture drawn here), game (Query), settings (from Settings > App settings, saved values).
+// sound, rumble), picture (a picture drawn here), game (Query), settings (from Settings > App settings, saved values),
+// more (the later version 1 functions: Fetch, books, Action, topics, Send, new blocks, canvas, widget, PlayFile).
 
 #include "SFSE/SFSE.h"
 
@@ -13,6 +14,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -32,6 +34,28 @@ namespace
 	int         g_ticks = 0;      // timer events
 	bool        g_timer = false;
 	std::string g_last;           // the last keyboard / dialog answer, shown on the system page
+	std::string g_fetched;        // the last Fetch / Action answer (more page)
+	std::string g_topic;          // the last topic event
+	std::vector<std::pair<std::string, std::string>> g_books;  // (form id, name) from "inventory:BOOK"
+	std::vector<std::string>                         g_bookPages;
+	std::string                                      g_bookName;
+	int                                              g_bookPage = 0;
+
+	// JSON string with quotes, backslashes and control characters escaped (answers from the phone are JSON text)
+	std::string J(const std::string& a_text)
+	{
+		std::string out = "\"";
+		for (const unsigned char c : a_text) {
+			if (c == '"' || c == '\\') out += '\\', out += char(c);
+			else if (c == '\n') out += "\\n";
+			else if (c < 0x20) out += ' ';
+			else out += char(c);
+		}
+		return out + "\"";
+	}
+
+	// the later version 1 functions are there (a phone from before them has a smaller table)
+	bool HasV1More() { return g_api->size >= offsetof(StarPhoneAPI, PlayFile) + sizeof(void*); }
 
 	std::string Num(long long a_n) { return std::to_string(a_n); }
 
@@ -57,7 +81,50 @@ namespace
 			{ "link": { "zh": "系统功能", "en": "System" }, "to": "go:system", "sub": { "zh": "键盘、对话框、定时器、声音、震动", "en": "keyboard, dialog, timer, sound, rumble" } },
 			{ "link": { "zh": "自绘图片", "en": "Drawn picture" }, "to": "go:picture" },
 			{ "link": { "zh": "游戏数据", "en": "Game data" }, "to": "go:game" },
-			{ "link": { "zh": "发一条消息", "en": "Send a message" }, "to": "notify" }
+			{ "link": { "zh": "发一条消息", "en": "Send a message" }, "to": "notify" },
+			{ "link": { "zh": "更多接口", "en": "More API" }, "to": "go:more", "icon": "E8A4",
+			  "sub": { "zh": "数据请求、书籍、操作、订阅、画布", "en": "fetch, books, actions, topics, canvas" } }
+		] })";
+	}
+
+	std::string MorePage(const char* a_anim)
+	{
+		std::string books;
+		for (const auto& [id, name] : g_books) books += R"(, { "link": )" + J(name) + R"(, "to": "book:)" + id + R"(", "icon": "E82D" })";
+		return R"({ "id": "more", "back": "go:home", "anim": ")" + std::string(a_anim) + R"(", "title": { "zh": "更多接口", "en": "More API" }, "blocks": [
+			{ "ring": )" + std::to_string((g_count % 10) / 10.0) + R"(, "title": { "zh": "计数进度", "en": "Count progress" }, "sub": ")" + Num(g_count % 10) + R"( / 10" },
+			{ "kv": [ { "zh": "上一个回答", "en": "Last answer" }, "" ] },
+			{ "note": )" + J(g_fetched.substr(0, 600)) + R"(, "size": "s" },
+			{ "kv": [ { "zh": "上一个订阅事件", "en": "Last topic" }, )" + J(g_topic.substr(0, 120)) + R"( ] },
+			{ "h": "Fetch" },
+			{ "link": "character", "to": "f:character" },
+			{ "link": "quests", "to": "f:quests" },
+			{ "link": "crew", "to": "f:crew" },
+			{ "link": "nearby", "to": "f:nearby" },
+			{ "link": "bank", "to": "f:bank" },
+			{ "link": "planet", "to": "f:planet" },
+			{ "link": "photos", "to": "f:photos" },
+			{ "link": { "zh": "身上的书", "en": "Books you carry" }, "to": "f:inventory:BOOK", "sub": ")" + Num(static_cast<long long>(g_books.size())) + R"(" })" + books + R"(,
+			{ "h": "Action" },
+			{ "link": { "zh": "给 1 信用币（需要允许）", "en": "Give 1 credit, asks first" }, "to": "a:pay:1" },
+			{ "link": { "zh": "拿走 1 信用币（需要允许）", "en": "Take 1 credit, asks first" }, "to": "a:pay:-1" },
+			{ "link": { "zh": "打开相机", "en": "Open the camera" }, "to": "a:camera" },
+			{ "link": { "zh": "发到信息", "en": "Post to Messages" }, "to": "a:message" },
+			{ "link": { "zh": "用深链接重开本页", "en": "Reopen this page by a deep link" }, "to": "a:open" },
+			{ "h": { "zh": "其他", "en": "Other" } },
+			{ "link": { "zh": "发给自己（Send）", "en": "Send to myself" }, "to": "send" },
+			{ "link": { "zh": "播放 hello.wav", "en": "Play hello.wav" }, "to": "wav", "sub": "Data\\SFSE\\Plugins\\StarPhoneHello\\hello.wav" },
+			{ "link": { "zh": "画布页", "en": "Canvas page" }, "to": "go:canvas" },
+			{ "map": [[0.2, 0.3, "A"], [0.7, 0.6, "B"]], "title": { "zh": "地图块", "en": "Map block" } }
+		] })";
+	}
+
+	std::string BookPage(const char* a_anim)
+	{
+		const std::string text = g_bookPages.empty() ? std::string("-") : g_bookPages[std::size_t(g_bookPage)];
+		return R"({ "id": "book)" + Num(g_bookPage) + R"(", "back": "go:more", "anim": ")" + std::string(a_anim) + R"(", "title": )" + J(g_bookName) + R"(, "blocks": [
+			{ "note": ")" + Num(g_bookPage + 1) + " / " + Num(static_cast<long long>(g_bookPages.size())) + R"(  ← →" },
+			{ "p": )" + J(text) + R"(, "size": "l" }
 		] })";
 	}
 
@@ -139,9 +206,13 @@ namespace
 		else if (g_pageId == "picture") page = PicturePage(a_anim);
 		else if (g_pageId == "game") page = GamePage(a_anim);
 		else if (g_pageId == "settings") page = SettingsPage(a_anim);
+		else if (g_pageId == "more") page = MorePage(a_anim);
+		else if (g_pageId == "book") page = BookPage(a_anim);
+		else if (g_pageId == "canvas") page = R"({ "id": "canvas", "back": "go:more", "canvas": "mem:rings" })";
 		else page = HomePage(a_anim);
 		g_api->SetPage(g_app, page.c_str());
 		g_api->SetBadge(g_app, g_count);  // the count also shows on the tile
+		if (HasV1More()) g_api->SetWidget(g_app, ("count " + Num(g_count)).c_str());
 	}
 
 	// concentric rings with a colour sweep; a_phase turns it
@@ -186,9 +257,70 @@ namespace
 		switch (a_ev->type) {
 		case STARPHONE_EVENT_OPEN:
 			LoadSaved();  // the character may have changed since the last time
-			g_pageId = target == "settings" ? "settings" : "home";
+			g_pageId = target == "settings" ? "settings" : target == "more" ? "more" : "home";  // "more": the deep link
 			Show();
 			return 0;
+		case STARPHONE_EVENT_FETCH:
+			if (target == "books" && a_ev->value) {
+				// [{"id":"0001A2B3","name":"...",...}, ...]: pick ids and names without a JSON library
+				g_books.clear();
+				for (std::size_t at = text.find("\"id\":\""); at != std::string::npos; at = text.find("\"id\":\"", at + 1)) {
+					const auto id = text.substr(at + 6, 8);
+					const auto n = text.find("\"name\":\"", at);
+					const auto e = n == std::string::npos ? n : text.find('"', n + 8);
+					g_books.emplace_back(id, e == std::string::npos ? id : text.substr(n + 8, e - n - 8));
+				}
+			} else if (target.rfind("book:", 0) == 0 && a_ev->value) {
+				// {"id":..,"name":..,"pages":["...","..."]}: split the pages array (strings escaped as JSON)
+				g_bookPages.clear();
+				const auto at = text.find("\"pages\":[");
+				for (std::size_t i = at == std::string::npos ? text.size() : at + 9; i < text.size() && text[i] != ']';) {
+					if (text[i] != '"') {
+						++i;
+						continue;
+					}
+					std::string page;
+					for (++i; i < text.size() && text[i] != '"'; ++i) {
+						if (text[i] == '\\' && i + 1 < text.size()) {
+							++i;
+							page += text[i] == 'n' ? '\n' : text[i];
+						} else {
+							page += text[i];
+						}
+					}
+					++i;
+					g_bookPages.push_back(std::move(page));
+				}
+				g_bookPage = 0;
+				g_pageId = "book";
+				Show("push");
+				return 0;
+			}
+			g_fetched = target + (a_ev->value ? " = " : " failed: ") + text;
+			if (g_api->IsShown(g_app) && g_pageId == "more") Show();
+			return 0;
+		case STARPHONE_EVENT_ACTION:
+			g_fetched = "action " + target + (a_ev->value ? " done " : " not done: ") + text;
+			if (g_api->IsShown(g_app) && g_pageId == "more") Show();
+			return 0;
+		case STARPHONE_EVENT_TOPIC:
+			g_topic = target + " " + text;
+			if (g_api->IsShown(g_app) && g_pageId == "more") Show();
+			return 0;
+		case STARPHONE_EVENT_MESSAGE:
+			g_fetched = "message from " + target + ": " + text;
+			if (g_api->IsShown(g_app) && g_pageId == "more") Show();
+			return 0;
+		case STARPHONE_EVENT_KEY:
+			// book pages: Left / Right turn the page
+			if (g_pageId != "book" || (a_ev->key != STARPHONE_KEY_LEFT && a_ev->key != STARPHONE_KEY_RIGHT)) return 0;
+			{
+				const int next = g_bookPage + (a_ev->key == STARPHONE_KEY_RIGHT ? 1 : -1);
+				if (next < 0 || next >= int(g_bookPages.size())) return 1;
+				g_bookPage = next;
+				Show(a_ev->key == STARPHONE_KEY_RIGHT ? "push" : "pop");
+			}
+			return 1;
 		case STARPHONE_EVENT_TEXT:
 			g_last = "text " + target + (a_ev->value ? " = " + text : " (cancelled)");
 			if (a_ev->value) {
@@ -215,9 +347,10 @@ namespace
 		const char* anim = "";
 		if (target.rfind("go:", 0) == 0) {
 			const auto next = target.substr(3);
-			anim = next == "home" ? "pop" : next == g_pageId ? "" : "push";
+			anim = next == "home" || (next == "more" && (g_pageId == "book" || g_pageId == "canvas")) ? "pop" : next == g_pageId ? "" : "push";
 			g_pageId = next;
-			if (next == "picture") DrawRings(g_ticks);
+			if (next == "picture" || next == "canvas") DrawRings(g_ticks);
+			if (next == "more" && !HasV1More()) g_pageId = "home";
 		} else if (target == "add") {
 			++g_count;
 			SaveCount();
@@ -250,6 +383,31 @@ namespace
 			g_api->Vibrate(g_app, 0.6f, 0.3f);
 		} else if (target == "redraw") {
 			DrawRings(++g_ticks);
+		} else if (target.rfind("f:", 0) == 0) {  // Fetch: the answer comes as an event
+			const auto key = target.substr(2);
+			g_api->Fetch(g_app, key.c_str(), key == "inventory:BOOK" ? "books" : key.c_str());
+		} else if (target.rfind("book:", 0) == 0) {
+			for (const auto& [id, name] : g_books) {
+				if ("book:" + id == target) g_bookName = name;
+			}
+			g_api->Fetch(g_app, target.c_str(), target.c_str());
+			return 0;
+		} else if (target.rfind("a:pay:", 0) == 0) {
+			const auto args = R"({ "amount": )" + target.substr(6) + " }";
+			const int  r = g_api->Action(g_app, "pay", args.c_str(), "pay");
+			if (r < 0) g_fetched = "pay refused right away: " + Num(r);
+		} else if (target == "a:camera") {
+			g_api->Action(g_app, "open_camera", nullptr, "camera");
+			return 0;
+		} else if (target == "a:message") {
+			g_api->Action(g_app, "message", R"({ "title": "Hello", "text": "Posted by Action" })", "message");
+		} else if (target == "a:open") {
+			g_api->Action(g_app, "open_app", R"({ "id": "starphone.hello", "path": "more" })", "open");
+			return 0;
+		} else if (target == "send") {
+			g_api->Send(g_app, "starphone.hello", "ping");
+		} else if (target == "wav") {
+			g_api->PlayFile(g_app, "hello.wav");
 		}
 		Show(anim);
 		return 0;
@@ -261,7 +419,7 @@ namespace
 		const auto phone = REX::W32::GetModuleHandleW(L"PhoneTest.dll");
 		const auto get = phone ? reinterpret_cast<StarPhone_GetAPI_t>(REX::W32::GetProcAddress(phone, "StarPhone_GetAPI")) : nullptr;
 		g_api = get ? get(STARPHONE_API_VERSION) : nullptr;
-		if (!g_api || g_api->size < sizeof(StarPhoneAPI)) {  // an older phone has fewer functions
+		if (!g_api || g_api->size < offsetof(StarPhoneAPI, Query) + sizeof(void*)) {  // an older phone has fewer functions (HasV1More for the rest)
 			REX::WARN("StarPhone Pro Max not found (or too old): no app");
 			g_api = nullptr;
 			return;
@@ -278,6 +436,12 @@ namespace
 		g_app = g_api->RegisterApp(&d);
 		REX::INFO("registered with the phone as app {}", g_app);
 		if (g_app >= 0) {
+			if (HasV1More()) {
+				g_api->SetName(g_app, "ru", "Пример");
+				for (const char* t : { "quest_update", "level_up", "location_change", "weapon_drawn", "item_added", "photo_taken", "credits_change" }) {
+					g_api->Subscribe(g_app, t, 1);
+				}
+			}
 			LoadSaved();
 			Show();
 		}

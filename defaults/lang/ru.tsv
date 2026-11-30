@@ -91,12 +91,16 @@
 未结算	Не засчитано	Not settled
 路单	Итоги	Results
 余额不足	Мало кредитов	Not enough credits
+加载中…	Загрузка…	Loading…
 确认	Подтвердить	Confirm
 切换	Сменить	Switch
 输入	Тип	Type
 打开	Открыть	Open
-加载中…	Загрузка…	Loading…
 确定	ОК	OK
+应用权限	Разрешения приложений	App permissions
+想要：	Хочет: 	Wants to: 
+允许	Разрешить	Allow
+拒绝	Запретить	Deny
 未知日期	Дата неизвестна	Unknown date
 全部照片	Все фото	All photos
 未知位置	Место неизвестно	Unknown location
@@ -166,6 +170,9 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 扫描中…	Сканирование…	Scanning…
 附近没有发现生命体	Рядом нет признаков жизни	No life signs nearby
 语言	Язык	Language
+全部重置	Сбросить всё	Reset all
+还没有应用请求过权限	Приложения ещё не запрашивали разрешений	No app has asked for a permission yet
+按 Enter 全部重置，应用下次会重新询问	Enter сбрасывает всё; приложения спросят снова	Enter resets them all; apps ask again next time
 调整	Изменить	Adjust
 设置	Настройки	Settings
 屏幕亮度	Яркость	Brightness
@@ -747,6 +754,13 @@ SSNN 报道了：{headline} 这事你们怎么看？	SSNN сообщает: {hea
 信用币不够哦，先去接几单活吧。	Кредитов маловато, дорогой. Возьми пару заказов.	Not enough credits, darling. Take a few jobs first.
 稍等，我先看看你的账户。	Минутку, проверю твой счёт.	One moment, let me check your account.
 账上的信用币对不上，这把不算。	Баланс не сходится. Этот кон не в счёт.	Your balance doesn't add up. This round doesn't count.
+追踪或取消追踪任务	отслеживать задания	track or untrack quests
+打开另一个应用	открывать другое приложение	open another app
+在信息中发消息	писать в «Сообщения»	post in Messages
+把同伴叫到你身边	вызывать к вам спутников	call companions to you
+从你的账户扣除或存入信用币	списывать или начислять кредиты	take or add credits
+把物品放进你的背包	класть предметы в ваш рюкзак	put items in your pack
+从你的背包拿走物品	забирать предметы из вашего рюкзака	take items from your pack
 新闻讨论	Обсуждение новостей	News talk
 SSNN 报道和各地传闻	Истории и слухи SSNN	SSNN stories and rumours
 探索与旅行	Исследование	Exploration

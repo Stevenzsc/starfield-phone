@@ -34,7 +34,8 @@ namespace
 	{
 		kList = 0,
 		kAbout,
-		kAppList,  // external apps with settings (StarPhoneAPI)
+		kAppList,  // external apps with settings (StarPhoneAPI), then "App permissions"
+		kPerms,    // what the player allowed or denied external apps (StarPhoneAPI Action)
 	};
 
 	enum Row
@@ -62,6 +63,7 @@ namespace
 		{
 			if (Screen() == kAbout) return false;  // Back pops (system)
 			if (Screen() == kAppList) return AppListKey(a_key);
+			if (Screen() == kPerms) return PermsKey(a_key);
 			switch (a_key) {
 			case OS::Key::kUp: m_sel = (m_sel + kRowCount - 1) % kRowCount; return true;
 			case OS::Key::kDown: m_sel = (m_sel + 1) % kRowCount; return true;
@@ -87,27 +89,70 @@ namespace
 		{
 			if (Screen() == kAbout) DrawAbout(c, a_y);
 			else if (Screen() == kAppList) DrawAppList(c, a_y);
+			else if (Screen() == kPerms) DrawPerms(c, a_y);
 			else DrawList(c, a_y);
 		}
 
 	private:
 		int m_sel = 0;
 		int m_appSel = 0;
+		int m_permSel = 0;
 
+		// the app list has one more row at the end: App permissions
 		bool AppListKey(OS::Key a_key)
 		{
 			const auto apps = Ui::ExtSettingsApps();
-			const int  n = int(apps.size());
+			const int  n = int(apps.size()) + 1;
 			switch (a_key) {
-			case OS::Key::kUp: if (n) m_appSel = (m_appSel + n - 1) % n; return n > 0;
-			case OS::Key::kDown: if (n) m_appSel = (m_appSel + 1) % n; return n > 0;
+			case OS::Key::kUp: m_appSel = (m_appSel + n - 1) % n; return true;
+			case OS::Key::kDown: m_appSel = (m_appSel + 1) % n; return true;
 			case OS::Key::kEnter:
-				if (m_appSel < 0 || m_appSel >= n) return false;
+				if (m_appSel == n - 1) {
+					m_permSel = 0;
+					Push(kPerms);
+					return true;
+				}
+				if (m_appSel < 0 || m_appSel >= n - 1) return false;
 				Pop();  // back on the list when the player comes back to Settings
 				Ui::ExtOpenSettings(apps[std::size_t(m_appSel)].first);
 				return true;
 			default: return false;
 			}
+		}
+
+		// Enter on the only row (when there are answers) forgets them all: apps ask again
+		bool PermsKey(OS::Key a_key)
+		{
+			if (a_key != OS::Key::kEnter || Ui::ExtPermissions().empty()) return false;
+			Ui::ExtResetPermissions();
+			return true;
+		}
+
+		void DrawPerms(Canvas& c, int a_y)
+		{
+			const float H = float(c.h), W = float(c.w);
+			const int   pad = Pad(c);
+			const auto  perms = Ui::ExtPermissions();
+			if (perms.empty()) Prompts(c, { { Tr("退格"), Tr("返回") } });
+			else Prompts(c, { { "Enter", Tr("全部重置") }, { Tr("退格"), Tr("返回") } });
+			int         y = Header(c, a_y, Tr("应用权限"));
+			const float f = std::max(13.0f, H * 0.04f);
+			const int   inner = int(W * 0.03f);
+			if (perms.empty()) {
+				TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("还没有应用请求过权限"), f * 0.85f, kDim);
+				return;
+			}
+			for (const auto& [app, what, allowed] : perms) {
+				Text(c, pad + inner, y, Fit(app, f, c.w / 2).c_str(), f, kText);
+				const char* v = allowed ? Tr("允许") : Tr("拒绝");
+				Text(c, c.w - pad - inner - TextWidth(v, f), y, v, f, allowed ? kStripe[3] : kWarn);
+				y += int(f * 1.3f);
+				Text(c, pad + inner, y, Fit(what, f * 0.8f, c.w - 2 * pad - 2 * inner).c_str(), f * 0.8f, kDim);
+				y += int(f * 1.4f);
+				Rect(c, pad, y - int(f * 0.3f), c.w - 2 * pad, 1, kLine, 0.5f);
+				if (y > c.h - int(H * 0.12f)) break;
+			}
+			TextCentered(c, c.w / 2, y + int(f * 0.4f), Tr("按 Enter 全部重置，应用下次会重新询问"), f * 0.75f, kDim);
 		}
 
 		void Change(int a_dir)
@@ -175,16 +220,14 @@ namespace
 			Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("应用设置"));
 			const float f = std::max(13.0f, H * 0.042f);
-			if (apps.empty()) {
-				TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("没有应用设置"), f * 0.85f, kDim);
-				return;
-			}
-			m_appSel = std::clamp(m_appSel, 0, int(apps.size()) - 1);
+			auto rowsList = apps;
+			rowsList.emplace_back(-1, Tr("应用权限"));
+			m_appSel = std::clamp(m_appSel, 0, int(rowsList.size()) - 1);
 			const int   rowH = int(H * 0.084f);
 			const FRect box = SelBox(SelId(), { pad, y + m_appSel * rowH, c.w - 2 * pad, rowH - 2 });
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 			const int inner = int(W * 0.03f);
-			for (const auto& [handle, label] : apps) {
+			for (const auto& [handle, label] : rowsList) {
 				const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
 				if (!sel) Rect(c, pad, y + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
 				const int ty = y + rowH / 2 - int(f * 0.62f);

@@ -30,7 +30,8 @@ namespace Lang
 	std::string ModeIni(int a_mode);             // "auto" or the code
 
 	// auto mode: the game's text language as a code ("zhhans", "en", "ru", "de", ...); one without a file = English
-	void SetGameLanguage(const std::string& a_code);
+	void        SetGameLanguage(const std::string& a_code);
+	std::string GameCode();  // what SetGameLanguage got ("en" before it)
 
 	const std::string& Code();  // the language shown now
 	bool               Chinese();

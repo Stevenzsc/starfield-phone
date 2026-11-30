@@ -43,6 +43,8 @@ namespace Quests
 	Refresh RefreshBoard(const std::string& a_board, std::uint32_t a_playerLocation);
 	void LogBoards(const char* a_when);  // running missions per board, to the log
 	bool                    HasShownObjective(std::uint32_t a_formID);  // accepted / in progress
+	// OBSOLETE (2026-11-30): remote mission accept is no longer developed. It is not offered to other apps
+	// (StarPhoneAPI has no such action); do not build new features on it unless this work is restarted.
 	// accept a mission-board mission like the board's menu does (TESMissionAcceptedEvent; the quest's script asks for
 	// confirmation and sets its accept stage)
 	bool AcceptMission(std::uint32_t a_formID);

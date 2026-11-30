@@ -16,6 +16,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
+#include <mutex>
 #include <string_view>
 #include <unordered_map>
 
@@ -283,7 +284,42 @@ namespace Gfx
 		if (!g.bmp.empty()) BlitGlyph(c, g, a_cx - g.w / 2, a_cy - g.h / 2, a_color, 1.0f);
 	}
 
+	std::vector<std::string> WrapUncached(const std::string& a_utf8, float a_px, int a_maxW);
+
+	// Pages are laid out on every redraw; measuring a long text glyph by glyph each time (an app's book page) costs
+	// far more than looking the result up. Short texts are cheap to measure and not kept.
 	std::vector<std::string> Wrap(const std::string& a_utf8, float a_px, int a_maxW)
+	{
+		if (a_utf8.size() < 64) return WrapUncached(a_utf8, a_px, a_maxW);
+		struct Entry
+		{
+			std::string              text;
+			int                      px100 = 0, maxW = 0;
+			std::vector<std::string> lines;
+		};
+		static std::mutex                                       lock;
+		static std::unordered_multimap<std::size_t, Entry>      cache;
+		static std::size_t                                      bytes = 0;
+		const int                                               px100 = int(a_px * 100.0f);
+		const std::size_t hash = std::hash<std::string_view>{}(a_utf8) ^ (std::size_t(px100) * 0x9E3779B97F4A7C15ull) ^ std::size_t(a_maxW);
+		{
+			std::lock_guard lk(lock);
+			for (auto [it, end] = cache.equal_range(hash); it != end; ++it) {
+				if (it->second.px100 == px100 && it->second.maxW == a_maxW && it->second.text == a_utf8) return it->second.lines;
+			}
+		}
+		auto lines = WrapUncached(a_utf8, a_px, a_maxW);
+		std::lock_guard lk(lock);
+		if (bytes > (8u << 20)) {  // about 8 MB of text: start over
+			cache.clear();
+			bytes = 0;
+		}
+		bytes += a_utf8.size() * 2;
+		cache.emplace(hash, Entry{ a_utf8, px100, a_maxW, lines });
+		return lines;
+	}
+
+	std::vector<std::string> WrapUncached(const std::string& a_utf8, float a_px, int a_maxW)
 	{
 		std::vector<std::string> lines;
 		std::string              line;

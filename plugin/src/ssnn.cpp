@@ -174,6 +174,11 @@ namespace Ssnn
 {
 	void SetLog(void (*a_log)(const char*)) { g_log = a_log; }
 
+	bool ReadArchive(const std::filesystem::path& a_ba2, const std::string& a_name, std::vector<char>& a_out, std::string& a_err)
+	{
+		return ReadFromBa2(a_ba2, a_name, a_out, a_err);
+	}
+
 	bool LoadTable(const fs::path& a_tsv)
 	{
 		if (g_tableLoaded) return !g_stories.empty();
