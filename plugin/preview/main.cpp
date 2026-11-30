@@ -716,8 +716,7 @@ int main(int argc, char** argv)
 		Apps::DiceSetCredits(12450);
 		std::lock_guard lk(OS::Lock());
 		if (auto* app = OS::Find("dice")) OS::Launch(*app);
-		else std::printf("dice: not installed
-");
+		else std::printf("dice: not installed\n");
 	}
 	OS::Pump(true);
 	Sheet(out + "/dd-dice-open.png", 12, 40);
