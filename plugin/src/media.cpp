@@ -141,7 +141,7 @@ namespace
 		if (size == 0 || size > (16u << 20)) return {};
 		DataReader reader(stream);
 		reader.LoadAsync(std::uint32_t(size)).get();
-		std::vector<std::uint8_t> bytes(std::size_t(size));
+		std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
 		reader.ReadBytes(bytes);
 		int   w = 0, h = 0, n = 0;
 		auto* src = stbi_load_from_memory(bytes.data(), int(bytes.size()), &w, &h, &n, 4);
