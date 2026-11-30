@@ -37,4 +37,5 @@ namespace Apps
 	void DiceSetCredits(long long a_credits);
 	void DiceRefused();
 	void DiceForceNext(int a_d1, int a_d2, int a_d3);  // UiPreview: the next throw lands on these (OS lock held)
+	void DiceSfxDump(const std::string& a_dir);        // UiPreview: every dice sound as sfx-*.wav in a_dir
 }

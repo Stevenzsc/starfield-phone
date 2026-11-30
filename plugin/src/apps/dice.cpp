@@ -23,6 +23,7 @@
 #include "apps/apps.h"
 #include "apps/dice_dealer.h"
 #include "apps/dice_rules.h"
+#include "apps/dice_sfx.h"
 #include "lang.h"
 #include "os/app.h"
 #include "os/events.h"
@@ -309,6 +310,15 @@ namespace
 			m_rng.seed(std::uint32_t(now.time_since_epoch().count()));
 			if (m_phase == Phase::kBet) Say(kHello[Pick(std::size(kHello))], now);
 			m_nextChat = now + std::chrono::seconds(16);
+			static bool warm = false;  // make the sounds now, not mid-round (the fanfares take a moment)
+			if (!warm) {
+				warm = true;
+				Sfx::Prepare();
+				DiceSfx::Tick(), DiceSfx::Select(), DiceSfx::Undo(), DiceSfx::Clear(), DiceSfx::Deny();
+				DiceSfx::Lift(), DiceSfx::Lower(), DiceSfx::Ding(), DiceSfx::Lose();
+				for (int i = 0; i < 5; ++i) DiceSfx::Chip(i);
+				for (int i = 0; i < 4; ++i) DiceSfx::Win(i);
+			}
 		}
 
 		bool OnKey(OS::Key a_key) override
@@ -319,6 +329,7 @@ namespace
 				if (m_revealed && !m_dismissed) {
 					m_dismissed = true;
 					m_dismissAt = now;
+					Sfx::Play(DiceSfx::Lower(), 0.7f);
 					++m_seq;
 				}
 				return true;
@@ -328,6 +339,7 @@ namespace
 			case OS::Key::kRight: {
 				const int n = RowLen(m_row);
 				m_col = (m_col + (a_key == OS::Key::kRight ? 1 : n - 1)) % n;
+				Sfx::Play(DiceSfx::Tick(), 0.5f);
 				return true;
 			}
 			case OS::Key::kUp:
@@ -336,6 +348,7 @@ namespace
 				if (to == m_row) return true;
 				m_col = std::clamp(int((m_col + 0.5f) / RowLen(m_row) * RowLen(to)), 0, RowLen(to) - 1);  // the nearest column
 				m_row = to;
+				Sfx::Play(DiceSfx::Tick(), 0.5f);
 				return true;
 			}
 			case OS::Key::kEnter:
@@ -348,7 +361,11 @@ namespace
 		}
 
 		// the phone put away or another app opened mid-round: settle now (the result was drawn at the throw)
-		void OnClose() override { SendRound(); }
+		void OnClose() override
+		{
+			SendRound();
+			Sfx::Stop(m_shakeSnd);
+		}
 
 		unsigned Seq() const override
 		{
@@ -443,6 +460,8 @@ namespace
 		Clock::time_point                m_throwAt{}, m_dismissAt{};
 		long long                        m_float = 0;  // the win floating up (credits won), 0 = none
 		Clock::time_point                m_floatAt{};
+		int                              m_shakeSnd = 0;  // the shaker's sound (Sfx handle), stopped when the app leaves
+		bool                             m_sndLift = false;
 		struct Hop
 		{
 			float period, amp, phase, xph;
@@ -480,6 +499,10 @@ namespace
 		{
 			if (m_phase == Phase::kRound) {
 				const float t = Since(m_throwAt, a_now);
+				if (!m_sndLift && t >= kSettle) {
+					m_sndLift = true;
+					Sfx::Play(DiceSfx::Lift(), 0.7f);
+				}
 				if (!m_revealed && t >= kLift) Reveal(a_now);
 				if (m_dismissed && Since(m_dismissAt, a_now) >= kLowerTime) {
 					m_phase = Phase::kBet;
@@ -500,13 +523,14 @@ namespace
 
 		void Place(int a_zone, Clock::time_point a_now)
 		{
-			if (m_credits < 0) return Say(kReading, a_now);
+			if (m_credits < 0) return Deny(kReading, a_now);
 			const long long limit = std::min<long long>(R::kRoundCap, m_credits);
 			const long long room = limit - Stake();
-			if (room <= 0) return Say(Stake() >= R::kRoundCap ? kCap : kBroke, a_now);
+			if (room <= 0) return Deny(Stake() >= R::kRoundCap ? kCap : kBroke, a_now);
 			const int add = int(std::min<long long>(R::kChips[m_chip], room));
 			m_bets[std::size_t(a_zone)] += add;
 			m_placed.emplace_back(a_zone, add);
+			Sfx::Play(DiceSfx::Chip(m_chip), 0.8f);
 			++m_seq;
 			if (Stake() >= limit && !m_saidAllIn) {
 				m_saidAllIn = true;
@@ -520,14 +544,21 @@ namespace
 		void Button(int a_b, Clock::time_point a_now)
 		{
 			switch (a_b) {
-			case 0: m_chip = (m_chip + 1) % int(std::size(R::kChips)); break;
+			case 0:
+				m_chip = (m_chip + 1) % int(std::size(R::kChips));
+				Sfx::Play(DiceSfx::Select(), 0.6f);
+				break;
 			case 1:
 				if (!m_placed.empty()) {
 					m_bets[std::size_t(m_placed.back().first)] -= m_placed.back().second;
 					m_placed.pop_back();
+					Sfx::Play(DiceSfx::Undo(), 0.6f);
+				} else {
+					Sfx::Play(DiceSfx::Deny(), 0.5f);
 				}
 				break;
 			case 2:
+				Sfx::Play(Stake() > 0 ? DiceSfx::Clear() : DiceSfx::Deny(), 0.6f);
 				m_bets = {};
 				m_placed.clear();
 				break;
@@ -538,18 +569,18 @@ namespace
 
 		void Throw(Clock::time_point a_now)
 		{
-			if (m_credits < 0) return Say(kReading, a_now);
+			if (m_credits < 0) return Deny(kReading, a_now);
 			if (Stake() == 0) {  // an empty felt: the last round's bets again, when they still fit
 				const long long last = R::Stake(m_lastBets);
-				if (last <= 0) return Say(kNoBet, a_now);
-				if (last > std::min<long long>(R::kRoundCap, m_credits)) return Say(kBroke, a_now);
+				if (last <= 0) return Deny(kNoBet, a_now);
+				if (last > std::min<long long>(R::kRoundCap, m_credits)) return Deny(kBroke, a_now);
 				m_bets = m_lastBets;
 				m_placed.clear();
 				for (int z = 0; z < R::kZoneCount; ++z)
 					if (m_bets[std::size_t(z)] > 0) m_placed.emplace_back(z, m_bets[std::size_t(z)]);
 			}
 			const long long stake = Stake();
-			if (stake > m_credits) return Say(kBroke, a_now);
+			if (stake > m_credits) return Deny(kBroke, a_now);
 			std::uniform_int_distribution<int> d6(1, 6);
 			m_dice = { d6(m_rng), d6(m_rng), d6(m_rng) };
 			if (R::Valid(m_forced)) m_dice = std::exchange(m_forced, R::Dice{});
@@ -576,6 +607,12 @@ namespace
 			m_phase = Phase::kRound;
 			m_throwAt = a_now;
 			Say(kShake[Pick(std::size(kShake))], a_now);
+			// the shaker's sound, made from the same hops the dice are drawn with
+			DiceSfx::Hop hops[3];
+			for (int i = 0; i < 3; ++i) hops[i] = { m_hops[std::size_t(i)].period, m_hops[std::size_t(i)].amp, m_hops[std::size_t(i)].phase };
+			Sfx::Stop(m_shakeSnd);
+			m_shakeSnd = Sfx::Play(DiceSfx::Shake(hops, kMotor, kSettle), 0.9f);
+			m_sndLift = false;
 		}
 
 		void SendRound()
@@ -586,7 +623,15 @@ namespace
 		}
 
 		// how long a win floats, longer for more
+		static int   Tier(long long a_net) { return a_net >= 10000 ? 3 : a_net >= 2000 ? 2 : a_net >= 500 ? 1 : 0; }
 		static float FloatSeconds(long long a_net) { return a_net >= 10000 ? 3.4f : a_net >= 2000 ? 2.8f : a_net >= 500 ? 2.2f : 1.7f; }
+
+		// a refusal: the dealer's line and the "no" buzz
+		void Deny(const Line& a_line, Clock::time_point a_now)
+		{
+			Sfx::Play(DiceSfx::Deny(), 0.5f);
+			Say(a_line, a_now);
+		}
 
 		void Reveal(Clock::time_point a_now)
 		{
@@ -595,11 +640,14 @@ namespace
 			m_shownDice = m_dice;
 			m_road.push_back(R::IsTriple(m_dice) ? 2 : R::Sum(m_dice) >= 11 ? 1 : 0);
 			if (m_road.size() > 96) m_road.pop_front();
+			Sfx::Play(DiceSfx::Ding(), 0.6f);
 			if (m_refused) {
 				m_shown = m_credits;
 				Say(kRefused, a_now);
 			} else {
 				m_shown = std::max<long long>(0, m_shown) + m_roundBack;
+				if (m_roundBack > m_roundStake) Sfx::Play(DiceSfx::Win(Tier(m_roundBack - m_roundStake)), 0.85f);
+				else if (m_roundBack < m_roundStake) Sfx::Play(DiceSfx::Lose(), 0.6f);
 				if (m_roundBack > m_roundStake) {
 					m_float = m_roundBack - m_roundStake;
 					m_floatAt = a_now;
@@ -937,7 +985,7 @@ namespace
 			if (m_float <= 0 || m_refused) return;
 			const float t = Since(m_floatAt, a_now), dur = FloatSeconds(m_float);
 			if (t >= dur) return;
-			const int         tier = m_float >= 10000 ? 3 : m_float >= 2000 ? 2 : m_float >= 500 ? 1 : 0;
+			const int         tier = Tier(m_float);
 			const std::string text = "+" + Group(m_float);
 			int               sc = 3 + tier;
 			while (sc > 2 && PixW(text.c_str(), sc) > m_sc.W - 10) --sc;
@@ -1096,6 +1144,8 @@ namespace Apps
 	}
 
 	void DiceForceNext(int a_d1, int a_d2, int a_d3) { TheApp().ForceNext({ a_d1, a_d2, a_d3 }); }
+
+	void DiceSfxDump(const std::string& a_dir) { DiceSfx::Dump(a_dir); }
 
 	void InstallHidden()
 	{

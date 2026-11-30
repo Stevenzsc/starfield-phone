@@ -753,6 +753,7 @@ int main(int argc, char** argv)
 	OS::Pump(true);
 	Settle();
 	Sheet(out + "/dd4-dice-home.png", 6, 40);
+	Apps::DiceSfxDump(out);  // the dice sounds, to listen to without the game
 
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
 	{
