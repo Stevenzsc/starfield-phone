@@ -3047,7 +3047,7 @@ namespace Stats
 // ---- StarPhoneAPI data (extdata.cpp) ----
 namespace Stats
 {
-	int Credits()
+	int PlayerCredits()
 	{
 		auto* p = Player();
 		if (!p) return 0;

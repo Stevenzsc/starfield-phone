@@ -411,7 +411,7 @@ namespace
 	{
 		if (a_key == "character") {
 			auto v = Stats::WebVars();
-			a_out = Dump({ { "name", v["name"] }, { "level", v["level"] }, { "credits", Stats::Credits() }, { "rows", Rows(Stats::Character()) } });
+			a_out = Dump({ { "name", v["name"] }, { "level", v["level"] }, { "credits", Stats::PlayerCredits() }, { "rows", Rows(Stats::Character()) } });
 			return true;
 		}
 		if (a_key == "ship") {
@@ -485,7 +485,7 @@ namespace
 			}
 			if (a_key == "bank") {
 				const auto t = Ledger::Sum();
-				a_out = Dump({ { "credits", Stats::Credits() }, { "in", t.in }, { "out", t.out }, { "entries", t.count } });
+				a_out = Dump({ { "credits", Stats::PlayerCredits() }, { "in", t.in }, { "out", t.out }, { "entries", t.count } });
 				return true;
 			}
 			const auto page = std::size_t(std::max(0, std::atoi(a_key.c_str() + 7)));
@@ -570,12 +570,12 @@ namespace
 			const long long amount = num("amount", 0);
 			if (amount == 0 || amount > 1000000 || amount < -1000000) {
 				result = "amount must be -1000000 .. 1000000, not 0";
-			} else if (amount < 0 && Stats::Credits() < -amount) {
+			} else if (amount < 0 && Stats::PlayerCredits() < -amount) {
 				result = "not enough credits";
 			} else {
 				Stats::Console(std::string("player.") + (amount > 0 ? "additem" : "removeitem") + " 0000000F " + std::to_string(amount > 0 ? amount : -amount));
 				ok = true;
-				result = Dump({ { "credits", Stats::Credits() } });
+				result = Dump({ { "credits", Stats::PlayerCredits() } });
 			}
 		} else if (a == "give_item" || a == "take_item") {
 			const auto  id = HexArg(str("id"));
@@ -648,7 +648,7 @@ namespace
 			g_topics.weapon = w;
 		}
 		if (has("credits_change") && second) {
-			const int c = Stats::Credits();
+			const int c = Stats::PlayerCredits();
 			if (g_topics.credits >= 0 && c != g_topics.credits) Ui::ExtPublish("credits_change", Dump({ { "credits", c }, { "delta", c - g_topics.credits } }));
 			g_topics.credits = c;
 		}
