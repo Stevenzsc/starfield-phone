@@ -5,6 +5,7 @@
 
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 // ConstellationOS apps.
@@ -53,6 +54,9 @@ namespace OS
 		// a counter of what the app shows that changes without a key (progress, a new frame): the system redraws when
 		// it changes; asked every frame, OS lock held
 		virtual unsigned Seq() const { return 0; }
+		// button prompts drawn in the status bar instead of along the bottom (an app whose bottom edge is hidden, e.g. the
+		// Camera in the photo pose): (key, label) as for Kit::Prompts; asked while drawing, OS lock held
+		virtual void BarPrompts(std::vector<std::pair<const char*, const char*>>&) const {}
 
 		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
 		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system

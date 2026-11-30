@@ -32,12 +32,6 @@ namespace Ui
 
 	// ---- navigation ----
 	using Key = OS::Key;
-	enum class Action
-	{
-		kNone,
-		kOpenPhotoMode,    // camera app: put the phone away, then open the game's photo mode
-		kTakePhoto,        // camera app: save the viewfinder picture (Camera::RequestPhoto)
-	};
 	// what a key press did, for the button sound / rumble
 	enum class Feedback
 	{
@@ -47,7 +41,7 @@ namespace Ui
 		kBack,    // back to a shallower page
 		kAction,  // Enter did something on this page
 	};
-	Action Input(Key a_key, Feedback* a_feedback = nullptr);  // from the game's task thread while the phone is open
+	void   Input(Key a_key, Feedback* a_feedback = nullptr);  // from the game's task thread while the phone is open
 	void   OnOpen();          // phone taken out: back to the home screen
 	bool   Animating();       // a page transition or the banner is moving: write the screen at a higher rate
 	bool   AtHome();          // the home screen is shown (controller B there puts the phone away)

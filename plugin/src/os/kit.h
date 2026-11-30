@@ -51,4 +51,9 @@ namespace Kit
 	// changes between two frames of the same page the system slides between them
 	void ListArea(int a_top, int a_bottom);
 	void RowMark(int a_index, int a_y);
+
+	// a page that animates by itself (a list scrolling to its selection): draw it again next frame
+	void KeepDrawing();
+	float Spring(float a_t);  // critically damped ease 0..1, settles at a_t = 1 (UIKit's default spring)
+	inline constexpr float kScrollSeconds = 0.3f;  // smooth list scrolling
 }

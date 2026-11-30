@@ -832,23 +832,8 @@ namespace
 			return;
 		}
 		Ui::Feedback fb = Ui::Feedback::kNone;
-		const auto   act = Ui::Input(a_key, &fb);
+		Ui::Input(a_key, &fb);
 		PlayFeedback(fb);
-		switch (act) {
-		case Ui::Action::kTakePhoto:
-			// the photo comes from the same source as the viewfinder (the second view once it renders)
-			Camera::RequestPhoto();
-			Buzz(0.6f, 0.0f, 0.08f);  // shutter click
-			Stats::FeedEvent("photo", "", "");
-			break;
-		case Ui::Action::kOpenPhotoMode:
-			// put the phone away, then open photo mode once the hand is down
-			Perform(kBindings[1]);
-			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1500), kStepPhotoMode });
-			break;
-		default:
-			break;
-		}
 	}
 
 	// Runs on the game's task queue: poll the hotkeys, act on key-down edges.
@@ -1193,6 +1178,17 @@ namespace
 			REX::INFO("battery: full");
 		});
 		OS::Handle("phone:away", [](const std::string&) { TogglePhone(); });  // empty battery: Back
+		// Camera app: the shutter (the photo comes from the same source as the viewfinder: the second view once it
+		// renders), and photo mode (put the phone away, then open photo mode once the hand is down)
+		OS::Handle("camera:shoot", [](const std::string&) {
+			Camera::RequestPhoto();
+			Buzz(0.6f, 0.0f, 0.08f);  // shutter click
+			Stats::FeedEvent("photo", "", "");
+		});
+		OS::Handle("camera:photomode", [](const std::string&) {
+			Perform(kBindings[1]);
+			g_steps.push_back({ std::chrono::steady_clock::now() + std::chrono::milliseconds(1500), kStepPhotoMode });
+		});
 		// Quests app: track / untrack ("track:<form ID>:<0|1>"), then show the new state at once
 		OS::Handle("track:", [](const std::string& a_cmd) {
 			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 6, nullptr, 16));

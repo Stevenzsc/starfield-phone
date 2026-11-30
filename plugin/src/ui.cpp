@@ -7,7 +7,6 @@
 // This file does not use CommonLibSF.
 
 #include "ui.h"
-#include "camera.h"
 #include "gamepad.h"
 #include "lang.h"
 #include "gallery.h"
@@ -163,13 +162,6 @@ namespace
 		int page = 0;      // Page
 		int homeSel = 0;   // selected app on the home screen
 		int openedApp = 0; // app whose page is shown (for placeholder titles)
-		// quests
-		// gallery
-		int  galIndex = 0;         // shown photo in the open album (0 = newest)
-		bool galConfirm = false;   // Enter pressed once: the next Enter deletes
-		int  albumSel = 0;         // selected album on the album list
-		int  galFilter = 0;        // 0 all, 1 phone, 2 photo mode
-		// info pages / messages
 		// safe area (fractions of the upright screen)
 		float insetL = 0, insetT = 0, insetR = 0, insetB = 0;
 	};
@@ -177,12 +169,8 @@ namespace
 	enum Page
 	{
 		kHome,
-		kCameraPage,
-		kGalleryPage,
 		kPlaceholderPage,
 		kAppPage,  // a ConstellationOS app (OS::App): it draws and handles its own page
-		kPhotoPage,      // one album's photos (kGalleryPage is the album list)
-		kGridPage,  // one album as a masonry grid, newest first, by day (between the album list and kPhotoPage)
 		kWebPage,   // SolNet browser: bookmarks (g_webCur.site < 0) or a site page
 		kExtPage,        // an external app's page (StarPhoneAPI.h)
 	};
@@ -198,8 +186,6 @@ namespace
 		if (a_app >= kBuiltinApps) return kExtPage;
 		if (g_native[a_app]) return kAppPage;
 		switch (a_app) {
-		case kAppCamera: return kCameraPage;
-		case kAppGallery: return kGalleryPage;
 		case kAppWeb: return kWebPage;
 		default: return kPlaceholderPage;
 		}
@@ -217,66 +203,16 @@ namespace
 	Canvas     g_canvas;  // whole upright screen
 	Canvas     g_inner;   // safe area
 
-	// camera: frame and toast come from the render thread's Present hook (own lock, taken after g_lock)
-	std::mutex                g_camLock;
-	std::vector<std::uint8_t> g_camFrame;  // RGBA8
-	int                       g_camFrameW = 0, g_camFrameH = 0;
-	std::string               g_camStatus;
-	std::chrono::steady_clock::time_point g_camStatusUntil{}, g_camFlashUntil{};
-	std::atomic_uint32_t      g_camSeq{ 0 };  // bumped by every new frame / toast
-	// digital zoom of the viewfinder and photos: Left / Right on the Camera page, 1x .. 3x in 0.5x steps
-	constexpr float           kZoomMin = 1.0f, kZoomMax = 3.0f, kZoomStep = 0.5f;
-	std::atomic<float>        g_camZoom{ 1.0f };
-	std::atomic_int           g_camFilter{ 0 };  // Camera::kFilterNames index; Down on the Camera page
-	std::uint32_t             g_drawnCamSeq = 0;
-	std::atomic_bool          g_camOpen{ false };
-	std::atomic_int           g_camW{ 0 }, g_camH{ 0 };
-
-
-	// gallery: photo list and albums (g_lock); the decoded photo comes from a worker thread (g_camLock, bumps g_camSeq)
-	struct Album
-	{
-		std::string      title;  // place, Tr("全部照片") or Tr("未知位置")
-		std::string      sub;    // star system / count line
-		std::vector<int> photos;  // indexes into g_photos, newest first
-	};
-	std::vector<Gallery::Photo> g_photos;
-	std::vector<Album>          g_albums;
-	std::vector<std::wstring>   g_galFiles;  // display paths of the open album (viewer)
-	std::wstring              g_galImgPath;  // photo in g_galImg (or being loaded)
-	std::vector<std::uint8_t> g_galImg;      // RGBA8; empty = could not be opened
-	int                       g_galImgW = 0, g_galImgH = 0, g_galImgMaxW = 0, g_galImgMaxH = 0;
-	bool                      g_galLoading = false;
-	std::vector<std::pair<int, int>> g_galDims;  // picture size of each g_galFiles entry (0, 0 = unknown), g_lock
-
-	// grid thumbnails: decoded on one worker thread, newest request first (g_camLock; a finished one bumps g_camSeq)
+	// a decoded picture (SolNet)
 	struct Thumb
 	{
 		std::vector<std::uint8_t> px;  // RGBA8; empty = could not be decoded
 		int                       w = 0, h = 0;
 	};
-	std::map<std::wstring, Thumb> g_thumbs;
 	std::map<std::wstring, Thumb> g_webImages;        // SolNet pictures by path (g_lock)
 	std::deque<std::wstring>      g_webImageOrder;    // g_webImages paths, least recently used first (g_lock)
 	constexpr std::size_t         kWebImageCache = 32;  // pictures kept decoded
 	std::set<std::wstring>        g_webImagePending;  // being decoded by a worker thread (g_lock)
-	std::deque<std::wstring>      g_thumbQueue;
-	std::set<std::wstring>        g_thumbPending;
-	int                           g_thumbWidth = 0;  // tile width the cache was decoded for
-	std::condition_variable       g_thumbCv;
-	bool                          g_thumbWorker = false;
-
-	// grid layout of the last draw (g_lock): content coordinates, y = 0 at the top of the list
-	struct GridItem
-	{
-		int x = 0, y = 0, w = 0, h = 0;
-	};
-	std::vector<GridItem> g_gridItems;
-	bool                  g_gridReset = true;  // next draw: jump to the selection without scrolling
-	float                 g_gridFrom = 0, g_gridTo = 0;
-	bool                  g_gridAnim = false;
-	std::chrono::steady_clock::time_point g_gridStart{};
-
 	// ---- SolNet browser (g_lock) ----
 	struct WebLoc
 	{
@@ -366,7 +302,9 @@ namespace
 	bool             g_bannerWasOn = false;
 
 	constexpr float kBannerIn = 0.45f, kBannerOut = 0.3f;  // seconds
-
+}
+namespace Kit
+{
 	// critically damped spring, normalised so it settles at t = 1 (the feel of UIKit's default spring)
 	float Spring(float a_t)
 	{
@@ -375,6 +313,9 @@ namespace
 		const float w = 7.0f * a_t;
 		return std::min(1.0f, (1.0f - (1.0f + w) * std::exp(-w)) / 0.99271f);
 	}
+}
+namespace
+{
 
 	// under-damped spring (damping 0.75, ~3% overshoot) for the banner drop
 	float SpringBouncy(float a_t)
@@ -515,6 +456,8 @@ namespace Kit
 		return cur;
 	}
 
+	void KeepDrawing() { g_selMoving = true; }
+
 	// the box covers most of the item: draw it in the selected colours
 	bool Covered(const FRect& a_box, int x, int y, int w, int h)
 	{
@@ -546,7 +489,6 @@ namespace
 	};
 	ScrollAnim      g_scroll;
 	Canvas          g_scrollFrom;
-	constexpr float kScrollSeconds = 0.3f;
 
 }
 namespace Kit
@@ -637,22 +579,19 @@ namespace
 		const int   netX = sx - TextWidth(net, f * 0.85f) - int(f * 0.45f);
 		Text(c, netX, y + int(f * 0.06f), net, f * 0.85f, kDim);
 
-		// Camera page: its button prompts sit in the status bar, between the clock and the carrier (the bottom of the
-		// screen is behind the hand in the photo pose); right-aligned, shrunk to fit
-		if (s.page == kCameraPage) {
-			struct KeyLabel
-			{
-				const char* key;
-				const char* label;
-			};
-			const KeyLabel items[] = { { PromptKey("Enter"), Tr("拍照") }, { PromptKey("←→"), Tr("变焦") }, { PromptKey("↓"), Tr("滤镜") },
-				                           { PromptKey(Tr("退格")), Tr("返回") } };
-			const int      left = afterIcons + int(f * 0.4f), right = netX - int(f * 0.8f);
-			float          pf = f * 0.8f;
-			auto           width = [&](float a_f) {
+		// an app's button prompts in the status bar (App::BarPrompts, e.g. the Camera: the bottom of the screen is behind
+		// the hand in the photo pose), between the clock and the carrier; right-aligned, shrunk to fit
+		thread_local std::vector<std::pair<const char*, const char*>> items;
+		items.clear();
+		if (s.page == kAppPage) g_native[s.openedApp]->BarPrompts(items);
+		if (!items.empty()) {
+			for (auto& it : items) it.first = PromptKey(it.first);
+			const int left = afterIcons + int(f * 0.4f), right = netX - int(f * 0.8f);
+			float     pf = f * 0.8f;
+			auto      width = [&](float a_f) {
                 int w = 0;
-                for (const auto& it : items) {
-                    w += TextWidth(it.key, a_f * 0.85f) + int(a_f * 0.8f) + int(a_f * 0.35f) + TextWidth(it.label, a_f) + int(a_f * 0.9f);
+                for (const auto& [key, label] : items) {
+                    w += TextWidth(key, a_f * 0.85f) + int(a_f * 0.8f) + int(a_f * 0.35f) + TextWidth(label, a_f) + int(a_f * 0.9f);
                 }
                 return w - int(a_f * 0.9f);
 			};
@@ -661,12 +600,12 @@ namespace
 				int       x = right;
 				const int boxH = int(pf * 1.4f);
 				const int by = y + int(f * 0.55f) - boxH / 2;
-				for (int i = int(std::size(items)) - 1; i >= 0; --i) {
-					x -= TextWidth(items[i].label, pf);
-					Text(c, x, by + int(pf * 0.18f), items[i].label, pf, kText);
-					const int kw = TextWidth(items[i].key, pf * 0.85f) + int(pf * 0.8f);
+				for (auto it = items.rbegin(); it != items.rend(); ++it) {
+					x -= TextWidth(it->second, pf);
+					Text(c, x, by + int(pf * 0.18f), it->second, pf, kText);
+					const int kw = TextWidth(it->first, pf * 0.85f) + int(pf * 0.8f);
 					x -= kw + int(pf * 0.35f);
-					KeyCap(c, x, by, kw, boxH, items[i].key, pf * 0.85f, int(pf * 0.4f), int(pf * 0.26f));
+					KeyCap(c, x, by, kw, boxH, it->first, pf * 0.85f, int(pf * 0.4f), int(pf * 0.26f));
 					x -= int(pf * 0.9f);
 				}
 			}
@@ -838,439 +777,6 @@ namespace
 		}
 	}
 
-	// live viewfinder (frames from camera.cpp), shutter, toast after a photo
-	void DrawCamera(Canvas& c, const State&, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const float f = std::max(12.0f, H * 0.034f);
-		// the button prompts are in the status bar (StatusBar); the bottom of the screen is behind the hand
-		const int   bottom = c.h - int(H * 0.02f);
-		const int   d = int(std::min(W * 0.16f, H * 0.1f));  // shutter size
-		const int   vx = int(W * 0.03f), vy = a_y + int(H * 0.015f);
-		const int   vw = c.w - 2 * vx, vh = bottom - vy - d - int(H * 0.04f);
-		g_camW = vw;
-		g_camH = vh;
-		const auto now = std::chrono::steady_clock::now();
-		{
-			std::lock_guard lk(g_camLock);
-			if (g_camFrameW == vw && g_camFrameH == vh && !g_camFrame.empty()) {
-				for (int y = 0; y < vh; ++y) {
-					if (vy + y >= c.h) break;
-					std::memcpy(&c.px[(std::size_t(vy + y) * c.w + vx) * 4], &g_camFrame[std::size_t(y) * vw * 4], std::size_t(vw) * 4);
-				}
-			} else {
-				Rect(c, vx, vy, vw, vh, { 0, 0, 0 });
-				TextCentered(c, c.w / 2, vy + vh / 2 - int(f), Tr("取景中…"), f * 1.2f, kDim);
-			}
-			if (now < g_camFlashUntil) {
-				Rect(c, vx, vy, vw, vh, { 255, 255, 255 }, 0.7f);
-			}
-			const int m = int(W * 0.02f);
-			Brackets(c, vx + m, vy + m, vw - 2 * m, vh - 2 * m, int(std::min(vw, vh) * 0.09f), 3, kText);
-			if (now < g_camStatusUntil && !g_camStatus.empty()) {
-				const int tw = TextWidth(g_camStatus.c_str(), f) + int(f * 1.6f);
-				const int ty = vy + vh - int(f * 3.0f);
-				Rect(c, c.w / 2 - tw / 2, ty, tw, int(f * 1.8f), kBgTop, 0.8f);
-				Rect(c, c.w / 2 - tw / 2, ty, 3, int(f * 1.8f), kStripe[1]);
-				TextCentered(c, c.w / 2, ty + int(f * 0.3f), g_camStatus.c_str(), f, kText);
-			}
-		}
-		// shutter: white ring around a white disc
-		const int sy = vy + vh + (bottom - vy - vh - d) / 2;
-		RoundRect(c, c.w / 2 - d / 2, sy, d, d, d / 2, kText, kText);
-		const int ring = std::max(3, d / 14);
-		RoundRect(c, c.w / 2 - d / 2 + ring, sy + ring, d - 2 * ring, d - 2 * ring, d / 2 - ring, kBgBottom, kBgBottom);
-		const int in = d - 4 * ring;
-		RoundRect(c, c.w / 2 - in / 2, sy + (d - in) / 2, in, in, in / 2, kText, kText);
-	}
-
-
-	const char* kGalFilters[] = { "全部", "手机", "拍照模式" };
-
-	// (g_lock held) group g_photos into albums by place: "全部照片", then places (newest first), then "未知位置"
-	void BuildAlbums(int a_filter)
-	{
-		g_albums.clear();
-		Album              all{ Tr("全部照片"), "", {} };
-		Album              unknown{ Tr("未知位置"), Tr("没有位置记录的照片"), {} };
-		std::vector<Album> places;
-		for (int i = 0; i < int(g_photos.size()); ++i) {
-			const auto& p = g_photos[i];
-			if ((a_filter == 1 && p.source != Gallery::Source::kPhone) || (a_filter == 2 && p.source != Gallery::Source::kPhotoMode)) {
-				continue;
-			}
-			all.photos.push_back(i);
-			const auto title = p.tagged ? Gallery::PlaceTitle(p.geo) : std::string{};
-			if (title.empty()) {
-				unknown.photos.push_back(i);
-				continue;
-			}
-			auto it = std::find_if(places.begin(), places.end(), [&](const Album& a) { return a.title == title; });
-			if (it == places.end()) {
-				places.push_back({ title, p.geo.system, {} });
-				it = places.end() - 1;
-			}
-			it->photos.push_back(i);
-		}
-		if (all.photos.empty()) {
-			return;
-		}
-		g_albums.push_back(std::move(all));
-		for (auto& a : places) g_albums.push_back(std::move(a));
-		if (!unknown.photos.empty()) g_albums.push_back(std::move(unknown));
-	}
-
-	// (g_lock held) the viewer's list = display paths of the selected album
-	void OpenAlbum(const State& s)
-	{
-		g_galFiles.clear();
-		g_galDims.clear();
-		if (g_albums.empty()) return;
-		for (const int i : g_albums[std::clamp(s.albumSel, 0, int(g_albums.size()) - 1)].photos) {
-			g_galFiles.push_back(g_photos[i].display);
-			int w = 0, h = 0;
-			if (!Gallery::Size(g_photos[i].display, w, h)) w = h = 0;
-			g_galDims.emplace_back(w, h);
-		}
-	}
-
-	void ThumbWorker()
-	{
-		for (;;) {
-			std::wstring path;
-			int          width = 0;
-			{
-				std::unique_lock lk(g_camLock);
-				g_thumbCv.wait(lk, [] { return !g_thumbQueue.empty(); });
-				path = g_thumbQueue.back();  // the newest request is on screen now
-				g_thumbQueue.pop_back();
-				width = g_thumbWidth;
-			}
-			Thumb t;
-			if (!Gallery::Load(path, width, width * 3, t.px, t.w, t.h)) t.px.clear();
-			{
-				std::lock_guard lk(g_camLock);
-				g_thumbPending.erase(path);
-				if (width == g_thumbWidth) {
-					if (g_thumbs.size() > 240) g_thumbs.clear();  // simple bound: about 240 x 50 KB
-					g_thumbs[path] = std::move(t);
-				}
-			}
-			++g_camSeq;
-		}
-	}
-
-	// (g_camLock held) the thumbnail of a_path, or nullptr after queueing it
-	const Thumb* ThumbFor(const std::wstring& a_path, int a_width)
-	{
-		if (a_width != g_thumbWidth) {
-			g_thumbs.clear();
-			g_thumbQueue.clear();
-			g_thumbPending.clear();
-			g_thumbWidth = a_width;
-		}
-		if (const auto it = g_thumbs.find(a_path); it != g_thumbs.end()) return &it->second;
-		if (g_thumbPending.insert(a_path).second) {
-			g_thumbQueue.push_back(a_path);
-			if (!g_thumbWorker) {
-				g_thumbWorker = true;
-				std::thread(ThumbWorker).detach();
-			}
-			g_thumbCv.notify_one();
-		}
-		return nullptr;
-	}
-
-	void ReloadPhotos(int a_filter)
-	{
-		g_photos = Gallery::List();
-		BuildAlbums(a_filter);
-	}
-
-	// album list: place, star system, photo count
-	void DrawAlbums(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const int   n = int(g_albums.size());
-		const int   bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr(kGalFilters[s.galFilter]) }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
-		char        note[32];
-		std::snprintf(note, sizeof(note), Tr("%d 张"), n ? int(g_albums[0].photos.size()) : 0);
-		int         y = Header(c, a_y, Tr("相册"), note);
-		const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f;
-		if (!n) {
-			TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("还没有照片"), std::max(16.0f, H * 0.05f), kText);
-			TextCentered(c, c.w / 2, y + int(H * 0.12f) + int(H * 0.08f), Tr("手机相机或拍照模式拍的照片会出现在这里"), sf, kDim);
-			return;
-		}
-		const int limit = bottom - int(H * 0.01f);
-		const int inner = int(W * 0.03f);
-		const int rowH = int(f * 1.35f + sf * 1.35f + H * 0.02f);
-		const int sel = std::clamp(s.albumSel, 0, n - 1);
-		// keep the selection visible
-		const int visible = std::max(1, (limit - y) / rowH);
-		const int first = std::clamp(sel - visible + 1, 0, std::max(0, n - visible));
-		ListArea(y, limit + 2);
-		const FRect box = SelBox(kGalleryPage, { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
-		for (int i = first, yy = y; i < n && yy + rowH <= limit + 2; ++i, yy += rowH) {
-			if (!Covered(box, pad, yy, c.w - 2 * pad, rowH - 4)) Rect(c, pad, yy + rowH - 3, c.w - 2 * pad, 1, kLine, 0.7f);
-		}
-		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		for (int i = first; i < n && y + rowH <= limit + 2; ++i) {
-			const auto& a = g_albums[i];
-			const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
-			RowMark(i, y);
-			const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
-			// pin mark for place albums
-			const bool place = i > 0 && a.title != Tr("未知位置");
-			int        tx = pad + inner;
-			if (place) {
-				Rect(c, tx, y + int(f * 0.3f), int(f * 0.28f), int(f * 0.75f), on ? kSelText : kStripe[1]);
-				tx += int(f * 0.6f);
-			}
-			char count[16];
-			std::snprintf(count, sizeof(count), "%d", int(a.photos.size()));
-			const int cw = TextWidth(count, f);
-			Text(c, tx, y + int(H * 0.008f), Fit(a.title, f, c.w - pad - inner - tx - cw - inner).c_str(), f, fg);
-			Text(c, c.w - pad - inner - cw, y + int(H * 0.008f), count, f, dim);
-			const std::string sub = i == 0 ? std::string(Tr(kGalFilters[s.galFilter])) + Tr("照片") : (a.sub.empty() ? "—" : a.sub);
-			Text(c, tx, y + int(H * 0.008f) + int(f * 1.35f), Fit(sub, sf, c.w - pad - inner - tx).c_str(), sf, dim);
-			y += rowH;
-		}
-	}
-
-	// one photo of the open album; decoded on a worker thread
-	void DrawPhoto(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const float f = std::max(12.0f, H * 0.034f);
-		const int   n = int(g_galFiles.size());
-		const bool  confirm = s.galConfirm;
-		const int   bottom = n ? Prompts(c, { { "←→", Tr("翻看") }, { "Enter", confirm ? Tr("确认删除") : Tr("删除") }, { Tr("退格"), Tr("返回") } }) :
-		                         Prompts(c, { { Tr("退格"), Tr("返回") } });
-		if (!n || g_albums.empty()) {
-			const int y = Header(c, a_y, Tr("相册"));
-			TextCentered(c, c.w / 2, y + int(H * 0.15f), Tr("这个相册是空的"), std::max(16.0f, H * 0.05f), kText);
-			return;
-		}
-		const auto& album = g_albums[std::clamp(s.albumSel, 0, int(g_albums.size()) - 1)];
-		const int   idx = std::clamp(s.galIndex, 0, n - 1);
-		const auto& path = g_galFiles[idx];
-		const auto& photo = g_photos[album.photos[std::clamp(idx, 0, int(album.photos.size()) - 1)]];
-		const int   infoH = int(f * 4.4f);
-		const int   vx = int(W * 0.03f), vy = a_y + int(H * 0.02f);
-		const int   vw = c.w - 2 * vx, vh = bottom - vy - infoH - int(H * 0.015f);
-		Rect(c, vx, vy, vw, vh, { 0, 0, 0 }, 0.85f);
-		{
-			std::lock_guard lk(g_camLock);
-			const bool current = g_galImgPath == path && g_galImgMaxW == vw && g_galImgMaxH == vh;
-			if (current && !g_galLoading) {
-				if (g_galImg.empty()) {
-					TextCentered(c, c.w / 2, vy + vh / 2 - int(f), Tr("无法打开"), f * 1.2f, kWarn);
-				} else {
-					const int ox = vx + (vw - g_galImgW) / 2, oy = vy + (vh - g_galImgH) / 2;
-					for (int y = 0; y < g_galImgH && oy + y < c.h; ++y) {
-						std::memcpy(&c.px[(std::size_t(oy + y) * c.w + ox) * 4], &g_galImg[std::size_t(y) * g_galImgW * 4],
-							std::size_t(g_galImgW) * 4);
-					}
-				}
-			} else {
-				TextCentered(c, c.w / 2, vy + vh / 2 - int(f), Tr("加载中…"), f * 1.2f, kDim);
-				if (!g_galLoading) {
-					g_galLoading = true;
-					g_galImgPath = path;
-					g_galImgMaxW = vw;
-					g_galImgMaxH = vh;
-					std::thread([path, vw, vh] {
-						std::vector<std::uint8_t> px;
-						int                       w = 0, h = 0;
-						if (!Gallery::Load(path, vw, vh, px, w, h)) {
-							px.clear();
-						}
-						{
-							std::lock_guard lk2(g_camLock);
-							if (g_galImgPath == path) {
-								g_galImg = std::move(px);
-								g_galImgW = w;
-								g_galImgH = h;
-							}
-							g_galLoading = false;
-						}
-						++g_camSeq;  // redraw (also starts the next load if the selection moved meanwhile)
-					}).detach();
-				}
-			}
-		}
-		Brackets(c, vx, vy, vw, vh, int(std::min(vw, vh) * 0.08f), 3, kText);
-		// source badge on the photo
-		const char* src = photo.source == Gallery::Source::kPhone ? Tr("手机") : Tr("拍照模式");
-		const int   bw = TextWidth(src, f * 0.8f) + int(f * 0.8f);
-		Rect(c, vx + int(f * 0.5f), vy + int(f * 0.5f), bw, int(f * 1.3f), kBgTop, 0.8f);
-		Text(c, vx + int(f * 0.9f), vy + int(f * 0.62f), src, f * 0.8f, kText);
-		// info: counter + time, then place (the album key) and GPS
-		const int pad = vx;
-		int       ty = vy + vh + int(H * 0.012f);
-		char      count[32];
-		std::snprintf(count, sizeof(count), "%02d / %02d", idx + 1, n);
-		Text(c, pad, ty, count, f, kText);
-		if (confirm) {
-			const char* warn = Tr("再按 Enter 删除（移到回收站）");
-			Text(c, c.w - pad - TextWidth(warn, f), ty, warn, f, kWarn);
-		} else {
-			const auto& cap = photo.tagged && !photo.geo.date.empty() ? photo.geo.date : photo.caption;
-			Text(c, c.w - pad - TextWidth(cap.c_str(), f), ty, cap.c_str(), f, kDim);
-		}
-		ty += int(f * 1.45f);
-		const auto place = photo.tagged ? Gallery::PlaceTitle(photo.geo) : std::string{};
-		std::string where = place.empty() ? Tr("位置未知") : place;
-		if (photo.tagged && !photo.geo.system.empty()) where += Tr("，") + photo.geo.system;
-		Rect(c, pad, ty + int(f * 0.25f), int(f * 0.28f), int(f * 0.8f), place.empty() ? kDim : kStripe[1]);
-		Text(c, pad + int(f * 0.6f), ty, Fit(where, f, c.w - 2 * pad - int(f * 0.6f)).c_str(), f, place.empty() ? kDim : kText);
-		ty += int(f * 1.4f);
-		const auto gps = photo.tagged ? Gallery::GpsText(photo.geo) : std::string{};
-		Text(c, pad + int(f * 0.6f), ty, gps.empty() ? Tr("GPS 无信号") : ("GPS  " + gps).c_str(), f * 0.85f, kDim);
-	}
-
-	// day of a photo for the grid's section headers: in-game date when tagged, else the real-world capture date
-	std::string DayOf(const Gallery::Photo& a_p)
-	{
-		if (a_p.tagged && !a_p.geo.date.empty()) {
-			const auto sp = a_p.geo.date.rfind(' ');  // "<date> 14:05"
-			return sp == std::string::npos ? a_p.geo.date : a_p.geo.date.substr(0, sp);
-		}
-		return a_p.caption.size() >= 10 ? a_p.caption.substr(0, 10) : std::string(Tr("未知日期"));
-	}
-
-	// one album as a masonry grid: newest first, a header for each day, each photo in the shorter column at its own
-	// aspect; the selection frame slides and the list scrolls smoothly to keep it in view
-	void DrawGrid(Canvas& c, const State& s, int a_y)
-	{
-		const float H = float(c.h), W = float(c.w);
-		const int   pad = Pad(c);
-		const int   n = int(g_galFiles.size());
-		const int   bottom = n ? Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr("查看") }, { Tr("退格"), Tr("返回") } }) :
-		                         Prompts(c, { { Tr("退格"), Tr("返回") } });
-		if (!n || g_albums.empty()) {
-			const int y = Header(c, a_y, Tr("相册"));
-			TextCentered(c, c.w / 2, y + int(H * 0.15f), Tr("这个相册是空的"), std::max(16.0f, H * 0.05f), kText);
-			return;
-		}
-		const auto& album = g_albums[std::clamp(s.albumSel, 0, int(g_albums.size()) - 1)];
-		char        note[32];
-		std::snprintf(note, sizeof(note), Tr("%d 张"), n);
-		const float tf = std::max(18.0f, H * 0.062f);
-		const int   top = Header(c, a_y, Fit(album.title, tf, int(c.w * 0.62f)).c_str(), note);
-		const int   viewH = std::max(1, bottom - int(H * 0.01f) - top);
-		// layout (content coordinates)
-		const int   cols = W > H ? 3 : 2;
-		const int   gap = std::max(4, int(W * 0.02f));
-		const int   colW = (c.w - 2 * pad - (cols - 1) * gap) / cols;
-		const float hf = std::max(11.0f, H * 0.032f);
-		const int   headH = int(hf * 1.8f);
-		struct Head
-		{
-			int         y;
-			std::string text;
-		};
-		std::vector<Head> heads;
-		std::vector<int>  colY(std::size_t(cols), 0);
-		g_gridItems.assign(std::size_t(n), {});
-		std::string day;
-		for (int i = 0; i < n && i < int(album.photos.size()); ++i) {
-			const auto& p = g_photos[album.photos[i]];
-			const auto  d = DayOf(p);
-			if (i == 0 || d != day) {  // new day: below every column
-				day = d;
-				int y0 = *std::max_element(colY.begin(), colY.end());
-				if (i > 0) y0 += gap;
-				heads.push_back({ y0, d });
-				std::fill(colY.begin(), colY.end(), y0 + headH);
-			}
-			const auto [pw, ph] = i < int(g_galDims.size()) ? g_galDims[i] : std::pair<int, int>{ 0, 0 };
-			const float aspect = pw > 0 && ph > 0 ? float(ph) / float(pw) : 0.5625f;
-			const int   h = std::clamp(int(colW * aspect), colW / 2, colW * 2);
-			const int   col = int(std::min_element(colY.begin(), colY.end()) - colY.begin());
-			g_gridItems[i] = { pad + col * (colW + gap), colY[col], colW, h };
-			colY[col] += h + gap;
-		}
-		const int total = *std::max_element(colY.begin(), colY.end());
-		// scroll: keep the selection (and its day header) in view
-		const int   sel = std::clamp(s.galIndex, 0, n - 1);
-		const auto& si = g_gridItems[sel];
-		const float maxScroll = float(std::max(0, total - viewH));
-		float       target = g_gridReset ? 0.0f : g_gridTo;
-		if (si.y - headH < target) target = float(si.y - headH);
-		if (si.y + si.h + gap > target + viewH) target = float(si.y + si.h + gap - viewH);
-		target = std::clamp(target, 0.0f, maxScroll);
-		const auto now = std::chrono::steady_clock::now();
-		float      scroll = target;
-		if (g_gridReset) {
-			g_gridReset = false;
-			g_gridTo = g_gridFrom = target;
-			g_gridAnim = false;
-		} else {
-			float cur = g_gridTo;
-			if (g_gridAnim) {
-				const float t = std::chrono::duration<float>(now - g_gridStart).count() / kScrollSeconds;
-				cur = t >= 1.0f ? g_gridTo : g_gridFrom + (g_gridTo - g_gridFrom) * Spring(t);
-				if (t >= 1.0f) g_gridAnim = false;
-			}
-			if (target != g_gridTo) {
-				g_gridFrom = cur;
-				g_gridTo = target;
-				g_gridStart = now;
-				g_gridAnim = true;
-			}
-			scroll = cur;
-		}
-		g_selMoving = g_selMoving || g_gridAnim;
-		const int oy = top - int(std::lround(scroll));
-		c.clipY0 = top;
-		c.clipY1 = top + viewH;
-		for (const auto& h : heads) {
-			if (oy + h.y > top + viewH || oy + h.y + headH < top) continue;
-			Text(c, pad, oy + h.y + int(hf * 0.2f), h.text.c_str(), hf, kStripe[1]);
-			const int tw = TextWidth(h.text.c_str(), hf) + int(hf * 0.6f);
-			Rect(c, pad + tw, oy + h.y + int(hf * 0.82f), c.w - 2 * pad - tw, 1, kLine);
-		}
-		{
-			std::lock_guard lk(g_camLock);
-			for (int i = 0; i < n; ++i) {
-				const auto& it = g_gridItems[i];
-				const int   y = oy + it.y;
-				if (y > top + viewH || y + it.h < top) continue;
-				Rect(c, it.x, y, it.w, it.h, kPanel);
-				const Thumb* t = ThumbFor(g_galFiles[i], colW);
-				if (!t || t->px.empty()) {
-					if (t) TextCentered(c, it.x + it.w / 2, y + it.h / 2 - int(hf * 0.6f), "×", hf, kDim);
-					continue;
-				}
-				// centre the decoded picture in the tile (cropped when the tile is shorter)
-				const int dx = it.x + (it.w - t->w) / 2, dy = y + (it.h - t->h) / 2;
-				const int x0 = std::max(it.x, dx), x1 = std::min({ it.x + it.w, dx + t->w, c.w });
-				const int y0 = std::max({ y, dy, top, 0 }), y1 = std::min({ y + it.h, dy + t->h, top + viewH, c.h });
-				for (int yy = y0; yy < y1 && x1 > x0; ++yy) {
-					std::memcpy(&c.px[(std::size_t(yy) * c.w + x0) * 4], &t->px[(std::size_t(yy - dy) * t->w + (x0 - dx)) * 4],
-						std::size_t(x1 - x0) * 4);
-				}
-			}
-		}
-		// selection frame (content coordinates, so it does not lag behind the scroll)
-		const FRect box = SelBox(kGridPage, { si.x, si.y, si.w, si.h });
-		const int   b = std::max(3, int(W * 0.006f));
-		Frame(c, int(std::lround(box.x)) - b, oy + int(std::lround(box.y)) - b, int(std::lround(box.w)) + 2 * b,
-			int(std::lround(box.h)) + 2 * b, b, kSelBg);
-		c.clipY0 = 0;
-		c.clipY1 = 1 << 30;
-		// scroll bar
-		if (total > viewH) {
-			const int bh = std::max(int(H * 0.04f), viewH * viewH / total);
-			const int by = top + int((viewH - bh) * (scroll / std::max(1.0f, maxScroll)));
-			Rect(c, c.w - pad / 2 - 1, by, 2, bh, kDim, 0.8f);
-		}
-	}
-
-}
 namespace Kit
 {
 	// first wrapped line, with "…" when the text is longer
@@ -2326,18 +1832,9 @@ namespace
 		TextCentered(c, c.w / 2, y + int(H * 0.14f), Tr("即将推出"), std::max(16.0f, H * 0.055f), kDim);
 	}
 
-	int Depth(int a_page)
-	{
-		switch (a_page) {
-		case kHome: return 0;
-		case kGridPage: return 2;
-		case kPhotoPage: return 3;
-		default: return 1;
-		}
-	}
+	int Depth(int a_page) { return a_page == kHome ? 0 : 1; }
 
-	// Charge app: the battery, whether a charger is here, Enter to connect. Empty battery or charging: a black screen
-	// (the game is faded out while charging, so only the empty-battery screen is really seen)
+	// the page under the status bar (a full-screen app: the whole screen)
 	void DrawPage(Canvas& c, const State& s)
 	{
 		g_rows.page = s.page;
@@ -2352,10 +1849,6 @@ namespace
 		g_statusBottom = y;
 		switch (s.page) {
 		case kHome: DrawHome(c, s, y); break;
-		case kCameraPage: DrawCamera(c, s, y); break;
-		case kGalleryPage: DrawAlbums(c, s, y); break;
-		case kPhotoPage: DrawPhoto(c, s, y); break;
-		case kGridPage: DrawGrid(c, s, y); break;
 		case kAppPage: g_native[s.openedApp]->Draw(c, y); break;
 		case kWebPage: DrawWeb(c, s, y); break;
 		case kExtPage: DrawExt(c, s, y); break;
@@ -2477,7 +1970,6 @@ namespace
 			next->OnOpen();
 		}
 		g_openApp = next;
-		g_camOpen = false;
 	}
 }
 
@@ -2494,6 +1986,8 @@ namespace Ui
 		g_native[kAppProfile] = OS::Find("profile");
 		g_native[kAppMap] = OS::Find("map");
 		g_native[kAppCalendar] = OS::Find("calendar");
+		g_native[kAppCamera] = OS::Find("camera");
+		g_native[kAppGallery] = OS::Find("gallery");
 		g_native[kAppMusic] = OS::Find("music");
 		g_native[kAppContacts] = OS::Find("contacts");
 		g_native[kAppScanner] = OS::Find("scanner");
@@ -2582,7 +2076,7 @@ namespace Ui
 		return true;
 	}
 
-	Action Input(Key a_key, Feedback* a_feedback)
+	void Input(Key a_key, Feedback* a_feedback)
 	{
 		if (a_feedback) *a_feedback = Feedback::kNone;
 		std::lock_guard lk(g_lock);
@@ -2590,15 +2084,14 @@ namespace Ui
 		const int       before = st.page;
 		const int       n = AppCount();
 		const int       cols = g_homeCols;  // as last drawn (8 in landscape)
-		Action          act = Action::kNone;
 		int             webMove = 0;  // page change inside the app (browser, app screens): 1 deeper, -1 back
 		OS::App*        launched = nullptr;  // an OS::App opened from the home screen by this key
 		if (Svc::Power::Percent() <= 0 && !(st.page == kAppPage && st.openedApp == kAppCharge)) ShowApp(kAppCharge);  // empty: only Charge
 		if (a_key == Key::kBackHold) {  // back to the open app's first page: open it again from the home screen
-			if (st.page == kHome) return Action::kNone;
+			if (st.page == kHome) return;
 			const bool deepWeb = st.page == kWebPage && (g_webCur.site >= 0 || g_kbd.open || g_webPopup >= 0);
 			const bool deepApp = st.page == kAppPage && g_native[st.openedApp]->Depth() > 1;
-			if (st.page == PageFor(st.openedApp) && !deepWeb && !deepApp) return Action::kNone;
+			if (st.page == PageFor(st.openedApp) && !deepWeb && !deepApp) return;
 			st.homeSel = st.openedApp;
 			st.page = kHome;
 			a_key = Key::kEnter;
@@ -2619,12 +2112,6 @@ namespace Ui
 				st.openedApp = st.homeSel;
 				st.page = PageFor(st.homeSel);
 				if (st.page == kAppPage) launched = g_native[st.openedApp];
-				if (st.page == kGalleryPage) {
-					ReloadPhotos(st.galFilter);
-					st.albumSel = 0;
-					st.galIndex = 0;
-					st.galConfirm = false;
-				}
 				if (st.page == kWebPage) {
 					g_webCur = {};
 					g_webBack.clear();
@@ -2634,170 +2121,9 @@ namespace Ui
 					g_webStartCol = 0;
 				}
 				break;
-			default: return Action::kNone;
+			default: return;
 			}
 			break;
-		case kCameraPage:
-			if (a_key == Key::kEnter) {
-				act = Action::kTakePhoto;
-				std::lock_guard ck(g_camLock);
-				g_camFlashUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(150);
-			} else if (a_key == Key::kUp) {
-				act = Action::kOpenPhotoMode;
-			} else if (a_key == Key::kLeft || a_key == Key::kRight) {
-				const float z = std::clamp(g_camZoom.load() + (a_key == Key::kRight ? kZoomStep : -kZoomStep), kZoomMin, kZoomMax);
-				g_camZoom = z;
-				char buf[16];
-				std::snprintf(buf, sizeof(buf), "%.1fx", z);
-				std::lock_guard ck(g_camLock);
-				g_camStatus = buf;
-				g_camStatusUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(1200);
-				++g_camSeq;
-			} else if (a_key == Key::kDown) {
-				const int i = (g_camFilter.load() + 1) % Camera::kFilterCount;
-				g_camFilter = i;
-				std::lock_guard ck(g_camLock);
-				g_camStatus = Tr(Camera::kFilterNames[i]);
-				g_camStatusUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(1200);
-				++g_camSeq;
-			} else if (a_key == Key::kBack) {
-				st.page = kHome;
-			} else {
-				return Action::kNone;
-			}
-			break;
-		case kGalleryPage: {  // album list
-			const int n = int(g_albums.size());
-			switch (a_key) {
-			case Key::kUp:
-				if (n) st.albumSel = (st.albumSel + n - 1) % n;
-				break;
-			case Key::kDown:
-				if (n) st.albumSel = (st.albumSel + 1) % n;
-				break;
-			case Key::kLeft:
-			case Key::kRight:
-				st.galFilter = (st.galFilter + (a_key == Key::kRight ? 1 : 2)) % 3;
-				BuildAlbums(st.galFilter);
-				st.albumSel = 0;
-				break;
-			case Key::kEnter:
-				if (!n) {
-					return Action::kNone;
-				}
-				OpenAlbum(st);
-				st.galIndex = 0;
-				st.galConfirm = false;
-				g_gridReset = true;
-				st.page = kGridPage;
-				break;
-			case Key::kBack: st.page = kHome; break;
-			default: return Action::kNone;
-			}
-			break;
-		}
-		case kGridPage: {  // masonry grid of one album; galIndex is the selected photo
-			const int  n = int(g_galFiles.size());
-			const bool laid = int(g_gridItems.size()) == n;
-			auto       centre = [](const GridItem& a) { return a.y + a.h / 2; };
-			switch (a_key) {
-			case Key::kUp:
-			case Key::kDown: {
-				if (!n) break;
-				if (!laid) {
-					st.galIndex = std::clamp(st.galIndex + (a_key == Key::kDown ? 1 : -1), 0, n - 1);
-					break;
-				}
-				// the nearest photo above / below in the same column
-				const auto& cur = g_gridItems[std::clamp(st.galIndex, 0, n - 1)];
-				int         best = -1;
-				for (int i = 0; i < n; ++i) {
-					const auto& it = g_gridItems[i];
-					if (it.x != cur.x) continue;
-					const bool ok = a_key == Key::kDown ? it.y > cur.y : it.y < cur.y;
-					if (ok && (best < 0 || std::abs(it.y - cur.y) < std::abs(g_gridItems[best].y - cur.y))) best = i;
-				}
-				if (best >= 0) st.galIndex = best;
-				break;
-			}
-			case Key::kLeft:
-			case Key::kRight: {
-				if (!n) break;
-				const int step = a_key == Key::kRight ? 1 : -1;
-				if (!laid) {
-					st.galIndex = std::clamp(st.galIndex + step, 0, n - 1);
-					break;
-				}
-				// the next column over, nearest in height; past the outer column: the previous / next photo in time
-				const auto& cur = g_gridItems[std::clamp(st.galIndex, 0, n - 1)];
-				int         nextX = -1;
-				for (const auto& it : g_gridItems) {
-					if (step > 0 ? it.x > cur.x && (nextX < 0 || it.x < nextX) : it.x < cur.x && (nextX < 0 || it.x > nextX)) nextX = it.x;
-				}
-				int best = -1;
-				for (int i = 0; nextX >= 0 && i < n; ++i) {
-					if (g_gridItems[i].x != nextX) continue;
-					if (best < 0 || std::abs(centre(g_gridItems[i]) - centre(cur)) < std::abs(centre(g_gridItems[best]) - centre(cur))) best = i;
-				}
-				st.galIndex = best >= 0 ? best : std::clamp(st.galIndex + step, 0, n - 1);
-				break;
-			}
-			case Key::kEnter:
-				if (!n) {
-					return Action::kNone;
-				}
-				st.galConfirm = false;
-				st.page = kPhotoPage;
-				break;
-			case Key::kBack: st.page = kGalleryPage; break;
-			default: return Action::kNone;
-			}
-			break;
-		}
-		case kPhotoPage: {
-			const int n = int(g_galFiles.size());
-			const bool confirm = st.galConfirm;
-			st.galConfirm = false;  // any other key cancels a pending delete
-			switch (a_key) {
-			case Key::kLeft:
-			case Key::kUp:
-				if (n) st.galIndex = (st.galIndex + n - 1) % n;
-				break;
-			case Key::kRight:
-			case Key::kDown:
-				if (n) st.galIndex = (st.galIndex + 1) % n;
-				break;
-			case Key::kEnter: {
-				if (!n || g_albums.empty()) {
-					return Action::kNone;
-				}
-				if (!confirm) {
-					st.galConfirm = true;
-					break;
-				}
-				const auto& album = g_albums[std::clamp(st.albumSel, 0, int(g_albums.size()) - 1)];
-				const auto  idx = album.photos[std::clamp(st.galIndex, 0, int(album.photos.size()) - 1)];
-				const auto  title = album.title;
-				const bool  ok = Gallery::Delete(g_photos[idx]);
-				Log("gallery: %s", ok ? "photo moved to the Recycle Bin" : "delete FAILED");
-				ReloadPhotos(st.galFilter);
-				// stay in the same album if it still has photos
-				const auto it = std::find_if(g_albums.begin(), g_albums.end(), [&](const Album& a) { return a.title == title; });
-				if (it == g_albums.end()) {
-					st.albumSel = 0;
-					st.page = kGalleryPage;
-				} else {
-					st.albumSel = int(it - g_albums.begin());
-					OpenAlbum(st);
-					st.galIndex = std::clamp(st.galIndex, 0, std::max(0, int(g_galFiles.size()) - 1));
-				}
-				break;
-			}
-			case Key::kBack: st.page = kGridPage; break;
-			default: return Action::kNone;
-			}
-			break;
-		}
 		case kWebPage: {
 			auto&       w = g_webCur;
 			const auto& sites = Web::Sites();
@@ -2877,7 +2203,7 @@ namespace Ui
 						std::string q = k.text;
 						while (!q.empty() && q.back() == ' ') q.pop_back();
 						while (!q.empty() && q.front() == ' ') q.erase(0, 1);
-						if (q.empty()) return Action::kNone;
+						if (q.empty()) return;
 						for (auto& ch : q) {
 							if (ch >= 'A' && ch <= 'Z') ch = char(ch - 'A' + 'a');
 						}
@@ -2899,7 +2225,7 @@ namespace Ui
 						if (a_feedback) *a_feedback = Feedback::kBack;
 					}
 					break;
-				default: return Action::kNone;
+				default: return;
 				}
 				break;
 			}
@@ -2930,7 +2256,7 @@ namespace Ui
 					g_webPopup = -1;
 					if (a_feedback) *a_feedback = Feedback::kBack;
 					break;
-				default: return Action::kNone;
+				default: return;
 				}
 				break;
 			}
@@ -2952,23 +2278,23 @@ namespace Ui
 				};
 				switch (a_key) {
 				case Key::kUp:
-					if (!vertical(-1)) return Action::kNone;
+					if (!vertical(-1)) return;
 					break;
 				case Key::kDown:
-					if (!vertical(1)) return Action::kNone;
+					if (!vertical(1)) return;
 					break;
 				case Key::kLeft:
-					if (row.kind != 5 || col <= 0) return Action::kNone;
+					if (row.kind != 5 || col <= 0) return;
 					g_webStartCol = col - 1;
 					break;
 				case Key::kRight: {
 					if (row.kind == 5) {
-						if (col + 1 >= int(row.cells.size())) return Action::kNone;
+						if (col + 1 >= int(row.cells.size())) return;
 						g_webStartCol = col + 1;
 						break;
 					}
 					const auto& cell = row.cells[0];
-					if (row.kind != 1 || cell.index < 0 || cell.index >= int(g_webFavs.size())) return Action::kNone;
+					if (row.kind != 1 || cell.index < 0 || cell.index >= int(g_webFavs.size())) return;
 					g_webFavs.erase(g_webFavs.begin() + cell.index);
 					SaveFavs();
 					{  // stay on the favourites: the next one moves up into this row, else the row above
@@ -2987,7 +2313,7 @@ namespace Ui
 						break;
 					}
 					const auto& cell = row.cells[std::size_t(col)];
-					if (cell.loc.site < 0 || cell.loc.site >= int(sites.size())) return Action::kNone;
+					if (cell.loc.site < 0 || cell.loc.site >= int(sites.size())) return;
 					WebLoc to = cell.loc;
 					to.sel = -1;
 					to.scroll = 0;
@@ -2998,7 +2324,7 @@ namespace Ui
 					g_webBack.clear();
 					st.page = kHome;
 					break;
-				default: return Action::kNone;
+				default: return;
 				}
 				break;
 			}
@@ -3007,10 +2333,10 @@ namespace Ui
 			switch (a_key) {
 			case Key::kDown:
 			case Key::kUp:
-				if (!BlockNav(a_key, laid, w.sel, w.scroll)) return Action::kNone;
+				if (!BlockNav(a_key, laid, w.sel, w.scroll)) return;
 				break;
 			case Key::kEnter: {
-				if (w.sel < 0 || w.sel >= nl) return Action::kNone;
+				if (w.sel < 0 || w.sel >= nl) return;
 				const auto& link = g_webLinks[std::size_t(w.sel)];
 				if (keyboard(link.target)) {  // a search box: the on-screen keyboard
 					if (a_feedback) *a_feedback = Feedback::kOpen;
@@ -3019,7 +2345,7 @@ namespace Ui
 				WebLoc to;
 				if (!WebResolve(w, link.target, to)) {
 					Log("web: link target '%s' not found", link.target.c_str());
-					return Action::kNone;
+					return;
 				}
 				if (!to.page.empty() && to.page[0] == '@') to.title = link.label;
 				go(std::move(to));
@@ -3028,10 +2354,10 @@ namespace Ui
 			case Key::kLeft:
 			case Key::kRight: {
 				if (OnSlider(WebKey(w), w.sel)) {  // a number picker
-					if (!SliderStep(WebKey(w), w.sel, a_key == Key::kRight)) return Action::kNone;
+					if (!SliderStep(WebKey(w), w.sel, a_key == Key::kRight)) return;
 					break;
 				}
-				if (a_key == Key::kLeft) return Action::kNone;  // Back goes back
+				if (a_key == Key::kLeft) return;  // Back goes back
 				// Right: add to / remove from the favourites
 				const auto key = WebKey(w);
 				const auto it = std::find_if(g_webFavs.begin(), g_webFavs.end(), [&](const WebFav& a_f) { return WebKey(a_f.loc) == key; });
@@ -3061,7 +2387,7 @@ namespace Ui
 				webMove = -1;
 				break;
 			}
-			default: return Action::kNone;
+			default: return;
 			}
 			break;
 		}
@@ -3072,7 +2398,7 @@ namespace Ui
 				webMove = app.Depth() - depth;  // Push / Pop: the sound of a deeper / shallower page
 				break;
 			}
-			if (a_key != Key::kBack) return Action::kNone;
+			if (a_key != Key::kBack) return;
 			if (depth > 1) {  // Back: the previous screen, the home screen from the root
 				app.Pop();
 				webMove = -1;
@@ -3093,14 +2419,14 @@ namespace Ui
 			switch (a_key) {
 			case Key::kDown:
 			case Key::kUp:
-				if (!BlockNav(a_key, laid, e.sel, e.scroll)) return Action::kNone;
+				if (!BlockNav(a_key, laid, e.sel, e.scroll)) return;
 				break;
 			case Key::kLeft:
 			case Key::kRight:
-				if (!SliderStep(key, e.sel, a_key == Key::kRight)) return Action::kNone;
+				if (!SliderStep(key, e.sel, a_key == Key::kRight)) return;
 				break;
 			case Key::kEnter:
-				if (!laid || e.sel < 0 || e.sel >= int(g_webLinks.size())) return Action::kNone;
+				if (!laid || e.sel < 0 || e.sel >= int(g_webLinks.size())) return;
 				g_extQueue.push_back({ kExtLink, slot, g_webLinks[std::size_t(e.sel)].target });
 				break;
 			case Key::kBack:
@@ -3108,17 +2434,17 @@ namespace Ui
 					g_extQueue.push_back({ kExtLink, slot, e.extra.back });
 					if (a_feedback) *a_feedback = Feedback::kBack;
 					++g_version;
-					return act;
+					return;
 				}
 				st.page = kHome;
 				break;
-			default: return Action::kNone;
+			default: return;
 			}
 			break;
 		}
 		default:
 			if (a_key != Key::kBack) {
-				return Action::kNone;
+				return;
 			}
 			st.page = kHome;
 			break;
@@ -3151,9 +2477,8 @@ namespace Ui
 			}
 			g_openApp = shown;
 		}
-		g_camOpen = st.page == kCameraPage;
 		++g_version;
-		return act;
+		return;
 	}
 
 	void OnOpen()
@@ -3165,7 +2490,6 @@ namespace Ui
 		}
 		g_state.page = kHome;
 		if (Svc::Power::Percent() <= 0) ShowApp(kAppCharge);  // empty: only the Charge app
-		g_camOpen = false;
 		Svc::Signal::Reset();  // measured again by the game thread (the player may have moved since)
 		g_anim.kind = Anim::kNone;
 		g_pending = Anim::kWake;
@@ -3392,44 +2716,6 @@ namespace Ui
 		Svc::Settings::SaveIfChanged();
 	}
 
-	bool CameraTarget(int& a_w, int& a_h)
-	{
-		a_w = g_camW.load();
-		a_h = g_camH.load();
-		return g_camOpen.load() && a_w > 0 && a_h > 0;
-	}
-
-	void SetCameraFrame(std::vector<std::uint8_t> a_rgba, int a_w, int a_h)
-	{
-		{
-			std::lock_guard lk(g_camLock);
-			g_camFrame = std::move(a_rgba);
-			g_camFrameW = a_w;
-			g_camFrameH = a_h;
-		}
-		++g_camSeq;
-	}
-
-	float CameraZoom()
-	{
-		return g_camZoom.load();
-	}
-
-	int CameraFilter()
-	{
-		return g_camFilter.load();
-	}
-
-	void SetCameraStatus(std::string a_text)
-	{
-		{
-			std::lock_guard lk(g_camLock);
-			g_camStatus = std::move(a_text);
-			g_camStatusUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(2500);
-		}
-		++g_camSeq;
-	}
-
 	void SetInsets(float a_left, float a_top, float a_right, float a_bottom)
 	{
 		std::lock_guard lk(g_lock);
@@ -3591,9 +2877,7 @@ namespace Ui
 		const bool      nowPlaying = Music::Get().playing;
 		if (g_canvas.w != cw || g_canvas.h != ch || g_inner.w != iw || g_inner.h != ih || minute != g_drawnMinute ||
 			int(Svc::Time::Get().day) != g_drawnDay || g_version != g_drawnVersion || g_selMoving || nowPlaying != musicPlaying ||
-			(s.page == kAppPage && g_native[s.openedApp]->Seq() != appSeq) ||
-			((s.page == kCameraPage || s.page == kPhotoPage || s.page == kGridPage) && g_camSeq.load() != g_drawnCamSeq)) {
-			g_drawnCamSeq = g_camSeq.load();
+			(s.page == kAppPage && g_native[s.openedApp]->Seq() != appSeq)) {
 			appSeq = s.page == kAppPage ? g_native[s.openedApp]->Seq() : 0;
 			musicPlaying = nowPlaying;
 			const Rows before = g_rows;

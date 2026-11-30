@@ -13,6 +13,8 @@ namespace Apps
 	OS::App& ProfileApp();
 	OS::App& MapApp();
 	OS::App& CalendarApp();
+	OS::App& CameraApp();
+	OS::App& GalleryApp();
 	OS::App& ContactsApp();
 	OS::App& MusicApp();
 	OS::App& ScannerApp();
