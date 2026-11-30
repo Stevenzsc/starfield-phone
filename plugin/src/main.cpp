@@ -165,7 +165,7 @@ namespace
 		REX::INFO("screen: rotate {} mirror {} aspect {:.3f}", rotate, mirror, aspect);
 	}
 
-	// brightness=<30..100> and open_key=<index into Ui's open-key choices> in PhoneTest.ini (Settings app)
+	// brightness=<10..100> and open_key=<index into Ui's open-key choices> in PhoneTest.ini (Settings app)
 	void LoadSettings()
 	{
 		std::ifstream in(kIniPath);

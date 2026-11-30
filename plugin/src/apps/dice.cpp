@@ -8,9 +8,11 @@
 // it installed (ini casino=1).
 //
 // Credits never change here: the game side reads them ("dice:credits" feed -> Apps::DiceSetCredits) and settles a
-// round once, at the throw ("dice:bet:<d1><d2><d3>:<zone>=<credits>,..." -> payout worked out again from the rules ->
-// Stats::DiceBet). The dice are drawn when the throw is, so putting the phone away mid-shake changes nothing. Bets
-// above the balance (or the table limit) are refused here and again there.
+// round once, at the reveal ("dice:bet:<d1><d2><d3>:<zone>=<credits>,..." -> payout worked out again from the rules ->
+// Stats::DiceBet), so the game's own credits note does not give the result away. The dice are drawn at the throw, and
+// a round in flight is settled at once when the app leaves the screen, so putting the phone away changes nothing.
+// Bets above the balance (or the table limit) are refused here and again there. The result stays until a key; a win
+// floats up as a number, bigger and louder for bigger wins.
 //
 // Drawing: the scene is a small pixel canvas (about 190 px wide) scaled up by a whole number. The room, the table and
 // its printed zones are drawn once into a cached layer; each redraw copies it, adds what moves (dealer, dome, dice,
@@ -54,9 +56,8 @@ namespace
 	constexpr float kMotor = 1.6f;   // the shaker buzzes
 	constexpr float kSettle = 2.1f;  // the dice have stopped
 	constexpr float kLift = 2.5f;    // the dome is up: the result
-	constexpr float kFlash = 3.7f;   // winning zones blink until here
-	constexpr float kEnd = 4.6f;     // the felt is cleared, the dome comes down
-	constexpr float kLower = 4.9f;   // betting again
+	constexpr float kFlash = 4.3f;   // winning zones blink until here; the result then stays until a key
+	constexpr float kLowerTime = 0.3f;  // the dome coming down once the player dismissed the result
 
 	// ---- pixel art: colours ----
 	constexpr Rgb kWood{ 62, 36, 24 }, kWoodDark{ 44, 26, 18 }, kBeam{ 122, 68, 34 }, kBeamHi{ 158, 92, 46 };
@@ -119,6 +120,18 @@ namespace
 					if (a_shadow) Fill(c, x + b * a_sc + 1, y + r * a_sc + 1, a_sc, a_sc, { 20, 14, 18 });
 					Fill(c, x + b * a_sc, y + r * a_sc, a_sc, a_sc, a_col);
 				}
+		}
+	}
+	// the same, blended (a_alpha), without a shadow
+	void PixTextA(Canvas& c, int x, int y, const char* a_s, Rgb a_col, int a_sc, float a_alpha)
+	{
+		for (const char* p = a_s; *p; ++p, x += 4 * a_sc) {
+			const char* at = std::strchr(kGlyphChars, *p);
+			if (!at) continue;
+			const auto& g = kGlyph[at - kGlyphChars];
+			for (int r = 0; r < 5; ++r)
+				for (int b = 0; b < 3; ++b)
+					if (g[r] & (4 >> b)) Tint(c, x + b * a_sc, y + r * a_sc, a_sc, a_sc, a_col, a_alpha);
 		}
 	}
 	void PixTextC(Canvas& c, int a_cx, int y, const char* a_s, Rgb a_col, int a_sc = 1, bool a_shadow = false)
@@ -301,6 +314,15 @@ namespace
 		bool OnKey(OS::Key a_key) override
 		{
 			const auto now = Clock::now();
+			if (m_phase == Phase::kRound) {  // a round on the table: keys wait; once it shows the result, any key clears it
+				if (a_key == OS::Key::kBack) return false;
+				if (m_revealed && !m_dismissed) {
+					m_dismissed = true;
+					m_dismissAt = now;
+					++m_seq;
+				}
+				return true;
+			}
 			switch (a_key) {
 			case OS::Key::kLeft:
 			case OS::Key::kRight: {
@@ -321,16 +343,22 @@ namespace
 				if (const int z = ZoneAt(m_row, m_col); z >= 0) Place(z, now);
 				else Button(m_col, now);
 				return true;
-			default: return false;  // Back: the system closes the app (nothing on the felt is paid until the throw)
+			default: return false;  // Back: the system closes the app (nothing on the felt is paid until the reveal)
 			}
 		}
+
+		// the phone put away or another app opened mid-round: settle now (the result was drawn at the throw)
+		void OnClose() override { SendRound(); }
 
 		unsigned Seq() const override
 		{
 			const auto now = Clock::now();
 			m_self->Update(now);
-			unsigned v = m_seq;
-			if (m_phase != Phase::kBet || Since(m_lineAt, now) < 0.25f) v += unsigned(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() / 33);
+			unsigned   v = m_seq;
+			const float t = Since(m_throwAt, now);
+			const bool moving = (m_phase == Phase::kRound && (!m_revealed || t < kFlash || m_dismissed)) || Since(m_lineAt, now) < 0.25f ||
+			                    (m_float > 0 && Since(m_floatAt, now) < FloatSeconds(m_float));
+			if (moving) v += unsigned(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() / 33);
 			return v;
 		}
 
@@ -341,7 +369,9 @@ namespace
 			const float H = float(c.h);
 			const int   pad = Pad(c);
 			const float f = std::max(12.0f, H * 0.03f);
-			const int   bottom = Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr(m_row == kRows - 1 ? "确定" : "下注") }, { Tr("退格"), Tr("返回") } });
+			const bool  held = m_phase == Phase::kRound && m_revealed && !m_dismissed;  // the result waits for a key
+			const int   bottom = held ? Prompts(c, { { "Enter", Tr("继续") }, { Tr("退格"), Tr("返回") } }) :
+			                            Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr(m_row == kRows - 1 ? "确定" : "下注") }, { Tr("退格"), Tr("返回") } });
 			const int   btnH = int(H * 0.05f);
 			const int   btnY = bottom - btnH - int(H * 0.012f);
 			const int   infoY = btnY - int(f * 1.7f);
@@ -356,6 +386,7 @@ namespace
 			DrawChips(m_work, t);
 			DrawCursor(m_work);
 			DrawPopup(m_work, t);
+			DrawFloat(m_work, now);
 			Blit(c);
 			DrawBubble(c, now);
 			DrawInfo(c, infoY, f, t);
@@ -373,7 +404,17 @@ namespace
 				OS::Invalidate();
 			}
 		}
-		void Refused() { m_refused = true; }
+		// game side: the round was not settled (the balance changed, a bad command); OS lock held
+		void ForceNext(const R::Dice& a_dice) { m_forced = a_dice; }
+		void Refused()
+		{
+			m_refused = true;
+			if (!m_revealed) return;
+			m_shown = m_credits;
+			m_float = 0;
+			Say(kRefused, Clock::now());
+			OS::Invalidate();
+		}
 
 	private:
 		enum class Phase
@@ -395,10 +436,13 @@ namespace
 		std::vector<std::pair<int, int>> m_placed;  // (zone, credits) in order, for Undo
 		bool                             m_saidAllIn = false, m_saidSmall = false;
 		// the round
-		R::Dice                          m_dice{ 4, 5, 6 }, m_shownDice{ 0, 0, 0 };
+		R::Dice                          m_dice{ 4, 5, 6 }, m_shownDice{ 0, 0, 0 }, m_forced{};
 		long long                        m_roundStake = 0, m_roundBack = 0;
-		bool                             m_revealed = false;
-		Clock::time_point                m_throwAt{};
+		bool                             m_revealed = false, m_sent = false, m_dismissed = false;
+		std::string                      m_cmd;  // the round for the game side, sent at the reveal
+		Clock::time_point                m_throwAt{}, m_dismissAt{};
+		long long                        m_float = 0;  // the win floating up (credits won), 0 = none
+		Clock::time_point                m_floatAt{};
 		struct Hop
 		{
 			float period, amp, phase, xph;
@@ -437,14 +481,13 @@ namespace
 			if (m_phase == Phase::kRound) {
 				const float t = Since(m_throwAt, a_now);
 				if (!m_revealed && t >= kLift) Reveal(a_now);
-				if (t >= kLower) {
+				if (m_dismissed && Since(m_dismissAt, a_now) >= kLowerTime) {
 					m_phase = Phase::kBet;
 					m_lastBets = m_roundBets;
 					m_bets = {};
 					m_placed.clear();
 					m_saidAllIn = m_saidSmall = false;
-					if (m_credits >= 0 && !m_refused) m_shown = m_credits;
-					++m_seq;
+					++m_seq;  // the shown balance stays the worked-out one; the next credits feed confirms it
 				}
 			}
 			if (m_line && a_now >= m_lineUntil) {
@@ -452,7 +495,7 @@ namespace
 				m_face = kWelcome;
 				++m_seq;
 			}
-			if (!m_line && m_phase == Phase::kBet && a_now >= m_nextChat) Say(kChat[Pick(std::size(kChat))], a_now);
+			if (!m_line && (m_phase == Phase::kBet || (m_revealed && !m_dismissed)) && a_now >= m_nextChat) Say(kChat[Pick(std::size(kChat))], a_now);
 		}
 
 		void Place(int a_zone, Clock::time_point a_now)
@@ -509,6 +552,7 @@ namespace
 			if (stake > m_credits) return Say(kBroke, a_now);
 			std::uniform_int_distribution<int> d6(1, 6);
 			m_dice = { d6(m_rng), d6(m_rng), d6(m_rng) };
+			if (R::Valid(m_forced)) m_dice = std::exchange(m_forced, R::Dice{});
 			m_roundBets = m_bets;
 			m_roundStake = stake;
 			m_roundBack = R::Back(m_bets, m_dice);
@@ -518,7 +562,10 @@ namespace
 			for (int z = 0; z < R::kZoneCount; ++z) {
 				if (m_bets[std::size_t(z)] > 0) cmd += std::to_string(z) + "=" + std::to_string(m_bets[std::size_t(z)]) + ",";
 			}
-			OS::Send(cmd);
+			// sent at the reveal, so the game's own "credits removed / added" note shows no earlier than the result
+			m_cmd = std::move(cmd);
+			m_sent = m_dismissed = false;
+			m_float = 0;
 			m_shown = m_credits - stake;
 			// how each die hops under the dome: its rhythm, height, and the faces it shows at each landing
 			std::uniform_real_distribution<float> u(0.0f, 1.0f);
@@ -531,8 +578,19 @@ namespace
 			Say(kShake[Pick(std::size(kShake))], a_now);
 		}
 
+		void SendRound()
+		{
+			if (m_phase != Phase::kRound || m_sent) return;
+			m_sent = true;
+			OS::Send(m_cmd);
+		}
+
+		// how long a win floats, longer for more
+		static float FloatSeconds(long long a_net) { return a_net >= 10000 ? 3.4f : a_net >= 2000 ? 2.8f : a_net >= 500 ? 2.2f : 1.7f; }
+
 		void Reveal(Clock::time_point a_now)
 		{
+			SendRound();
 			m_revealed = true;
 			m_shownDice = m_dice;
 			m_road.push_back(R::IsTriple(m_dice) ? 2 : R::Sum(m_dice) >= 11 ? 1 : 0);
@@ -542,6 +600,10 @@ namespace
 				Say(kRefused, a_now);
 			} else {
 				m_shown = std::max<long long>(0, m_shown) + m_roundBack;
+				if (m_roundBack > m_roundStake) {
+					m_float = m_roundBack - m_roundStake;
+					m_floatAt = a_now;
+				}
 				if (R::IsTriple(m_dice) && m_roundBets[R::kTriple] > 0) Say(kTripleWin, a_now);
 				else if (m_roundBack >= m_roundStake * 8 && m_roundBack > 0) Say(kBigWin, a_now);
 				else if (R::IsTriple(m_dice)) Say(kTripleLine, a_now);
@@ -801,8 +863,7 @@ namespace
 			float lift = 0;
 			if (m_phase == Phase::kRound) {
 				if (t >= kSettle && t < kLift) lift = (t - kSettle) / (kLift - kSettle);
-				else if (t >= kLift && t < kEnd) lift = 1;
-				else if (t >= kEnd) lift = std::max(0.0f, 1 - (t - kEnd) / (kLower - kEnd));
+				else if (t >= kLift) lift = m_dismissed ? std::max(0.0f, 1 - Since(m_dismissAt, Clock::now()) / kLowerTime) : 1.0f;
 			}
 			const int   up = int(lift * 30), rx = 19, ry = 26;
 			const float a = 1.0f - 0.7f * lift;
@@ -854,7 +915,7 @@ namespace
 
 		void DrawPopup(Canvas& c, float t) const
 		{
-			if (m_phase != Phase::kRound || !m_revealed || m_refused || t >= kEnd) return;
+			if (m_phase != Phase::kRound || !m_revealed || m_refused || m_dismissed) return;
 			const float rise = std::min(1.0f, (t - kLift) / 0.4f);
 			const int   y = m_sc.plateY - 46 - int(rise * 6);
 			char        buf[8];
@@ -867,6 +928,67 @@ namespace
 			Outline(c, x - 3, y - 2, w + 6, 15, kGoldPx);
 			PixText(c, x, y + 1, buf, kCream, 2);
 			Text(c, x + PixW(buf, 2) + 3, y, Tr(kind), 10.0f, col);
+		}
+
+		// a win floats up over the felt: "+200" small and gold; the more credits, the bigger, the longer, the louder
+		// (a flashing colour, a shaking number, coins bursting out, a banner)
+		void DrawFloat(Canvas& c, Clock::time_point a_now) const
+		{
+			if (m_float <= 0 || m_refused) return;
+			const float t = Since(m_floatAt, a_now), dur = FloatSeconds(m_float);
+			if (t >= dur) return;
+			const int         tier = m_float >= 10000 ? 3 : m_float >= 2000 ? 2 : m_float >= 500 ? 1 : 0;
+			const std::string text = "+" + Group(m_float);
+			int               sc = 3 + tier;
+			while (sc > 2 && PixW(text.c_str(), sc) > m_sc.W - 10) --sc;
+			const float alpha = std::clamp((dur - t) / 0.45f, 0.0f, 1.0f) * std::min(1.0f, t / 0.12f);
+			const int   baseY = m_sc.tableY + 26;
+			const int   cx = m_sc.W / 2;
+			// coins bursting from the number, falling back
+			static constexpr int kCoins[] = { 0, 10, 24, 40 };
+			for (int i = 0; i < kCoins[tier]; ++i) {
+				const float a = i * 2.39996f, v = 38.0f + float((i * 37) % 30) + tier * 8.0f;
+				const float x = cx + std::cos(a) * v * t, y = baseY - (std::abs(std::sin(a)) * v + 22.0f) * t + 70.0f * t * t;
+				const bool  edgeOn = (int(t * 14.0f) + i) % 3 == 0;  // spinning: seen edge-on now and then
+				Tint(c, int(x) - (edgeOn ? 0 : 1), int(y) - 1, edgeOn ? 1 : 3, 3, kStud, alpha);
+				if (!edgeOn) c.Blend(int(x) - 1, int(y) - 1, { 255, 250, 210 }, alpha);
+			}
+			// where the number is: it pops up, rises, and (big wins) shakes
+			int y = baseY - int(t * (10.0f + tier * 4.0f)) - (t < 0.3f ? int(std::sin(t / 0.3f * kPi) * (6 + tier * 3)) : 0);
+			int x = cx - PixW(text.c_str(), sc) / 2;
+			if (tier >= 2) {
+				x += int(std::round(std::sin(t * 50.0f) * (tier - 1)));
+				y += int(std::round(std::cos(t * 43.0f) * (tier - 1)));
+			}
+			Rgb col = kGoldPx;
+			if (tier == 1) col = Mix(kGoldPx, { 255, 255, 255 }, 0.5f + 0.5f * std::sin(t * 18.0f));
+			if (tier == 2) {
+				static constexpr Rgb kCycle[] = { { 255, 214, 70 }, { 255, 150, 50 }, { 255, 255, 230 } };
+				col = kCycle[int(t * 12.0f) % 3];
+			}
+			if (tier == 3) {
+				static constexpr Rgb kRainbow[] = { { 255, 90, 90 }, { 255, 200, 60 }, { 120, 240, 110 }, { 90, 200, 255 }, { 220, 120, 255 } };
+				col = kRainbow[int(t * 14.0f) % 5];
+			}
+			if (tier >= 2) {  // a banner over the number
+				const char* label = Tr(tier == 3 ? "超级大赢家！" : "大赢！");
+				const float px = tier == 3 ? 15.0f : 12.0f;
+				TextCentered(c, cx + 1, y - int(px * 1.3f) + 1, label, px, { 40, 16, 10 }, alpha);
+				TextCentered(c, cx, y - int(px * 1.3f), label, px, col, alpha);
+			}
+			const char* s = text.c_str();
+			PixTextA(c, x + 2, y + 2, s, { 30, 12, 8 }, sc, alpha * 0.7f);  // the drop shadow
+			for (const auto& d : { std::pair{ -1, 0 }, std::pair{ 1, 0 }, std::pair{ 0, -1 }, std::pair{ 0, 1 }, std::pair{ -1, -1 }, std::pair{ 1, -1 },
+					 std::pair{ -1, 1 }, std::pair{ 1, 1 } })
+				PixTextA(c, x + d.first, y + d.second, s, { 70, 28, 8 }, sc, alpha);  // the outline
+			PixTextA(c, x, y, s, col, sc, alpha);
+			for (int k = 0; k < int(text.size()); ++k) {  // a light top edge on each glyph block
+				const char* at = std::strchr(kGlyphChars, text[std::size_t(k)]);
+				if (!at) continue;
+				const auto& g = kGlyph[at - kGlyphChars];
+				for (int b = 0; b < 3; ++b)
+					if (g[0] & (4 >> b)) Tint(c, x + k * 4 * sc + b * sc, y, sc, 1, { 255, 255, 255 }, alpha * 0.55f);
+			}
 		}
 
 		// the small canvas scaled up onto the phone's
@@ -972,6 +1094,8 @@ namespace Apps
 		std::lock_guard lk(OS::Lock());
 		TheApp().Refused();
 	}
+
+	void DiceForceNext(int a_d1, int a_d2, int a_d3) { TheApp().ForceNext({ a_d1, a_d2, a_d3 }); }
 
 	void InstallHidden()
 	{

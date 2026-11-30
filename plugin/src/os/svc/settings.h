@@ -10,7 +10,7 @@ namespace Svc::Settings
 {
 	struct Values
 	{
-		int  brightness = 100;   // percent, 30..100
+		int  brightness = 100;   // percent, 10..100
 		int  openKey = 0;        // index into OpenKeys()
 		bool sound = true;       // button sounds
 		bool vibration = true;   // controller rumble

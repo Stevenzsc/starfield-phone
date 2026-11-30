@@ -733,10 +733,14 @@ int main(int argc, char** argv)
 	Settle();
 	Sheet(out + "/dd1-dice-bets.png", 6, 40);
 	Press(Ui::Key::kRight);  // from Clear (under the single picked) to Shake
+	{
+		std::lock_guard lk(OS::Lock());
+		Apps::DiceForceNext(6, 6, 6);  // a triple: the Any Triple chip wins big, so the sheet shows the floating win
+	}
 	Press(Ui::Key::kEnter);
 	OS::Pump(true);
 	Sheet(out + "/dd2-dice-shake.png", 42, 60);
-	Sheet(out + "/dd3-dice-result.png", 12, 150);
+	Sheet(out + "/dd3-dice-result.png", 18, 150);
 	// the in-game screen shape (PhoneTest.ini defaults: wider than tall): the whole table must still fit
 	Ui::SetOrientation(0, false, 0.88f);
 	Ui::SetInsets(0.14f, 0.06f, 0.02f, 0.02f);

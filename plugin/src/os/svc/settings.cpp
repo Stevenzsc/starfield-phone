@@ -27,7 +27,7 @@ namespace Svc::Settings
 	void Set(const Values& a_values)
 	{
 		Values v = a_values;
-		v.brightness = std::clamp(v.brightness, 30, 100);
+		v.brightness = std::clamp(v.brightness, 10, 100);
 		v.openKey = std::clamp(v.openKey, 0, int(std::size(kOpenKeys)) - 1);
 		v.musicVolume = std::clamp(v.musicVolume, 0, 100);
 		v.musicSource = std::clamp(v.musicSource, 0, 1);

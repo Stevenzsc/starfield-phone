@@ -83,6 +83,7 @@
 无头像	Без фото	No photo
 小	Меньше	4-10
 大	Больше	11-17
+继续	Продолжить	Continue
 路单	Итоги	Results
 押大小 · 赢信用币	БОЛЬШЕ ИЛИ МЕНЬШЕ · ВЫИГРЫШ	BIG OR SMALL · WIN CREDITS
 豹子	Тройка	Triple
@@ -731,6 +732,8 @@ SSNN 报道了：{headline} 这事你们怎么看？	SSNN сообщает: {hea
 收起手机后，游戏会弹出确认框	Игра попросит подтверждение, когда вы уберёте телефон	The game asks to confirm once the phone is away
 可远程接取	Можно принять удалённо	Can be accepted remotely
 下注	Ставка	Bet
+大赢！	КРУПНЫЙ ВЫИГРЫШ!	BIG WIN!
+超级大赢家！	МЕГАВЫИГРЫШ!	MEGA WIN!
 不输不赢，再来一把？	Ничья. Ещё разок?	Even this time. One more?
 你盯着骰盅看，还是盯着我看？	Ты смотришь на колпак или на меня?	Are you watching the dome, or watching me?
 赢这么多……老板要扣我工资了。	Столько выиграл… начальник урежет мне зарплату.	You won that much… my boss will dock my pay.

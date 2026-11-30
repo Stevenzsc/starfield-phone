@@ -36,4 +36,5 @@ namespace Apps
 	// dice app, game side (without the OS lock): the player's credits (-1 unknown), and a refused round
 	void DiceSetCredits(long long a_credits);
 	void DiceRefused();
+	void DiceForceNext(int a_d1, int a_d2, int a_d3);  // UiPreview: the next throw lands on these (OS lock held)
 }
