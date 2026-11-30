@@ -1025,14 +1025,16 @@ namespace
 			{ "arrive", { "到{at}了。空气闻起来不一样。", "{name}带我们来了{at}。先找个地方补给。", "第一次来{at}？我有个老朋友在这儿。",
 							"{at}的风景不错，拍了张照。", "降落在{at}。有人想先去酒吧吗？", "{at}……希望这次一切顺利。" } },
 			{ "buy", { "{name}又在星网商城下单了：{item}。钱包还好吗？", "收到一批货：{item}。货舱快满了，{name}。", "{item}到了。有备无患。" } },
-			{ "photo", { "{name}在{at}拍了张照片。构图不错嘛。", "又被{name}拍进照片里了。下次提前说一声！", "{at}的照片我收藏了。" } },
+			// a photo: by someone who was there (FeedEvent); "photo_in" when they stood in front of the camera
+			{ "photo", { "{name}在{at}拍了张照片。构图不错嘛。", "{name}又停下来拍照了。我等着就是。", "{at}确实值得拍一张。" } },
+			{ "photo_in", { "又被{name}拍进照片里了。下次提前说一声！", "{name}刚才是在拍我吗？给我看看。", "拍我之前能不能先让我准备一下？" } },
 			{ "mission", { "接了个新活：「{quest}」。报酬应该不错。", "{name}从任务板上挑了「{quest}」。我去准备装备。",
 							 "「{quest}」……听起来有点意思。", "又一单生意：「{quest}」。出发！" } },
-			{ "meet", { "{name}认识了{who}。人脉越来越广了。", "看到{name}在和{who}聊天。新朋友？", "{who}？我听说过这个人。" } },
+			{ "meet", { "{name}认识了{who}。人脉越来越广了。", "听说{name}和{who}聊上了。新朋友？", "{who}？我听说过这个人。" } },
 			{ "ssnn", { "刚在 SSNN 上看到：{headline}", "SSNN 报道了：{headline} 这事你们怎么看？", "{headline}——星系里总有新鲜事。",
 						  "有人看到这条新闻了吗？{headline}" } },
 			// daily posts: crew and companions by affinity level, people the player met elsewhere
-			{ "daily0", { "在{place}待了一天。还算安静。", "又一次跃迁。希望这次的目的地值得。", "检查了一遍装备，一切正常。",
+			{ "daily0", { "在{place}待了一天。还算安静。", "又一次跃迁。希望这次的目的地值得。", "修好了船上一块松动的面板。小事一桩。",
 							"又是普通的一天。检查装备，吃饭，睡觉。", "在{place}附近转了转。" } },
 			{ "daily1", { "和{name}一起在{planet}跑了一圈，靴子里全是土。", "{name}今天的判断不错。记下了。",
 							"有人问我为什么跟着{name}。我说：总比坐办公室强。", "和{name}一起出任务总有意外收获。" } },
@@ -1423,6 +1425,31 @@ namespace
 		return out;
 	}
 
+	// people near the player as a photo is taken (loaded actors on the same planet within 25 m), by form ID: true =
+	// in the picture (in front of the player within 15 m, about 70 degrees wide; the phone camera looks where the
+	// player looks)
+	std::map<std::uint32_t, bool> PhotoWitnesses()
+	{
+		std::map<std::uint32_t, bool> out;
+		auto*                         p = Player();
+		if (!p) return out;
+		const auto  me = PosOf(p);
+		const float heading = At<float>(p, 0x88);
+		const float s = std::sin(heading), c = std::cos(heading);
+		void*       planet = PlanetOf(p);
+		for (const auto h : HighActors()) {
+			RefPtr a(h);
+			if (!a.ref || a.ref == p || At<std::uint8_t>(a.ref, 0x2E) != kTypeACHR || PlanetOf(a.ref) != planet || IsDead(a.ref)) continue;
+			const auto  pos = PosOf(a.ref);
+			const float d = Distance(pos, me);
+			if (!(d <= 25.0f)) continue;
+			const float dx = pos.x - me.x, dy = pos.y - me.y;
+			const float forward = dx * s + dy * c, right = dx * c - dy * s;
+			out[FormID(a.ref)] = forward > 0.5f && forward < 15.0f && std::abs(right) < forward * 0.7f;
+		}
+		return out;
+	}
+
 	void Write(const Mate& a_m, const std::string& a_kind, std::uint32_t a_tmpl, const std::string& a_a, const std::string& a_b,
 		const Gallery::Geo& a_geo, double a_hours)
 	{
@@ -1455,6 +1482,15 @@ namespace
 		if (a_kind == "meet") {  // nobody posts about meeting themselves
 			std::erase_if(mates, [&](const Mate& a_m) { return a_m.person.name == a_a; });
 		}
+		// who can know about it: a photo only people who were there (it showed someone far away saying they were in
+		// the picture); the player's quests, level, purchases and travels only crew and companions; news anyone
+		std::map<std::uint32_t, bool> witnesses;
+		if (a_kind == "photo") {
+			witnesses = PhotoWitnesses();
+			std::erase_if(mates, [&](const Mate& a_m) { return !witnesses.contains(a_m.person.id); });
+		} else if (a_kind != "ssnn") {
+			std::erase_if(mates, [](const Mate& a_m) { return !a_m.person.crew; });
+		}
 		if (mates.empty()) return;  // nobody knows about it yet
 		const auto   geo = Stats::CurrentGeo();
 		const double hours = GameHours();
@@ -1462,6 +1498,10 @@ namespace
 		const auto   seed = ++g_postSeed + std::uint64_t(hours * 3600.0);
 		const std::size_t n = mates.size();
 		const std::size_t first = Mix(seed, 1) % n;
+		if (a_kind == "photo") {  // in the picture: they say so
+			Write(mates[first], witnesses[mates[first].person.id] ? "photo_in" : "photo", Mix(seed, 10), a_a, a_b, geo, hours);
+			return;
+		}
 		Write(mates[first], a_kind, Mix(seed, 10), a_a, a_b, geo, hours);
 		if (big && n > 1) {  // a second, different person
 			Write(mates[(first + 1 + Mix(seed, 2) % (n - 1)) % n], a_kind, Mix(seed, 11), a_a, a_b, geo, hours + 0.01);
