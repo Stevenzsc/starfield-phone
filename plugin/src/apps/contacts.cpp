@@ -105,7 +105,7 @@ namespace
 			}
 			if (!n) {
 				TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("没有船员"), std::max(16.0f, H * 0.05f), kText);
-				TextCentered(c, c.w / 2, y + int(H * 0.12f) + int(H * 0.08f), Tr("分配到家园飞船的船员会出现在这里"), sf, kDim);
+				TextCentered(c, c.w / 2, y + int(H * 0.12f) + int(H * 0.08f), Tr("家园飞船的船员和跟随你的同伴会出现在这里"), sf, kDim);
 				return;
 			}
 			const int limit = bottom - int(H * 0.01f);

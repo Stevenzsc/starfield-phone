@@ -28,7 +28,7 @@ namespace
 	constexpr Tab kProfileTabs[] = {
 		{ Info::kCharacter, "info:character", "角色", "暂无数据" },
 		{ Info::kShip, "info:ship", "飞船", "没有家园飞船" },
-		{ Info::kOutposts, "info:outposts", "前哨站", "没有找到前哨站" },
+		{ Info::kOutposts, "info:outposts", "哨站", "没有找到哨站" },
 	};
 	constexpr Tab kMapTabs[] = { { Info::kMap, "info:map", "星图", "暂无数据" } };
 

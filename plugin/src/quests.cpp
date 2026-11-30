@@ -427,10 +427,10 @@ namespace Quests
 		// Fleet nodes MB_PlayerInTheKey (StationTheKeyParentLocation). Constellation's survey node has no such check.
 		constexpr Board kBoards[] = {
 			{ "uc", 0x003303A3, 0, "联合殖民地", 0x002BF36E, 0x002BF36E },               // MissionBoardFaction_UC, LC082VigilanceLocation
-			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联合体", 0x00010DFB, 0x00010DFB },   // _FC / FreestarFaction, CityAkilaCityLocation
-			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神工业", 0x0017CFC9, 0x00015FFE },         // _RI, CityNeonRyujinTowerLocation; in CityNeonLocation
-			{ "cf", 0x001B39B8, 0, "猩红舰队", 0x0001535A, 0x00015359 },                 // _CF, StationTheKeyInteriorLocation; in its parent
-			{ "con", 0x0013757A, 0x000191DC, "星座", 0x0001295A, 0 },                   // _Constellation, CityNewAtlantisLocation
+			{ "fc", 0x0014E960, 0x0026FB6D, "自由星系联盟", 0x00010DFB, 0x00010DFB },   // _FC / FreestarFaction, CityAkilaCityLocation
+			{ "ri", 0x0013F73A, 0x002C9BF9, "龙神集团", 0x0017CFC9, 0x00015FFE },         // _RI, CityNeonRyujinTowerLocation; in CityNeonLocation
+			{ "cf", 0x001B39B8, 0, "深红舰队", 0x0001535A, 0x00015359 },                 // _CF, StationTheKeyInteriorLocation; in its parent
+			{ "con", 0x0013757A, 0x000191DC, "群星组织", 0x0001295A, 0 },                   // _Constellation, CityNewAtlantisLocation
 			{ "all", 0, 0, "通用", 0, 0 },
 		};
 
@@ -440,7 +440,7 @@ namespace Quests
 			const char*   label;
 		};
 		constexpr MType kTypes[] = {
-			{ 0x001E2671, "赏金" }, { 0x001E2670, "货运" }, { 0x001E266D, "载客" }, { 0x001E266E, "勘测" }, { 0x001E266C, "勘测" },
+			{ 0x001E2671, "赏金" }, { 0x001E2670, "货运" }, { 0x001E266D, "载客" }, { 0x001E266E, "勘探" }, { 0x001E266C, "勘探" },
 			{ 0x001E266F, "补给" }, { 0x001B1DD2, "走私" }, { 0x001A6C4B, "劫掠" }, { 0x00196523, "盗窃" }, { 0x0014C1B3, "救援" },
 			{ 0x003514C4, "狩猎" }, { 0x003514C2, "本地" },
 		};

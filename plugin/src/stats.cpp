@@ -209,7 +209,7 @@ namespace Stats
 			xpRow.value = Num(xp);
 		}
 		rows.push_back(xpRow);
-		rows.push_back({ Tr("信用点"), std::to_string(credits) });
+		rows.push_back({ Tr("信用币"), std::to_string(credits) });
 		rows.push_back(Header(Tr("状态")));
 		rows.push_back(Gauge(Tr("生命"), Value(p, kAvHealth), Value(p, kAvHealth, true)));
 		rows.push_back(Gauge(Tr("氧气"), Value(p, kAvOxygen), Value(p, kAvOxygen, true)));
@@ -669,7 +669,7 @@ namespace Stats
 			const auto  refName = dn && *dn ? std::string(dn) : RefName(ref);
 			std::string name = !outpost.empty() ? outpost : refName;
 			++n;
-			if (name.empty()) name = Tr("前哨站 ") + std::to_string(n);
+			if (name.empty()) name = Tr("哨站 ") + std::to_string(n);
 			void*      planet = PlanetOf(ref);
 			const auto planetName = Name(planet);
 			const auto chain = LocationChain(ref);
@@ -848,7 +848,7 @@ namespace
 			Stats::Signal s;
 			if (HasKeyword(loc, kKwSettlement)) s = { 4, "城市网络" };
 			else if (HasKeyword(loc, kKwStarstation)) s = { 3, "空间站网络" };
-			else if (HasKeyword(loc, kKwOutpost) || HasKeyword(loc, kKwPlayerHouse)) s = { 2, "前哨站中继" };
+			else if (HasKeyword(loc, kKwOutpost) || HasKeyword(loc, kKwPlayerHouse)) s = { 2, "哨站中继" };
 			else if (HasKeyword(loc, kKwSettledPlanet)) s = { 1, "行星网络" };
 			if (s.bars > best.bars) best = s;
 		}
@@ -1022,7 +1022,7 @@ namespace
 								"有时候事情就是不顺。{name}，别太往心里去。" } },
 			{ "level", { "{name}升到 {level} 级了！我就说这人有前途。", "{level} 级的{name}。下次出任务我可以少操点心了。",
 						   "又变强了，{name}。{level} 级，恭喜。", "庆祝{name}达到 {level} 级——这次我请客。" } },
-			{ "arrive", { "到{at}了。空气闻起来不一样。", "{name}带我们来了{at}。先找个地方补给。", "第一次来{at}？我有个老朋友在这儿。",
+			{ "arrive", { "到{at}了。空气闻起来不一样。", "{name}带我们来了{at}。先找个地方补给。", "来过{at}吗？我有个老朋友在这儿。",
 							"{at}的风景不错，拍了张照。", "降落在{at}。有人想先去酒吧吗？", "{at}……希望这次一切顺利。" } },
 			{ "buy", { "{name}又在星网商城下单了：{item}。钱包还好吗？", "收到一批货：{item}。货舱快满了，{name}。", "{item}到了。有备无患。" } },
 			// a photo: by someone who was there (FeedEvent); "photo_in" when they stood in front of the camera
@@ -1249,7 +1249,7 @@ namespace Stats
 		out.push_back(Web::Heading(Tr("账户")));
 		out.push_back(Web::Pair(Tr("户名"), RefName(p)));
 		out.push_back(Web::Pair(Tr("账号"), g_bankKey));
-		out.push_back(Web::Pair(Tr("余额"), Grouped(Credits(p)) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("余额"), Grouped(Credits(p)) + Tr(" 信用币")));
 		const auto recent = Ledger::Recent(0, 40);
 		std::vector<float> series;
 		for (auto it = recent.rbegin(); it != recent.rend(); ++it) series.push_back(float(it->balance));
@@ -1332,8 +1332,8 @@ namespace Stats
 		HomeShip  ship;
 		out.push_back(Web::Heading(name));
 		out.push_back(Web::Pair(Tr("数量"), "×" + std::to_string(o.count)));
-		out.push_back(Web::Pair(Tr("价格"), Grouped(o.price) + Tr(" 信用点")));
-		out.push_back(Web::Pair(Tr("你的余额"), Grouped(credits) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("价格"), Grouped(o.price) + Tr(" 信用币")));
+		out.push_back(Web::Pair(Tr("你的余额"), Grouped(credits) + Tr(" 信用币")));
 		const auto shipName = ship.ref ? RefName(ship.ref) : std::string{};
 		out.push_back(Web::Pair(Tr("送货地址"), ship.ref ? (shipName.empty() ? std::string(Tr("家园飞船")) : shipName) + Tr(" 货舱") : std::string(Tr("背包"))));
 		out.push_back(Web::Rule());
@@ -1342,7 +1342,7 @@ namespace Stats
 		} else {
 			char target[64];
 			std::snprintf(target, sizeof(target), "@pay:%08X:%d:%d:%u", o.item, o.count, o.price, ++g_payToken);
-			out.push_back(Web::Link(Tr("确认付款"), target, Grouped(o.price) + Tr(" 信用点")));
+			out.push_back(Web::Link(Tr("确认付款"), target, Grouped(o.price) + Tr(" 信用币")));
 		}
 		out.push_back(Web::Link(Tr("返回商城"), "shop:"));
 		return out;
@@ -1398,7 +1398,7 @@ namespace Stats
 		Stats::FeedEvent("buy", name + " ×" + std::to_string(o.count), "");
 		out.push_back(Web::Heading(Tr("付款成功")));
 		out.push_back(Web::Pair(Tr("商品"), name + " ×" + std::to_string(o.count)));
-		out.push_back(Web::Pair(Tr("已扣除"), Grouped(o.price) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("已扣除"), Grouped(o.price) + Tr(" 信用币")));
 		out.push_back(Web::Pair(Tr("送达"), where));
 		out.push_back(Web::Rule());
 		out.push_back(Web::Link(Tr("继续购物"), "shop:"));
@@ -1593,7 +1593,8 @@ namespace
 		static std::string lastPlace;
 		if (tick % 5 == 0) {
 			const auto geo = Stats::CurrentGeo();
-			const auto place = !geo.place.empty() ? geo.place : geo.planet;
+			// a new planet or moon, not every building or district (a villa got its own "welcome" mail)
+			const auto place = geo.planet;
 			if (!place.empty() && place != lastPlace) {
 				if (!lastPlace.empty() && !a_silent) FeedEvent("arrive", place, "");
 				lastPlace = place;
@@ -1691,7 +1692,7 @@ namespace Stats
 		}
 		const auto m = MateOf(*person);
 		out.push_back(Web::Pair(Tr("关系"), m.hasAffinity ? Tr(LevelName(m.level)) : person->crew ? Tr("船员") : Tr("熟人")));
-		if (m.hasAffinity) out.push_back(Web::Pair(Tr("好感度"), Num(m.affinity) + " / 1000", std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f)));
+		if (m.hasAffinity) out.push_back(Web::Pair(Tr("亲密度"), Num(m.affinity) + " / 1000", std::clamp(m.affinity / 1000.0f, 0.0f, 1.0f)));
 		out.push_back(Web::Pair(Tr("认识于"), person->where.empty() ? "—" : person->where));
 		if (!person->date.empty()) out.push_back(Web::Pair(Tr("时间"), person->date));
 		out.push_back(Web::Heading(Tr("最近动态")));
@@ -2518,7 +2519,7 @@ namespace Stats
 		std::vector<Web::Block> out;
 		const auto              itemLink = [](const Held& a_h) {
             std::string sub = a_h.rarity.empty() ? std::string{} : a_h.rarity + " · ";
-            sub += Fill(Tr("商店收购价 {p} 信用点 / 件"), { { "p", Grouped(a_h.price) } });
+            sub += Fill(Tr("商店收购价 {p} 信用币 / 件"), { { "p", Grouped(a_h.price) } });
             if (!a_h.effects.empty()) sub += " · " + a_h.effects;
             return Web::Link(a_h.name + " ×" + std::to_string(a_h.count), a_h.Link(), sub);
 		};
@@ -2549,7 +2550,7 @@ namespace Stats
 				char        target[64];
 				std::snprintf(target, sizeof(target), "@unlist:%llu:%u", static_cast<unsigned long long>(l->n), ++g_payToken);
 				out.push_back(Web::Link(l->name + " ×" + std::to_string(l->count), target,
-					Grouped(l->price) + Tr(" 信用点") + " · " + Tr("等待买家，") + HoursLeft(std::max(0.0, l->sellAt - now)) + " · " + Tr("选中可撤回")));
+					Grouped(l->price) + Tr(" 信用币") + " · " + Tr("等待买家，") + HoursLeft(std::max(0.0, l->sellAt - now)) + " · " + Tr("选中可撤回")));
 			}
 		}
 		if (!done.empty()) {
@@ -2611,9 +2612,9 @@ namespace Stats
 		if (!h->effects.empty()) out.push_back(Web::Pair(Tr("传奇词条"), h->effects));
 		out.push_back(Web::Pair(Tr("持有"), "×" + std::to_string(h->count)));
 		if (promised > 0) out.push_back(Web::Pair(Tr("已挂单"), "×" + std::to_string(promised)));
-		out.push_back(Web::Pair(Tr("物品价值"), Grouped(value) + Tr(" 信用点")));
-		out.push_back(Web::Pair(Tr("挂单价"), Grouped(h->price) + Tr(" 信用点 / 件")));
-		out.push_back(Web::Note(Tr("挂单价和商店收购价相同（含你的商业技能）。物品留在背包里，买家几小时内（游戏时间）付款时才扣除；到时背包里不够，交易失败。成交前可以撤回。")));
+		out.push_back(Web::Pair(Tr("物品价值"), Grouped(value) + Tr(" 信用币")));
+		out.push_back(Web::Pair(Tr("挂单价"), Grouped(h->price) + Tr(" 信用币 / 件")));
+		out.push_back(Web::Note(Tr("挂单价和商店收购价相同（含你的商贸技能）。物品留在背包里，买家几小时内（游戏时间）付款时才扣除；到时背包里不够，交易失败。成交前可以撤回。")));
 		if (gear) out.push_back(Web::Note(Tr("按基础型号计价，改装和传奇词条不计入价格。身上穿戴的那一件不会挂出。")));
 		out.push_back(Web::Rule());
 		if (!h->single) {
@@ -2635,7 +2636,7 @@ namespace Stats
 		std::snprintf(target, sizeof(target), "@list:%08X:{n}:{total}:%u", id, ++g_payToken);
 		while (g_offers.size() >= 50) g_offers.erase(g_offers.begin());
 		g_offers[g_payToken] = { id, h->key, h->name, h->price };
-		out.push_back(Web::Slider(Tr("挂出数量"), target, Tr("挂出 {n} 件 · 共 {total} 信用点 · 确认挂出"), 1, free, free, h->price));
+		out.push_back(Web::Slider(Tr("挂出数量"), target, Tr("挂出 {n} 件 · 共 {total} 信用币 · 确认挂出"), 1, free, free, h->price));
 		out.push_back(Web::Link(Tr("返回二手市场"), "market:"));
 		return out;
 	}
@@ -2684,9 +2685,9 @@ namespace Stats
 		REX::INFO("market: listed {:08X} '{}' x{} for {}, sells at {:.2f} (now {:.2f})", o.item, of.key, o.count, o.price, l.sellAt, now);
 		out.push_back(Web::Heading(Tr("已挂出")));
 		out.push_back(Web::Pair(Tr("物品"), of.name + " ×" + std::to_string(o.count)));
-		out.push_back(Web::Pair(Tr("挂单价"), Grouped(o.price) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("挂单价"), Grouped(o.price) + Tr(" 信用币")));
 		out.push_back(Web::Pair(Tr("预计成交"), HoursLeft(l.sellAt - now)));
-		out.push_back(Web::Note(Tr("物品留在你的背包里，成交时才扣除，信用点自动到账并会收到星邮通知。到时背包里不够，交易失败。")));
+		out.push_back(Web::Note(Tr("物品留在你的背包里，成交时才扣除，信用币自动到账并会收到星邮通知。到时背包里不够，交易失败。")));
 		out.push_back(Web::Rule());
 		out.push_back(Web::Link(Tr("继续挂单"), "market:"));
 		g_saleReceipts[o.token] = out;
@@ -2742,10 +2743,10 @@ namespace
 		const char*   en;
 	};
 	constexpr CrimeFaction kCrimeFactions[] = {
-		{ 0x0005BD93, "联合殖民地", "United Colonies" }, { 0x000638E5, "自由星系", "Freestar Collective" }, { 0x0026FDEA, "Neon", "Neon" },
-		{ 0x002758C5, "瓦鲁恩家族", "House Va'ruun" }, { 0x00010B30, "深红舰队", "Crimson Fleet" }, { 0x0026310C, "Paradiso", "Paradiso" },
-		{ 0x0028B926, "Eleos 疗养院", "Eleos Retreat" }, { 0x002B209D, "红里", "Red Mile" }, { 0x0028B3AE, "ECS Constant", "ECS Constant" },
-		{ 0x00299F72, "Crucible", "Crucible" },
+		{ 0x0005BD93, "联合殖民地", "United Colonies" }, { 0x000638E5, "自由星系联盟", "Freestar Collective" }, { 0x0026FDEA, "霓虹城", "Neon" },
+		{ 0x002758C5, "瓦鲁家族", "House Va'ruun" }, { 0x00010B30, "深红舰队", "Crimson Fleet" }, { 0x0026310C, "天堂乐园", "Paradiso" },
+		{ 0x0028B926, "Eleos 疗养院", "Eleos Retreat" }, { 0x002B209D, "红里", "Red Mile" }, { 0x0028B3AE, "地球殖民飞船永恒号", "ECS Constant" },
+		{ 0x00299F72, "坩埚地", "Crucible" },
 	};
 
 	std::string FactionName(const CrimeFaction& a_f)
@@ -2800,7 +2801,7 @@ namespace Stats
 		std::vector<Web::Block> out;
 		const int               credits = Credits(Player());
 		int                     wanted = 0;
-		out.push_back(Web::Pair(Tr("你的余额"), Grouped(credits) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("你的余额"), Grouped(credits) + Tr(" 信用币")));
 		out.push_back(Web::Heading(Tr("通缉记录")));
 		for (const auto& f : kCrimeFactions) {
 			const int gold = CrimeGold(f.id);
@@ -2808,8 +2809,8 @@ namespace Stats
 			++wanted;
 			char target[64];
 			std::snprintf(target, sizeof(target), "@paybounty:%08X:%u", f.id, ++g_payToken);
-			if (credits >= gold) out.push_back(Web::Link(FactionName(f), target, Fill(Tr("悬赏 {n} 信用点 · 在线缴清"), { { "n", Grouped(gold) } })));
-			else out.push_back(Web::Pair(FactionName(f), Fill(Tr("悬赏 {n} 信用点（余额不足）"), { { "n", Grouped(gold) } })));
+			if (credits >= gold) out.push_back(Web::Link(FactionName(f), target, Fill(Tr("悬赏 {n} 信用币 · 在线缴清"), { { "n", Grouped(gold) } })));
+			else out.push_back(Web::Pair(FactionName(f), Fill(Tr("悬赏 {n} 信用币（余额不足）"), { { "n", Grouped(gold) } })));
 		}
 		if (!wanted) out.push_back(Web::Paragraph(Tr("你目前没有被任何势力通缉。保持下去。")));
 		out.push_back(Web::Heading(Tr("各地执法")));
@@ -2865,7 +2866,7 @@ namespace Stats
 		}
 		out.push_back(Web::Heading(left == 0 ? Tr("罚款已缴清") : Tr("缴款未完成")));
 		out.push_back(Web::Pair(Tr("势力"), name));
-		out.push_back(Web::Pair(Tr("金额"), Grouped(gold) + Tr(" 信用点")));
+		out.push_back(Web::Pair(Tr("金额"), Grouped(gold) + Tr(" 信用币")));
 		if (left > 0) out.push_back(Web::Paragraph(Tr("执法系统没有接受这笔付款，请稍后再试，或者当面缴纳。")));
 		out.push_back(Web::Rule());
 		out.push_back(Web::Link(Tr("返回通缉查询"), "bounty:"));
@@ -2913,7 +2914,7 @@ namespace Stats
 				out.push_back(Web::Pair(Tr("当地时间（估算）"), buf));
 			}
 		}
-		if (std::isfinite(survey) && survey >= 0) out.push_back(Web::Pair(Tr("勘察进度"), Fmt("%.0f%%", survey), std::clamp(survey / 100.0f, 0.0f, 1.0f)));
+		if (std::isfinite(survey) && survey >= 0) out.push_back(Web::Pair(Tr("勘探进度"), Fmt("%.0f%%", survey), std::clamp(survey / 100.0f, 0.0f, 1.0f)));
 		// forecast: picked per planet and game day from conditions that fit the temperature and the air
 		out.push_back(Web::Heading(Tr("未来三天")));
 		if (!air) {
@@ -2957,13 +2958,13 @@ namespace
 		int           price;  // 0: not for sale (a quest reward)
 	};
 	constexpr HomeDef kHomeList[] = {
-		{ "井区公寓", "The Well apartment", "新亚特兰蒂斯", "New Atlantis", 0x00119AA8, 30000 },  // PlayerHouse_NA_WellCost
-		{ "顶层公寓", "Penthouse", "新亚特兰蒂斯", "New Atlantis", 0x000C368B, 0 },
+		{ "深井区公寓", "The Well apartment", "新亚特兰蒂斯城", "New Atlantis", 0x00119AA8, 30000 },  // PlayerHouse_NA_WellCost
+		{ "顶层公寓", "Penthouse", "新亚特兰蒂斯城", "New Atlantis", 0x000C368B, 0 },
 		{ "核心区住宅", "Core house", "阿基拉城", "Akila City", 0x000C368D, 78000 },  // PlayerHouse_AC_CoreCost
 		{ "中城住宅", "Midtown house", "阿基拉城", "Akila City", 0x000C3690, 45000 },  // PlayerHouse_AC_MidtownCost
-		{ "贸易塔公寓", "Trade Tower apartment", "Neon", "Neon", 0x00370988, 235000 },  // FCNeon_TradeTowerHomeGlobal
-		{ "睡眠舱", "Sleepcrate", "Neon", "Neon", 0x00370989, 6500 },  // FCNeon_SleepcrateHomeGlobal
-		{ "Bayu 顶层公寓", "Bayu's penthouse", "Neon", "Neon", 0x0003586B, 0 },
+		{ "贸易塔公寓", "Trade Tower apartment", "霓虹城", "Neon", 0x00370988, 235000 },  // FCNeon_TradeTowerHomeGlobal
+		{ "睡眠舱", "Sleepcrate", "霓虹城", "Neon", 0x00370989, 6500 },  // FCNeon_SleepcrateHomeGlobal
+		{ "Bayu 顶层公寓", "Bayu's penthouse", "霓虹城", "Neon", 0x0003586B, 0 },
 	};
 }
 
@@ -2989,7 +2990,7 @@ namespace Stats
 				out.push_back(Web::Pair(name(*h) + " · " + city(*h), Tr("非卖品，完成当地任务获得")));
 				continue;
 			}
-			std::string value = Grouped(h->price) + Tr(" 信用点");
+			std::string value = Grouped(h->price) + Tr(" 信用币");
 			if (credits < h->price) value += std::string(" · ") + Tr("差 ") + Grouped(h->price - credits);
 			out.push_back(Web::Pair(name(*h) + " · " + city(*h), value, std::clamp(float(credits) / float(h->price), 0.0f, 1.0f)));
 		}

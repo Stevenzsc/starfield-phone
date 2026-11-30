@@ -332,7 +332,7 @@ int main(int argc, char** argv)
 	Sheet(out + "/0-select.png", 12, 40);
 	Ui::Input(Ui::Key::kEnter);
 	std::vector<Ui::QuestEntry> quests = {
-		{ "古老的家园", "主线", { "前往新亚特兰蒂斯" }, { { "前往新亚特兰蒂斯", 1 } }, 1, true },
+		{ "古老的家园", "主线", { "前往新亚特兰蒂斯城" }, { { "前往新亚特兰蒂斯城", 1 } }, 1, true },
 		{ "小规模入侵", "派系", { "清除地球舰队入侵" }, { { "清除地球舰队入侵", 1 }, { "返回", 2 } }, 2, false } };
 	for (int i = 0; i < 6; ++i) {
 		quests.push_back({ "支线任务 " + std::to_string(i + 1), "支线", { "和 NPC 对话", "收集样本" }, { { "和 NPC 对话", 1 } }, std::uint32_t(10 + i), false });
@@ -378,7 +378,7 @@ int main(int argc, char** argv)
 	// Profile (app 2): Character / Ship / Outposts tabs
 	for (int i = 0; i < 9; ++i) Ui::Input(Ui::Key::kLeft);
 	Ui::Input(Ui::Key::kEnter);
-	Ui::SetInfo(Ui::Info::kCharacter, { { "等级", "23" }, { "经验", "12,400 / 15,000", 0.83f }, { "生命", "380 / 410", 0.92f }, { "信用点", "12,450" } });
+	Ui::SetInfo(Ui::Info::kCharacter, { { "等级", "23" }, { "经验", "12,400 / 15,000", 0.83f }, { "生命", "380 / 410", 0.92f }, { "信用币", "12,450" } });
 	Sheet(out + "/pa-profile.png", 12, 40);
 	Ui::Input(Ui::Key::kRight);
 	Ui::SetInfo(Ui::Info::kShip, { { "飞船", "边疆号" }, { "船体", "1,020 / 1,020", 1.0f }, { "跃迁距离", "17 光年" } });
@@ -390,7 +390,7 @@ int main(int argc, char** argv)
 	// -> pop-up ad -> start page with favourites and recent pages
 	for (int i = 0; i < 8; ++i) Ui::Input(Ui::Key::kRight);
 	Ui::SetSignal(3, "飞船中继");
-	Ui::SetWebVars({ { "name", "Alex" }, { "credits", "12450" }, { "place", "新亚特兰蒂斯" }, { "date", "2330年11月28日 14:30" } });
+	Ui::SetWebVars({ { "name", "Alex" }, { "credits", "12450" }, { "place", "新亚特兰蒂斯城" }, { "date", "2330年11月28日 14:30" } });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/l-web-start.png", 12, 40);
 	Ui::Input(Ui::Key::kDown);  // the first row of site tiles
@@ -407,9 +407,9 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kDown);  // the search key
 	Settle();
 	Sheet(out + "/m-web-keyboard.png", 6, 40);
-	Ui::SetWeb("@search:yl", { Web::Note("找到 4 条与“yl”相关的结果"), Web::Link("医疗包 ×5", "shop:@buy:0000ABF9:5:400", "星网商城 · 400 信用点"),
+	Ui::SetWeb("@search:yl", { Web::Note("找到 4 条与“yl”相关的结果"), Web::Link("医疗包 ×5", "shop:@buy:0000ABF9:5:400", "星网商城 · 400 信用币"),
 		Web::Link("星际论坛", "forum:", "旅行者们的讨论区"), Web::Link("星邮", "mail:", "订单、收据和来信"), Web::Link("星球天气", "weather:", "当前星球的环境和预报"),
-		Web::Link("铁 ×120", "market:@sellitem:0000556E", "二手市场 · 商店收购价 3 信用点 / 件"), Web::Rule(), Web::Link("重新搜索", "#search") });
+		Web::Link("铁 ×120", "market:@sellitem:0000556E", "二手市场 · 商店收购价 3 信用币 / 件"), Web::Rule(), Web::Link("重新搜索", "#search") });
 	Ui::Input(Ui::Key::kEnter);  // search
 	Sheet(out + "/n-web-search.png", 12, 40);
 	Ui::Input(Ui::Key::kRight);  // favourite
@@ -418,11 +418,11 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kDown);  // the forum link
 	Ui::SetWeb("@forum", { Web::Heading("版块"), Web::Link("新闻讨论", "@board:news", "SSNN 报道和各地传闻 · 3 个帖子"),
 		Web::Link("探索与旅行", "@board:explore", "星球、城市、景点和生存技巧 · 4 个帖子"), Web::Heading("最新帖子"),
-		Web::Link("刚到新亚特兰蒂斯，有什么推荐的？", "@thread:e1", "探索与旅行 · 星尘旅人42 · 2330年11月28日") });
+		Web::Link("刚到新亚特兰蒂斯城，有什么推荐的？", "@thread:e1", "探索与旅行 · 星尘旅人42 · 2330年11月28日") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/o-web-forum.png", 12, 40);
 	for (int i = 0; i < 3; ++i) Ui::Input(Ui::Key::kDown);  // the thread
-	Ui::SetWeb("@thread:e1", { Web::Heading("刚到新亚特兰蒂斯，有什么推荐的？"), Web::Note("星尘旅人42 · 2330年11月28日 · 新亚特兰蒂斯 · 87 赞"),
+	Ui::SetWeb("@thread:e1", { Web::Heading("刚到新亚特兰蒂斯城，有什么推荐的？"), Web::Note("星尘旅人42 · 2330年11月28日 · 新亚特兰蒂斯城 · 87 赞"),
 		Web::Paragraph("第一次来，想知道哪里值得去、哪里别去。"), Web::Heading("回复（3）"), Web::Pair("霓虹夜猫17", "当地的面条一定要尝。"),
 		Web::Pair("UC老兵63", "注意当地的执法。"), Web::Pair("慢慢飞29", "带够氧气。"), Web::Rule(), Web::Link("返回版块", "@board:explore") });
 	Ui::Input(Ui::Key::kEnter);
@@ -434,15 +434,15 @@ int main(int argc, char** argv)
 	Settle();
 	Ui::Input(Ui::Key::kDown);  // mail
 	Ui::SetWeb("@mail", { Web::Note("2 封未读"), Web::Link("● 订单确认：医疗包 ×5", "@mail:2", "星网商城 · 2330年11月28日"),
-		Web::Link("● 恭喜！你中了 1,000,000 信用点！！！", "@mail:1", "幸运星抽奖中心 · 2330年11月27日 · 可能是垃圾邮件"),
+		Web::Link("● 恭喜！你中了 1,000,000 信用币！！！", "@mail:1", "幸运星抽奖中心 · 2330年11月27日 · 可能是垃圾邮件"),
 		Web::Link("欢迎使用星邮", "@mail:0", "星网") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/q-web-mail.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);
 	Settle();
 	Ui::Input(Ui::Key::kDown);  // weather
-	Ui::SetWeb("@planet", { Web::Heading("杰米森"), Web::Note("阿尔法半人马座 · 新亚特兰蒂斯"), Web::Pair("气温", "18 °C"), Web::Pair("重力", "0.94 g"),
-		Web::Pair("气压", "1.00 atm"), Web::Pair("一天长度", "28.5 小时"), Web::Pair("勘察进度", "40%", 0.4f), Web::Heading("未来三天"),
+	Ui::SetWeb("@planet", { Web::Heading("杰米森"), Web::Note("阿尔法半人马座 · 新亚特兰蒂斯城"), Web::Pair("气温", "18 °C"), Web::Pair("重力", "0.94 g"),
+		Web::Pair("气压", "1.00 atm"), Web::Pair("一天长度", "28.5 小时"), Web::Pair("勘探进度", "40%", 0.4f), Web::Heading("未来三天"),
 		Web::Pair("今天", "多云  16 ~ 21 °C"), Web::Pair("明天", "小雨  15 ~ 19 °C"), Web::Pair("后天", "晴  17 ~ 23 °C") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/r-web-weather.png", 12, 40);
@@ -458,9 +458,9 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kBack);  // search results (weather selected)
 	Settle();
 	Ui::Input(Ui::Key::kDown);  // the market item
-	Ui::SetWeb("@sellitem:0000556E", { Web::Heading("铁"), Web::Pair("持有", "×120"), Web::Pair("物品价值", "6 信用点"), Web::Pair("挂单价", "3 信用点 / 件"),
-		Web::Note("挂单价和商店收购价相同（含你的商业技能）。"), Web::Rule(),
-		Web::Slider("挂出数量", "@list:0000556E:{n}:{total}:1", "挂出 {n} 件 · 共 {total} 信用点 · 确认挂出", 1, 120, 120, 3),
+	Ui::SetWeb("@sellitem:0000556E", { Web::Heading("铁"), Web::Pair("持有", "×120"), Web::Pair("物品价值", "6 信用币"), Web::Pair("挂单价", "3 信用币 / 件"),
+		Web::Note("挂单价和商店收购价相同（含你的商贸技能）。"), Web::Rule(),
+		Web::Slider("挂出数量", "@list:0000556E:{n}:{total}:1", "挂出 {n} 件 · 共 {total} 信用币 · 确认挂出", 1, 120, 120, 3),
 		Web::Link("返回二手市场", "market:") });
 	Ui::Input(Ui::Key::kEnter);
 	Settle();                   // laid out: its links are known

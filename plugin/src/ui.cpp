@@ -419,7 +419,7 @@ namespace
 			const int h = int(bh * (0.3f + 0.233f * i));
 			Rect(c, sx + i * int(f * 0.3f), by + bh - h, std::max(2, int(f * 0.17f)), h, i < bars ? kText : kLine);
 		}
-		const char* net = Svc::Signal::Bars() < 0 ? Tr("搜索中…") : bars == 0 ? Tr("无服务") : Tr("星联");
+		const char* net = Svc::Signal::Bars() < 0 ? Tr("搜索中…") : bars == 0 ? Tr("无服务") : Tr("星网");
 		const int   netX = sx - TextWidth(net, f * 0.85f) - int(f * 0.45f);
 		Text(c, netX, y + int(f * 0.06f), net, f * 0.85f, kDim);
 

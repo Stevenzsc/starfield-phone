@@ -81,7 +81,7 @@ namespace
 				y += int(f * 1.1f);
 			} else {
 				TextCentered(c, c.w / 2, y, Tr("附近没有充电器"), f, kDim);
-				TextCentered(c, c.w / 2, y + int(f * 1.6f), Tr("仅限前哨站、家园飞船和房产"), f * 0.85f, kDim);
+				TextCentered(c, c.w / 2, y + int(f * 1.6f), Tr("仅限哨站、家园飞船和房产"), f * 0.85f, kDim);
 				y += int(f * 2.8f);
 			}
 			if (dark) return;
