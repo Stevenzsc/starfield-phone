@@ -50,11 +50,13 @@ namespace Gallery
 	// tag a photo with the current location (phone photos when saved)
 	void TagCurrent(const std::wstring& a_path);
 
-	// photo mode shutter pressed: the location of that moment, used for the next photo mode file that appears
+	// photo mode shutter pressed: the location of that moment, used for the next photo mode file that appears. The first
+	// press records which photo mode files exist already.
 	void QueueShotGeo(const Geo& a_geo);
 
-	// photo mode photos that appeared since the last call, tagged with the location queued at the shutter press (or the
-	// current one if none was queued). The first call only records what is there.
+	// photo mode photos that appeared since the last call, tagged with the location queued at the shutter press. The
+	// folder is only read while a shutter press waits for its file (reading it every few seconds made the game stutter
+	// with a large or OneDrive-synced Photos folder).
 	std::vector<std::pair<std::wstring, Geo>> PollNewPhotoModePhotos();
 
 	// Decode a photo and scale it to fit inside a_maxW x a_maxH (aspect kept). RGBA8 out.

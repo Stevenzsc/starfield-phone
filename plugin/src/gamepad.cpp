@@ -19,6 +19,7 @@ namespace
 	GetState_t g_getState = nullptr;
 	bool       g_loadTried = false;
 	int        g_pad = -1;  // connected pad index, -1 none
+	int        g_nextSlot = 0;  // the slot the next scan looks at
 	clock::time_point g_nextPoll{}, g_nextScan{};
 
 	std::uint32_t     g_now = 0, g_prev = 0, g_pressed = 0, g_repeat = 0;
@@ -39,7 +40,9 @@ namespace
 	constexpr auto    kGameConnected = std::chrono::seconds(30);  // a pad the game heard from lately counts as connected
 
 	constexpr auto kPollEvery = std::chrono::milliseconds(8);
-	constexpr auto kScanEvery = std::chrono::seconds(1);  // XInputGetState on an empty slot is slow: look rarely
+	// XInputGetState on an empty slot is slow (milliseconds on some PCs): a scan looks at one slot, and rarely. Four
+	// empty slots every second made the game stutter (user report).
+	constexpr auto kScanEvery = std::chrono::milliseconds(2500);
 	constexpr auto kRepeatDelay = std::chrono::milliseconds(400);
 	constexpr auto kRepeatEvery = std::chrono::milliseconds(110);
 	constexpr float kHoldOpen = 0.5f;
@@ -94,14 +97,19 @@ namespace
 			g_stickActive = false;
 			if (a_now < g_nextScan) return 0;
 			g_nextScan = a_now + kScanEvery;
-			for (int i = 0; i < 4 && g_pad < 0; ++i) {
-				b = Read(i, ok);
-				if (ok) g_pad = i;
+			{
+				// the game's events already bring this pad's buttons: no XInput scan needed
+				std::lock_guard lk(g_gameLock);
+				if (g_gameLast != clock::time_point{} && a_now - g_gameLast < kGameConnected) return 0;
 			}
-			if (g_pad < 0) {
+			const int i = g_nextSlot;
+			g_nextSlot = (g_nextSlot + 1) % 4;
+			b = Read(i, ok);
+			if (!ok) {
 				g_stickActive = false;
 				return 0;
 			}
+			g_pad = i;
 		}
 		return b;
 	}

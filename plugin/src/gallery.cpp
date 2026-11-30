@@ -176,8 +176,8 @@ namespace
 		return buf;
 	}
 
-	// photo mode names in a folder (no thumbnails)
-	void Scan(const std::wstring& a_dir, const wchar_t* a_pattern, Gallery::Source a_src, std::vector<Gallery::Photo>& a_out)
+	// photo mode names in a folder (no thumbnails); a_thumbs = false skips the thumbnail check (one file lookup per photo)
+	void Scan(const std::wstring& a_dir, const wchar_t* a_pattern, Gallery::Source a_src, std::vector<Gallery::Photo>& a_out, bool a_thumbs = true)
 	{
 		if (a_dir.empty()) return;
 		WIN32_FIND_DATAW fd{};
@@ -190,7 +190,7 @@ namespace
 			Gallery::Photo p;
 			p.path = a_dir + L"\\" + name;
 			p.display = p.path;
-			if (a_src == Gallery::Source::kPhotoMode && IsFile(ThumbnailOf(p.path))) {
+			if (a_thumbs && a_src == Gallery::Source::kPhotoMode && IsFile(ThumbnailOf(p.path))) {
 				p.display = ThumbnailOf(p.path);
 			}
 			p.source = a_src;
@@ -281,8 +281,32 @@ namespace Gallery
 		SaveTags();
 	}
 
+	// photo mode files already seen (g_modeLock; taken before g_lock when both are held)
+	std::mutex             g_modeLock;
+	std::set<std::wstring> g_modeKnown;
+	bool                   g_modeBaseline = false;
+	std::wstring           g_modeDir;
+
+	// g_modeLock held: read the folder once and remember what is there (false: no photo mode folder)
+	bool ModeBaselineLocked()
+	{
+		if (g_modeBaseline) return true;
+		if (g_modeDir.empty()) g_modeDir = PhotoModeDir();
+		if (g_modeDir.empty()) return false;
+		std::vector<Photo> now;
+		Scan(g_modeDir, L"Photo_*.png", Source::kPhotoMode, now, false);
+		for (const auto& p : now) g_modeKnown.insert(p.path);
+		g_modeBaseline = true;
+		return true;
+	}
+
 	void QueueShotGeo(const Geo& a_geo)
 	{
+		{
+			// before the game writes this shot's file (it does so in a later frame)
+			std::lock_guard mk(g_modeLock);
+			ModeBaselineLocked();
+		}
 		std::lock_guard lk(g_lock);
 		g_shots.push_back({ a_geo, std::chrono::steady_clock::now() });
 		while (g_shots.size() > 16) g_shots.pop_front();
@@ -290,26 +314,26 @@ namespace Gallery
 
 	std::vector<std::pair<std::wstring, Geo>> PollNewPhotoModePhotos()
 	{
-		static std::set<std::wstring>             known;
-		static bool                               first = true;
-		static std::wstring                       dir;
 		std::vector<std::pair<std::wstring, Geo>> fresh;
-		if (dir.empty()) {
-			dir = PhotoModeDir();
-			if (dir.empty()) return fresh;
+		{
+			// stale presses (no file within 10 minutes) are dropped; no press waiting = nothing to look for
+			std::lock_guard lk(g_lock);
+			const auto      cutoff = std::chrono::steady_clock::now() - std::chrono::minutes(10);
+			while (!g_shots.empty() && g_shots.front().at < cutoff) g_shots.pop_front();
+			if (g_shots.empty()) return fresh;
 		}
+		std::lock_guard mk(g_modeLock);
+		if (!ModeBaselineLocked()) return fresh;
 		std::vector<Photo> now;
-		Scan(dir, L"Photo_*.png", Source::kPhotoMode, now);
+		Scan(g_modeDir, L"Photo_*.png", Source::kPhotoMode, now, false);
 		std::sort(now.begin(), now.end(), [](const Photo& a, const Photo& b) { return a.time < b.time; });  // oldest first
 		for (const auto& p : now) {
-			if (!known.insert(p.path).second || first) {
+			if (!g_modeKnown.insert(p.path).second) {
 				continue;
 			}
 			std::lock_guard lk(g_lock);
 			LoadTags();
-			// the shutter press that made this file (files appear in shot order); stale presses (no file) are dropped
-			const auto cutoff = std::chrono::steady_clock::now() - std::chrono::minutes(10);
-			while (!g_shots.empty() && g_shots.front().at < cutoff) g_shots.pop_front();
+			// the shutter press that made this file (files appear in shot order)
 			Geo geo = g_geo;
 			if (!g_shots.empty()) {
 				geo = g_shots.front().geo;
@@ -319,7 +343,6 @@ namespace Gallery
 			SaveTags();
 			fresh.emplace_back(p.path, geo);
 		}
-		first = false;
 		return fresh;
 	}
 
