@@ -26,6 +26,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <mutex>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -214,6 +216,72 @@ namespace
 		return 0;
 	}
 
+	// a second stand-in app: the v1 controls (choice tabs, toggle, input + keyboard, drawn picture), a dialog, and its
+	// settings page opened from Settings
+	int         g_ctlApp = -1, g_ctlTab = 0;
+	bool        g_ctlOn = false;
+	std::string g_ctlName, g_ctlLast;
+
+	void CtlShow(bool a_settings = false)
+	{
+		const std::string page = a_settings ?
+			R"({ "id": "settings", "title": "控件设置", "blocks": [ { "p": "从 设置 > 应用设置 打开。" }, { "toggle": "夜间模式", "to": "night:{on}" } ] })" :
+			R"({ "id": "home", "blocks": [
+				{ "choice": [ "日", "周", "月" ], "to": "tab:{i}", "selected": )" + std::to_string(g_ctlTab) + R"(, "tabs": true, "label": "标签页" },
+				{ "toggle": "闹钟", "to": "alarm:{on}", "on": )" + std::string(g_ctlOn ? "true" : "false") + R"(, "sub": "Enter 切换" },
+				{ "input": "名字", "to": "name", "value": ")" + g_ctlName + R"(", "hint": "输入名字", "max": 16 },
+				{ "kv": [ "上一个事件", ")" + (g_ctlLast.empty() ? std::string("-") : g_ctlLast) + R"(" ] },
+				{ "link": "对话框", "to": "dlg" },
+				{ "img": "mem:rings" } ] })";
+		if (!Ui::ExtSetPage(g_ctlApp, page)) std::printf("controls app: page refused\n");
+	}
+
+	int CtlEvent(const Ui::ExtEvent& a_ev)
+	{
+		g_extLog += "c" + std::to_string(a_ev.type) + (a_ev.target.empty() ? "" : ":" + a_ev.target) + (a_ev.text.empty() ? "" : "'" + a_ev.text + "'") + " ";
+		switch (a_ev.type) {
+		case Ui::kExtOpen: CtlShow(a_ev.target == "settings"); break;
+		case Ui::kExtText:
+			g_ctlName = a_ev.text;
+			g_ctlLast = "text " + a_ev.text;
+			CtlShow();
+			break;
+		case Ui::kExtDialog:
+			g_ctlLast = "dialog " + std::to_string(a_ev.value);
+			CtlShow();
+			break;
+		case Ui::kExtLink:
+			if (a_ev.target == "dlg") {
+				Ui::ExtOpenDialog(g_ctlApp, "dlg", "两个按钮", "选一个。", "左", "右");
+				break;
+			}
+			if (a_ev.target.rfind("tab:", 0) == 0) g_ctlTab = std::atoi(a_ev.target.c_str() + 4);
+			if (a_ev.target.rfind("alarm:", 0) == 0) g_ctlOn = a_ev.target.back() == '1';
+			g_ctlLast = a_ev.target;
+			CtlShow();
+			break;
+		default: break;
+		}
+		return 0;
+	}
+
+	void CtlPicture()
+	{
+		constexpr int             kW = 240, kH = 160;
+		std::vector<std::uint8_t> px(std::size_t(kW) * kH * 4);
+		for (int y = 0; y < kH; ++y) {
+			for (int x = 0; x < kW; ++x) {
+				const float dx = float(x - kW / 2), dy = float(y - kH / 2), a = std::atan2(dy, dx);
+				auto*       p = &px[(std::size_t(y) * kW + x) * 4];
+				p[0] = std::uint8_t(128 + 127 * std::sin(a));
+				p[1] = std::uint8_t(128 + 127 * std::sin(a + 2.1f));
+				p[2] = std::uint8_t(128 + 127 * std::sin(a + 4.2f));
+				p[3] = std::fmod(std::sqrt(dx * dx + dy * dy), 18.0f) < 9.0f ? 255 : 60;
+			}
+		}
+		Ui::ExtSetImage(g_ctlApp, "rings", std::move(px), kW, kH);
+	}
+
 	// a key as the game thread sends it: the external app on screen first
 	void Press(Ui::Key a_key)
 	{
@@ -236,6 +304,15 @@ int main(int argc, char** argv)
 		d.icon = 0xE734;
 		d.onEvent = ExtEvent;
 		g_extApp = Ui::ExtRegister(d);
+		Ui::ExtAppDesc c;
+		c.id = "preview.controls";
+		c.nameZh = "控件";
+		c.nameEn = "Controls";
+		c.icon = 0xE713;
+		c.settings = true;
+		c.onEvent = CtlEvent;
+		g_ctlApp = Ui::ExtRegister(c);
+		CtlPicture();
 	}
 	Ui::LoadWeb("defaults/web");  // built-in sites; CI runs this from the repo root (the news banner is there)
 	Ui::SetGameTime(330, 10, 28, 14.5f);
@@ -464,6 +541,60 @@ int main(int argc, char** argv)
 	Press(Ui::Key::kBack);  // leaves the app: the tile shows the count as a badge
 	OS::Pump(true);
 	Sheet(out + "/w4-ext-home.png", 12, 40);
+
+	// the v1 controls: choice tabs (Left / Right send the link), toggle, input with the keyboard, a drawn picture, a
+	// dialog, and the app's settings page opened as Settings > App settings does
+	Ui::Input(Ui::Key::kRight);  // the controls app's tile
+	Settle();
+	Ui::Input(Ui::Key::kEnter);
+	OS::Pump(true);
+	Sheet(out + "/x-ext-controls.png", 12, 40);
+	Press(Ui::Key::kDown);  // the tabs
+	Settle();
+	Press(Ui::Key::kRight);
+	OS::Pump(true);
+	Settle();
+	Press(Ui::Key::kDown);  // the toggle
+	Settle();
+	Press(Ui::Key::kEnter);
+	OS::Pump(true);
+	Sheet(out + "/x1-ext-tab-toggle.png", 6, 40);
+	Press(Ui::Key::kDown);  // the input: the keyboard with its text
+	Settle();
+	Press(Ui::Key::kEnter);
+	Settle();
+	Press(Ui::Key::kEnter);  // "Q"
+	Press(Ui::Key::kRight);
+	Press(Ui::Key::kEnter);  // "W"
+	Sheet(out + "/x2-ext-keyboard.png", 6, 40);
+	Press(Ui::Key::kDown);  // row Z..M + OK: the last key
+	Press(Ui::Key::kDown);
+	Press(Ui::Key::kLeft);  // X -> Z -> wraps to OK
+	Press(Ui::Key::kLeft);
+	Press(Ui::Key::kEnter);
+	OS::Pump(true);
+	Sheet(out + "/x3-ext-typed.png", 6, 40);
+	Press(Ui::Key::kDown);  // the dialog link
+	Settle();
+	Press(Ui::Key::kEnter);
+	OS::Pump(true);  // the link; the app opens the dialog
+	Sheet(out + "/x4-ext-dialog.png", 6, 40);
+	Press(Ui::Key::kRight);
+	Press(Ui::Key::kEnter);
+	OS::Pump(true);
+	for (int i = 0; i < 4; ++i) Press(Ui::Key::kDown);  // down to the picture
+	Sheet(out + "/x5-ext-picture.png", 6, 40);
+	Press(Ui::Key::kBack);  // home
+	OS::Pump(true);
+	Settle();
+	{
+		std::lock_guard lk(OS::Lock());  // as Settings > App settings > Controls
+		const auto apps = Ui::ExtSettingsApps();
+		std::printf("apps with settings: %zu\n", apps.size());
+		if (!apps.empty()) Ui::ExtOpenSettings(apps.front().first);
+	}
+	OS::Pump(true);
+	Sheet(out + "/x6-ext-settings.png", 12, 40);
 	OS::Pump(false);  // phone put away
 	std::printf("external app events: %s\n", g_extLog.c_str());
 	return 0;

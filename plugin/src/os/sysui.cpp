@@ -51,11 +51,10 @@ namespace
 
 	struct Keyboard
 	{
-		bool                                    open = false;
-		std::string                             text;
-		int                                     row = 1, col = 0;
-		const char*                             hint = "";
-		std::function<void(const std::string&)> done;
+		bool              open = false;
+		std::string       text;
+		int               row = 1, col = 0;
+		OS::KeyboardSetup setup;
 	};
 	Keyboard   g_kbd;
 	OS::Dialog g_dialog;
@@ -84,18 +83,23 @@ namespace
 				std::string q = k.text;
 				while (!q.empty() && q.back() == ' ') q.pop_back();
 				while (!q.empty() && q.front() == ' ') q.erase(0, 1);
-				if (q.empty()) return false;
-				auto done = std::move(k.done);
+				if (q.empty() && !k.setup.allowEmpty) return false;
+				auto done = std::move(k.setup.done);
 				k = {};  // closed before the call: it may open the keyboard again
 				if (done) done(q);
-			} else if (k.text.size() < 24 && !(v == ' ' && (k.text.empty() || k.text.back() == ' '))) {
+			} else if (k.text.size() < k.setup.maxLen && !(v == ' ' && (k.text.empty() || k.text.back() == ' '))) {
 				k.text += v;
 			}
 			return true;
 		}
 		case OS::Key::kBack:
-			if (!k.text.empty()) k.text.pop_back();
-			else k = {};
+			if (!k.text.empty()) {
+				k.text.pop_back();
+			} else {
+				auto cancel = std::move(k.setup.cancel);
+				k = {};
+				if (cancel) cancel();
+			}
 			return true;
 		default: return false;
 		}
@@ -107,7 +111,9 @@ namespace
 		case OS::Key::kLeft:
 		case OS::Key::kRight:
 		case OS::Key::kUp:
-		case OS::Key::kDown: g_dialogSel = 1 - g_dialogSel; return true;
+		case OS::Key::kDown:
+			if (!g_dialog.buttons[1].empty()) g_dialogSel = 1 - g_dialogSel;
+			return true;
 		case OS::Key::kEnter:
 		case OS::Key::kBack: {
 			auto done = std::move(g_dialog.done);
@@ -136,7 +142,7 @@ namespace
 		const int fx = pad, fw = c.w - 2 * pad;
 		Rect(c, fx, top, fw, fieldH, kPanel);
 		Frame(c, fx, top, fw, fieldH, 1, kGold);
-		const std::string shown = g_kbd.text.empty() ? std::string(Tr(g_kbd.hint)) : g_kbd.text;
+		const std::string shown = g_kbd.text.empty() ? std::string(Tr(g_kbd.setup.hint.c_str())) : g_kbd.text;
 		const int         tw = TextWidth(shown.c_str(), f);
 		Text(c, fx + int(f * 0.5f), top + (fieldH - int(f * 1.25f)) / 2, Fit(shown, f, fw - int(f * 1.5f)).c_str(), f, g_kbd.text.empty() ? kDim : kText);
 		if (!g_kbd.text.empty() && tw < fw - int(f * 1.5f)) {
@@ -156,7 +162,7 @@ namespace
 				Rect(c, kx, ky, kw, keyH, on ? kSelBg : kPanel, on ? 1.0f : 0.95f);
 				if (!on) Frame(c, kx, ky, kw, keyH, 1, kLine, 0.6f);
 				char        one[2] = { key.value, 0 };
-				const char* label = *key.label ? Tr(key.label) : one;
+				const char* label = key.value == '\n' ? Tr(g_kbd.setup.enter.c_str()) : *key.label ? Tr(key.label) : one;
 				float       lf = *key.label ? kf * 0.8f : kf;
 				while (lf > 7.0f && TextWidth(label, lf) > kw - 6) lf *= 0.9f;
 				TextCentered(c, kx + kw / 2, ky + (keyH - int(lf * 1.25f)) / 2, label, lf, on ? kSelText : key.value == '\n' ? kGold : kText);
@@ -196,8 +202,10 @@ namespace
 			y += int(f * 1.15f);
 		}
 		y += int(f * 0.6f);
-		const int bw = (cw - 3 * pad) / 2, bh = int(f * 1.6f);
-		for (int i = 0; i < 2; ++i) {
+		// one button when the second has no label
+		const int n = d.buttons[1].empty() ? 1 : 2;
+		const int bw = n == 1 ? cw - 2 * pad : (cw - 3 * pad) / 2, bh = int(f * 1.6f);
+		for (int i = 0; i < n; ++i) {
 			const int  bx = cx + pad + i * (bw + pad);
 			const bool on = g_dialogSel == i;
 			if (on) Rect(c, bx, y, bw, bh, kSelBg);
@@ -212,11 +220,19 @@ namespace OS
 {
 	void OpenKeyboard(const char* a_hint, std::function<void(const std::string&)> a_done)
 	{
+		KeyboardSetup s;
+		s.hint = a_hint ? a_hint : "";
+		s.done = std::move(a_done);
+		OpenKeyboard(std::move(s));
+	}
+
+	void OpenKeyboard(KeyboardSetup a_setup)
+	{
 		g_dialogOpen = false;
 		g_kbd = {};
 		g_kbd.open = true;
-		g_kbd.hint = a_hint;
-		g_kbd.done = std::move(a_done);
+		g_kbd.text = a_setup.text.substr(0, a_setup.maxLen);
+		g_kbd.setup = std::move(a_setup);
 		Invalidate();
 	}
 

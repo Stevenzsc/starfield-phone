@@ -33,6 +33,12 @@ namespace Web
 		kAd,         // sponsored link (text, value = sub line, target), drawn with a tag; inserted by the browser
 		kSlider,     // number picker: text = label, value = line under it, target = link; "{n}" / "{total}" in both are
 		             // the picked number and number x unit; series = { min, max, start, unit }. Left / Right change it
+		// external app pages only (StarPhoneAPI.h); Enter / Left / Right on them are handled by apps/ext.cpp
+		kToggle,  // on / off switch row: text = label, value = sub line, target = link ("{on}" = 1 / 0), fraction = 1 on
+		kInput,   // text field: text = label, value = the text, hint = shown while empty, target = the text event's
+		          // target; series = { max length }
+		kChoice,  // one of options (buttons in a row): text = label above (may be empty), target = link ("{i}" = the
+		          // option's index), series = { selected, 1 = tabs: a Left / Right sends the link at once }
 	};
 
 	struct Block
@@ -43,6 +49,8 @@ namespace Web
 		std::string target; // link target, image file, include id
 		float       fraction = -1.0f;  // pair: 0..1 draws a bar
 		std::vector<float> series;     // chart values, oldest first
+		Text              hint;     // kInput: placeholder
+		std::vector<Text> options;  // kChoice
 	};
 
 	struct Page

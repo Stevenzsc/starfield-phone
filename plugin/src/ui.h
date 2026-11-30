@@ -143,14 +143,17 @@ namespace Ui
 	// ---- external apps (plugin/include/StarPhoneAPI.h, wrapped by api.cpp) ----
 	// tiles after the built-in apps; their pages are SolNet blocks (Web::ParsePage). Any thread unless noted.
 	// event types and keys, same values as STARPHONE_EVENT_* / STARPHONE_KEY_*
-	constexpr int kExtOpen = 1, kExtClose = 2, kExtLink = 3, kExtKey = 4, kExtLanguage = 5, kExtPhone = 6;
+	constexpr int kExtOpen = 1, kExtClose = 2, kExtLink = 3, kExtKey = 4, kExtLanguage = 5, kExtPhone = 6, kExtText = 7,
+	              kExtDialog = 8, kExtTimer = 9;
 	struct ExtEvent
 	{
 		int         type = 0;
 		int         app = -1;
 		std::string target;
 		int         key = 0;    // kExtKey: 1 up, 2 down, 3 left, 4 right, 5 enter, 6 back
-		int         value = 0;  // kExtLanguage: 1 / 2; kExtPhone: 1 out / 0 away
+		int         value = 0;  // kExtLanguage: 1 / 2; kExtPhone: 1 out / 0 away; kExtText: 1 entered / 0 cancelled;
+		                        // kExtDialog: button 0 / 1, -1 Back
+		std::string text;       // kExtText: the text typed
 	};
 	struct ExtAppDesc
 	{
@@ -158,6 +161,7 @@ namespace Ui
 		int         icon = 0;      // Segoe Fluent / MDL2 code point, 0 = the name's first character
 		float       drain = 0.1f;  // battery drain while shown (App::drain)
 		std::string dir;           // folder for relative picture paths (UTF-8)
+		bool        settings = false;  // listed in Settings > App settings (opens with kExtOpen target "settings")
 		std::function<int(const ExtEvent&)> onEvent;  // on the game thread; kExtKey: 1 = used
 	};
 	struct ExtState
@@ -177,6 +181,33 @@ namespace Ui
 	// game thread, before Input: offers the key to the external app on screen; true = it used the key (skip Input)
 	bool ExtKeyFirst(Key a_key);
 	void ExtLog(const char* a_text);  // a line in PhoneTest.log
+	// system UI over the app's page (only while it is on screen): -1 if not shown. Results come as kExtText /
+	// kExtDialog events with target a_tag. An empty a_button1 = one button.
+	int ExtOpenKeyboard(int a_app, std::string a_tag, std::string a_hint, std::string a_text, int a_maxLen);
+	int ExtOpenDialog(int a_app, std::string a_tag, std::string a_title, std::string a_text, std::string a_button0, std::string a_button1);
+	// kExtTimer events with target a_tag every a_ms (a_repeat) or once; a_ms 0 stops it. They come with the phone away
+	// too. -1: unknown app or too many timers.
+	int ExtSetTimer(int a_app, std::string a_tag, int a_ms, bool a_repeat);
+	// a picture the app drew (RGBA8), shown by "img": "mem:<name>"; empty a_rgba removes it
+	int ExtSetImage(int a_app, const std::string& a_name, std::vector<std::uint8_t> a_rgba, int a_w, int a_h);
+	// a button sound ("move", "ok", "back", or a game UI sound event name) / controller rumble, if the player has them
+	// on in Settings (OS::Send "ext:sound:<name>" / "ext:rumble:<strength>:<seconds>", handled by the game side)
+	void ExtSound(int a_app, const std::string& a_name);
+	void ExtVibrate(int a_app, float a_strength, float a_seconds);
+	// the app's saved values: a_scope 0 = all characters, 1 = the current character (-1 while none is loaded).
+	// Set with a_value nullptr removes the key. Get: false if missing.
+	int  ExtStoreSet(int a_app, const std::string& a_key, const std::string* a_value, int a_scope);
+	bool ExtStoreGet(int a_app, const std::string& a_key, std::string& a_value, int a_scope);
+	// game side: where saved values go (global folder; the character's folder, empty while none is loaded)
+	void ExtSetDataDirs(std::wstring a_global, std::wstring a_character);
+	// game data for the apps (name, level, credits, system, planet, place, date, ...), set by the game side about once a
+	// second while any external app is registered; Query: false for an unknown key
+	int  ExtCount();
+	void ExtSetGameData(std::map<std::string, std::string> a_data);
+	bool ExtQuery(const std::string& a_key, std::string& a_value);
+	// Settings > App settings: the apps that have settings (handle, label); open one on its settings page (OS lock held)
+	std::vector<std::pair<int, std::string>> ExtSettingsApps();
+	void                                     ExtOpenSettings(int a_app);
 
 	// ---- Camera app (fed from the Present hook, see camera.cpp) ----
 	// true while the Camera page is shown; a_w x a_h = viewfinder size in canvas pixels (its aspect sets the crop)

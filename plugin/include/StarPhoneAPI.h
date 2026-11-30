@@ -31,7 +31,11 @@
  *         { "slider": "Volume", "to": "vol:{n}", "sub": "{n} %", "min": 0, "max": 100, "start": 60 },
  *         { "note": "small dim text" },
  *         { "img": "C:\\path\\cover.png" },          absolute, or relative to StarPhoneAppDesc.dir
+ *         { "img": "mem:map" },                       a picture you drew: SetImage(app, "map", ...)
  *         { "chart": [1, 4, 2, 8], "title": "caption" },
+ *         { "toggle": "Alarm", "to": "alarm:{on}", "on": true, "sub": "a dim second line" },
+ *         { "input": "Name", "to": "name", "value": "KRIS", "hint": "Type a name", "max": 24 },
+ *         { "choice": ["Day", "Week", "Month"], "to": "range:{i}", "selected": 0, "label": "Range", "tabs": false },
  *         { "hr": true }
  *       ]
  *     }
@@ -39,13 +43,36 @@
  *   Every text can be a string or { "zh": "...", "en": "..." }; the phone shows the player's language.
  *   Pictures are cached by path: write a changed picture under a new file name.
  *
+ *   Controls (all selectable with Up / Down like links):
+ *   - toggle: Enter flips the switch on screen at once and sends STARPHONE_EVENT_LINK with "to", {on} = 1 or 0.
+ *   - input: Enter opens the phone's keyboard (A-Z, 0-9, space) with "value" typed in; Enter on its OK key shows the
+ *     new text in the field and sends STARPHONE_EVENT_TEXT (target = "to", text = the text, value = 1).
+ *   - choice: up to 6 options in a row; Left / Right pick one on screen, Enter sends STARPHONE_EVENT_LINK with "to",
+ *     {i} = the option's index (0 = first). With "tabs": true, Left / Right send the link at once (page tabs).
+ *   Your next SetPage() shows what it says, so put the new state in it ("on", "value", "selected").
+ *
  * Keys
  *   While your page is on screen, every key first goes to you as STARPHONE_EVENT_KEY (with the selected link's "to"
  *   in target). Return 1 if you used it: the phone then does nothing else with it (and clicks). Return 0 and the
  *   phone does its default: Up / Down move between links, Left / Right change a slider, Enter on a link or slider
  *   sends STARPHONE_EVENT_LINK with its "to" ({n} replaced by the slider's number), Back sends the page's "back"
  *   target as a link event, or leaves the app. Holding Back always goes to the app's first page via the home screen.
- *   Return values of other events are ignored.
+ *   While the keyboard or a dialog is open, keys go to it, not to you. Return values of other events are ignored.
+ *
+ * More
+ *   - OpenKeyboard / OpenDialog: the phone's keyboard or a dialog over your page (while it is on screen). The answer
+ *     comes as STARPHONE_EVENT_TEXT / STARPHONE_EVENT_DIALOG with your tag as target.
+ *   - SetTimer: STARPHONE_EVENT_TIMER with your tag as target, once or repeated, also while the phone is put away.
+ *   - Query: game data ("name", "level", "credits", "system", "planet", "place", "date", "game_hours", "gps", "lat",
+ *     "lon", "location_id", "sneaking", "weapon_drawn"), refreshed about once a second.
+ *   - StoreSet / StoreGet: small saved values (text) per app, for every character or for the current one.
+ *   - Sound / Vibrate: only if the player has the phone's sound / vibration on.
+ *   - flags STARPHONE_APP_HAS_SETTINGS: your app is listed in Settings > App settings; picking it opens your app
+ *     with STARPHONE_EVENT_OPEN target "settings" (show your settings page).
+ *
+ * Papyrus (no SFSE plugin needed)
+ *   Script mods can add an app through Debug.ExecuteConsole("starphone ...") and get events in a global function.
+ *   See plugin/examples/papyrus/StarPhoneExample.psc.
  *
  * Threads
  *   Every function may be called from any thread. Your on_event callback runs on the game's main thread (the SFSE
@@ -74,6 +101,17 @@ extern "C" {
 #define STARPHONE_EVENT_KEY      4 /* a key while your page is shown: key = STARPHONE_KEY_*; return 1 if used */
 #define STARPHONE_EVENT_LANGUAGE 5 /* to every app: the UI language changed, value = 1 Chinese / 2 English */
 #define STARPHONE_EVENT_PHONE    6 /* to every app: value = 1 the phone was taken out, 0 put away */
+#define STARPHONE_EVENT_TEXT     7 /* keyboard closed: target = your tag (or the input block's "to"), text = the text;
+                                      value = 1 entered (text may be ""), 0 cancelled with Back */
+#define STARPHONE_EVENT_DIALOG   8 /* dialog closed: target = your tag, value = 0 first button, 1 second, -1 Back */
+#define STARPHONE_EVENT_TIMER    9 /* a timer: target = your tag */
+
+/* StarPhoneAppDesc.flags */
+#define STARPHONE_APP_HAS_SETTINGS 1 /* listed in Settings > App settings (opens with STARPHONE_EVENT_OPEN target "settings") */
+
+/* StoreSet / StoreGet scopes */
+#define STARPHONE_STORE_GLOBAL    0 /* for every character */
+#define STARPHONE_STORE_CHARACTER 1 /* for the character being played (fails while none is loaded) */
 
 /* keys (keyboard arrows / Enter / Backspace and the controller's D-pad / A / B) */
 #define STARPHONE_KEY_UP    1
@@ -90,7 +128,8 @@ typedef struct StarPhoneEvent
 	int32_t     app;    /* the handle RegisterApp returned */
 	const char* target; /* UTF-8; "" when the event has none. Valid only during the callback */
 	int32_t     key;    /* STARPHONE_EVENT_KEY: STARPHONE_KEY_*; else 0 */
-	int32_t     value;  /* STARPHONE_EVENT_LANGUAGE / _PHONE: see above; else 0 */
+	int32_t     value;  /* STARPHONE_EVENT_LANGUAGE / _PHONE / _TEXT / _DIALOG: see above; else 0 */
+	const char* text;   /* STARPHONE_EVENT_TEXT: the text typed (UTF-8); else "". Valid only during the callback */
 } StarPhoneEvent;
 
 /* return 1 to say "used" for STARPHONE_EVENT_KEY; 0 otherwise */
@@ -108,6 +147,7 @@ typedef struct StarPhoneAppDesc
 	const char*      dir;     /* folder for relative "img" paths (UTF-8); NULL = none */
 	StarPhoneEventFn on_event;
 	void*            user;    /* passed back to on_event */
+	uint32_t         flags;   /* STARPHONE_APP_* */
 } StarPhoneAppDesc;
 
 /* the phone's state, from GetState */
@@ -149,6 +189,41 @@ typedef struct StarPhoneAPI
 
 	/* Fill *state (set state->size first; fields past it are not written). Returns 0, or -1 if state is NULL. */
 	int32_t (*GetState)(StarPhoneState* state);
+
+	/* The phone's keyboard over your page (A-Z, 0-9, space): hint shows while it is empty, text is already typed (NULL
+	   = none), max_len 1..256 (0 = 64). Answer: STARPHONE_EVENT_TEXT with target = tag. Returns 0, or -1 if your page is
+	   not on screen. */
+	int32_t (*OpenKeyboard)(int32_t app, const char* tag, const char* hint, const char* text, int32_t max_len);
+
+	/* A dialog over your page: title, text and one or two buttons (button0 NULL = "OK", button1 NULL = one button).
+	   Answer: STARPHONE_EVENT_DIALOG with target = tag. Returns 0, or -1 if your page is not on screen. */
+	int32_t (*OpenDialog)(int32_t app, const char* tag, const char* title, const char* text, const char* button0, const char* button1);
+
+	/* STARPHONE_EVENT_TIMER with target = tag after ms milliseconds (at least 50), again every ms if repeat != 0. The same
+	   tag replaces the timer; ms 0 stops it. At most 16 timers per app. Returns 0, or -1. */
+	int32_t (*SetTimer)(int32_t app, const char* tag, uint32_t ms, int32_t repeat);
+
+	/* A picture you drew, shown by { "img": "mem:<name>" }: w x h pixels (at most 2048 x 2048) of RGBA, 8 bits each,
+	   rows top to bottom; copied. Drawn smaller if it does not fit the page. rgba NULL removes it. Returns 0, or -1. */
+	int32_t (*SetImage)(int32_t app, const char* name, const uint8_t* rgba, int32_t w, int32_t h);
+
+	/* A sound (named Sound, not PlaySound: windows.h defines PlaySound as a macro): "move", "ok", "back" (the phone's button sounds) or a game UI sound event name ("UIMenuGeneralOK"). */
+	void (*Sound)(int32_t app, const char* name);
+
+	/* Controller rumble: strength 0..1, seconds 0..2. */
+	void (*Vibrate)(int32_t app, float strength, float seconds);
+
+	/* Save value (UTF-8, at most 64 KB; NULL removes the key) under key (at most 128 bytes) in scope
+	   STARPHONE_STORE_*. Written to disk at once. Returns 0, or -1. */
+	int32_t (*StoreSet)(int32_t app, int32_t scope, const char* key, const char* value);
+
+	/* Read a saved value into buf (size bytes, always 0-terminated, cut if too small). Returns the value's full length
+	   in bytes, or -1 if there is none. */
+	int32_t (*StoreGet)(int32_t app, int32_t scope, const char* key, char* buf, uint32_t size);
+
+	/* Game data by key (see "More" above) into buf (size bytes, always 0-terminated, cut if too small). Returns the
+	   full length in bytes, or -1 for an unknown key or before the game has given it. */
+	int32_t (*Query)(const char* key, char* buf, uint32_t size);
 } StarPhoneAPI;
 
 /* exported by PhoneTest.dll; returns NULL if a_version is newer than the phone */

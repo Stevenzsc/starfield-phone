@@ -755,9 +755,9 @@ namespace Stats
 
 	void HudNotify(const std::string& a_utf8) { RunNative(kNotification, a_utf8); }
 
-	void Console(const std::string& a_line)
+	void Console(const std::string& a_line, bool a_log)
 	{
-		REX::INFO("console: {}", a_line);
+		if (a_log) REX::INFO("console: {}", a_line);
 		RunNative(kExecuteConsole, a_line);
 	}
 

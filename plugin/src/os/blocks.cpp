@@ -32,9 +32,18 @@ namespace
 	constexpr std::size_t           kImageCache = 32;
 	std::set<std::wstring>          g_imagePending;
 
+	std::map<std::string, Picture> g_memImages;  // Kit::PutImage, by key
+
 	// the decoded picture (px empty: it could not be loaded), or nullptr while a worker thread decodes it
-	const Picture* Image(const std::string* a_dir, const std::string& a_file, int a_maxW, int a_maxH)
+	const Picture* Image(const BlockSource& a_src, const std::string& a_file, int a_maxW, int a_maxH)
 	{
+		if (a_file.rfind("mem:", 0) == 0) {
+			static const Picture kNone;
+			if (!a_src.mem) return &kNone;
+			const auto it = g_memImages.find(*a_src.mem + a_file.substr(4));
+			return it != g_memImages.end() ? &it->second : nullptr;  // not given yet: "loading"
+		}
+		const std::string* a_dir = a_src.dir;
 		const bool         absolute = a_file.size() > 2 && (a_file[1] == ':' || (a_file[0] == '\\' && a_file[1] == '\\'));
 		const std::string  u8 = !a_dir || a_dir->empty() || absolute ? a_file : *a_dir + "\\" + a_file;
 		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
@@ -197,8 +206,42 @@ namespace Kit
 				const auto sub = (b.kind == Web::Kind::kAd ? std::string(Tr("广告")) + " · " : std::string{}) + ex(b.value.Get());
 				if (!sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
 				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
-				L.links.push_back({ cy, rowH, b.target, text });
+				L.links.push_back({ cy, rowH, b.kind, int(items.size()), b.target, text });
 				it.h = rowH + int(f * 0.3f);  // gap under the row
+				break;
+			}
+			case Web::Kind::kToggle: {
+				it.link = int(L.links.size());
+				const int sw = int(f * 2.2f);  // the switch
+				it.lines = Wrap(text, f, avail - sw - int(f));
+				if (!b.value.Empty()) it.sub = Wrap(b.value.Get(), subF, avail - sw - int(f));
+				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
+				const bool on = b.fraction > 0.5f;
+				L.links.push_back({ cy, rowH, b.kind, int(items.size()), Web::Expand(b.target, { { "on", on ? "1" : "0" } }), text });
+				it.h = rowH + int(f * 0.3f);
+				break;
+			}
+			case Web::Kind::kInput: {
+				it.link = int(L.links.size());
+				it.a = text;
+				it.b = b.value.zh;
+				const int rowH = int(f * 0.5f) + (text.empty() ? 0 : int(subF * 1.4f)) + int(f * 1.9f) + int(f * 0.45f);
+				L.links.push_back({ cy, rowH, b.kind, int(items.size()), b.target, b.value.zh });
+				it.h = rowH + int(f * 0.3f);
+				break;
+			}
+			case Web::Kind::kChoice: {
+				it.link = int(L.links.size());
+				it.a = text;
+				const int n = int(b.options.size());
+				const int v = b.series.empty() ? 0 : std::clamp(int(b.series[0]), 0, std::max(0, n - 1));
+				const int rowH = int(f * 0.45f) + (text.empty() ? 0 : int(subF * 1.4f)) + int(f * 1.9f) + int(f * 0.45f);
+				BlockLink lc{ cy, rowH, b.kind, int(items.size()), Web::Expand(b.target, { { "i", std::to_string(v) } }), text };
+				lc.lo = 0;
+				lc.hi = std::max(0, n - 1);
+				lc.value = v;
+				L.links.push_back(std::move(lc));
+				it.h = rowH + int(f * 0.3f);
 				break;
 			}
 			case Web::Kind::kSlider: {
@@ -213,7 +256,7 @@ namespace Kit
 				it.sub = Wrap(Web::SliderText(ex(b.value.Get()), v, unit), subF, avail - int(f * 1.4f));
 				it.series = float(hi > lo ? float(v - lo) / float(hi - lo) : 1.0f);
 				const int rowH = int(f * 0.55f) * 2 + int(lineH) + int(f * 1.1f) + int(subF * 1.35f) * int(it.sub.size());
-				BlockLink lp{ cy, rowH, Web::SliderText(b.target, v, unit), Web::SliderText(text, v, unit) };
+				BlockLink lp{ cy, rowH, b.kind, int(items.size()), Web::SliderText(b.target, v, unit), Web::SliderText(text, v, unit) };
 				lp.slider = true;
 				lp.lo = lo;
 				lp.hi = std::max(lo, hi);
@@ -232,8 +275,14 @@ namespace Kit
 				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
 				break;
 			case Web::Kind::kImage:
-				it.image = Image(a_src.dir, b.target, avail, int(H * 0.45f));
-				it.h = (it.image && !it.image->px.empty() ? it.image->h : int(f * 2.4f)) + int(f * 0.5f);
+				it.image = Image(a_src, b.target, avail, int(H * 0.45f));
+				if (it.image && !it.image->px.empty()) {
+					// an app's own picture can be bigger than the page: drawn smaller
+					it.series = std::min({ 1.0f, float(avail) / float(it.image->w), H * 0.6f / float(it.image->h) });
+					it.h = int(float(it.image->h) * it.series) + int(f * 0.5f);
+				} else {
+					it.h = int(f * 2.4f) + int(f * 0.5f);
+				}
 				break;
 			default: it.h = 0; break;
 			}
@@ -354,6 +403,68 @@ namespace Kit
 				}
 				break;
 			}
+			case Web::Kind::kToggle: {
+				const auto& l = L.links[std::size_t(it.link)];
+				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				if (!on) {
+					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
+					Rect(c, pad, iy, 3, l.h, kStripe[3]);
+				}
+				int ty = iy + int(f * 0.55f);
+				for (const auto& t : it.lines) {
+					Text(c, pad + inner, ty, t.c_str(), f, on ? kSelText : kText);
+					ty += int(lineH);
+				}
+				for (const auto& t : it.sub) {
+					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
+					ty += int(subF * 1.35f);
+				}
+				// the switch: a pill with the knob left (off) or right (on)
+				const bool sw = b.fraction > 0.5f;
+				const int  pw = int(f * 2.2f), ph = int(f * 1.15f);
+				const int  px = c.w - pad - inner - pw, py = iy + l.h / 2 - ph / 2;
+				RoundRect(c, px, py, pw, ph, ph / 2, sw ? kStripe[3] : kLine, sw ? kStripe[3] : kLine);
+				const int k = ph - 4;
+				RoundRect(c, sw ? px + pw - k - 2 : px + 2, py + 2, k, k, k / 2, on ? kSelText : kText, on ? kSelText : kText);
+				break;
+			}
+			case Web::Kind::kInput: {
+				const auto& l = L.links[std::size_t(it.link)];
+				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				int         ty = iy + int(f * 0.5f);
+				if (!it.a.empty()) {
+					Text(c, pad + inner, ty, Fit(it.a, subF, avail).c_str(), subF, on ? kSelText : kDim);
+					ty += int(subF * 1.4f);
+				}
+				const int fh = int(f * 1.9f), fx = pad + inner, fw = avail;
+				Rect(c, fx, ty, fw, fh, kPanel, on ? 0.5f : 0.9f);
+				Frame(c, fx, ty, fw, fh, 1, on ? kSelText : kLine);
+				const bool        empty = it.b.empty();
+				const std::string shown = empty ? b.hint.Get() : it.b;
+				Text(c, fx + int(f * 0.5f), ty + (fh - int(f * 1.25f)) / 2, Fit(shown, f, fw - int(f * 1.5f)).c_str(), f, empty ? kDim : on ? kSelText : kText);
+				break;
+			}
+			case Web::Kind::kChoice: {
+				const auto& l = L.links[std::size_t(it.link)];
+				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				int         ty = iy + int(f * 0.45f);
+				if (!it.a.empty()) {
+					Text(c, pad + inner, ty, Fit(it.a, subF, avail).c_str(), subF, on ? kSelText : kDim);
+					ty += int(subF * 1.4f);
+				}
+				const int n = std::max(1, int(b.options.size()));
+				const int gap = std::max(2, int(f * 0.2f));
+				const int bw = (avail - gap * (n - 1)) / n, bh = int(f * 1.9f);
+				for (int i = 0; i < n && i < int(b.options.size()); ++i) {
+					const int  bx = pad + inner + i * (bw + gap);
+					const bool picked = i == l.value;
+					if (picked) Rect(c, bx, ty, bw, bh, on ? kSelText : kStripe[3], on ? 0.9f : 1.0f);
+					else Frame(c, bx, ty, bw, bh, 1, on ? kSelText : kLine);
+					const auto label = Fit(b.options[std::size_t(i)].Get(), f * 0.85f, bw - int(f * 0.4f));
+					TextCentered(c, bx + bw / 2, ty + (bh - int(f * 1.05f)) / 2, label.c_str(), f * 0.85f, picked ? (on ? kSelBg : kBgBottom) : on ? kSelText : kText);
+				}
+				break;
+			}
 			case Web::Kind::kRule: Rect(c, pad, iy + it.h / 2, c.w - 2 * pad, 1, kLine); break;
 			case Web::Kind::kChart: {
 				int ty = iy;
@@ -407,10 +518,14 @@ namespace Kit
 			case Web::Kind::kImage: {
 				if (it.image && !it.image->px.empty()) {
 					const auto& im = *it.image;
-					const int   ox = pad + inner + (avail - im.w) / 2;
-					for (int yy = 0; yy < im.h; ++yy) {
-						for (int xx = 0; xx < im.w; ++xx) {
-							const auto* p = &im.px[(std::size_t(yy) * im.w + xx) * 4];
+					const float s = it.series > 0.0f ? it.series : 1.0f;
+					const int   dw = std::max(1, int(float(im.w) * s)), dh = std::max(1, int(float(im.h) * s));
+					const int   ox = pad + inner + (avail - dw) / 2;
+					for (int yy = 0; yy < dh; ++yy) {
+						const int sy = std::min(im.h - 1, int(float(yy) / s));
+						for (int xx = 0; xx < dw; ++xx) {
+							const int   sx = std::min(im.w - 1, int(float(xx) / s));
+							const auto* p = &im.px[(std::size_t(sy) * im.w + sx) * 4];
 							c.Blend(ox + xx, iy + yy, { p[0], p[1], p[2] }, p[3] / 255.0f);
 						}
 					}
@@ -494,4 +609,19 @@ namespace Kit
 	}
 
 	void ForgetSlider(const std::string& a_key, int a_index) { g_sliders.erase(a_key + "#" + std::to_string(a_index)); }
+
+	void PutImage(const std::string& a_key, std::vector<std::uint8_t> a_rgba, int a_w, int a_h)
+	{
+		if (a_rgba.empty() || a_w <= 0 || a_h <= 0 || a_rgba.size() < std::size_t(a_w) * std::size_t(a_h) * 4) {
+			g_memImages.erase(a_key);
+		} else {
+			g_memImages.insert_or_assign(a_key, Picture{ std::move(a_rgba), a_w, a_h });
+		}
+		OS::Invalidate();
+	}
+
+	void DropImages(const std::string& a_prefix)
+	{
+		std::erase_if(g_memImages, [&](const auto& a_kv) { return a_kv.first.rfind(a_prefix, 0) == 0; });
+	}
 }

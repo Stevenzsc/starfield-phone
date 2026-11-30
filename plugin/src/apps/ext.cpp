@@ -2,6 +2,7 @@
 // built-in ones, with a tile after them. Its page is a block page (os/blocks.h) the plugin sets as JSON; links, Back
 // and raw keys go back to the plugin as events. Events are queued under the OS lock and sent by Ui::ExtPump on the
 // game thread outside it (a handler may call back into the API).
+// Also here: the system UI the apps open (keyboard, dialogs), their timers, pictures, saved values and game data.
 
 #include "apps/apps.h"
 #include "lang.h"
@@ -10,19 +11,29 @@
 #include "os/kit.h"
 #include "os/log.h"
 #include "os/os.h"
+#include "os/events.h"
 #include "os/svc/notify.h"
 #include "os/svc/power.h"
 #include "os/svc/signal.h"
+#include "os/sysui.h"
 #include "ui.h"
 #include "web.h"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 
 namespace
 {
 	using namespace Gfx;
 	using namespace Kit;
+	using clock = std::chrono::steady_clock;
 
 	constexpr int kMaxApps = 8;  // 21 tiles at most: five rows in portrait
 
@@ -30,11 +41,12 @@ namespace
 	int                       g_shown = -1;       // slot on screen
 	bool                      g_phoneOut = false;  // phone out at the last ExtPump
 	int                       g_language = 0;      // language at the last ExtPump, 0 = not sent yet
+	int                       g_openTarget = -1;   // slot that opens on its settings page next (ExtOpenSettings)
 
 	class ExtApp final : public OS::App
 	{
 	public:
-		explicit ExtApp(int a_slot) : App({ "", "", "", 0, 0.1f }), m_slot(a_slot) {}
+		explicit ExtApp(int a_slot) : App({ "", "", "", 0, 0.1f }), m_slot(a_slot), m_mem("ext" + std::to_string(a_slot) + "/") {}
 
 		Ui::ExtAppDesc desc;
 		Web::Page      page;
@@ -51,16 +63,19 @@ namespace
 
 		// the page key (layout, slider values)
 		std::string Key() const { return "ext:" + desc.id + "/" + extra.id; }
+		// picture keys of this app (Kit::PutImage)
+		const std::string& MemPrefix() const { return m_mem; }
 
 		void SetPage(Web::Page a_page, Web::PageExtra a_extra)
 		{
 			// a slider whose "start" the app changed (or on a new page) shows the app's number, not the player's last
-			// pick; slider values are kept by link index (links and sliders, in page order), see DrawBlocks
+			// pick; slider values are kept by link index (every selectable block, in page order), see DrawBlocks
 			auto starts = [](const Web::Page& a_p) {
 				std::vector<float> v;
 				for (const auto& b : a_p.blocks) {
-					if (b.kind == Web::Kind::kLink) v.push_back(-1e30f);
-					else if (b.kind == Web::Kind::kSlider) v.push_back(b.series.size() >= 4 ? b.series[2] : 0.0f);
+					if (b.kind == Web::Kind::kSlider) v.push_back(b.series.size() >= 4 ? b.series[2] : 0.0f);
+					else if (b.kind == Web::Kind::kLink || b.kind == Web::Kind::kToggle || b.kind == Web::Kind::kInput || b.kind == Web::Kind::kChoice)
+						v.push_back(-1e30f);
 				}
 				return v;
 			};
@@ -98,7 +113,10 @@ namespace
 		void OnOpen() override
 		{
 			g_shown = m_slot;
-			g_queue.push_back({ Ui::kExtOpen, m_slot });
+			Ui::ExtEvent ev{ Ui::kExtOpen, m_slot };
+			if (g_openTarget == m_slot) ev.target = "settings";
+			g_openTarget = -1;
+			g_queue.push_back(std::move(ev));
 		}
 
 		void OnClose() override
@@ -109,21 +127,61 @@ namespace
 
 		bool OnKey(OS::Key a_key) override
 		{
-			const auto key = Key();
+			const auto       key = Key();
+			const BlockLink* l = m_layout.Link(key, m_sel);
+			Web::Block*      b = l && l->block >= 0 && l->block < int(page.blocks.size()) ? &page.blocks[std::size_t(l->block)] : nullptr;
 			switch (a_key) {
 			case OS::Key::kDown:
 			case OS::Key::kUp: return BlockNav(m_layout, key, a_key, m_sel, m_scroll);
 			case OS::Key::kLeft:
-			case OS::Key::kRight: return SliderStep(m_layout, key, m_sel, a_key == OS::Key::kRight);
+			case OS::Key::kRight:
+				if (b && l->kind == Web::Kind::kChoice) {
+					// one of: the next option (no wrap); tabs send the link at once
+					const int n = int(b->options.size());
+					const int v = std::clamp(int(b->series.empty() ? 0 : b->series[0]) + (a_key == OS::Key::kRight ? 1 : -1), 0, std::max(0, n - 1));
+					if (b->series.empty() || v == int(b->series[0])) return false;
+					b->series[0] = float(v);
+					if (b->series.size() >= 2 && b->series[1] > 0.5f) Link(Web::Expand(b->target, { { "i", std::to_string(v) } }));
+					OS::Invalidate();
+					return true;
+				}
+				return SliderStep(m_layout, key, m_sel, a_key == OS::Key::kRight);
 			case OS::Key::kEnter: {
-				const BlockLink* l = m_layout.Link(key, m_sel);
 				if (!l) return false;
-				g_queue.push_back({ Ui::kExtLink, m_slot, l->target });
+				if (b && l->kind == Web::Kind::kToggle) {
+					b->fraction = b->fraction > 0.5f ? 0.0f : 1.0f;  // flips at once; the app may set another page
+					Link(Web::Expand(b->target, { { "on", b->fraction > 0.5f ? "1" : "0" } }));
+					OS::Invalidate();
+					return true;
+				}
+				if (b && l->kind == Web::Kind::kInput) {
+					OS::KeyboardSetup s;
+					s.hint = b->hint.Get().empty() ? b->text.Get() : b->hint.Get();
+					s.text = b->value.zh;
+					s.enter = "确定";
+					s.maxLen = std::size_t(b->series.empty() ? 64 : b->series[0]);
+					s.allowEmpty = true;
+					const int         slot = m_slot;
+					const int         index = l->block;
+					const std::string target = b->target;
+					const std::string pageId = extra.id;
+					s.done = [this, slot, index, target, pageId](const std::string& a_text) {
+						if (extra.id == pageId && index < int(page.blocks.size()) && page.blocks[std::size_t(index)].kind == Web::Kind::kInput) {
+							page.blocks[std::size_t(index)].value = { a_text, {} };
+						}
+						Ui::ExtEvent ev{ Ui::kExtText, slot, target, 0, 1 };
+						ev.text = a_text;
+						g_queue.push_back(std::move(ev));
+					};
+					OS::OpenKeyboard(std::move(s));
+					return true;
+				}
+				Link(l->target);
 				return true;
 			}
 			case OS::Key::kBack:  // the page's "back" link, else the system closes the app
 				if (extra.back.empty()) return false;
-				g_queue.push_back({ Ui::kExtLink, m_slot, extra.back });
+				Link(extra.back);
 				return true;
 			default: return false;
 			}
@@ -131,13 +189,21 @@ namespace
 
 		void Draw(Canvas& c, int a_y) override
 		{
-			const float H = float(c.h);
-			const int   pad = Pad(c);
-			const auto  key = Key();
-			const auto  backLabel = Tr("返回");
+			const float      H = float(c.h);
+			const int        pad = Pad(c);
+			const auto       key = Key();
+			const auto       backLabel = Tr("返回");
 			const BlockLink* l = m_layout.Link(key, m_sel);
-			const int   bottom = l && l->slider ? Prompts(c, { { "←→", Tr("调整数量") }, { "Enter", Tr("确认") }, { Tr("退格"), backLabel } }) :
-			                                      Prompts(c, { { "Enter", Tr("打开") }, { Tr("退格"), backLabel } });
+			int              bottom = 0;
+			if (l && (l->slider || l->kind == Web::Kind::kChoice)) {
+				bottom = Prompts(c, { { "←→", Tr(l->slider ? "调整数量" : "选择") }, { "Enter", Tr("确认") }, { Tr("退格"), backLabel } });
+			} else if (l && l->kind == Web::Kind::kToggle) {
+				bottom = Prompts(c, { { "Enter", Tr("切换") }, { Tr("退格"), backLabel } });
+			} else if (l && l->kind == Web::Kind::kInput) {
+				bottom = Prompts(c, { { "Enter", Tr("输入") }, { Tr("退格"), backLabel } });
+			} else {
+				bottom = Prompts(c, { { "Enter", Tr("打开") }, { Tr("退格"), backLabel } });
+			}
 			const float tf = std::max(18.0f, H * 0.062f);
 			const auto  title = page.title.Empty() ? std::string(Label()) : page.title.Get();
 			const int   top = Header(c, a_y, Fit(title, tf, c.w - 2 * pad).c_str());
@@ -146,19 +212,93 @@ namespace
 				TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("加载中…"), std::max(13.0f, H * 0.04f), kDim);
 				return;
 			}
-			DrawBlocks(c, top, bottom - int(H * 0.01f), page.blocks, { &desc.dir, nullptr }, key, m_sel, m_scroll, SelId(), m_layout);
+			DrawBlocks(c, top, bottom - int(H * 0.01f), page.blocks, { &desc.dir, nullptr, &m_mem }, key, m_sel, m_scroll, SelId(), m_layout);
 		}
 
 	private:
 		const int        m_slot;
+		const std::string m_mem;  // "ext<slot>/": picture key prefix
 		std::string      m_glyph;  // first character of the Chinese name (no icon font, or icon 0)
 		int              m_sel = -1, m_scroll = 0;  // selected link and scroll position on its page
 		Kit::BlockLayout m_layout;
+
+		void Link(std::string a_target) { g_queue.push_back({ Ui::kExtLink, m_slot, std::move(a_target) }); }
 	};
 
 	std::vector<std::unique_ptr<ExtApp>> g_apps;  // by slot; slots never move (an id registered again updates its slot)
 
 	ExtApp* At(int a_app) { return a_app >= 0 && a_app < int(g_apps.size()) ? g_apps[std::size_t(a_app)].get() : nullptr; }
+
+	// ---- timers (OS lock) ----
+	struct Timer
+	{
+		int               app = -1;
+		std::string       tag;
+		clock::duration   every{};
+		clock::time_point next{};
+		bool              repeat = false;
+	};
+	std::vector<Timer> g_timers;
+	constexpr std::size_t kMaxTimers = 16;  // per app
+
+	// ---- saved values (OS lock): one JSON object per app and scope ----
+	std::wstring g_globalDir, g_charDir;
+	struct Store
+	{
+		bool                               loaded = false;
+		std::map<std::string, std::string> values;
+	};
+	std::map<std::string, Store> g_stores;  // "<scope>|<app id>"
+
+	std::filesystem::path StorePath(const ExtApp& a_app, int a_scope)
+	{
+		const auto& dir = a_scope == 1 ? g_charDir : g_globalDir;
+		if (dir.empty()) return {};
+		// the id is the file name: keep it to safe characters
+		std::string name;
+		for (char ch : a_app.desc.id) name += (std::isalnum(static_cast<unsigned char>(ch)) || ch == '.' || ch == '-' || ch == '_') ? ch : '_';
+		return std::filesystem::path(dir) / (name + ".json");
+	}
+
+	Store* StoreOf(const ExtApp& a_app, int a_scope)
+	{
+		if (a_scope != 0 && a_scope != 1) return nullptr;
+		const auto path = StorePath(a_app, a_scope);
+		if (path.empty()) return nullptr;
+		auto& s = g_stores[std::to_string(a_scope) + "|" + a_app.desc.id];
+		if (!s.loaded) {
+			s.loaded = true;
+			std::ifstream in(path, std::ios::binary);
+			if (in) {
+				const auto j = nlohmann::json::parse(in, nullptr, false);
+				if (j.is_object()) {
+					for (const auto& [k, v] : j.items()) {
+						if (v.is_string()) s.values[k] = v.get<std::string>();
+					}
+				}
+			}
+		}
+		return &s;
+	}
+
+	bool SaveStore(const ExtApp& a_app, int a_scope, const Store& a_store)
+	{
+		const auto      path = StorePath(a_app, a_scope);
+		std::error_code ec;
+		std::filesystem::create_directories(path.parent_path(), ec);
+		nlohmann::json j = nlohmann::json::object();
+		for (const auto& [k, v] : a_store.values) j[k] = v;
+		const auto    tmp = path.wstring() + L".tmp";
+		std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+		if (!out) return false;
+		out << j.dump(1, '\t', false, nlohmann::json::error_handler_t::replace);
+		out.close();
+		std::filesystem::rename(tmp, path, ec);
+		return !ec;
+	}
+
+	// ---- game data (OS lock) ----
+	std::map<std::string, std::string> g_game;
 }
 
 namespace Ui
@@ -243,7 +383,7 @@ namespace Ui
 		{
 			std::lock_guard lk(OS::Lock());
 			const ExtApp* app = At(g_shown);
-			if (!app || Svc::Power::Percent() <= 0) return false;
+			if (!app || Svc::Power::Percent() <= 0 || SysUi::Open()) return false;  // the keyboard / a dialog takes keys
 			fn = app->desc.onEvent;
 			ev.type = kExtKey;
 			ev.app = g_shown;
@@ -273,6 +413,163 @@ namespace Ui
 		PushMessage(std::move(a_title), std::move(a_text));
 	}
 
+	int ExtOpenKeyboard(int a_app, std::string a_tag, std::string a_hint, std::string a_text, int a_maxLen)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (!At(a_app) || a_app != g_shown || !g_phoneOut) return -1;
+		OS::KeyboardSetup s;
+		s.hint = std::move(a_hint);
+		s.text = std::move(a_text);
+		s.enter = "确定";
+		s.maxLen = std::size_t(std::clamp(a_maxLen > 0 ? a_maxLen : 64, 1, 256));
+		s.allowEmpty = true;
+		s.done = [a_app, a_tag](const std::string& a_typed) {
+			ExtEvent ev{ kExtText, a_app, a_tag, 0, 1 };
+			ev.text = a_typed;
+			g_queue.push_back(std::move(ev));
+		};
+		s.cancel = [a_app, a_tag]() { g_queue.push_back({ kExtText, a_app, a_tag, 0, 0 }); };
+		OS::OpenKeyboard(std::move(s));
+		return 0;
+	}
+
+	int ExtOpenDialog(int a_app, std::string a_tag, std::string a_title, std::string a_text, std::string a_button0, std::string a_button1)
+	{
+		std::lock_guard lk(OS::Lock());
+		ExtApp* app = At(a_app);
+		if (!app || a_app != g_shown || !g_phoneOut) return -1;
+		OS::Dialog d;
+		d.badge = app->Label();
+		d.title = std::move(a_title);
+		d.text = std::move(a_text);
+		d.buttons[0] = a_button0.empty() ? std::string(Tr("确定")) : std::move(a_button0);
+		d.buttons[1] = std::move(a_button1);
+		d.done = [a_app, a_tag](int a_button) { g_queue.push_back({ kExtDialog, a_app, a_tag, 0, a_button }); };
+		OS::OpenDialog(std::move(d));
+		return 0;
+	}
+
+	int ExtSetTimer(int a_app, std::string a_tag, int a_ms, bool a_repeat)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (!At(a_app)) return -1;
+		std::erase_if(g_timers, [&](const Timer& t) { return t.app == a_app && t.tag == a_tag; });
+		if (a_ms <= 0) return 0;
+		if (std::count_if(g_timers.begin(), g_timers.end(), [&](const Timer& t) { return t.app == a_app; }) >= std::ptrdiff_t(kMaxTimers)) return -1;
+		const auto every = std::chrono::milliseconds(std::max(a_ms, 50));  // the game ticks every frame: no faster
+		g_timers.push_back({ a_app, std::move(a_tag), every, clock::now() + every, a_repeat });
+		return 0;
+	}
+
+	int ExtSetImage(int a_app, const std::string& a_name, std::vector<std::uint8_t> a_rgba, int a_w, int a_h)
+	{
+		if (a_name.empty() || a_w > 2048 || a_h > 2048) return -1;
+		std::lock_guard lk(OS::Lock());
+		ExtApp* app = At(a_app);
+		if (!app) return -1;
+		Kit::PutImage(app->MemPrefix() + a_name, std::move(a_rgba), a_w, a_h);
+		return 0;
+	}
+
+	void ExtSound(int a_app, const std::string& a_name)
+	{
+		if (a_name.empty() || a_name.find_first_of(" \t\r\n\"") != std::string::npos) return;
+		{
+			std::lock_guard lk(OS::Lock());
+			if (!At(a_app)) return;
+		}
+		OS::Send("ext:sound:" + a_name);
+	}
+
+	void ExtVibrate(int a_app, float a_strength, float a_seconds)
+	{
+		{
+			std::lock_guard lk(OS::Lock());
+			if (!At(a_app)) return;
+		}
+		char buf[64];
+		std::snprintf(buf, sizeof(buf), "ext:rumble:%.3f:%.3f", std::clamp(a_strength, 0.0f, 1.0f), std::clamp(a_seconds, 0.0f, 2.0f));
+		OS::Send(buf);
+	}
+
+	int ExtStoreSet(int a_app, const std::string& a_key, const std::string* a_value, int a_scope)
+	{
+		if (a_key.empty() || a_key.size() > 128 || (a_value && a_value->size() > 65536)) return -1;
+		std::lock_guard lk(OS::Lock());
+		const ExtApp* app = At(a_app);
+		if (!app) return -1;
+		Store* s = StoreOf(*app, a_scope);
+		if (!s) return -1;
+		if (a_value) {
+			if (s->values.size() >= 1000 && !s->values.contains(a_key)) return -1;
+			s->values[a_key] = *a_value;
+		} else if (!s->values.erase(a_key)) {
+			return 0;
+		}
+		return SaveStore(*app, a_scope, *s) ? 0 : -1;
+	}
+
+	bool ExtStoreGet(int a_app, const std::string& a_key, std::string& a_value, int a_scope)
+	{
+		std::lock_guard lk(OS::Lock());
+		const ExtApp* app = At(a_app);
+		Store*        s = app ? StoreOf(*app, a_scope) : nullptr;
+		if (!s) return false;
+		const auto it = s->values.find(a_key);
+		if (it == s->values.end()) return false;
+		a_value = it->second;
+		return true;
+	}
+
+	void ExtSetDataDirs(std::wstring a_global, std::wstring a_character)
+	{
+		std::lock_guard lk(OS::Lock());
+		g_globalDir = std::move(a_global);
+		if (a_character != g_charDir) {
+			// another character: its own values
+			g_charDir = std::move(a_character);
+			std::erase_if(g_stores, [](const auto& a_kv) { return a_kv.first.rfind("1|", 0) == 0; });
+		}
+	}
+
+	int ExtCount()
+	{
+		std::lock_guard lk(OS::Lock());
+		return int(g_apps.size());
+	}
+
+	void ExtSetGameData(std::map<std::string, std::string> a_data)
+	{
+		std::lock_guard lk(OS::Lock());
+		g_game = std::move(a_data);
+	}
+
+	bool ExtQuery(const std::string& a_key, std::string& a_value)
+	{
+		std::lock_guard lk(OS::Lock());
+		const auto it = g_game.find(a_key);
+		if (it == g_game.end()) return false;
+		a_value = it->second;
+		return true;
+	}
+
+	std::vector<std::pair<int, std::string>> ExtSettingsApps()
+	{
+		std::vector<std::pair<int, std::string>> out;
+		for (std::size_t i = 0; i < g_apps.size(); ++i) {
+			if (g_apps[i]->desc.settings) out.emplace_back(int(i), g_apps[i]->Label());
+		}
+		return out;
+	}
+
+	void ExtOpenSettings(int a_app)
+	{
+		ExtApp* app = At(a_app);
+		if (!app) return;
+		g_openTarget = a_app;
+		OS::Launch(*app);
+	}
+
 	void ExtPump(bool a_phoneOut)
 	{
 		std::vector<ExtEvent>                            events;
@@ -289,6 +586,16 @@ namespace Ui
 			g_language = lang;
 			if (a_phoneOut != g_phoneOut) everyone(kExtPhone, a_phoneOut ? 1 : 0);
 			g_phoneOut = a_phoneOut;
+			// timers that are due (a repeating one that fell behind fires once and catches up)
+			if (!g_timers.empty()) {
+				const auto now = clock::now();
+				for (auto& t : g_timers) {
+					if (now < t.next) continue;
+					g_queue.push_back({ kExtTimer, t.app, t.tag });
+					t.next = t.repeat ? std::max(t.next + t.every, now) : clock::time_point::max();
+				}
+				std::erase_if(g_timers, [](const Timer& t) { return t.next == clock::time_point::max(); });
+			}
 			if (g_queue.empty()) return;
 			events.swap(g_queue);
 			for (const auto& ev : events) {

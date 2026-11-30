@@ -132,6 +132,8 @@ namespace
 			{ "查看广告", "View ad" },
 			{ "确定", "OK" },
 			{ "调整数量", "Amount" },
+			{ "应用设置", "App settings" },
+			{ "没有应用设置", "No installed app has settings." },
 			{ "确认", "Confirm" },
 			{ "搜索物品：", "Items: " },
 			{ "搜索：", "Search: " },

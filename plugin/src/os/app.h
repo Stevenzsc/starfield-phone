@@ -105,6 +105,20 @@ namespace OS
 	// on-screen keyboard; Enter on its search key calls a_done with the text (spaces trimmed, never empty). a_hint:
 	// Chinese source text shown while the field is empty. Back deletes, and closes it when the text is empty.
 	void OpenKeyboard(const char* a_hint, std::function<void(const std::string&)> a_done);
+	// the same with every option
+	struct KeyboardSetup
+	{
+		std::string                             hint;           // Chinese source text (Tr), or any text
+		std::string                             text;           // already typed
+		std::string                             enter = "搜索";  // the Enter key's label (Tr)
+		std::size_t                             maxLen = 24;
+		bool                                    allowEmpty = false;  // Enter with no text calls done("")
+		std::function<void(const std::string&)> done;
+		std::function<void()>                   cancel;  // Back with no text (not when the app leaves the screen)
+	};
+	void OpenKeyboard(KeyboardSetup a_setup);
+	// the app on screen leaves for another app (external apps: Settings opens one on its settings page); OS lock held
+	void Launch(App& a_app);
 	// a dialog with two buttons: a_done(0 or 1), -1 for Back
 	struct Dialog
 	{

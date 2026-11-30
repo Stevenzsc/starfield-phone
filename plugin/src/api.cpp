@@ -13,6 +13,8 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <cstddef>
+#include <vector>
 #include <memory>
 #include <string>
 
@@ -34,7 +36,8 @@ namespace
 
 	int32_t __cdecl RegisterApp(const StarPhoneAppDesc* a_desc)
 	{
-		if (!a_desc || a_desc->size < sizeof(StarPhoneAppDesc)) return -1;
+		// "flags" came last: a desc without it is accepted (no flags)
+		if (!a_desc || a_desc->size < offsetof(StarPhoneAppDesc, flags)) return -1;
 		Ui::ExtAppDesc d;
 		d.id = Str(a_desc->id);
 		d.nameZh = Str(a_desc->name_zh);
@@ -42,6 +45,7 @@ namespace
 		d.icon = int(a_desc->icon);
 		d.drain = a_desc->drain;
 		d.dir = Str(a_desc->dir);
+		d.settings = a_desc->size >= sizeof(StarPhoneAppDesc) && (a_desc->flags & STARPHONE_APP_HAS_SETTINGS);
 		if (const auto fn = a_desc->on_event) {
 			void* const user = a_desc->user;
 			const auto  id = d.id;
@@ -55,6 +59,7 @@ namespace
 				ev.target = a_ev.target.c_str();
 				ev.key = a_ev.key;
 				ev.value = a_ev.value;
+				ev.text = a_ev.text.c_str();
 				int32_t result = 0;
 				if (!CallGuarded(fn, user, &ev, &result)) {
 					dead->store(true);
@@ -105,6 +110,64 @@ namespace
 		return 0;
 	}
 
+	// a_value into a_buf (a_size bytes, 0-terminated, cut), returns its full length
+	int32_t CopyOut(const std::string& a_value, char* a_buf, uint32_t a_size)
+	{
+		if (a_buf && a_size > 0) {
+			const std::size_t n = a_value.size() < a_size - 1 ? a_value.size() : a_size - 1;
+			std::memcpy(a_buf, a_value.data(), n);
+			a_buf[n] = 0;
+		}
+		return int32_t(a_value.size());
+	}
+
+	int32_t __cdecl ApiOpenKeyboard(int32_t a_app, const char* a_tag, const char* a_hint, const char* a_text, int32_t a_maxLen)
+	{
+		return Ui::ExtOpenKeyboard(a_app, Str(a_tag), Str(a_hint), Str(a_text), a_maxLen);
+	}
+
+	int32_t __cdecl ApiOpenDialog(int32_t a_app, const char* a_tag, const char* a_title, const char* a_text, const char* a_button0, const char* a_button1)
+	{
+		return Ui::ExtOpenDialog(a_app, Str(a_tag), Str(a_title), Str(a_text), Str(a_button0), Str(a_button1));
+	}
+
+	int32_t __cdecl ApiSetTimer(int32_t a_app, const char* a_tag, uint32_t a_ms, int32_t a_repeat)
+	{
+		return Ui::ExtSetTimer(a_app, Str(a_tag), a_ms > 86400000u ? 86400000 : int(a_ms), a_repeat != 0);
+	}
+
+	int32_t __cdecl ApiSetImage(int32_t a_app, const char* a_name, const uint8_t* a_rgba, int32_t a_w, int32_t a_h)
+	{
+		std::vector<std::uint8_t> px;
+		if (a_rgba && a_w > 0 && a_h > 0 && a_w <= 2048 && a_h <= 2048) px.assign(a_rgba, a_rgba + std::size_t(a_w) * std::size_t(a_h) * 4);
+		return Ui::ExtSetImage(a_app, Str(a_name), std::move(px), a_w, a_h);
+	}
+
+	void __cdecl ApiPlaySound(int32_t a_app, const char* a_name) { Ui::ExtSound(a_app, Str(a_name)); }
+
+	void __cdecl ApiVibrate(int32_t a_app, float a_strength, float a_seconds) { Ui::ExtVibrate(a_app, a_strength, a_seconds); }
+
+	int32_t __cdecl ApiStoreSet(int32_t a_app, int32_t a_scope, const char* a_key, const char* a_value)
+	{
+		if (!a_value) return Ui::ExtStoreSet(a_app, Str(a_key), nullptr, a_scope);
+		const std::string v = a_value;
+		return Ui::ExtStoreSet(a_app, Str(a_key), &v, a_scope);
+	}
+
+	int32_t __cdecl ApiStoreGet(int32_t a_app, int32_t a_scope, const char* a_key, char* a_buf, uint32_t a_size)
+	{
+		std::string v;
+		if (!Ui::ExtStoreGet(a_app, Str(a_key), v, a_scope)) return CopyOut({}, a_buf, a_size), -1;
+		return CopyOut(v, a_buf, a_size);
+	}
+
+	int32_t __cdecl ApiQuery(const char* a_key, char* a_buf, uint32_t a_size)
+	{
+		std::string v;
+		if (!Ui::ExtQuery(Str(a_key), v)) return CopyOut({}, a_buf, a_size), -1;
+		return CopyOut(v, a_buf, a_size);
+	}
+
 	const StarPhoneAPI kApi{
 		STARPHONE_API_VERSION,
 		sizeof(StarPhoneAPI),
@@ -115,6 +178,15 @@ namespace
 		IsShown,
 		SetBadge,
 		GetState,
+		ApiOpenKeyboard,
+		ApiOpenDialog,
+		ApiSetTimer,
+		ApiSetImage,
+		ApiPlaySound,
+		ApiVibrate,
+		ApiStoreSet,
+		ApiStoreGet,
+		ApiQuery,
 	};
 }
 

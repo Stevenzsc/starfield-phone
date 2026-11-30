@@ -102,6 +102,35 @@ namespace
 			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
 			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
 			b.series = { float(lo), float(hi), float(std::clamp(num("start", lo), lo, hi)), float(num("unit", 0)) };
+		} else if (auto it10 = a_j.find("toggle"); it10 != a_j.end()) {
+			// switch: { "toggle": label, "to": "wifi:{on}", "on": true, "sub": line }
+			b.kind = Web::Kind::kToggle;
+			b.text = TextOf(*it10);
+			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
+			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
+			const auto on = a_j.find("on");
+			b.fraction = on != a_j.end() && ((on->is_boolean() && on->get<bool>()) || (on->is_number() && on->get<double>() != 0)) ? 1.0f : 0.0f;
+		} else if (auto it11 = a_j.find("input"); it11 != a_j.end()) {
+			// text field: { "input": label, "to": "name", "value": "text", "hint": T, "max": 64 }
+			b.kind = Web::Kind::kInput;
+			b.text = TextOf(*it11);
+			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
+			if (auto v = a_j.find("value"); v != a_j.end() && v->is_string()) b.value.zh = v->get<std::string>();
+			if (auto h = a_j.find("hint"); h != a_j.end()) b.hint = TextOf(*h);
+			const auto mx = a_j.find("max");
+			b.series = { float(std::clamp(mx != a_j.end() && mx->is_number() ? int(mx->get<double>()) : 64, 1, 256)) };
+		} else if (auto it12 = a_j.find("choice"); it12 != a_j.end() && it12->is_array() && !it12->empty()) {
+			// one of: { "choice": [T, T, ...], "to": "tab:{i}", "selected": 0, "label": T, "tabs": true }
+			b.kind = Web::Kind::kChoice;
+			for (const auto& o : *it12) {
+				if (b.options.size() < 6) b.options.push_back(TextOf(o));
+			}
+			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
+			if (auto l = a_j.find("label"); l != a_j.end()) b.text = TextOf(*l);
+			const auto sel = a_j.find("selected");
+			const auto tabs = a_j.find("tabs");
+			b.series = { float(std::clamp(sel != a_j.end() && sel->is_number() ? int(sel->get<double>()) : 0, 0, int(b.options.size()) - 1)),
+				tabs != a_j.end() && tabs->is_boolean() && tabs->get<bool>() ? 1.0f : 0.0f };
 		} else {
 			b.kind = Web::Kind::kNote;
 			b.text.zh = "?";

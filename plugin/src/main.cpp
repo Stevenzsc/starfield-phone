@@ -26,6 +26,7 @@
 #include "camera.h"
 #include "gamepad.h"
 #include "padhook.h"
+#include "scriptapps.h"
 #include "gallery.h"
 #include "music.h"
 #include "screen.h"
@@ -1138,7 +1139,29 @@ namespace
 		static auto nextGeo = std::chrono::steady_clock::now() + std::chrono::seconds(5);
 		if (std::chrono::steady_clock::now() >= nextGeo) {
 			nextGeo = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-			Gallery::SetCurrentGeo(Stats::CurrentGeo());
+			const auto here = Stats::CurrentGeo();
+			Gallery::SetCurrentGeo(here);
+			// external apps (StarPhoneAPI Query / StoreGet): game data and the save folders, only while any app is
+			// registered
+			if (Ui::ExtCount() > 0) {
+				auto data = Stats::WebVars();
+				char buf[64];
+				data["gps"] = here.gps ? "1" : "0";
+				std::snprintf(buf, sizeof(buf), "%.5f", here.lat);
+				data["lat"] = here.gps ? buf : "";
+				std::snprintf(buf, sizeof(buf), "%.5f", here.lon);
+				data["lon"] = here.gps ? buf : "";
+				std::snprintf(buf, sizeof(buf), "%.4f", Stats::NetHours());
+				data["game_hours"] = buf;
+				std::snprintf(buf, sizeof(buf), "%08X", Stats::CurrentLocationId());
+				data["location_id"] = buf;
+				data["sneaking"] = Stats::IsSneaking() ? "1" : "0";
+				data["weapon_drawn"] = Stats::WeaponState() == 3 ? "1" : "0";
+				Ui::ExtSetGameData(std::move(data));
+				const auto chr = Stats::CharacterDir();
+				Ui::ExtSetDataDirs(std::filesystem::path("Data\\SFSE\\Plugins\\PhoneTest\\appdata").wstring(),
+					chr.empty() ? std::wstring{} : (chr / "apps").wstring());
+			}
 			static int geoTick = 0;
 			if (++geoTick % 2 == 0) {
 				for (const auto& [path, geo] : Gallery::PollNewPhotoModePhotos()) {
@@ -1260,6 +1283,19 @@ namespace
 			REX::INFO("battery: full");
 		});
 		OS::Handle("phone:away", [](const std::string&) { TogglePhone(); });  // empty battery: Back
+		// external apps (StarPhoneAPI Sound / Vibrate), with the player's Settings
+		OS::Handle("ext:sound:", [](const std::string& a_cmd) {
+			if (!Ui::GetSettings().sound) return;
+			const auto name = a_cmd.substr(10);
+			if (name == "move") Stats::PlayUiSound("UIMenuGeneralFocus");
+			else if (name == "ok") Stats::PlayUiSound("UIMenuGeneralOK");
+			else if (name == "back") Stats::PlayUiSound("UIMenuGeneralCancel");
+			else Stats::PlayUiSound(name.c_str());
+		});
+		OS::Handle("ext:rumble:", [](const std::string& a_cmd) {
+			float strength = 0, seconds = 0;
+			if (std::sscanf(a_cmd.c_str() + 11, "%f:%f", &strength, &seconds) == 2) Buzz(strength, strength, seconds);
+		});
 		// Camera app: the shutter (the photo comes from the same source as the viewfinder: the second view once it
 		// renders), and photo mode (put the phone away, then open photo mode once the hand is down)
 		OS::Handle("camera:shoot", [](const std::string&) {
@@ -1361,7 +1397,7 @@ namespace
 
 SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 {
-	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 128 });
+	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 256 });
 	REX::INFO("PhoneTest loaded; PerformAction ptr at Starfield.exe+0x{:X}", kPerformActionPtr.offset());
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Svc::Settings::SetSaver([](const Svc::Settings::Values&) { SaveSettings(); });  // changes made on the phone
@@ -1377,6 +1413,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Tuner::Install();
 	Stats::InstallPhotoModeHook();
 	PadHook::Install();
+	ScriptApps::Install();
 	if (const auto* msg = SFSE::GetMessagingInterface(); !msg || !msg->RegisterListener(OnMessage)) {
 		REX::ERROR("could not register for SFSE messages");
 	}

@@ -75,7 +75,7 @@ namespace Stats
 	// info rows (Character / Ship / Star map) as SolNet blocks
 	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows);
 
-	void          Console(const std::string& a_line);  // run a console command line (Debug.ExecuteConsole)
+	void          Console(const std::string& a_line, bool a_log = true);  // run a console command line (Debug.ExecuteConsole)
 	std::uint32_t CurrentLocationId();                 // the player's location form ID (0 if none)
 
 	// Charge app: the player is at one of their outposts, in a player house, or aboard the home ship

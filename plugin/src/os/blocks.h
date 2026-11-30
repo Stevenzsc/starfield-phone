@@ -18,6 +18,8 @@ namespace Kit
 	struct BlockLink
 	{
 		int         y = 0, h = 0;
+		Web::Kind   kind = Web::Kind::kLink;  // kLink / kAd / kSlider / kToggle / kInput / kChoice
+		int         block = -1;               // index in the page's blocks
 		std::string target, label;  // a slider: with its number filled in
 		bool        slider = false;  // a number picker (Web::Kind::kSlider): Left / Right change it
 		int         lo = 0, hi = 0, value = 0;
@@ -42,7 +44,13 @@ namespace Kit
 	{
 		const std::string*                        dir = nullptr;   // folder for relative picture paths (UTF-8)
 		const std::map<std::string, std::string>* vars = nullptr;  // {name} variables to expand (SolNet only)
+		const std::string*                        mem = nullptr;   // "img": "mem:<name>" -> picture "<*mem><name>"
 	};
+
+	// a picture an app drew itself (StarPhoneAPI SetImage), shown by "img": "mem:<name>"; a_key = BlockSource::mem +
+	// name. Empty a_rgba removes it. Kept until replaced (not in the file picture cache). OS lock held.
+	void PutImage(const std::string& a_key, std::vector<std::uint8_t> a_rgba, int a_w, int a_h);
+	void DropImages(const std::string& a_prefix);  // every picture whose key starts with a_prefix
 
 	// a_blocks between a_top and a_limit; a_key names the page (layout, slider values); a_sel / a_scroll: the selected
 	// link (-1 none) and the content pixels scrolled, clamped to the page; a_selId: the selection box id (SelBox)

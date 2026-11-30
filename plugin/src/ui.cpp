@@ -1178,6 +1178,17 @@ namespace OS
 
 	void GoHome() { g_state.page = kHome; }
 
+	void Launch(App& a_app)
+	{
+		const auto apps = Apps();
+		for (std::size_t i = 0; i < apps.size(); ++i) {
+			if (apps[i] != &a_app) continue;
+			ShowApp(int(i));
+			Transition(1);
+			return;
+		}
+	}
+
 	App* Shown() { return g_openApp; }
 
 	void Pump(bool a_phoneOut)

@@ -8,6 +8,7 @@
 #include "os/kit.h"
 #include "os/os.h"
 #include "os/svc/settings.h"
+#include "ui.h"
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +25,7 @@ namespace
 	{
 		kList = 0,
 		kAbout,
+		kAppList,  // external apps with settings (StarPhoneAPI)
 	};
 
 	enum Row
@@ -35,6 +37,7 @@ namespace
 		kLanguage,
 		kPadOpen,
 		kBatteryMode,
+		kAppsRow,   // opens App settings
 		kAboutRow,  // opens the About screen
 		kRowCount
 	};
@@ -49,16 +52,22 @@ namespace
 		bool OnKey(OS::Key a_key) override
 		{
 			if (Screen() == kAbout) return false;  // Back pops (system)
+			if (Screen() == kAppList) return AppListKey(a_key);
 			switch (a_key) {
 			case OS::Key::kUp: m_sel = (m_sel + kRowCount - 1) % kRowCount; return true;
 			case OS::Key::kDown: m_sel = (m_sel + 1) % kRowCount; return true;
 			case OS::Key::kEnter:
+				if (m_sel == kAppsRow) {
+					m_appSel = 0;
+					Push(kAppList);
+					return true;
+				}
 				if (m_sel != kAboutRow) return false;
 				Push(kAbout);
 				return true;
 			case OS::Key::kLeft:
 			case OS::Key::kRight:
-				if (m_sel == kAboutRow) return false;
+				if (m_sel == kAboutRow || m_sel == kAppsRow) return false;
 				Change(a_key == OS::Key::kRight ? 1 : -1);
 				return true;
 			default: return false;
@@ -68,11 +77,29 @@ namespace
 		void Draw(Canvas& c, int a_y) override
 		{
 			if (Screen() == kAbout) DrawAbout(c, a_y);
+			else if (Screen() == kAppList) DrawAppList(c, a_y);
 			else DrawList(c, a_y);
 		}
 
 	private:
 		int m_sel = 0;
+		int m_appSel = 0;
+
+		bool AppListKey(OS::Key a_key)
+		{
+			const auto apps = Ui::ExtSettingsApps();
+			const int  n = int(apps.size());
+			switch (a_key) {
+			case OS::Key::kUp: if (n) m_appSel = (m_appSel + n - 1) % n; return n > 0;
+			case OS::Key::kDown: if (n) m_appSel = (m_appSel + 1) % n; return n > 0;
+			case OS::Key::kEnter:
+				if (m_appSel < 0 || m_appSel >= n) return false;
+				Pop();  // back on the list when the player comes back to Settings
+				Ui::ExtOpenSettings(apps[std::size_t(m_appSel)].first);
+				return true;
+			default: return false;
+			}
+		}
 
 		void Change(int a_dir)
 		{
@@ -96,7 +123,7 @@ namespace
 		{
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
-			const bool  onAbout = m_sel == kAboutRow;
+			const bool  onAbout = m_sel == kAboutRow || m_sel == kAppsRow;
 			if (onAbout) Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 			else Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("设置"));
@@ -106,10 +133,10 @@ namespace
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
 			const char* labels[kRowCount] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"),
-				Lang::English() ? "Language" : "语言 / Language", Tr("手柄打开"), Tr("电池消耗"), Tr("关于手机") };
+				Lang::English() ? "Language" : "语言 / Language", Tr("手柄打开"), Tr("电池消耗"), Tr("应用设置"), Tr("关于手机") };
 			const char* values[kRowCount] = { bright, Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
-				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "" };
+				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "", "" };
 			const FRect box = SelBox(SelId(), { pad, y + m_sel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < kRowCount; ++i) {
 				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {
@@ -124,9 +151,36 @@ namespace
 				Text(c, pad + inner, ty, labels[i], f, sel ? kSelText : kText);
 				// the value right-aligned in what the label leaves free (long ones end in "…")
 				const int   free = c.w - 2 * pad - 2 * inner - TextWidth(labels[i], f) - int(f);
-				std::string val = i == kAboutRow ? "›" : sel ? std::string("‹ ") + Fit(values[i], f, free - TextWidth("‹  ›", f)) + " ›" :
+				std::string val = i == kAboutRow || i == kAppsRow ? "›" : sel ? std::string("‹ ") + Fit(values[i], f, free - TextWidth("‹  ›", f)) + " ›" :
 				                                               Fit(values[i], f, free);
 				Text(c, c.w - pad - inner - TextWidth(val.c_str(), f), ty, val.c_str(), f, sel ? kSelText : kDim);
+				y += rowH;
+			}
+		}
+
+		void DrawAppList(Canvas& c, int a_y)
+		{
+			const float H = float(c.h), W = float(c.w);
+			const int   pad = Pad(c);
+			const auto  apps = Ui::ExtSettingsApps();
+			Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+			int         y = Header(c, a_y, Tr("应用设置"));
+			const float f = std::max(13.0f, H * 0.042f);
+			if (apps.empty()) {
+				TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("没有应用设置"), f * 0.85f, kDim);
+				return;
+			}
+			m_appSel = std::clamp(m_appSel, 0, int(apps.size()) - 1);
+			const int   rowH = int(H * 0.084f);
+			const FRect box = SelBox(SelId(), { pad, y + m_appSel * rowH, c.w - 2 * pad, rowH - 2 });
+			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+			const int inner = int(W * 0.03f);
+			for (const auto& [handle, label] : apps) {
+				const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
+				if (!sel) Rect(c, pad, y + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
+				const int ty = y + rowH / 2 - int(f * 0.62f);
+				Text(c, pad + inner, ty, Fit(label, f, c.w - 2 * pad - 3 * inner).c_str(), f, sel ? kSelText : kText);
+				Text(c, c.w - pad - inner - TextWidth("›", f), ty, "›", f, sel ? kSelText : kDim);
 				y += rowH;
 			}
 		}
