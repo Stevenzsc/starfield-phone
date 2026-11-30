@@ -36,6 +36,8 @@
 #include "os/os.h"
 #include "quests.h"
 #include "stats.h"
+#include "extdata.h"
+#include "wav.h"
 #include "ledger.h"
 #include "feed.h"
 #include "net.h"
@@ -889,6 +891,8 @@ namespace
 		}
 		// ConstellationOS: app lifecycle and events, data feeds for the shown page (providers: InstallProviders)
 		OS::Pump(g_open);
+		// external apps' requests (StarPhoneAPI Fetch / Action) and topics; nothing to do without apps
+		if (Ui::ExtCount() > 0) ExtData::Tick();
 		// a game menu has the controls: keys and buttons are its own (edges are still consumed)
 		const bool menu = GameMenuOpen();
 		// open key (Settings app; default F7) toggles the phone; F8 also puts it away
@@ -1196,6 +1200,7 @@ namespace
 				for (const auto& [path, geo] : Gallery::PollNewPhotoModePhotos()) {
 					const auto place = Gallery::PlaceTitle(geo);
 					REX::INFO("gallery: photo mode photo tagged '{}' gps {} {} {}", place, geo.gps, geo.lat, geo.lon);
+				ExtData::PhotoTaken("photo_mode");
 					Stats::HudNotify(place.empty() ? Tr("照片已保存（位置未知）") : Tr("照片已记录位置：") + place);
 				}
 			}
@@ -1271,6 +1276,7 @@ namespace
 			for (auto& ch : Quests::PollChanges(silent)) {
 				REX::INFO("message: {} | {}", ch.title, ch.text);
 				if (ch.kind) Stats::FeedEvent(ch.kind == 1 ? "quest_new" : ch.kind == 2 ? "quest_done" : "quest_fail", ch.quest.empty() ? ch.title : ch.quest, ch.goal);
+				ExtData::QuestChange(ch.kind, ch.quest.empty() ? ch.title : ch.quest, ch.goal);
 				Ui::PushMessage(std::move(ch.title), std::move(ch.text));
 				buzz = true;
 			}
@@ -1280,6 +1286,7 @@ namespace
 			if (!silent && lastLevel > 0 && level == lastLevel + 1 && !Net::HasMail("level", std::to_string(level))) {
 				Ui::PushMessage(Tr("角色"), Tr("升级到 ") + std::to_string(level) + Tr(" 级"));
 				Stats::FeedEvent("level", std::to_string(level), "");
+				ExtData::LevelUp(level);
 				buzz = true;
 			}
 			if (buzz) {
@@ -1321,6 +1328,9 @@ namespace
 			else if (name == "back") Stats::PlayUiSound("UIMenuGeneralCancel");
 			else Stats::PlayUiSound(name.c_str());
 		});
+		OS::Handle("ext:wav:", [](const std::string& a_cmd) {  // StarPhoneAPI PlayFile, with the key sounds setting
+			if (Ui::GetSettings().sound) Wav::Play(a_cmd.substr(8));
+		});
 		OS::Handle("ext:rumble:", [](const std::string& a_cmd) {
 			float strength = 0, seconds = 0;
 			if (std::sscanf(a_cmd.c_str() + 11, "%f:%f", &strength, &seconds) == 2) Buzz(strength, strength, seconds);
@@ -1331,6 +1341,7 @@ namespace
 			Camera::RequestPhoto();
 			Buzz(0.6f, 0.0f, 0.08f);  // shutter click
 			Stats::FeedEvent("photo", "", "");
+			ExtData::PhotoTaken("phone");
 		});
 		OS::Handle("camera:photomode", [](const std::string&) {
 			Perform(kBindings[1]);

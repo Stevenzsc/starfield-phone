@@ -493,6 +493,14 @@ namespace
 				const BlockLink* link = m_layout.Link(key, w.sel);
 				if (!link) return false;
 				if (Keyboard(link->target)) return true;  // a search box
+				if (link->target.rfind("app:", 0) == 0) {  // deep link "app:<id>/<path>" into an app
+					const auto rest = link->target.substr(4);
+					const auto slash = rest.find('/');
+					if (!Ui::ExtOpenAppLocked(rest.substr(0, slash), slash == std::string::npos ? std::string{} : rest.substr(slash + 1))) {
+						OS::Log("web: app link '%s': no such app", link->target.c_str());
+					}
+					return true;
+				}
 				WebLoc to;
 				if (!WebResolve(w, link->target, to)) {
 					OS::Log("web: link target '%s' not found", link->target.c_str());

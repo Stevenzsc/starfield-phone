@@ -102,4 +102,17 @@ namespace Stats
 
 	// controller rumble (Papyrus Game.ShakeController); strengths 0..1
 	void Rumble(float a_small, float a_big, float a_seconds);
+
+	// StarPhoneAPI data (extdata.cpp)
+	struct Item
+	{
+		std::uint32_t formID = 0;
+		std::uint8_t  type = 0;   // form type byte (form +0x2E)
+		int           count = 0;
+		bool          quest = false;  // a stack is a quest item
+	};
+	std::vector<Item> Items(std::uint8_t a_type = 0);  // the player's pack, one line per base item; 0 = every type
+	int               Credits();
+	std::string       FormName(std::uint32_t a_formID);
+	const char*       TypeCode(std::uint8_t a_type);  // "BOOK", "MISC", "WEAP", "ARMO", "AMMO", "KEYM", "ALCH", "OTHR"
 }

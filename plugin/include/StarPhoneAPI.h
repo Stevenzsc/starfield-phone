@@ -60,6 +60,17 @@
  *   target as a link event, or leaves the app. Holding Back always goes to the app's first page via the home screen.
  *   While the keyboard or a dialog is open, keys go to it, not to you. Return values of other events are ignored.
  *
+ * More blocks and page options
+ *     { "link": "Notes", "to": "notes", "icon": "E70B" }          icon code point left of the text
+ *     { "link": "Photo", "to": "p1", "thumb": "mem:p1" }           small picture left of the text
+ *     { "p": "Long text", "size": "l" }                           also on "note": "s", "m", "l", "xl" or 0.7 .. 1.6
+ *     { "ring": 0.62, "title": "Survey", "sub": "62 of 100 scanned" }
+ *     { "map": [[0.2, 0.3, "You"], [0.7, 0.6, "Outpost"]], "title": "Area", "img": "map.png" }   x, y 0..1
+ *     Page { "canvas": "mem:screen" }: the whole page is your picture (SetImage); no blocks needed. Every key comes
+ *     to you as STARPHONE_EVENT_KEY; Back without a used key leaves the app (or sends "back"). Redraw it with
+ *     SetImage under the same name: small pictures, and only when something changed, keep the game smooth.
+ *   SolNet pages can link into an app: "to": "app:<app id>/<path>" opens it with STARPHONE_EVENT_OPEN target <path>.
+ *
  * More
  *   - OpenKeyboard / OpenDialog: the phone's keyboard or a dialog over your page (while it is on screen). The answer
  *     comes as STARPHONE_EVENT_TEXT / STARPHONE_EVENT_DIALOG with your tag as target.
@@ -68,6 +79,22 @@
  *     "lon", "location_id", "sneaking", "weapon_drawn"), refreshed about once a second.
  *   - StoreSet / StoreGet: small saved values (text) per app, for every character or for the current one.
  *   - Sound / Vibrate: only if the player has the phone's sound / vibration on.
+ *   - Fetch (STARPHONE_EVENT_FETCH answers, JSON; built only when asked, cached about a second, so ask when you
+ *     show a page, not every frame): "character", "ship", "location", "planet" (rows of label / value), "quests",
+ *     "quest:<id>" (objectives), "crew", "outposts", "nearby" / "nearby:<metres>" (people around, as the scanner),
+ *     "bank" (credits, totals), "ledger:<page>" (30 transactions a page), "photos", "inventory" /
+ *     "inventory:<BOOK|MISC|WEAP|ARMO|AMMO|ALCH|KEYM>", "book:<form id>" ({ "pages": [...] }, the game's text in its
+ *     language with markup removed; books of mods without string files cannot be read).
+ *   - Action (STARPHONE_EVENT_ACTION answers; args JSON): "track_quest" { "id", "on" }, "open_app" { "id", "path" },
+ *     "open_camera", "message" { "title", "text" }, and sensitive ones the player allows once per app (a dialog
+ *     while your page is shown; Settings > App settings > App permissions to undo): "call_companion" { "id" },
+ *     "pay" { "amount" } (+ gives, - takes credits), "give_item" / "take_item" { "id", "count" }. Returns -2 when
+ *     not allowed (denied, or it cannot ask now: show your page first).
+ *   - Subscribe topics (STARPHONE_EVENT_TOPIC): "quest_update", "level_up", "location_change", "weapon_drawn",
+ *     "item_added", "photo_taken", "credits_change". Checked only while someone subscribes.
+ *   - Send: a text to another app by its id (STARPHONE_EVENT_MESSAGE). SetName: your tile name in a language code
+ *     beyond name_zh / name_en ("ru"). SetWidget: one short line on the home screen under the date. PlayFile: a .wav
+ *     (relative to dir), with the player's key sound setting.
  *   - flags STARPHONE_APP_HAS_SETTINGS: your app is listed in Settings > App settings; picking it opens your app
  *     with STARPHONE_EVENT_OPEN target "settings" (show your settings page).
  *
@@ -96,7 +123,8 @@ extern "C" {
 #define STARPHONE_API_VERSION 1
 
 /* event types */
-#define STARPHONE_EVENT_OPEN     1 /* your page is now on screen (the player opened the app, or took the phone out on it) */
+#define STARPHONE_EVENT_OPEN     1 /* your page is now on screen (the player opened the app, or took the phone out on it); target =
+                                      "" or the path it was opened on ("settings", an "app:" link, open_app) */
 #define STARPHONE_EVENT_CLOSE    2 /* your page left the screen (Back, another app, or the phone was put away) */
 #define STARPHONE_EVENT_LINK     3 /* Enter on a link or slider, or Back with a page "back": target = its "to" */
 #define STARPHONE_EVENT_KEY      4 /* a key while your page is shown: key = STARPHONE_KEY_*; return 1 if used */
@@ -106,6 +134,10 @@ extern "C" {
                                       value = 1 entered (text may be ""), 0 cancelled with Back */
 #define STARPHONE_EVENT_DIALOG   8 /* dialog closed: target = your tag, value = 0 first button, 1 second, -1 Back */
 #define STARPHONE_EVENT_TIMER    9 /* a timer: target = your tag */
+#define STARPHONE_EVENT_FETCH   10 /* answer to Fetch: target = your tag, value = 1 ok (text = JSON) / 0 failed (text = why) */
+#define STARPHONE_EVENT_ACTION  11 /* answer to Action: target = your tag, value = 1 done (text = JSON) / 0 not (text = why) */
+#define STARPHONE_EVENT_TOPIC   12 /* a topic you subscribed to: target = the topic, text = its data (JSON) */
+#define STARPHONE_EVENT_MESSAGE 13 /* another app's Send: target = its id, text = what it sent */
 
 /* StarPhoneAppDesc.flags */
 #define STARPHONE_APP_HAS_SETTINGS 1 /* listed in Settings > App settings (opens with STARPHONE_EVENT_OPEN target "settings") */
@@ -229,6 +261,33 @@ typedef struct StarPhoneAPI
 	/* The phone's UI language now as a code: "zhhans", "en", or a language file's name ("ru"). Check size first:
 	   phones before this field have a smaller sizeof(StarPhoneAPI). */
 	const char* (*LanguageCode)(void);
+
+	/* --- added later in version 1: check size >= offsetof(StarPhoneAPI, <function>) + sizeof(void*) first --- */
+
+	/* Game data by key (see "More"), answered by STARPHONE_EVENT_FETCH with target = tag. Returns 0 if asked, -1 for an
+	   unknown key or app. */
+	int32_t (*Fetch)(int32_t app, const char* key, const char* tag);
+
+	/* Ask the phone to act (see "More"); args_json may be NULL. Answer: STARPHONE_EVENT_ACTION with target = tag.
+	   Returns 0 if started (or the player is being asked), -1 unknown action, -2 not allowed. */
+	int32_t (*Action)(int32_t app, const char* action, const char* args_json, const char* tag);
+
+	/* on = 1 start, 0 stop STARPHONE_EVENT_TOPIC for a topic. Returns 0, or -1 for an unknown topic. */
+	int32_t (*Subscribe)(int32_t app, const char* topic, int32_t on);
+
+	/* STARPHONE_EVENT_MESSAGE to the app registered as to_app_id (text at most 64 KB). Returns 0, or -1 if there is
+	   no such app. */
+	int32_t (*Send)(int32_t app, const char* to_app_id, const char* text);
+
+	/* Your tile name in another UI language (LanguageCode, e.g. "ru"); NULL or "" removes it. Returns 0 or -1. */
+	int32_t (*SetName)(int32_t app, const char* language_code, const char* name);
+
+	/* A short line on the home screen under the date (shown "<your name> · <text>"); NULL or "" removes it. Several
+	   apps' lines take turns. Returns 0 or -1. */
+	int32_t (*SetWidget)(int32_t app, const char* text);
+
+	/* Play a .wav file (absolute, or relative to your dir); one at a time. Returns 0, or -1 if the file is missing. */
+	int32_t (*PlayFile)(int32_t app, const char* path);
 } StarPhoneAPI;
 
 /* exported by PhoneTest.dll; returns NULL if a_version is newer than the phone */

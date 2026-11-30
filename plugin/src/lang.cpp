@@ -720,6 +720,21 @@ namespace
 			{ "听说外面不太平。还是{where}待着舒服。", "Heard it's rough out there. {where} suits me fine." },
 			{ "收起手机后，游戏会弹出确认框", "The game asks to confirm once the phone is away" },
 			{ "可远程接取", "Can be accepted remotely" },
+			// app permissions (StarPhoneAPI Action)
+			{ "应用权限", "App permissions" },
+			{ "想要：", "Wants to: " },
+			{ "允许", "Allow" },
+			{ "拒绝", "Deny" },
+			{ "全部重置", "Reset all" },
+			{ "还没有应用请求过权限", "No app has asked for a permission yet" },
+			{ "按 Enter 全部重置，应用下次会重新询问", "Enter resets them all; apps ask again next time" },
+			{ "追踪或取消追踪任务", "track or untrack quests" },
+			{ "打开另一个应用", "open another app" },
+			{ "在信息中发消息", "post in Messages" },
+			{ "把同伴叫到你身边", "call companions to you" },
+			{ "从你的账户扣除或存入信用币", "take or add credits" },
+			{ "把物品放进你的背包", "put items in your pack" },
+			{ "从你的背包拿走物品", "take items from your pack" },
 		};
 		return t;
 	}
@@ -906,6 +921,12 @@ namespace Lang
 			g_gameCode = Lower(a_code);
 		}
 		Apply();
+	}
+
+	std::string GameCode()
+	{
+		std::lock_guard lk(g_gameLock);
+		return g_gameCode;
 	}
 
 	const std::string& Code() { return g_langs[std::size_t(g_shown.load())].code; }

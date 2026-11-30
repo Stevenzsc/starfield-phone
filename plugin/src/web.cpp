@@ -54,6 +54,17 @@ namespace
 		return t;
 	}
 
+	// "size": "s" / "m" / "l" / "xl" or a number (0.7 .. 1.6)
+	float SizeOf(const json& a_j)
+	{
+		const auto it = a_j.find("size");
+		if (it == a_j.end()) return 1.0f;
+		if (it->is_number()) return std::clamp(it->get<float>(), 0.7f, 1.6f);
+		if (!it->is_string()) return 1.0f;
+		const auto s = it->get<std::string>();
+		return s == "s" ? 0.85f : s == "l" ? 1.2f : s == "xl" ? 1.45f : 1.0f;
+	}
+
 	Web::Block BlockOf(const json& a_j)
 	{
 		Web::Block b;
@@ -67,6 +78,7 @@ namespace
 		} else if (auto it2 = a_j.find("p"); it2 != a_j.end()) {
 			b.kind = Web::Kind::kParagraph;
 			b.text = TextOf(*it2);
+			b.scale = SizeOf(a_j);
 		} else if (auto it3 = a_j.find("kv"); it3 != a_j.end() && it3->is_array() && it3->size() >= 2) {
 			b.kind = Web::Kind::kPair;
 			b.text = TextOf((*it3)[0]);
@@ -77,6 +89,11 @@ namespace
 			b.text = TextOf(*it4);
 			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
 			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
+			if (auto ic = a_j.find("icon"); ic != a_j.end()) {
+				if (ic->is_number_integer()) b.icon = ic->get<int>();
+				else if (ic->is_string()) b.icon = int(std::strtol(ic->get<std::string>().c_str(), nullptr, 16));
+			}
+			if (auto th = a_j.find("thumb"); th != a_j.end() && th->is_string()) b.thumb = th->get<std::string>();
 		} else if (a_j.contains("hr") || a_j.contains("rule")) {
 			b.kind = Web::Kind::kRule;
 		} else if (auto it5 = a_j.find("img"); it5 != a_j.end() && it5->is_string()) {
@@ -85,6 +102,7 @@ namespace
 		} else if (auto it6 = a_j.find("note"); it6 != a_j.end()) {
 			b.kind = Web::Kind::kNote;
 			b.text = TextOf(*it6);
+			b.scale = SizeOf(a_j);
 		} else if (auto it7 = a_j.find("include"); it7 != a_j.end() && it7->is_string()) {
 			b.kind = Web::Kind::kInclude;
 			b.target = it7->get<std::string>();
@@ -135,6 +153,23 @@ namespace
 			const auto tabs = a_j.find("tabs");
 			b.series = { float(std::clamp(sel != a_j.end() && sel->is_number() ? int(sel->get<double>()) : 0, 0, int(b.options.size()) - 1)),
 				tabs != a_j.end() && tabs->is_boolean() && tabs->get<bool>() ? 1.0f : 0.0f };
+		} else if (auto it13 = a_j.find("ring"); it13 != a_j.end() && it13->is_number()) {
+			// progress ring: { "ring": 0.6, "title": T, "sub": T }
+			b.kind = Web::Kind::kRing;
+			b.fraction = std::clamp(it13->get<float>(), 0.0f, 1.0f);
+			if (auto t = a_j.find("title"); t != a_j.end()) b.text = TextOf(*t);
+			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
+		} else if (auto it14 = a_j.find("map"); it14 != a_j.end() && it14->is_array()) {
+			// points: { "map": [[x, y, T], ...], "title": T, "img": "background.png" }, x / y 0..1 from the top left
+			b.kind = Web::Kind::kMap;
+			for (const auto& pt : *it14) {
+				if (b.options.size() >= 64 || !pt.is_array() || pt.size() < 2 || !pt[0].is_number() || !pt[1].is_number()) continue;
+				b.series.push_back(std::clamp(pt[0].get<float>(), 0.0f, 1.0f));
+				b.series.push_back(std::clamp(pt[1].get<float>(), 0.0f, 1.0f));
+				b.options.push_back(pt.size() >= 3 ? TextOf(pt[2]) : Web::Text{});
+			}
+			if (auto t = a_j.find("title"); t != a_j.end()) b.text = TextOf(*t);
+			if (auto im = a_j.find("img"); im != a_j.end() && im->is_string()) b.target = im->get<std::string>();
 		} else {
 			b.kind = Web::Kind::kNote;
 			b.text.zh = "?";
@@ -643,16 +678,21 @@ namespace Web
 			if (auto it = j.find("title"); it != j.end()) page.title = TextOf(*it);
 			if (auto it = j.find("id"); it != j.end() && it->is_string()) extra.id = it->get<std::string>();
 			if (auto it = j.find("back"); it != j.end() && it->is_string()) extra.back = it->get<std::string>();
+			if (auto it = j.find("canvas"); it != j.end() && it->is_string()) extra.canvas = it->get<std::string>();
 			if (auto it = j.find("anim"); it != j.end() && it->is_string()) {
 				const auto a = it->get<std::string>();
 				extra.anim = a == "push" ? 1 : a == "pop" ? -1 : 0;
 			}
-			const auto it = j.find("blocks");
-			if (it == j.end() || !it->is_array()) {
+			static const json kNoBlocks = json::array();
+			const auto        it = j.find("blocks");
+			if (it != j.end() && it->is_array()) {
+				blocks = &*it;
+			} else if (!extra.canvas.empty() && it == j.end()) {
+				blocks = &kNoBlocks;  // a canvas page needs no blocks
+			} else {
 				a_error = "needs \"blocks\" (array)";
 				return false;
 			}
-			blocks = &*it;
 		} else if (!j.is_array()) {
 			a_error = "needs an object with \"blocks\", or a block array";
 			return false;

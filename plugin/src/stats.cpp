@@ -1897,6 +1897,7 @@ namespace
 
 	constexpr std::uint8_t kTypeMISC = 0x28, kTypeAMMO = 0x31, kTypeKEYM = 0x35, kTypeALCH = 0x36;
 	constexpr std::uint8_t kTypeARMO = 0x22, kTypeWEAP = 0x30, kTypeOMOD = 0x98;
+	constexpr std::uint8_t kTypeBOOK = 0x17;  // FormType::kBOOK (23); check log line "extdata: first book"
 
 	int ItemCount(void* a_ref, RE::TESForm* a_item)
 	{
@@ -3041,4 +3042,69 @@ namespace Stats
 	}
 
 	double NetHours() { return GameHours(); }
+}
+
+// ---- StarPhoneAPI data (extdata.cpp) ----
+namespace Stats
+{
+	int Credits()
+	{
+		auto* p = Player();
+		if (!p) return 0;
+		using gold_t = int (*)(void*, std::uint32_t, void*);
+		return reinterpret_cast<gold_t>(kGetGoldAmount.address())(nullptr, 0, p);
+	}
+
+	std::string FormName(std::uint32_t a_formID) { return Name(RE::TESForm::LookupByID(a_formID)); }
+
+	const char* TypeCode(std::uint8_t a_type)
+	{
+		switch (a_type) {
+		case kTypeBOOK: return "BOOK";
+		case kTypeARMO: return "ARMO";
+		case kTypeMISC: return "MISC";
+		case kTypeWEAP: return "WEAP";
+		case kTypeAMMO: return "AMMO";
+		case kTypeKEYM: return "KEYM";
+		case kTypeALCH: return "ALCH";
+		default: return "OTHR";
+		}
+	}
+
+	// The player's pack, walked like Inventory() above but without reading weapon / apparel mods: one line per base
+	// item. Cheap enough for once a second (a few hundred entries, under the list's read lock).
+	std::vector<Item> Items(std::uint8_t a_type)
+	{
+		std::vector<Item> out;
+		auto* base = reinterpret_cast<std::uint8_t*>(Player());
+		if (!base) return out;
+		auto* lock = reinterpret_cast<RE::BSReadWriteLock*>(base + 0xA8);
+		lock->LockRead();
+		const auto* list = *reinterpret_cast<const std::uint8_t* const*>(base + 0xA0);
+		if (list) {
+			const auto  n = *reinterpret_cast<const std::uint32_t*>(list + 0x28);
+			const auto* entries = *reinterpret_cast<const std::uint8_t* const*>(list + 0x30);
+			out.reserve(n);
+			for (std::uint32_t i = 0; entries && i < n && i < 100000; ++i) {
+				const auto* e = entries + std::size_t(i) * 0x28;
+				const auto* form = *reinterpret_cast<const RE::TESForm* const*>(e);
+				if (!form) continue;
+				const auto type = At<std::uint8_t>(form, 0x2E);
+				if (a_type && type != a_type) continue;
+				Item        it{ form->GetFormID(), type, 0, false };
+				const auto  stacks = *reinterpret_cast<const std::uint32_t*>(e + 0x10);
+				const auto* s = *reinterpret_cast<const std::uint8_t* const*>(e + 0x18);
+				for (std::uint32_t k = 0; s && k < stacks && k < 10000; ++k) {
+					const auto* st = s + std::size_t(k) * 0x10;
+					it.count += *reinterpret_cast<const int*>(st + 8);
+					void* extra = *reinterpret_cast<void* const*>(st);
+					using fn_t = bool (*)(void*, void*, void*, void*);
+					if (!it.quest && extra && reinterpret_cast<fn_t>(kIsQuestExtra.address())(extra, nullptr, nullptr, nullptr)) it.quest = true;
+				}
+				if (it.count > 0) out.push_back(it);
+			}
+		}
+		lock->UnlockRead();
+		return out;
+	}
 }

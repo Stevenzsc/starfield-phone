@@ -564,6 +564,12 @@ namespace
 		const float dateF = std::max(13.0f, H * 0.042f);
 		const int   dy = cy + int(clockF * 1.08f);
 		Text(c, pad, dy, date, dateF, kDim);
+		// an external app's line (StarPhoneAPI SetWidget) after the date, shrunk to what is left
+		if (const auto widget = Ui::ExtWidget(); !widget.empty()) {
+			const int wx = pad + TextWidth(date, dateF) + int(dateF * 0.8f);
+			const int free = c.w - pad - wx - 4 * bw - 3 * gap - int(dateF * 0.5f);
+			if (free > int(dateF * 3)) Text(c, wx, dy, Fit(widget, dateF * 0.9f, free).c_str(), dateF * 0.9f, kStripe[3]);
+		}
 		const int rule = dy + int(dateF * 1.6f);
 		Rect(c, pad, rule, c.w - 2 * pad, 1, kLine);
 

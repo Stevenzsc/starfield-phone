@@ -51,6 +51,8 @@ namespace Kit
 	// name. Empty a_rgba removes it. Kept until replaced (not in the file picture cache). OS lock held.
 	void PutImage(const std::string& a_key, std::vector<std::uint8_t> a_rgba, int a_w, int a_h);
 	void DropImages(const std::string& a_prefix);  // every picture whose key starts with a_prefix
+	// a canvas page (StarPhoneAPI "canvas"): the picture fitted into the area; false while it is not there yet
+	bool DrawCanvasPage(Gfx::Canvas& c, const BlockSource& a_src, const std::string& a_file, int a_x, int a_y, int a_w, int a_h);
 
 	// a_blocks between a_top and a_limit; a_key names the page (layout, slider values); a_sel / a_scroll: the selected
 	// link (-1 none) and the content pixels scrolled, clamped to the page; a_selId: the selection box id (SelBox)

@@ -41,6 +41,9 @@ namespace Web
 		          // target; series = { max length }
 		kChoice,  // one of options (buttons in a row): text = label above (may be empty), target = link ("{i}" = the
 		          // option's index), series = { selected, 1 = tabs: a Left / Right sends the link at once }
+		kRing,    // progress ring: fraction 0..1, text = title, value = line under the title
+		kMap,     // points on a panel: series = x, y pairs (0..1), options = their labels, text = caption,
+		          // target = background picture ("" = a plain panel)
 	};
 
 	struct Block
@@ -52,7 +55,10 @@ namespace Web
 		float       fraction = -1.0f;  // pair: 0..1 draws a bar
 		std::vector<float> series;     // chart values, oldest first
 		Text              hint;     // kInput: placeholder
-		std::vector<Text> options;  // kChoice
+		std::vector<Text> options;  // kChoice, kMap labels
+		int               icon = 0;      // kLink: icon code point drawn left of the text (0 none)
+		std::string       thumb;         // kLink: small picture left of the text ("" none; "mem:" too)
+		float             scale = 1.0f;  // kParagraph / kNote: text size ("size": "s" 0.85, "l" 1.2, "xl" 1.45)
 	};
 
 	struct Page
@@ -96,6 +102,8 @@ namespace Web
 		std::string id;    // "id": a new id resets the scroll position
 		std::string back;  // "back": link target sent on Back instead of leaving the app
 		int         anim = 0;  // "anim": 1 "push", -1 "pop", 0 none
+		std::string canvas;    // "canvas": "mem:<name>": the whole page is that picture (the app draws it); blocks
+		                       // are not needed then
 	};
 	bool ParsePage(const std::string& a_json, Page& a_page, PageExtra& a_extra, std::string& a_error);
 

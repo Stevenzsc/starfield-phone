@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <tuple>
 #include <vector>
 
 // Phone home screen, rendered on the CPU into the screen texture (see screen.cpp).
@@ -144,7 +145,7 @@ namespace Ui
 	// tiles after the built-in apps; their pages are SolNet blocks (Web::ParsePage). Any thread unless noted.
 	// event types and keys, same values as STARPHONE_EVENT_* / STARPHONE_KEY_*
 	constexpr int kExtOpen = 1, kExtClose = 2, kExtLink = 3, kExtKey = 4, kExtLanguage = 5, kExtPhone = 6, kExtText = 7,
-	              kExtDialog = 8, kExtTimer = 9;
+	              kExtDialog = 8, kExtTimer = 9, kExtFetch = 10, kExtAction = 11, kExtTopic = 12, kExtMessage = 13;
 	struct ExtEvent
 	{
 		int         type = 0;
@@ -153,7 +154,8 @@ namespace Ui
 		int         key = 0;    // kExtKey: 1 up, 2 down, 3 left, 4 right, 5 enter, 6 back
 		int         value = 0;  // kExtLanguage: 1 / 2; kExtPhone: 1 out / 0 away; kExtText: 1 entered / 0 cancelled;
 		                        // kExtDialog: button 0 / 1, -1 Back
-		std::string text;       // kExtText: the text typed
+		std::string text;       // kExtText: the text typed; kExtFetch / kExtAction: the answer (JSON or an error);
+		                        // kExtTopic: the topic's data (JSON); kExtMessage: what the other app sent
 	};
 	struct ExtAppDesc
 	{
@@ -208,6 +210,44 @@ namespace Ui
 	// Settings > App settings: the apps that have settings (handle, label); open one on its settings page (OS lock held)
 	std::vector<std::pair<int, std::string>> ExtSettingsApps();
 	void                                     ExtOpenSettings(int a_app);
+
+	// ---- API v1 additions: data on request, actions, topics, app to app (see StarPhoneAPI.h) ----
+	// Fetch: slow or large game data by key; the game side answers with ExtAnswer(kExtFetch, ...). -1 unknown key.
+	int ExtFetch(int a_app, const std::string& a_key, const std::string& a_tag);
+	// Action: the phone acts for the app. Sensitive actions ask the player once (a dialog while the app is on screen)
+	// and remember the answer; -1 unknown action, -2 not allowed (denied, or no way to ask now).
+	int ExtAction(int a_app, const std::string& a_action, const std::string& a_args, const std::string& a_tag);
+	// a request for the game side (Fetch or an allowed Action); identical fetches of one key are merged
+	struct ExtRequest
+	{
+		bool                                    action = false;
+		std::string                             key;   // fetch key, or the action name
+		std::string                             args;  // action arguments (JSON)
+		std::vector<std::pair<int, std::string>> to;   // (app, tag) to answer
+		std::string                             appId; // action: the asking app's id, for the log
+	};
+	std::vector<ExtRequest> ExtTakeRequests();  // game thread, every tick (cheap when empty)
+	void ExtAnswer(int a_type, int a_app, const std::string& a_tag, bool a_ok, std::string a_text);  // any thread
+	// topics: the game side publishes only topics somebody subscribed to (ExtTopics is cheap: a cached set)
+	int                      ExtSubscribe(int a_app, const std::string& a_topic, bool a_on);
+	std::vector<std::string> ExtTopics();
+	bool                     ExtWants(const char* a_topic);
+	void                     ExtPublish(const std::string& a_topic, std::string a_json);
+	// app to app: kExtMessage to the app with id a_to (target = sender id); -1 if there is none
+	int ExtSend(int a_app, const std::string& a_to, std::string a_text);
+	// open an app (by id) on a path: it gets kExtOpen with target = a_path; built-in apps open on their first page
+	bool ExtOpenApp(const std::string& a_id, const std::string& a_path);
+	bool ExtOpenAppLocked(const std::string& a_id, const std::string& a_path);  // the same, OS lock held (SolNet "app:" links)
+	// an app's name in another language (Lang::Code), shown on its tile
+	int ExtSetName(int a_app, const std::string& a_code, const std::string& a_name);
+	// a short line on the home screen under the date (empty clears); apps' lines take turns every 5 s
+	int         ExtSetWidget(int a_app, std::string a_text);
+	std::string ExtWidget();  // OS lock held (the home screen draws it)
+	// play a .wav of the app (relative to its dir), if the player has key sounds on; -1 not found
+	int ExtPlayFile(int a_app, const std::string& a_path);
+	// Settings > App permissions: (app label, action, allowed) and forgetting every answer
+	std::vector<std::tuple<std::string, std::string, bool>> ExtPermissions();
+	void                                                    ExtResetPermissions();
 
 	// ---- Camera app (fed from the Present hook, see camera.cpp) ----
 	// true while the Camera page is shown; a_w x a_h = viewfinder size in canvas pixels (its aspect sets the crop)

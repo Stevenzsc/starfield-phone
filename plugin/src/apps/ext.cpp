@@ -28,6 +28,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <set>
 
 namespace
 {
@@ -41,7 +42,9 @@ namespace
 	int                       g_shown = -1;       // slot on screen
 	bool                      g_phoneOut = false;  // phone out at the last ExtPump
 	std::string               g_language;          // language code at the last ExtPump, empty = not sent yet
-	int                       g_openTarget = -1;   // slot that opens on its settings page next (ExtOpenSettings)
+	int                       g_openTarget = -1;   // slot that opens with g_openPath next (settings page, deep link)
+	std::string               g_openPath;          // its kExtOpen target
+	std::vector<std::function<void()>> g_deferred;  // work for ExtPump outside the OS lock (messages)
 
 	class ExtApp final : public OS::App
 	{
@@ -53,6 +56,8 @@ namespace
 		Web::PageExtra extra;
 		bool           hasPage = false;
 		int            badge = 0;
+		std::map<std::string, std::string> names;  // tile name by language code (SetName), beyond zh / en
+		std::string                        widget;  // home screen line (SetWidget)
 
 		void Describe(Ui::ExtAppDesc a_desc)
 		{
@@ -107,15 +112,22 @@ namespace
 			return l ? l->target : std::string{};
 		}
 
-		const char* Label() const override { return Lang::Pick(desc.nameZh, desc.nameEn).c_str(); }
+		const char* Label() const override
+		{
+			if (!names.empty()) {
+				if (const auto it = names.find(Lang::Code()); it != names.end()) return it->second.c_str();
+			}
+			return Lang::Pick(desc.nameZh, desc.nameEn).c_str();
+		}
 		int         Badge() const override { return badge; }
 
 		void OnOpen() override
 		{
 			g_shown = m_slot;
 			Ui::ExtEvent ev{ Ui::kExtOpen, m_slot };
-			if (g_openTarget == m_slot) ev.target = "settings";
+			if (g_openTarget == m_slot) ev.target = g_openPath;
 			g_openTarget = -1;
+			g_openPath.clear();
 			g_queue.push_back(std::move(ev));
 		}
 
@@ -130,6 +142,13 @@ namespace
 			const auto       key = Key();
 			const BlockLink* l = m_layout.Link(key, m_sel);
 			Web::Block*      b = l && l->block >= 0 && l->block < int(page.blocks.size()) ? &page.blocks[std::size_t(l->block)] : nullptr;
+			if (!extra.canvas.empty()) {  // a canvas page: keys are the app's (offered first by ExtKeyFirst); Back leaves
+				if (a_key == OS::Key::kBack && !extra.back.empty()) {
+					Link(extra.back);
+					return true;
+				}
+				return false;
+			}
 			switch (a_key) {
 			case OS::Key::kDown:
 			case OS::Key::kUp: return BlockNav(m_layout, key, a_key, m_sel, m_scroll);
@@ -193,6 +212,14 @@ namespace
 			const int        pad = Pad(c);
 			const auto       key = Key();
 			const auto       backLabel = Tr("返回");
+			if (hasPage && !extra.canvas.empty()) {
+				// the app's own picture over the whole area under the status bar: no header, no prompts
+				m_layout = {};
+				if (!DrawCanvasPage(c, { &desc.dir, nullptr, &m_mem }, extra.canvas, 0, a_y, c.w, c.h - a_y)) {
+					TextCentered(c, c.w / 2, a_y + int(H * 0.3f), Tr("加载中…"), std::max(13.0f, H * 0.04f), kDim);
+				}
+				return;
+			}
 			const BlockLink* l = m_layout.Link(key, m_sel);
 			int              bottom = 0;
 			if (l && (l->slider || l->kind == Web::Kind::kChoice)) {
@@ -299,6 +326,95 @@ namespace
 
 	// ---- game data (OS lock) ----
 	std::map<std::string, std::string> g_game;
+
+	// ---- requests for the game side: fetches (merged by key) and allowed actions (OS lock) ----
+	std::vector<Ui::ExtRequest> g_requests;
+
+	// Fetch keys; a key ending in ':' takes an argument
+	constexpr const char* kFetchKeys[] = { "character", "ship", "location", "planet", "quests", "quest:", "crew", "outposts",
+		"nearby", "nearby:", "bank", "ledger:", "photos", "inventory", "inventory:", "book:" };
+	bool KnownFetch(const std::string& a_key)
+	{
+		for (const char* k : kFetchKeys) {
+			const std::string_view kv(k);
+			if (kv.back() == ':' ? a_key.rfind(kv, 0) == 0 && a_key.size() > kv.size() : a_key == kv) return true;
+		}
+		return false;
+	}
+
+	// Actions. Sensitive ones change the save (credits, items, NPC positions): the player allows them per app.
+	// Remote mission accept is obsolete and deliberately not an action (Quests::AcceptMission).
+	struct ActionDef
+	{
+		const char* name;
+		bool        sensitive;
+		const char* zh;  // what the permission dialog says the app wants (Chinese source text)
+	};
+	constexpr ActionDef kActions[] = {
+		{ "track_quest", false, "追踪或取消追踪任务" },
+		{ "open_app", false, "打开另一个应用" },
+		{ "open_camera", false, "打开相机" },
+		{ "message", false, "在信息中发消息" },
+		{ "call_companion", true, "把同伴叫到你身边" },
+		{ "pay", true, "从你的账户扣除或存入信用币" },
+		{ "give_item", true, "把物品放进你的背包" },
+		{ "take_item", true, "从你的背包拿走物品" },
+	};
+	const ActionDef* ActionOf(const std::string& a_name)
+	{
+		for (const auto& d : kActions) {
+			if (a_name == d.name) return &d;
+		}
+		return nullptr;
+	}
+
+	// the player's answers: "<app id>|<action>" -> allowed; Data\SFSE\Plugins\PhoneTest\appdata\permissions.json
+	std::map<std::string, bool> g_perms;
+	bool                        g_permsLoaded = false;
+	void LoadPerms()
+	{
+		if (g_permsLoaded || g_globalDir.empty()) return;
+		g_permsLoaded = true;
+		std::ifstream in(std::filesystem::path(g_globalDir) / "permissions.json", std::ios::binary);
+		if (!in) return;
+		const auto j = nlohmann::json::parse(in, nullptr, false);
+		if (!j.is_object()) return;
+		for (const auto& [k, v] : j.items()) {
+			if (v.is_boolean()) g_perms[k] = v.get<bool>();
+		}
+	}
+	void SavePerms()
+	{
+		if (g_globalDir.empty()) return;
+		std::error_code ec;
+		std::filesystem::create_directories(g_globalDir, ec);
+		nlohmann::json j = nlohmann::json::object();
+		for (const auto& [k, v] : g_perms) j[k] = v;
+		std::ofstream out(std::filesystem::path(g_globalDir) / "permissions.json", std::ios::binary | std::ios::trunc);
+		out << j.dump(1, '\t');
+	}
+
+	void QueueRequest(Ui::ExtRequest a_req)
+	{
+		if (!a_req.action) {
+			for (auto& r : g_requests) {
+				if (!r.action && r.key == a_req.key) {  // the same data once for every asker
+					r.to.insert(r.to.end(), a_req.to.begin(), a_req.to.end());
+					return;
+				}
+			}
+		}
+		g_requests.push_back(std::move(a_req));
+	}
+
+	// ---- topics (OS lock): who wants what ----
+	constexpr const char* kTopics[] = { "quest_update", "level_up", "location_change", "weapon_drawn", "item_added",
+		"photo_taken", "credits_change" };
+	std::map<std::string, std::set<int>> g_subs;
+
+	// ---- home screen lines: apps' widgets take turns ----
+	std::size_t g_widgetTurn = 0;
+	clock::time_point g_widgetNext{};
 }
 
 namespace Ui
@@ -567,13 +683,263 @@ namespace Ui
 		ExtApp* app = At(a_app);
 		if (!app) return;
 		g_openTarget = a_app;
+		g_openPath = "settings";
 		OS::Launch(*app);
+	}
+
+	int ExtFetch(int a_app, const std::string& a_key, const std::string& a_tag)
+	{
+		if (a_key.size() > 256 || !KnownFetch(a_key)) return -1;
+		std::lock_guard lk(OS::Lock());
+		if (!At(a_app)) return -1;
+		Ui::ExtRequest r;
+		r.key = a_key;
+		r.to.emplace_back(a_app, a_tag);
+		QueueRequest(std::move(r));
+		return 0;
+	}
+
+	// open an app by id (OS lock held); false: unknown, or the phone is away
+	bool ExtOpenAppLocked(const std::string& a_id, const std::string& a_path)
+	{
+		if (!g_phoneOut) return false;
+		for (std::size_t i = 0; i < g_apps.size(); ++i) {
+			if (g_apps[i]->desc.id != a_id) continue;
+			g_openTarget = int(i);
+			g_openPath = a_path;
+			OS::Launch(*g_apps[i]);
+			return true;
+		}
+		if (auto* app = OS::Find(a_id.c_str())) {
+			OS::Launch(*app);
+			return true;
+		}
+		return false;
+	}
+
+	bool ExtOpenApp(const std::string& a_id, const std::string& a_path)
+	{
+		std::lock_guard lk(OS::Lock());
+		return ExtOpenAppLocked(a_id, a_path);
+	}
+
+	int ExtAction(int a_app, const std::string& a_action, const std::string& a_args, const std::string& a_tag)
+	{
+		const ActionDef* def = ActionOf(a_action);
+		if (!def || a_args.size() > 65536) return -1;
+		const auto args = nlohmann::json::parse(a_args.empty() ? std::string("{}") : a_args, nullptr, false);
+		if (!args.is_object()) return -1;
+		auto str = [&](const char* a_key) {
+			const auto it = args.find(a_key);
+			return it != args.end() && it->is_string() ? it->get<std::string>() : std::string{};
+		};
+		std::lock_guard lk(OS::Lock());
+		ExtApp* app = At(a_app);
+		if (!app) return -1;
+		auto answer = [&](bool a_ok, std::string a_text) { g_queue.push_back({ kExtAction, a_app, a_tag, 0, a_ok ? 1 : 0, std::move(a_text) }); };
+		// the phone's own actions, right here
+		if (a_action == "open_app" || a_action == "open_camera") {
+			const bool ok = ExtOpenAppLocked(a_action == "open_camera" ? std::string("camera") : str("id"), str("path"));
+			answer(ok, ok ? "{}" : "app not found, or the phone is away");
+			OS::Log("app api: '%s' %s %s -> %s", app->desc.id.c_str(), a_action.c_str(), a_args.c_str(), ok ? "done" : "failed");
+			return 0;
+		}
+		if (a_action == "message") {
+			const auto title = str("title").empty() ? std::string(app->Label()) : str("title");
+			const auto text = str("text");
+			g_deferred.push_back([title, text]() { PushMessage(title, text); });
+			answer(true, "{}");
+			return 0;
+		}
+		Ui::ExtRequest r;
+		r.action = true;
+		r.key = a_action;
+		r.args = a_args.empty() ? "{}" : a_args;
+		r.appId = app->desc.id;
+		r.to.emplace_back(a_app, a_tag);
+		if (!def->sensitive) {
+			QueueRequest(std::move(r));
+			return 0;
+		}
+		LoadPerms();
+		const auto permKey = app->desc.id + "|" + a_action;
+		if (const auto it = g_perms.find(permKey); it != g_perms.end()) {
+			if (!it->second) return -2;
+			QueueRequest(std::move(r));
+			return 0;
+		}
+		// not asked yet: ask now if the player is looking at this app
+		if (a_app != g_shown || !g_phoneOut || SysUi::Open()) return -2;
+		OS::Dialog d;
+		d.badge = Tr("应用权限");
+		d.title = app->Label();
+		d.text = std::string(Tr("想要：")) + Tr(def->zh);
+		d.buttons[0] = Tr("允许");
+		d.buttons[1] = Tr("拒绝");
+		d.done = [permKey, r](int a_button) {
+			const bool allow = a_button == 0;
+			if (a_button >= 0) {  // Back: ask again next time
+				g_perms[permKey] = allow;
+				SavePerms();
+			}
+			OS::Log("app api: permission %s %s", permKey.c_str(), allow ? "allowed" : "denied");
+			if (allow) QueueRequest(r);
+			else g_queue.push_back({ kExtAction, r.to.front().first, r.to.front().second, 0, 0, "denied by the player" });
+		};
+		OS::OpenDialog(std::move(d));
+		return 0;
+	}
+
+	std::vector<ExtRequest> ExtTakeRequests()
+	{
+		std::lock_guard lk(OS::Lock());
+		std::vector<ExtRequest> out;
+		out.swap(g_requests);
+		return out;
+	}
+
+	void ExtAnswer(int a_type, int a_app, const std::string& a_tag, bool a_ok, std::string a_text)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (!At(a_app)) return;
+		g_queue.push_back({ a_type, a_app, a_tag, 0, a_ok ? 1 : 0, std::move(a_text) });
+	}
+
+	int ExtSubscribe(int a_app, const std::string& a_topic, bool a_on)
+	{
+		if (std::none_of(std::begin(kTopics), std::end(kTopics), [&](const char* t) { return a_topic == t; })) return -1;
+		std::lock_guard lk(OS::Lock());
+		if (!At(a_app)) return -1;
+		if (a_on) g_subs[a_topic].insert(a_app);
+		else if (auto it = g_subs.find(a_topic); it != g_subs.end()) {
+			it->second.erase(a_app);
+			if (it->second.empty()) g_subs.erase(it);
+		}
+		return 0;
+	}
+
+	std::vector<std::string> ExtTopics()
+	{
+		std::lock_guard lk(OS::Lock());
+		std::vector<std::string> out;
+		for (const auto& [t, apps] : g_subs) out.push_back(t);
+		return out;
+	}
+
+	bool ExtWants(const char* a_topic)
+	{
+		std::lock_guard lk(OS::Lock());
+		return g_subs.contains(a_topic);
+	}
+
+	void ExtPublish(const std::string& a_topic, std::string a_json)
+	{
+		std::lock_guard lk(OS::Lock());
+		const auto it = g_subs.find(a_topic);
+		if (it == g_subs.end()) return;
+		for (const int app : it->second) g_queue.push_back({ kExtTopic, app, a_topic, 0, 0, a_json });
+	}
+
+	int ExtSend(int a_app, const std::string& a_to, std::string a_text)
+	{
+		if (a_text.size() > 65536) return -1;
+		std::lock_guard lk(OS::Lock());
+		const ExtApp* from = At(a_app);
+		if (!from) return -1;
+		for (std::size_t i = 0; i < g_apps.size(); ++i) {
+			if (g_apps[i]->desc.id != a_to) continue;
+			g_queue.push_back({ kExtMessage, int(i), from->desc.id, 0, 0, std::move(a_text) });
+			return 0;
+		}
+		return -1;
+	}
+
+	int ExtSetName(int a_app, const std::string& a_code, const std::string& a_name)
+	{
+		if (a_code.empty() || a_code.size() > 16 || a_name.size() > 128) return -1;
+		std::lock_guard lk(OS::Lock());
+		ExtApp* app = At(a_app);
+		if (!app) return -1;
+		if (a_name.empty()) app->names.erase(a_code);
+		else app->names[a_code] = a_name;
+		OS::Invalidate();
+		return 0;
+	}
+
+	int ExtSetWidget(int a_app, std::string a_text)
+	{
+		if (a_text.size() > 256) a_text.resize(256);
+		std::lock_guard lk(OS::Lock());
+		ExtApp* app = At(a_app);
+		if (!app) return -1;
+		if (app->widget == a_text) return 0;
+		app->widget = std::move(a_text);
+		OS::Invalidate();
+		return 0;
+	}
+
+	std::string ExtWidget()
+	{
+		std::vector<const ExtApp*> with;
+		for (const auto& a : g_apps) {
+			if (!a->widget.empty()) with.push_back(a.get());
+		}
+		if (with.empty()) return {};
+		const auto now = clock::now();
+		if (with.size() > 1 && now >= g_widgetNext) {
+			g_widgetNext = now + std::chrono::seconds(5);
+			++g_widgetTurn;
+			OS::Invalidate();
+		}
+		const auto* a = with[g_widgetTurn % with.size()];
+		return std::string(a->Label()) + " · " + a->widget;
+	}
+
+	int ExtPlayFile(int a_app, const std::string& a_path)
+	{
+		std::string full;
+		{
+			std::lock_guard lk(OS::Lock());
+			const ExtApp* app = At(a_app);
+			if (!app || a_path.empty()) return -1;
+			const bool absolute = a_path.size() > 2 && (a_path[1] == ':' || (a_path[0] == '\\' && a_path[1] == '\\'));
+			full = absolute || app->desc.dir.empty() ? a_path : app->desc.dir + "\\" + a_path;
+		}
+		std::error_code ec;
+		if (!std::filesystem::is_regular_file(std::filesystem::path(std::u8string(full.begin(), full.end())), ec)) return -1;
+		OS::Send("ext:wav:" + full);
+		return 0;
+	}
+
+	std::vector<std::tuple<std::string, std::string, bool>> ExtPermissions()
+	{
+		LoadPerms();
+		std::vector<std::tuple<std::string, std::string, bool>> out;
+		for (const auto& [k, allowed] : g_perms) {
+			const auto bar = k.find('|');
+			std::string label = k.substr(0, bar);
+			for (const auto& a : g_apps) {
+				if (a->desc.id == label) label = a->Label();
+			}
+			const ActionDef* def = ActionOf(k.substr(bar + 1));
+			out.emplace_back(label, def ? std::string(Tr(def->zh)) : k.substr(bar + 1), allowed);
+		}
+		return out;
+	}
+
+	void ExtResetPermissions()
+	{
+		LoadPerms();
+		g_perms.clear();
+		SavePerms();
+		OS::Log("app api: every app permission forgotten");
 	}
 
 	void ExtPump(bool a_phoneOut)
 	{
 		std::vector<ExtEvent>                            events;
 		std::vector<std::function<int(const ExtEvent&)>> handlers;
+		std::vector<std::function<void()>>               deferred;
 		{
 			std::lock_guard lk(OS::Lock());
 			// to every app: phone taken out / put away, language changed (the first pump only notes the language).
@@ -596,7 +962,8 @@ namespace Ui
 				}
 				std::erase_if(g_timers, [](const Timer& t) { return t.next == clock::time_point::max(); });
 			}
-			if (g_queue.empty()) return;
+			deferred.swap(g_deferred);
+			if (g_queue.empty() && deferred.empty()) return;
 			events.swap(g_queue);
 			for (const auto& ev : events) {
 				const ExtApp* app = At(ev.app);
@@ -604,6 +971,7 @@ namespace Ui
 			}
 		}
 		// outside the lock: a handler may call ExtSetPage
+		for (auto& fn : deferred) fn();
 		for (std::size_t i = 0; i < events.size(); ++i) {
 			if (handlers[i]) handlers[i](events[i]);
 		}

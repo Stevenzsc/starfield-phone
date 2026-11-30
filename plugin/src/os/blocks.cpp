@@ -151,10 +151,47 @@ namespace
 		int                      link = -1;
 		float                    series = 0.0f;  // slider: the knob position 0..1
 	};
+
+	// a picture scaled to fit a_w x a_h (aspect kept, centred), inside the clip rows; opaque pixels are copied, the
+	// others blended (canvas pages are redrawn often: no per-pixel blending where it is not needed)
+	void DrawPicture(Canvas& c, const Picture& a_im, int a_x, int a_y, int a_w, int a_h)
+	{
+		if (a_im.px.empty() || a_w <= 0 || a_h <= 0) return;
+		const float s = std::min(float(a_w) / float(a_im.w), float(a_h) / float(a_im.h));
+		const int   dw = std::max(1, int(float(a_im.w) * s)), dh = std::max(1, int(float(a_im.h) * s));
+		const int   ox = a_x + (a_w - dw) / 2, oy = a_y + (a_h - dh) / 2;
+		const int   clip1 = c.clipY1 > c.clipY0 ? c.clipY1 : c.h;
+		const int   y0 = std::max({ 0, oy, c.clipY0 }), y1 = std::min({ c.h, oy + dh, clip1 });
+		const int   x0 = std::max(0, ox), x1 = std::min(c.w, ox + dw);
+		if (x1 <= x0 || y1 <= y0) return;
+		std::vector<int> sxs(std::size_t(x1 - x0));  // source column per destination column
+		for (int x = x0; x < x1; ++x) sxs[std::size_t(x - x0)] = std::min(a_im.w - 1, int(float(x - ox) / s));
+		for (int y = y0; y < y1; ++y) {
+			const int   sy = std::min(a_im.h - 1, int(float(y - oy) / s));
+			const auto* row = &a_im.px[std::size_t(sy) * std::size_t(a_im.w) * 4];
+			auto*       dst = &c.px[(std::size_t(y) * std::size_t(c.w) + std::size_t(x0)) * 4];
+			for (int x = x0; x < x1; ++x, dst += 4) {
+				const auto* p = row + std::size_t(sxs[std::size_t(x - x0)]) * 4;
+				if (p[3] == 255) {
+					dst[0] = p[0], dst[1] = p[1], dst[2] = p[2];
+				} else if (p[3]) {
+					c.Blend(x, y, { p[0], p[1], p[2] }, p[3] / 255.0f);
+				}
+			}
+		}
+	}
 }
 
 namespace Kit
 {
+	bool DrawCanvasPage(Canvas& c, const BlockSource& a_src, const std::string& a_file, int a_x, int a_y, int a_w, int a_h)
+	{
+		const Picture* im = Image(a_src, a_file, a_w, a_h);
+		if (!im || im->px.empty()) return false;
+		DrawPicture(c, *im, a_x, a_y, a_w, a_h);
+		return true;
+	}
+
 	void DrawBlocks(Canvas& c, int top, int limit, const std::vector<Web::Block>& blocks, const BlockSource& a_src,
 		const std::string& key, int& a_sel, int& a_scroll, int a_selId, BlockLayout& L)
 	{
@@ -186,8 +223,8 @@ namespace Kit
 				it.h = int(f * 0.6f) + int(f * 0.85f * 1.35f) * int(it.lines.size()) + int(f * 0.45f);
 				break;
 			case Web::Kind::kParagraph:
-				it.lines = Wrap(text, f, avail);
-				it.h = int(lineH) * int(it.lines.size()) + int(f * 0.45f);
+				it.lines = Wrap(text, f * b.scale, avail);
+				it.h = int(lineH * b.scale) * int(it.lines.size()) + int(f * 0.45f);
 				break;
 			case Web::Kind::kPair: {
 				it.a = text;
@@ -202,9 +239,11 @@ namespace Kit
 			case Web::Kind::kLink:
 			case Web::Kind::kAd: {
 				it.link = int(L.links.size());
-				it.lines = Wrap(text, f, avail - int(f * 1.4f));
+				const int lead = b.icon || !b.thumb.empty() ? int(f * 1.9f) : 0;  // icon / thumbnail column
+				if (!b.thumb.empty()) it.image = Image(a_src, b.thumb, int(f * 3), int(f * 3));
+				it.lines = Wrap(text, f, avail - int(f * 1.4f) - lead);
 				const auto sub = (b.kind == Web::Kind::kAd ? std::string(Tr("广告")) + " · " : std::string{}) + ex(b.value.Get());
-				if (!sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f));
+				if (!sub.empty()) it.sub = Wrap(sub, subF, avail - int(f * 1.4f) - lead);
 				const int rowH = int(f * 0.55f) * 2 + int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
 				L.links.push_back({ cy, rowH, b.kind, int(items.size()), b.target, text });
 				it.h = rowH + int(f * 0.3f);  // gap under the row
@@ -271,8 +310,22 @@ namespace Kit
 				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(H * 0.17f) + int(f * 0.6f);
 				break;
 			case Web::Kind::kNote:
-				it.lines = Wrap(text, noteF, avail);
-				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
+				it.lines = Wrap(text, noteF * b.scale, avail);
+				it.h = int(noteF * b.scale * 1.4f) * int(it.lines.size()) + int(f * 0.35f);
+				break;
+			case Web::Kind::kRing: {
+				// the ring left, title and sub line right of it
+				const int d = int(f * 3.2f);
+				it.lines = Wrap(text, f, avail - d - int(f));
+				if (!b.value.Empty()) it.sub = Wrap(ex(b.value.Get()), subF, avail - d - int(f));
+				const int th = int(lineH) * int(it.lines.size()) + int(subF * 1.35f) * int(it.sub.size());
+				it.h = std::max(d, th) + int(f * 0.6f);
+				break;
+			}
+			case Web::Kind::kMap:
+				if (!text.empty()) it.lines = Wrap(text, noteF, avail);
+				if (!b.target.empty()) it.image = Image(a_src, b.target, avail, int(H * 0.4f));
+				it.h = int(noteF * 1.4f) * int(it.lines.size()) + int(H * 0.3f) + int(f * 0.6f);
 				break;
 			case Web::Kind::kImage:
 				it.image = Image(a_src, b.target, avail, int(H * 0.45f));
@@ -330,10 +383,64 @@ namespace Kit
 				break;
 			}
 			case Web::Kind::kParagraph: {
+				int       ty = iy;
+				const int lh = int(lineH * b.scale);
+				for (const auto& l : it.lines) {
+					if (ty + lh >= top && ty <= limit) Text(c, pad + inner, ty, l.c_str(), f * b.scale, kText);  // long texts: visible lines only
+					ty += lh;
+				}
+				break;
+			}
+			case Web::Kind::kRing: {
+				const int   d = int(f * 3.2f);
+				const float cx = float(pad + inner) + d / 2.0f, cyy = float(iy) + d / 2.0f, r = d / 2.0f - 1.0f, t = std::max(3.0f, f * 0.32f);
+				Ring(c, cx, cyy, r - t / 2, t, kLine);
+				// the filled arc, clockwise from 12 o'clock
+				const float end = b.fraction * 6.2831853f;
+				for (int y = int(cyy - r) - 1; y <= int(cyy + r) + 1; ++y) {
+					for (int x = int(cx - r) - 1; x <= int(cx + r) + 1; ++x) {
+						const float dx = float(x) + 0.5f - cx, dy = float(y) + 0.5f - cyy;
+						const float dist = std::sqrt(dx * dx + dy * dy);
+						if (dist > r || dist < r - t) continue;
+						float a = std::atan2(dx, -dy);
+						if (a < 0) a += 6.2831853f;
+						if (a <= end) c.Blend(x, y, b.fraction < 0.25f ? kWarn : kStripe[3], 1.0f);
+					}
+				}
+				char pct[8];
+				std::snprintf(pct, sizeof(pct), "%d%%", int(std::lround(b.fraction * 100)));
+				TextCentered(c, int(cx), int(cyy) - int(subF * 0.62f), pct, subF, kText);
+				int ty = iy + std::max(0, (d - int(lineH) * int(it.lines.size()) - int(subF * 1.35f) * int(it.sub.size())) / 2);
+				for (const auto& l : it.lines) {
+					Text(c, pad + inner + d + int(f), ty, l.c_str(), f, kText);
+					ty += int(lineH);
+				}
+				for (const auto& l : it.sub) {
+					Text(c, pad + inner + d + int(f), ty, l.c_str(), subF, kDim);
+					ty += int(subF * 1.35f);
+				}
+				break;
+			}
+			case Web::Kind::kMap: {
 				int ty = iy;
 				for (const auto& l : it.lines) {
-					Text(c, pad + inner, ty, l.c_str(), f, kText);
-					ty += int(lineH);
+					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
+					ty += int(noteF * 1.4f);
+				}
+				const int mx = pad + inner, mw = avail, mh = int(H * 0.3f), my = ty + int(f * 0.15f);
+				if (it.image && !it.image->px.empty()) DrawPicture(c, *it.image, mx, my, mw, mh);
+				else Rect(c, mx, my, mw, mh, kPanel, 0.75f);
+				Frame(c, mx, my, mw, mh, 1, kLine);
+				for (std::size_t i = 0; i + 1 < b.series.size() && i / 2 < b.options.size(); i += 2) {
+					const int px = mx + int(b.series[i] * float(mw - 1)), py = my + int(b.series[i + 1] * float(mh - 1));
+					const int k = std::max(5, int(f * 0.35f));
+					Rect(c, px - k / 2, py - k / 2, k, k, i == 0 ? kGold : kText);
+					const auto label = b.options[i / 2].Get();
+					if (!label.empty()) {
+						const int lw = TextWidth(label.c_str(), noteF * 0.85f);
+						const int lx = std::clamp(px + k, mx + 2, std::max(mx + 2, mx + mw - lw - 2));
+						Text(c, lx, std::clamp(py - int(noteF * 0.55f), my, std::max(my, my + mh - int(noteF * 1.2f))), label.c_str(), noteF * 0.85f, kText);
+					}
 				}
 				break;
 			}
@@ -367,13 +474,20 @@ namespace Kit
 					Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
 					Rect(c, pad, iy, 3, l.h, b.kind == Web::Kind::kAd ? kGold : kStripe[3]);
 				}
-				int ty = iy + int(f * 0.55f);
+				int       ty = iy + int(f * 0.55f);
+				const int lead = b.icon || !b.thumb.empty() ? int(f * 1.9f) : 0;
+				if (it.image && !it.image->px.empty()) {
+					const int sz = std::min(int(f * 1.6f), l.h - 4);
+					DrawPicture(c, *it.image, pad + inner, iy + (l.h - sz) / 2, sz, sz);
+				} else if (b.icon && HasIcon(b.icon)) {
+					Icon(c, pad + inner + int(f * 0.75f), iy + l.h / 2, b.icon, f * 1.1f, on ? kSelText : kText);
+				}
 				for (const auto& t : it.lines) {
-					Text(c, pad + inner, ty, t.c_str(), f, on ? kSelText : kText);
+					Text(c, pad + inner + lead, ty, t.c_str(), f, on ? kSelText : kText);
 					ty += int(lineH);
 				}
 				for (const auto& t : it.sub) {
-					Text(c, pad + inner, ty, t.c_str(), subF, on ? kSelText : kDim);
+					Text(c, pad + inner + lead, ty, t.c_str(), subF, on ? kSelText : kDim);
 					ty += int(subF * 1.35f);
 				}
 				Text(c, c.w - pad - inner - TextWidth("›", f * 1.2f), iy + l.h / 2 - int(f * 0.75f), "›", f * 1.2f, on ? kSelText : kDim);
@@ -512,8 +626,8 @@ namespace Kit
 			case Web::Kind::kNote: {
 				int ty = iy;
 				for (const auto& l : it.lines) {
-					Text(c, pad + inner, ty, l.c_str(), noteF, kDim);
-					ty += int(noteF * 1.4f);
+					Text(c, pad + inner, ty, l.c_str(), noteF * b.scale, kDim);
+					ty += int(noteF * b.scale * 1.4f);
 				}
 				break;
 			}
