@@ -299,7 +299,7 @@ namespace
 	class DiceApp final : public OS::App
 	{
 	public:
-		DiceApp() : App({ "dice", "星河骰宝", "骰", 0xE7FC, 0.15f }) {}  // Game icon
+		DiceApp() : App({ "dice", "星河骰宝", "骰", 0xE7FC, 3.00f }) {}  // Game icon; a casino drains the battery fast (the user's choice)
 
 		void Wants(std::vector<std::string>& a_out) const override { a_out.emplace_back("dice:credits"); }
 
