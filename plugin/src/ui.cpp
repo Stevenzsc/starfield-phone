@@ -777,6 +777,7 @@ namespace
 		}
 	}
 
+}
 namespace Kit
 {
 	// first wrapped line, with "…" when the text is longer
