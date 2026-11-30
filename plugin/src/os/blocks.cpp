@@ -431,6 +431,7 @@ namespace Kit
 			case Web::Kind::kInput: {
 				const auto& l = L.links[std::size_t(it.link)];
 				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				if (!on) Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);  // a row like a link (the selection box slides under)
 				int         ty = iy + int(f * 0.5f);
 				if (!it.a.empty()) {
 					Text(c, pad + inner, ty, Fit(it.a, subF, avail).c_str(), subF, on ? kSelText : kDim);
@@ -447,6 +448,7 @@ namespace Kit
 			case Web::Kind::kChoice: {
 				const auto& l = L.links[std::size_t(it.link)];
 				const bool  on = a_sel == it.link && Covered(box, pad, iy, c.w - 2 * pad, l.h);
+				if (!on) Rect(c, pad, iy, c.w - 2 * pad, l.h, kPanel, 0.75f);
 				int         ty = iy + int(f * 0.45f);
 				if (!it.a.empty()) {
 					Text(c, pad + inner, ty, Fit(it.a, subF, avail).c_str(), subF, on ? kSelText : kDim);
