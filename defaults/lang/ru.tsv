@@ -64,6 +64,7 @@
 正在请求…	Запрос…	Requesting…
 选择	Выбрать	Select
 呼叫	Позвонить	Call
+头像	Фото	Photo
 %d 人	%d	%d
 联系人	Контакты	Contacts
 读取中…	Загрузка…	Loading…
@@ -75,6 +76,21 @@
 无法接通	Недоступен	Unreachable
 通话中…	Идёт звонок…	In call…
 让对方传送到你身边	Переносит их к вам	Brings them to where you are
+设为头像	Сделать фото контакта	Set as photo
+选择头像	Выберите фото	Choose a photo
+还没有照片	Фото пока нет	No photos yet
+手机相机或拍照模式拍的照片会出现在这里	Здесь появятся снимки камеры телефона и фоторежима	Phone camera and photo mode shots appear here
+无头像	Без фото	No photo
+押注	Ставка	Bet
+金额	Сумма	Amount
+摇骰子	Бросить	Roll
+星河骰宝	Звёздный сик-бо	Starlight Sic Bo
+信用币	Кредиты	Credits
+大 · 小 · 豹子	БОЛЬШЕ · МЕНЬШЕ · ТРОЙКА	BIG · SMALL · TRIPLE
+押大小，赢信用币	Ставьте на «больше» или «меньше» и выигрывайте кредиты	Bet Big or Small, win credits
+未结算	Не засчитано	Not settled
+路单	Итоги	Results
+余额不足	Мало кредитов	Not enough credits
 确认	Подтвердить	Confirm
 切换	Сменить	Switch
 输入	Тип	Type
@@ -87,8 +103,6 @@
 没有位置记录的照片	Фото без места	Photos without a location
 %d 张	Фото: %d	%d photos
 相册	Галерея	Gallery
-还没有照片	Фото пока нет	No photos yet
-手机相机或拍照模式拍的照片会出现在这里	Здесь появятся снимки камеры телефона и фоторежима	Phone camera and photo mode shots appear here
 照片	 фото	 photos
 翻看	Смотреть	Browse
 确认删除	Подтвердить	Confirm
@@ -109,25 +123,35 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 消息	Сообщения	Messages
 没有消息	Нет сообщений	No messages
 任务目标更新、升级会出现在这里	Здесь появятся обновления заданий и новые уровни	Quest updates and level-ups appear here
+乐	♪	♪
+停	II	II
+播	>	>
+没有音乐	Нет музыки	No music
+把 mp3 / m4a / flac / wav / wma 文件放进这个文件夹，再打开音乐：	Положите файлы mp3 / m4a / flac / wav / wma в эту папку и снова откройте «Музыку»:	Put mp3 / m4a / flac / wav / wma files in this folder, then reopen Music:
+文档\\My Games\\Starfield\\PhoneMusic	Documents\\My Games\\Starfield\\PhoneMusic	Documents\\My Games\\Starfield\\PhoneMusic
+无法读取系统媒体	Не удалось прочитать медиа Windows	Can't read the system's media
+没有正在播放的媒体	Ничего не играет	Nothing is playing
+在 Spotify、网易云音乐、浏览器等应用里播放后，会显示在这里。	Включите музыку в Spotify, NetEase Cloud Music, браузере или другом приложении — она появится здесь.	Play something in Spotify, NetEase Cloud Music, a browser or another app and it shows up here.
 切歌	Дальше	Next
 暂停	Пауза	Pause
 播放	Играть	Play
 音量	Громкость	Volume
 音乐	Музыка	Music
-没有音乐	Нет музыки	No music
-把 mp3 / wav / wma 文件放进这个文件夹，再打开音乐：	Положите файлы mp3 / wav / wma в эту папку и снова откройте «Музыку»:	Put mp3 / wav / wma files in this folder, then reopen Music:
-文档\\My Games\\Starfield\\PhoneMusic	Documents\\My Games\\Starfield\\PhoneMusic	Documents\\My Games\\Starfield\\PhoneMusic
-乐	♪	♪
 未播放	Остановлено	Stopped
 正在播放	Играет	Playing
 已暂停	Пауза	Paused
-停	II	II
-播	>	>
 音量 %d%%	Громкость %d%%	Volume %d%%
 音量 100%	Громкость 100%	Volume 100%
 接下来	Далее	Up next
+未知	Неизвестно	Unknown
+音量在 %s 里调节	Громкость меняется в %s	Change the volume in %s
 %d 首	Треков: %d	%d tracks
-把 mp3 / m4a / flac / wav / wma 文件放进这个文件夹，再打开音乐：	Положите файлы mp3 / m4a / flac / wav / wma в эту папку и снова откройте «Музыку»:	Put mp3 / m4a / flac / wav / wma files in this folder, then reopen Music:
+音源	Источник	Source
+随机播放	Перемешать	Shuffle
+系统媒体	Медиа Windows	System media
+本地音乐	Моя музыка	My music
+开	Вкл.	On
+关	Выкл.	Off
 详情	Подробнее	Details
 任务	Задания	Quests
 没有进行中的任务	Нет активных заданий	No active quests
@@ -152,8 +176,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 电池消耗	Расход батареи	Battery drain
 应用设置	Настройки приложений	App settings
 关于手机	О телефоне	About phone
-开	Вкл.	On
-关	Выкл.	Off
 没有应用设置	Ни у одного приложения нет настроек.	No installed app has settings.
 设备	Устройство	Device
 系统	Система	System
@@ -267,6 +289,9 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 这笔挂单已经撤回了。	Этот лот уже снят.	This listing was already withdrawn.
 已撤回	Снято	Withdrawn
 物品已放回你的背包。	Предметы вернулись в рюкзак.	The items are back in your pack.
+网易云音乐	NetEase Cloud Music	NetEase Cloud Music
+QQ音乐	QQ Music	QQ Music
+酷狗音乐	Kugou Music	Kugou Music
 搜索物品：	Предметы: 	Items: 
 搜索：	Поиск: 	Search: 
 重新搜索…	Искать снова...	Search again...
@@ -317,7 +342,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 罚款已缴清	Штраф оплачен	Fine paid
 缴款未完成	Оплата не завершена	Payment not completed
 势力	Фракция	Faction
-金额	Сумма	Amount
 执法系统没有接受这笔付款，请稍后再试，或者当面缴纳。	Служба правопорядка не приняла оплату. Попробуйте позже или заплатите лично.	The law office did not accept the payment. Try again later, or pay in person.
 没有需要缴纳的罚款。	Штрафа нет.	There is no fine to pay.
 余额不足。	Не хватает кредитов.	Not enough credits.
@@ -371,7 +395,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 星联	СолНет	SolNet
 即将推出	Скоро	Coming soon
 暂无数据	Нет данных	No data
-未知	Неизвестно	Unknown
 自动	Авто	Auto
 长按十字键下	Удерж. крестовину вниз	Hold D-pad down
 长按 View	Удерж. «Просмотр»	Hold View
@@ -393,7 +416,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 姓名	Имя	Name
 等级	Уровень	Level
 经验	Опыт	XP
-信用币	Кредиты	Credits
 状态	Состояние	Status
 生命	Здоровье	Health
 氧气	Кислород	Oxygen
@@ -437,6 +459,7 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 左侧	Слева	Left
 左前	Впереди слева	Front left
 无法播放 	Не удаётся воспроизвести 	Cannot play 
+把 mp3 / wav / wma 文件放进这个文件夹，再打开音乐：	Положите файлы mp3 / wav / wma в эту папку и снова откройте «Музыку»:	Put mp3 / wav / wma files in this folder, then reopen Music:
 主屏幕	Главный экран	Home screen
 后台音乐	Воспроизведение музыки	Music playback
 待机	Ожидание	Standby
@@ -697,6 +720,33 @@ SSNN 报道了：{headline} 这事你们怎么看？	SSNN сообщает: {hea
 听说外面不太平。还是{where}待着舒服。	Говорят, там неспокойно. Мне и в {where} хорошо.	Heard it's rough out there. {where} suits me fine.
 收起手机后，游戏会弹出确认框	Игра попросит подтверждение, когда вы уберёте телефон	The game asks to confirm once the phone is away
 可远程接取	Можно принять удалённо	Can be accepted remotely
+大	Больше	Big
+小	Меньше	Small
+豹子	Тройка	Triple
+热帖	Горячие темы	Hot threads
+哟，又来找我了？是想我，还是想赢钱？	О, снова ко мне? Соскучился по мне или по деньгам?	Oh, back for me again? Missed me, or just my money?
+坐近点，我又不咬人……除非你押错。	Садись ближе, я не кусаюсь… если только ты не ошибёшься со ставкой.	Come closer, I don't bite… unless you bet wrong.
+今晚手气好不好，先让姐姐看看你的眼睛。	Дай-ка взгляну тебе в глаза. Я сразу вижу, везучий ли сегодня вечер.	Let me look into your eyes first. I can tell if tonight's your lucky night.
+你盯着骰子看，还是盯着我看？	Ты смотришь на кости или на меня?	Are you watching the dice, or watching me?
+筹码放稳点，手别抖，我看着呢。	Держи кредиты крепче, не дрожи. Я слежу.	Steady hands with those credits. I'm watching.
+这三颗骰子跟了我十年，比男人靠谱。	Эти три кости со мной уже десять лет. Надёжнее любого мужчины.	These three dice have been with me ten years. More reliable than any man.
+押大还是押小？别让我等太久。	Больше или меньше? Не заставляй меня ждать.	Big or small? Don't keep me waiting.
+从新亚特兰蒂斯到阿基拉城，没人比我摇得更稳。	От Новой Атлантиды до Акила-Сити никто не бросает ровнее меня.	From New Atlantis to Akila City, nobody throws steadier than me.
+在星海里漂久了，总要赌一把运气。	Поскитаешься среди звёзд — и захочется испытать удачу.	Drift among the stars long enough and you'll want to try your luck.
+屏住呼吸……我摇得可温柔了。	Затаи дыхание… я бросаю нежно.	Hold your breath… I throw them gently.
+开了哦，别眨眼。	Вот они. Не моргай.	Here they come. Don't blink.
+想看点数？求我呀。	Хочешь увидеть очки? Попроси вежливо.	Want to see the numbers? Ask me nicely.
+赢了？今天的你，有点迷人。	Выиграл? Ты сегодня довольно обаятелен.	You won? You're rather charming tonight.
+运气这么好，是不是偷偷许愿了？	Какая удача… загадал тайком желание?	So lucky… did you make a secret wish?
+拿去吧，别说我没疼你。	Забирай. И не говори, что я тебя не балую.	Take it. Don't say I never spoil you.
+输了也别哭，姐姐替你保管着。	Не плачь. Я сберегу твои кредиты.	Don't cry over it. I'll keep your credits safe for you.
+信用币我收下了，心意也收下了。	Кредиты я забираю… и чувства тоже.	I'll take the credits… and the feelings too.
+再来一把？我知道你舍不得走。	Ещё разок? Я знаю, тебе не хочется уходить.	One more? I know you can't bear to leave.
+豹子！连骰子都为我神魂颠倒。	Тройка! Даже кости от меня без ума.	Three of a kind! Even the dice are head over heels for me.
+押中豹子……算你狠，我心跳都乱了。	Угадал тройку… ты меня поймал. Сердце сбилось с ритма.	You called the triple… you got me. My heart's all out of rhythm.
+信用币不够哦，先去接几单活吧。	Кредитов маловато, дорогой. Возьми пару заказов.	Not enough credits, darling. Take a few jobs first.
+稍等，我先看看你的账户。	Минутку, проверю твой счёт.	One moment, let me check your account.
+账上的信用币对不上，这把不算。	Баланс не сходится. Этот кон не в счёт.	Your balance doesn't add up. This round doesn't count.
 新闻讨论	Обсуждение новостей	News talk
 SSNN 报道和各地传闻	Истории и слухи SSNN	SSNN stories and rumours
 探索与旅行	Исследование	Exploration
@@ -767,6 +817,14 @@ SSNN 的主播是真人吗？	Ведущие SSNN — живые люди?	Are t
 星联执法的网站可以在线缴罚款。	На сайте «Закон Заселённых систем» можно оплатить штрафы онлайн.	The Settled Systems Law site lets you pay fines online.
 去自首，或者躲远一点。	Сдайтесь или держитесь подальше.	Turn yourself in, or stay far away.
 网上缴最省事，不用坐牢。	Онлайн проще всего. Без тюрьмы.	Paying online is easiest. No jail.
+Starfield首家线上赌场上线啦！性感荷官在线发牌。	Первое онлайн-казино Освоенных систем открылось! Очаровательный крупье за вашим столом.	The Settled Systems' first online casino is live! A gorgeous dealer at your table.
+「星河骰宝」开张了：押大押小，信用币直接下注，荷官小姐姐全程在线摇骰子，还会陪你聊天。手机点下面的链接就能装上。	«Звёздный сик-бо» открыт: ставьте кредиты на «больше» или «меньше», милая крупье бросает кости вживую и болтает с вами. Нажмите ссылку ниже, чтобы установить его на телефон.	Starlight Sic Bo is open: bet Big or Small with your credits, a lovely dealer shakes the dice live and chats with you. Tap the link below to install it on your phone.
+真的假的？	Это правда?	Is this for real?
+我昨天赢了五千信用币！	Я вчера выиграл пять тысяч кредитов!	I won five thousand credits yesterday!
+荷官小姐姐好看是好看，就是太会说话，钱全没了。	Крупье красавица и так сладко говорит. Все мои кредиты ушли.	The dealer is gorgeous, and so smooth with words. My credits are all gone.
+星联执法部门知道这个吗……	А власти Освоенных систем об этом знают…	Does Settled Systems law enforcement know about this...
+小赌怡情，量力而行。	Немного азарта — это весело. Знайте меру.	A little bet is fun. Know your limits.
+安装「星河骰宝」	Установить «Звёздный сик-бо»	Install Starlight Sic Bo
 【讨论】{a}	[Обсуждение] {a}	[Discuss] {a}
 有人看了今天的 SSNN 吗？{a}	Кто-нибудь видел сегодняшний SSNN? {a}	Anyone see today's SSNN? {a}
 {a}——大家怎么看？	{a} — что думаете?	{a} - thoughts?
@@ -1081,18 +1139,3 @@ Oishi 拉面：深夜也营业	Лапша «Ойси»: открыто допо�
 一时冲动留下了案底？不用等到被保安拦下。星联执法支持在线查询通缉并缴纳罚款。	Минутная слабость в вашем досье? Не ждите, пока вас остановит охрана. Найдите и оплатите свои награды онлайн.	A moment of weakness on your record? Don't wait for security to stop you. Look up and pay your bounties online.
 缴清罚款后通缉即刻清除，不需要坐牢。	После оплаты штрафа награда снимается сразу. Без тюремного срока.	Once the fine is paid the bounty is cleared at once. No jail time.
 查询通缉	Найти награды	Look up bounties
-头像	Фото	Photo
-设为头像	Сделать фото контакта	Set as photo
-选择头像	Выберите фото	Choose a photo
-无头像	Без фото	No photo
-随机播放	Перемешать	Shuffle
-系统媒体	Медиа Windows	System media
-本地音乐	Моя музыка	My music
-无法读取系统媒体	Не удалось прочитать медиа Windows	Can't read the system's media
-没有正在播放的媒体	Ничего не играет	Nothing is playing
-在 Spotify、网易云音乐、浏览器等应用里播放后，会显示在这里。	Включите музыку в Spotify, NetEase Cloud Music, браузере или другом приложении — она появится здесь.	Play something in Spotify, NetEase Cloud Music, a browser or another app and it shows up here.
-音量在 %s 里调节	Громкость меняется в %s	Change the volume in %s
-网易云音乐	NetEase Cloud Music	NetEase Cloud Music
-QQ音乐	QQ Music	QQ Music
-酷狗音乐	Kugou Music	Kugou Music
-音源	Источник	Source
