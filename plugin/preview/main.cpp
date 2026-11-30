@@ -732,9 +732,7 @@ int main(int argc, char** argv)
 	Press(Ui::Key::kDown);   // the buttons
 	Settle();
 	Sheet(out + "/dd1-dice-bets.png", 6, 40);
-	Press(Ui::Key::kRight);
-	Press(Ui::Key::kRight);
-	Press(Ui::Key::kRight);  // Shake
+	Press(Ui::Key::kRight);  // from Clear (under the single picked) to Shake
 	Press(Ui::Key::kEnter);
 	OS::Pump(true);
 	Sheet(out + "/dd2-dice-shake.png", 42, 60);

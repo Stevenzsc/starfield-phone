@@ -829,10 +829,13 @@ namespace
 				int chip = 0;
 				for (int k = 0; k < int(std::size(R::kChips)); ++k)
 					if (amount >= R::kChips[k]) chip = k;
-				const int n = std::min(3, amount / R::kChips[chip]);
-				for (int k = 0; k < n; ++k) Token(c, r.x + 2, r.y + r.h - 7 - k * 2, kChipCol[chip]);
+				// small cells: along the bottom; the big zones: top left, beside their centred print
+				const bool big = z == R::kSmall || z == R::kBig || z == R::kTriple;
+				const int  ty = big ? r.y + 3 + 4 : r.y + r.h - 7;
+				const int  n = std::min(3, amount / R::kChips[chip]);
+				for (int k = 0; k < n; ++k) Token(c, r.x + 2, ty - k * 2, kChipCol[chip]);
 				const auto label = Short(amount);
-				PixText(c, r.x + 10, r.y + r.h - 7, label.c_str(), { 255, 250, 236 }, 1, true);
+				PixText(c, big ? r.x + 2 : r.x + 10, big ? r.y + 2 + 14 : ty, label.c_str(), { 255, 250, 236 }, 1, true);
 			}
 		}
 
