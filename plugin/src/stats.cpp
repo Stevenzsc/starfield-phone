@@ -3052,9 +3052,8 @@ namespace Stats
 	{
 		auto* p = Player();
 		const long long before = LedgerCredits(p);
-		// the rules pay 0, 2x (Big / Small) or 31x (Any Triple): anything else is not a dice round
-		const bool rules = a_payout == 0 || a_payout == 2 * a_stake || a_payout == 31 * a_stake;
-		if (a_stake <= 0 || a_stake > 1000000 || !rules || before < a_stake) {
+		// no bet on the felt brings back more than 61 times itself (a total of 4 or 17)
+		if (a_stake <= 0 || a_stake > 1000000 || a_payout > 61 * a_stake || before < a_stake) {
 			REX::INFO("dice: bet {} refused (credits {})", a_stake, before);
 			return false;
 		}

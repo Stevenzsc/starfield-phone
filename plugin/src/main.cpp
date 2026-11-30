@@ -34,6 +34,7 @@
 #include "tuner.h"
 #include "ui.h"
 #include "apps/apps.h"
+#include "apps/dice_rules.h"
 #include "os/events.h"
 #include "os/os.h"
 #include "quests.h"
@@ -1374,14 +1375,30 @@ namespace
 				Buzz(0.3f, 0.3f, 0.2f);
 			}
 		});
-		// Dice app: the balance while it is on screen, and one round settled at the throw ("dice:bet:<stake>:<payout>")
+		// Dice app: the balance while it is on screen, and one round settled at the throw
+		// ("dice:bet:<d1><d2><d3>:<zone>=<credits>,..."): the payout is worked out again here from the rules
 		OS::Provide("dice:credits", [](const std::string&) {
 			Apps::DiceSetCredits(Stats::PlayerCredits());
 			return 500;
 		});
 		OS::Handle("dice:bet:", [](const std::string& a_cmd) {
-			long long stake = 0, payout = 0;
-			if (std::sscanf(a_cmd.c_str() + 9, "%lld:%lld", &stake, &payout) != 2 || !Stats::DiceBet(stake, payout)) {
+			DiceRules::Dice dice{};
+			DiceRules::Bets bets{};
+			bool            ok = a_cmd.size() >= 13 && a_cmd[12] == ':';
+			for (int i = 0; ok && i < 3; ++i) dice[std::size_t(i)] = a_cmd[std::size_t(9 + i)] - '0';
+			ok = ok && DiceRules::Valid(dice);
+			for (std::size_t at = 13; ok && at < a_cmd.size();) {
+				char*      end = nullptr;
+				const long zone = std::strtol(a_cmd.c_str() + at, &end, 10);
+				if (*end != '=' || zone < 0 || zone >= DiceRules::kZoneCount) ok = false;
+				const long amount = ok ? std::strtol(end + 1, &end, 10) : 0;
+				if (amount <= 0 || amount > DiceRules::kRoundCap || (*end != ',' && *end)) ok = false;
+				if (ok) bets[std::size_t(zone)] += int(amount);
+				at = std::size_t(end - a_cmd.c_str()) + (*end ? 1 : 0);
+			}
+			const long long stake = DiceRules::Stake(bets);
+			if (!ok || stake <= 0 || stake > DiceRules::kRoundCap || !Stats::DiceBet(stake, DiceRules::Back(bets, dice))) {
+				REX::INFO("dice: round refused '{}'", a_cmd);
 				Apps::DiceRefused();
 				return;
 			}

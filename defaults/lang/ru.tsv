@@ -81,16 +81,18 @@
 还没有照片	Фото пока нет	No photos yet
 手机相机或拍照模式拍的照片会出现在这里	Здесь появятся снимки камеры телефона и фоторежима	Phone camera and photo mode shots appear here
 无头像	Без фото	No photo
-押注	Ставка	Bet
-金额	Сумма	Amount
-摇骰子	Бросить	Roll
-星河骰宝	Звёздный сик-бо	Starlight Sic Bo
-信用币	Кредиты	Credits
-大 · 小 · 豹子	БОЛЬШЕ · МЕНЬШЕ · ТРОЙКА	BIG · SMALL · TRIPLE
-押大小，赢信用币	Ставьте на «больше» или «меньше» и выигрывайте кредиты	Bet Big or Small, win credits
-未结算	Не засчитано	Not settled
+小	Меньше	4-10
+大	Больше	11-17
 路单	Итоги	Results
-余额不足	Мало кредитов	Not enough credits
+押大小 · 赢信用币	БОЛЬШЕ ИЛИ МЕНЬШЕ · ВЫИГРЫШ	BIG OR SMALL · WIN CREDITS
+豹子	Тройка	Triple
+信用币	Кредиты	Credits
+本局	На столе	On the table
+未结算	Не засчитано	Not settled
+筹码	Фишка	Chip
+撤回	Отмена	Undo
+清空	Убрать	Clear
+摇盅	Трясти	Shake
 加载中…	Загрузка…	Loading…
 确认	Подтвердить	Confirm
 切换	Сменить	Switch
@@ -183,7 +185,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 电池消耗	Расход батареи	Battery drain
 应用设置	Настройки приложений	App settings
 关于手机	О телефоне	About phone
-没有应用设置	Ни у одного приложения нет настроек.	No installed app has settings.
 设备	Устройство	Device
 系统	Система	System
 版本	Версия	Version
@@ -296,6 +297,7 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 这笔挂单已经撤回了。	Этот лот уже снят.	This listing was already withdrawn.
 已撤回	Снято	Withdrawn
 物品已放回你的背包。	Предметы вернулись в рюкзак.	The items are back in your pack.
+没有应用设置	Ни у одного приложения нет настроек.	No installed app has settings.
 网易云音乐	NetEase Cloud Music	NetEase Cloud Music
 QQ音乐	QQ Music	QQ Music
 酷狗音乐	Kugou Music	Kugou Music
@@ -349,6 +351,7 @@ QQ音乐	QQ Music	QQ Music
 罚款已缴清	Штраф оплачен	Fine paid
 缴款未完成	Оплата не завершена	Payment not completed
 势力	Фракция	Faction
+金额	Сумма	Amount
 执法系统没有接受这笔付款，请稍后再试，或者当面缴纳。	Служба правопорядка не приняла оплату. Попробуйте позже или заплатите лично.	The law office did not accept the payment. Try again later, or pay in person.
 没有需要缴纳的罚款。	Штрафа нет.	There is no fine to pay.
 余额不足。	Не хватает кредитов.	Not enough credits.
@@ -727,14 +730,19 @@ SSNN 报道了：{headline} 这事你们怎么看？	SSNN сообщает: {hea
 听说外面不太平。还是{where}待着舒服。	Говорят, там неспокойно. Мне и в {where} хорошо.	Heard it's rough out there. {where} suits me fine.
 收起手机后，游戏会弹出确认框	Игра попросит подтверждение, когда вы уберёте телефон	The game asks to confirm once the phone is away
 可远程接取	Можно принять удалённо	Can be accepted remotely
-大	Больше	Big
-小	Меньше	Small
-豹子	Тройка	Triple
+下注	Ставка	Bet
+不输不赢，再来一把？	Ничья. Ещё разок?	Even this time. One more?
+你盯着骰盅看，还是盯着我看？	Ты смотришь на колпак или на меня?	Are you watching the dome, or watching me?
+赢这么多……老板要扣我工资了。	Столько выиграл… начальник урежет мне зарплату.	You won that much… my boss will dock my pay.
+桌上最多押五千，贪心可不好。	Не больше пяти тысяч за кон. Не жадничай.	Five thousand a round, tops. Don't get greedy.
+先下注吧，我等着呢。	Сначала сделай ставку. Я жду.	Place your bets first. I'm waiting.
+全押？好大胆，我喜欢。	Всё на кон? Как смело. Мне нравится.	All in? How bold. I like that.
+押小也没关系，小的……有时候更精致。	Меньше — тоже неплохо. Маленькое бывает… изящнее.	Small is fine. Small can be… more refined.
+星河骰宝	Звёздный сик-бо	Starlight Sic Bo
 热帖	Горячие темы	Hot threads
 哟，又来找我了？是想我，还是想赢钱？	О, снова ко мне? Соскучился по мне или по деньгам?	Oh, back for me again? Missed me, or just my money?
 坐近点，我又不咬人……除非你押错。	Садись ближе, я не кусаюсь… если только ты не ошибёшься со ставкой.	Come closer, I don't bite… unless you bet wrong.
 今晚手气好不好，先让姐姐看看你的眼睛。	Дай-ка взгляну тебе в глаза. Я сразу вижу, везучий ли сегодня вечер.	Let me look into your eyes first. I can tell if tonight's your lucky night.
-你盯着骰子看，还是盯着我看？	Ты смотришь на кости или на меня?	Are you watching the dice, or watching me?
 筹码放稳点，手别抖，我看着呢。	Держи кредиты крепче, не дрожи. Я слежу.	Steady hands with those credits. I'm watching.
 这三颗骰子跟了我十年，比男人靠谱。	Эти три кости со мной уже десять лет. Надёжнее любого мужчины.	These three dice have been with me ten years. More reliable than any man.
 押大还是押小？别让我等太久。	Больше или меньше? Не заставляй меня ждать.	Big or small? Don't keep me waiting.
