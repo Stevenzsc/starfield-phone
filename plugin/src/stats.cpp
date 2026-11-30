@@ -3042,3 +3042,27 @@ namespace Stats
 
 	double NetHours() { return GameHours(); }
 }
+
+namespace Stats
+{
+	long long PlayerCredits() { return LedgerCredits(Player()); }
+
+	bool DiceBet(long long a_stake, long long a_payout)
+	{
+		auto* p = Player();
+		const long long before = LedgerCredits(p);
+		// the rules pay 0, 2x (Big / Small) or 31x (Any Triple): anything else is not a dice round
+		const bool rules = a_payout == 0 || a_payout == 2 * a_stake || a_payout == 31 * a_stake;
+		if (a_stake <= 0 || a_stake > 1000000 || !rules || before < a_stake) {
+			REX::INFO("dice: bet {} refused (credits {})", a_stake, before);
+			return false;
+		}
+		const long long net = a_payout - a_stake;
+		if (net != 0) {
+			ExpectCredits(net, Tr("星河骰宝"));
+			Console(std::string(net > 0 ? "player.additem 0000000F " : "player.removeitem 0000000F ") + std::to_string(net > 0 ? net : -net));
+		}
+		REX::INFO("dice: bet {} paid {} (credits {} -> {})", a_stake, a_payout, before, LedgerCredits(p));
+		return true;
+	}
+}

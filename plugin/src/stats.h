@@ -76,6 +76,10 @@ namespace Stats
 	std::vector<Web::Block> Blocks(const std::vector<Ui::InfoRow>& a_rows);
 
 	void          Console(const std::string& a_line, bool a_log = true);  // run a console command line (Debug.ExecuteConsole)
+	// Dice app: the player's credits (-1 while they can't be read), and one round settled with the console: the stake
+	// a_stake (refused, false, when the player has less) and a_payout back (0 = lost). Labelled in the bank ledger.
+	long long PlayerCredits();
+	bool      DiceBet(long long a_stake, long long a_payout);
 	std::uint32_t CurrentLocationId();                 // the player's location form ID (0 if none)
 
 	// Charge app: the player is at one of their outposts, in a player house, or aboard the home ship

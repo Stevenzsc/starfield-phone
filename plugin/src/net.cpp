@@ -81,6 +81,9 @@ namespace
 		T              title, body;
 		std::vector<T> replies;
 		int            likes;
+		T              link{};            // a link under the post (target to)
+		const char*    to = nullptr;
+		bool           hot = false;       // also listed on the forum's front page
 	};
 	const std::vector<StaticThread>& Statics()
 	{
@@ -133,6 +136,15 @@ namespace
 				{ "不小心在城里拔枪了，现在到处被追。", "Drew a weapon in town by accident and now everyone's after me." },
 				{ { "星联执法的网站可以在线缴罚款。", "The Settled Systems Law site lets you pay fines online." },
 					{ "去自首，或者躲远一点。", "Turn yourself in, or stay far away." }, { "网上缴最省事，不用坐牢。", "Paying online is easiest. No jail." } }, 203 },
+			// the hidden dice app (apps/dice.cpp): its only way in. Kept last, so the other threads keep their "@thread:s<n>"
+			{ "talk", { "Starfield首家线上赌场上线啦！性感荷官在线发牌。", "The Settled Systems' first online casino is live! A gorgeous dealer at your table." },
+				{ "「星河骰宝」开张了：押大押小，信用币直接下注，荷官小姐姐全程在线摇骰子，还会陪你聊天。手机点下面的链接就能装上。",
+					"Starlight Sic Bo is open: bet Big or Small with your credits, a lovely dealer shakes the dice live and chats with you. Tap the link below to install it on your phone." },
+				{ { "真的假的？", "Is this for real?" }, { "我昨天赢了五千信用币！", "I won five thousand credits yesterday!" },
+					{ "荷官小姐姐好看是好看，就是太会说话，钱全没了。", "The dealer is gorgeous, and so smooth with words. My credits are all gone." },
+					{ "星联执法部门知道这个吗……", "Does Settled Systems law enforcement know about this..." },
+					{ "小赌怡情，量力而行。", "A little bet is fun. Know your limits." } },
+				666, { "安装「星河骰宝」", "Install Starlight Sic Bo" }, "app:dice", true },
 		};
 		return t;
 	}
@@ -617,6 +629,15 @@ namespace Net
 			for (const auto& t : g_threads) n += t.board == b.id && Visible(t, a_maxHours);
 			out.push_back(Web::Link(L(b.name), std::string("@board:") + b.id, std::string(L(b.sub)) + " · " + Fill(Tr("{n} 个帖子"), { { "n", std::to_string(n) } })));
 		}
+		// hot threads
+		const auto& st = Statics();
+		bool        hot = false;
+		for (std::size_t i = 0; i < st.size(); ++i) {
+			if (!st[i].hot) continue;
+			if (!hot) out.push_back(Web::Heading(Tr("热帖")));
+			hot = true;
+			out.push_back(Web::Link(L(st[i].title), "@thread:s" + std::to_string(i), std::string(BoardName(st[i].board)) + " · " + Likes(st[i].likes)));
+		}
 		// newest event threads
 		std::vector<const Entry*> fresh;
 		for (auto it = g_threads.rbegin(); it != g_threads.rend() && fresh.size() < 5; ++it) {
@@ -668,6 +689,7 @@ namespace Net
 			out.push_back(Web::Heading(L(s.title)));
 			out.push_back(Web::Note(Handle(Mix(n, 7)) + " · " + BoardName(s.board) + " · " + Likes(s.likes)));
 			out.push_back(Web::Paragraph(L(s.body)));
+			if (s.to) out.push_back(Web::Link(L(s.link), s.to));
 			out.push_back(Web::Heading(Fill(Tr("回复（{n}）"), { { "n", std::to_string(s.replies.size()) } })));
 			for (std::size_t i = 0; i < s.replies.size(); ++i) {
 				out.push_back(Web::Pair(Handle(Mix(n * 31 + i, 9)), L(s.replies[i])));

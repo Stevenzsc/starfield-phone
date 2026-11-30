@@ -6,6 +6,7 @@
 // Each sheet is one transition: frames every 40 ms, left to right, top to bottom.
 
 #include "ui.h"
+#include "apps/apps.h"
 #include "os/os.h"
 #include "gallery.h"
 #include "lang.h"
@@ -705,6 +706,33 @@ int main(int argc, char** argv)
 	Press(Ui::Key::kBack);
 	setMusic(false, 0);  // own files for the rest
 	Settle();
+
+	// Dice app (hidden until its SolNet forum link; installed here through Settings, as the ini does): Small, a stake
+	// of 500, the throw tumbling and settling with live faces, the result, the tile on the home screen
+	{
+		auto v = Ui::GetSettings();
+		v.casino = true;
+		Ui::SetSettings(v);
+		Apps::DiceSetCredits(12450);
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("dice")) OS::Launch(*app);
+		else std::printf("dice: not installed
+");
+	}
+	OS::Pump(true);
+	Sheet(out + "/dd-dice-open.png", 12, 40);
+	Press(Ui::Key::kRight);
+	Press(Ui::Key::kUp);
+	Press(Ui::Key::kUp);
+	Settle();
+	Press(Ui::Key::kEnter);
+	OS::Pump(true);
+	Sheet(out + "/dd1-dice-roll.png", 36, 60);
+	Sheet(out + "/dd2-dice-result.png", 6, 150);
+	Press(Ui::Key::kBack);
+	OS::Pump(true);
+	Settle();
+	Sheet(out + "/dd3-dice-home.png", 6, 40);
 
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
 	{

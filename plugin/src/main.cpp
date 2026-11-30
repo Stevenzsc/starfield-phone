@@ -33,6 +33,7 @@
 #include "screen.h"
 #include "tuner.h"
 #include "ui.h"
+#include "apps/apps.h"
 #include "os/events.h"
 #include "os/os.h"
 #include "quests.h"
@@ -195,6 +196,8 @@ namespace
 				g_cameraAnim = std::atoi(line.c_str() + 12) != 0;
 			} else if (line.rfind("battery=", 0) == 0) {
 				st.battery = std::atoi(line.c_str() + 8);
+			} else if (line.rfind("casino=", 0) == 0) {
+				st.casino = std::atoi(line.c_str() + 7) != 0;
 			} else if (line.rfind("fade_id=", 0) == 0) {
 				Stats::SetFadeNative(std::strtoull(line.c_str() + 8, nullptr, 10));  // Game.FadeOutGame, see stats.cpp
 			}
@@ -256,7 +259,7 @@ namespace
 				const bool ours = line.rfind("brightness=", 0) == 0 || line.rfind("open_key=", 0) == 0 || line.rfind("sound=", 0) == 0 ||
 				                  line.rfind("vibration=", 0) == 0 || line.rfind("music_volume=", 0) == 0 || line.rfind("language=", 0) == 0 ||
 				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0 || line.rfind("music_shuffle=", 0) == 0 ||
-				                  line.rfind("music_source=", 0) == 0;
+				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0;
 				if (!ours) {
 					lines.push_back(line);
 				}
@@ -272,6 +275,7 @@ namespace
 		lines.push_back("language=" + Lang::ModeIni(st.language));
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
 		lines.push_back("battery=" + std::to_string(st.battery));
+		if (st.casino) lines.push_back("casino=1");
 		std::ofstream out(kIniPath, std::ios::trunc);
 		for (const auto& l : lines) {
 			out << l << '\n';
@@ -1358,6 +1362,19 @@ namespace
 				Ui::SetCallResult(Tr("“收到，马上到。”"));
 				Buzz(0.3f, 0.3f, 0.2f);
 			}
+		});
+		// Dice app: the balance while it is on screen, and one round settled at the throw ("dice:bet:<stake>:<payout>")
+		OS::Provide("dice:credits", [](const std::string&) {
+			Apps::DiceSetCredits(Stats::PlayerCredits());
+			return 500;
+		});
+		OS::Handle("dice:bet:", [](const std::string& a_cmd) {
+			long long stake = 0, payout = 0;
+			if (std::sscanf(a_cmd.c_str() + 9, "%lld:%lld", &stake, &payout) != 2 || !Stats::DiceBet(stake, payout)) {
+				Apps::DiceRefused();
+				return;
+			}
+			Buzz(0.25f, 0.15f, 0.12f);  // the dice leave her hand
 		});
 		OS::Provide("quests", [](const std::string&) {
 			auto list = Quests::CollectActive(40);

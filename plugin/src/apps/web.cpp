@@ -493,6 +493,7 @@ namespace
 				const BlockLink* link = m_layout.Link(key, w.sel);
 				if (!link) return false;
 				if (Keyboard(link->target)) return true;  // a search box
+				if (link->target.rfind("app:", 0) == 0) return Apps::OpenHidden(link->target.substr(4));  // installs an app
 				WebLoc to;
 				if (!WebResolve(w, link->target, to)) {
 					OS::Log("web: link target '%s' not found", link->target.c_str());

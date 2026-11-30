@@ -814,6 +814,7 @@ namespace Ui
 		OS::SetLog(a_log);
 		g_fontOk = LoadFont();
 		Apps::RegisterAll();
+		Apps::InstallHidden();
 		for (std::size_t i = 0; i < OS::Apps().size(); ++i) {
 			if (OS::Apps()[i] == OS::Find("charge")) g_charge = int(i);
 		}
@@ -995,6 +996,7 @@ namespace Ui
 	{
 		std::lock_guard lk(g_lock);
 		Svc::Settings::Set(a_settings);
+		Apps::InstallHidden();
 		++g_version;
 	}
 

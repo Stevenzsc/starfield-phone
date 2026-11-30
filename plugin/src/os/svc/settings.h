@@ -20,6 +20,7 @@ namespace Svc::Settings
 		int  language = 2;       // Lang mode: 0 auto (game text language), 1 中文, 2 English (default), 3+ files
 		int  padOpen = 1;        // Gamepad::Open: how the controller takes the phone out (0 off)
 		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
+		bool casino = false;     // the hidden dice app is installed (from its SolNet forum link)
 	};
 
 	const Values& Get();

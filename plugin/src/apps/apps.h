@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 namespace OS
 {
 	class App;
@@ -21,6 +23,17 @@ namespace Apps
 	OS::App& WebApp();
 	OS::App& SettingsApp();
 	OS::App& ChargeApp();
+	OS::App& DiceApp();  // hidden: not in RegisterAll, see InstallHidden
 
 	void RegisterAll();  // once at startup
+
+	// hidden apps: the dice app (星河骰宝) gets its tile once the player follows its SolNet forum link. InstallHidden
+	// registers it when Settings say it is installed (after RegisterAll and after the ini is read); OpenHidden (a
+	// SolNet "app:<id>" link, OnKey with the OS lock held) installs it, saves that, and opens it. False: no such app.
+	void InstallHidden();
+	bool OpenHidden(const std::string& a_id);
+
+	// dice app, game side (without the OS lock): the player's credits (-1 unknown), and a refused round
+	void DiceSetCredits(long long a_credits);
+	void DiceRefused();
 }
