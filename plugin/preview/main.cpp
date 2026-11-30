@@ -604,11 +604,9 @@ int main(int argc, char** argv)
 	{
 		auto v = Svc::Settings::Get();
 		v.language = Lang::ModeOf("ru");
-		std::printf("russian: mode %d, code %s
-", v.language, Lang::Code().c_str());
+		std::printf("russian: mode %d, code %s\n", v.language, Lang::Code().c_str());
 		Svc::Settings::Set(v);
-		std::printf("russian: shown %s, Tr(设置) = %s
-", Lang::Code().c_str(), Tr("设置"));
+		std::printf("russian: shown %s, Tr(设置) = %s\n", Lang::Code().c_str(), Tr("设置"));
 	}
 	for (const char* id : { "settings", "calendar", "quests", "web", "music" }) {
 		{
