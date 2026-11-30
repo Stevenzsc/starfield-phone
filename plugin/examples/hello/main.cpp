@@ -51,7 +51,7 @@ namespace
 			{ "h": { "zh": "外部应用示例", "en": "External app example" } },
 			{ "p": { "zh": "这个应用来自另一个 SFSE 插件，用到了 StarPhoneAPI 的每个函数。",
 			         "en": "This app comes from another SFSE plugin and uses every StarPhoneAPI function." } },
-			{ "kv": [ { "zh": "计数（已保存）", "en": "Count (saved)" }, ")" + Num(g_count) + R"(" ] },
+			{ "kv": [ { "zh": "计数（已保存）", "en": "Count, saved" }, ")" + Num(g_count) + R"(" ] },
 			{ "link": { "zh": "加一", "en": "Add one" }, "to": "add" },
 			{ "link": { "zh": "控件", "en": "Controls" }, "to": "go:controls", "sub": { "zh": "开关、输入框、选项、滑块", "en": "toggle, input, choice, slider" } },
 			{ "link": { "zh": "系统功能", "en": "System" }, "to": "go:system", "sub": { "zh": "键盘、对话框、定时器、声音、震动", "en": "keyboard, dialog, timer, sound, rumble" } },
@@ -66,12 +66,12 @@ namespace
 		static const char* kRanges[] = { "day", "week", "month" };
 		return R"({ "id": "controls", "back": "go:home", "anim": ")" + std::string(a_anim) + R"(", "title": { "zh": "控件", "en": "Controls" }, "blocks": [
 			{ "choice": [ { "zh": "日", "en": "Day" }, { "zh": "周", "en": "Week" }, { "zh": "月", "en": "Month" } ], "to": "range:{i}",
-			  "selected": )" + Num(g_range) + R"(, "tabs": true, "label": { "zh": "标签页（左右切换）", "en": "Tabs (Left / Right)" } },
+			  "selected": )" + Num(g_range) + R"(, "tabs": true, "label": { "zh": "标签页（左右切换）", "en": "Tabs: Left / Right" } },
 			{ "kv": [ { "zh": "当前标签", "en": "Tab" }, ")" + std::string(kRanges[g_range]) + R"(" ] },
 			{ "toggle": { "zh": "闹钟", "en": "Alarm" }, "to": "alarm:{on}", "on": )" + std::string(g_alarm ? "true" : "false") + R"(,
 			  "sub": { "zh": "Enter 切换", "en": "Enter switches it" } },
 			{ "input": { "zh": "名字", "en": "Name" }, "to": "name", "value": )" + Q(g_name) + R"(, "hint": { "zh": "输入名字", "en": "Type a name" }, "max": 16 },
-			{ "kv": [ { "zh": "已保存的名字（本角色）", "en": "Name saved (this character)" }, )" + Q(g_name.empty() ? "-" : g_name) + R"( ] },
+			{ "kv": [ { "zh": "已保存的名字（本角色）", "en": "Name saved for this character" }, )" + Q(g_name.empty() ? "-" : g_name) + R"( ] },
 			{ "slider": { "zh": "音量", "en": "Volume" }, "to": "vol:{n}", "sub": { "zh": "Enter 确认 {n}%", "en": "Enter sets {n}%" },
 			  "min": 0, "max": 100, "start": )" + Num(g_volume) + R"( },
 			{ "kv": [ { "zh": "已设音量", "en": "Volume set" }, ")" + Num(g_volume) + R"(%", )" + std::to_string(g_volume / 100.0) + R"( ] }
@@ -80,7 +80,7 @@ namespace
 
 	std::string SystemPage(const char* a_anim)
 	{
-		const std::string timer = g_timer ? R"({ "zh": "停止定时器", "en": "Stop the timer" })" : R"({ "zh": "启动定时器（每秒）", "en": "Start the timer (every second)" })";
+		const std::string timer = g_timer ? R"({ "zh": "停止定时器", "en": "Stop the timer" })" : R"({ "zh": "启动定时器（每秒）", "en": "Start the timer: every second" })";
 		return R"({ "id": "system", "back": "go:home", "anim": ")" + std::string(a_anim) + R"(", "title": { "zh": "系统功能", "en": "System" }, "blocks": [
 			{ "kv": [ { "zh": "上一个回答", "en": "Last answer" }, )" + Q(g_last.empty() ? "-" : g_last) + R"( ] },
 			{ "link": { "zh": "打开键盘", "en": "Open the keyboard" }, "to": "kbd" },
@@ -95,8 +95,8 @@ namespace
 	std::string PicturePage(const char* a_anim)
 	{
 		return R"({ "id": "picture", "back": "go:home", "anim": ")" + std::string(a_anim) + R"(", "title": { "zh": "自绘图片", "en": "Drawn picture" }, "blocks": [
-			{ "p": { "zh": "下面的图由插件逐像素画出（SetImage），不是文件。定时器开着时会转动。",
-			         "en": "The picture below is drawn pixel by pixel by the plugin (SetImage), not a file. It turns while the timer runs." } },
+			{ "p": { "zh": "下面的图由插件逐像素画出（SetImage 函数），不是文件。定时器开着时会转动。",
+			         "en": "The picture below is drawn pixel by pixel by the plugin with SetImage, not a file. It turns while the timer runs." } },
 			{ "img": "mem:rings" },
 			{ "link": { "zh": "重画", "en": "Draw again" }, "to": "redraw" }
 		] })";
@@ -126,7 +126,7 @@ namespace
 	{
 		return R"({ "id": "settings", "back": "go:home", "anim": ")" + std::string(a_anim) + R"(", "title": { "zh": "示例设置", "en": "Hello settings" }, "blocks": [
 			{ "p": { "zh": "从 设置 > 应用设置 打开。", "en": "Opened from Settings > App settings." } },
-			{ "kv": [ { "zh": "计数（所有角色）", "en": "Count (all characters)" }, ")" + Num(g_count) + R"(" ] },
+			{ "kv": [ { "zh": "计数（所有角色）", "en": "Count, all characters" }, ")" + Num(g_count) + R"(" ] },
 			{ "link": { "zh": "计数清零", "en": "Reset the count" }, "to": "reset" }
 		] })";
 	}
