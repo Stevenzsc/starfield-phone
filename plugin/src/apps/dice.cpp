@@ -574,13 +574,17 @@ namespace
 		// ---- layout and the cached layer ----
 		void Layout(const Canvas& c, int a_top, int a_bottom)
 		{
-			auto&     sc = m_sc;
-			const int s = std::max(1, int(std::lround(c.w / 190.0f)));
-			const int W = c.w / s, H = std::max(1, (a_bottom - a_top) / s);
+			constexpr int kTableH = 5 + 40 + 37 + 13 + 4 + 14, kRailH = 14;
+			constexpr int kWallMin = 84;  // the dealer (waist up) and the boards above the rail
+			auto&         sc = m_sc;
+			// the biggest whole-number scale that keeps the scene about 190 px wide AND fits the wall and the whole table
+			// in the height (the in-game screen is wider than tall: there the height decides and the scene gets wider)
+			const int avail = std::max(1, a_bottom - a_top);
+			const int s = std::max(1, std::min(int(std::lround(c.w / 190.0f)), avail / (kWallMin + kRailH + kTableH)));
+			const int W = c.w / s, H = std::max(1, avail / s);
 			const int ox = (c.w - W * s) / 2;
 			if (sc.s == s && sc.W == W && sc.H == H && sc.top == a_top && sc.ox == ox) return;
 			sc.s = s, sc.W = W, sc.H = H, sc.top = a_top, sc.ox = ox;
-			constexpr int kTableH = 5 + 40 + 37 + 13 + 4 + 14, kRailH = 14;
 			sc.railY = std::max(60, H - kTableH - kRailH);
 			sc.tableY = sc.railY + kRailH;
 			sc.plateY = sc.railY - 1;
