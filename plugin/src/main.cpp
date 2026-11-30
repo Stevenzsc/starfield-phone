@@ -28,6 +28,7 @@
 #include "padhook.h"
 #include "scriptapps.h"
 #include "gallery.h"
+#include "media.h"
 #include "music.h"
 #include "screen.h"
 #include "tuner.h"
@@ -180,6 +181,10 @@ namespace
 				st.vibration = std::atoi(line.c_str() + 10) != 0;
 			} else if (line.rfind("music_volume=", 0) == 0) {
 				st.musicVolume = std::atoi(line.c_str() + 13);
+			} else if (line.rfind("music_shuffle=", 0) == 0) {
+				st.musicShuffle = std::atoi(line.c_str() + 14) != 0;
+			} else if (line.rfind("music_source=", 0) == 0) {
+				st.musicSource = std::atoi(line.c_str() + 13);
 			} else if (line.rfind("language=", 0) == 0) {
 				if (const int m = Lang::ModeOf(line.c_str() + 9); m >= 0) st.language = m;
 			} else if (line.rfind("pad_open=", 0) == 0) {
@@ -250,7 +255,8 @@ namespace
 				}
 				const bool ours = line.rfind("brightness=", 0) == 0 || line.rfind("open_key=", 0) == 0 || line.rfind("sound=", 0) == 0 ||
 				                  line.rfind("vibration=", 0) == 0 || line.rfind("music_volume=", 0) == 0 || line.rfind("language=", 0) == 0 ||
-				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0;
+				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0 || line.rfind("music_shuffle=", 0) == 0 ||
+				                  line.rfind("music_source=", 0) == 0;
 				if (!ours) {
 					lines.push_back(line);
 				}
@@ -261,6 +267,8 @@ namespace
 		lines.push_back(std::string("sound=") + (st.sound ? "1" : "0"));
 		lines.push_back(std::string("vibration=") + (st.vibration ? "1" : "0"));
 		lines.push_back("music_volume=" + std::to_string(st.musicVolume));
+		lines.push_back(std::string("music_shuffle=") + (st.musicShuffle ? "1" : "0"));
+		lines.push_back("music_source=" + std::to_string(st.musicSource));
 		lines.push_back("language=" + Lang::ModeIni(st.language));
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
 		lines.push_back("battery=" + std::to_string(st.battery));
@@ -1443,6 +1451,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Net::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Music::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Lang::Init("Data\\SFSE\\Plugins\\PhoneTest\\lang");  // more UI languages (*.tsv); the folder is optional
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });

@@ -79,4 +79,9 @@ namespace Gfx
 	void Disc(Canvas& c, float a_cx, float a_cy, float a_r, Rgb a_col, float a_alpha = 1.0f);
 	void Ring(Canvas& c, float a_cx, float a_cy, float a_r, float a_t, Rgb a_col, float a_alpha = 1.0f);
 	std::string FirstChar(const std::string& a_utf8);  // first UTF-8 character ("?" for empty), avatars
+
+	// a picture (RGBA8, a_iw x a_ih) filling the box: scaled to cover it, centre cropped (nearest sample)
+	void Cover(Canvas& c, int x0, int y0, int w, int h, const std::uint8_t* a_rgba, int a_iw, int a_ih);
+	// the same in a circle with an anti-aliased edge (avatars)
+	void CoverDisc(Canvas& c, float a_cx, float a_cy, float a_r, const std::uint8_t* a_rgba, int a_iw, int a_ih);
 }

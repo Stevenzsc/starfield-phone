@@ -6,6 +6,7 @@
 #include "gallery.h"
 #include "lang.h"
 #include "os/app.h"
+#include "os/images.h"
 #include "os/kit.h"
 #include "os/log.h"
 #include "os/os.h"
@@ -45,74 +46,14 @@ namespace
 		std::vector<int> photos;  // indexes into the photo list, newest first
 	};
 
-	struct Thumb
-	{
-		std::vector<std::uint8_t> px;  // RGBA8; empty = could not be decoded
-		int                       w = 0, h = 0;
-	};
-
-	// ---- decoding (worker threads): everything here is under g_imgLock; a finished picture bumps g_seq ----
-	std::mutex            g_imgLock;
-	std::atomic_uint32_t  g_seq{ 0 };
-	// the open photo
+	// ---- the open photo, decoded on a worker thread: everything here is under g_imgLock; done bumps g_seq ----
+	// (grid thumbnails come from the shared picture cache, os/images.h)
+	std::mutex                g_imgLock;
+	std::atomic_uint32_t      g_seq{ 0 };
 	std::wstring              g_imgPath;  // photo in g_img (or being loaded)
 	std::vector<std::uint8_t> g_img;      // RGBA8; empty = could not be opened
 	int                       g_imgW = 0, g_imgH = 0, g_imgMaxW = 0, g_imgMaxH = 0;
 	bool                      g_imgLoading = false;
-	// grid thumbnails: one worker, newest request first
-	std::map<std::wstring, Thumb> g_thumbs;
-	std::deque<std::wstring>      g_thumbQueue;
-	std::set<std::wstring>        g_thumbPending;
-	int                           g_thumbWidth = 0;  // tile width the cache was decoded for
-	std::condition_variable       g_thumbCv;
-	bool                          g_thumbWorker = false;
-
-	void ThumbWorker()
-	{
-		for (;;) {
-			std::wstring path;
-			int          width = 0;
-			{
-				std::unique_lock lk(g_imgLock);
-				g_thumbCv.wait(lk, [] { return !g_thumbQueue.empty(); });
-				path = g_thumbQueue.back();  // the newest request is on screen now
-				g_thumbQueue.pop_back();
-				width = g_thumbWidth;
-			}
-			Thumb t;
-			if (!Gallery::Load(path, width, width * 3, t.px, t.w, t.h)) t.px.clear();
-			{
-				std::lock_guard lk(g_imgLock);
-				g_thumbPending.erase(path);
-				if (width == g_thumbWidth) {
-					if (g_thumbs.size() > 240) g_thumbs.clear();  // simple bound: about 240 x 50 KB
-					g_thumbs[path] = std::move(t);
-				}
-			}
-			++g_seq;
-		}
-	}
-
-	// (g_imgLock held) the thumbnail of a_path, or nullptr after queueing it
-	const Thumb* ThumbFor(const std::wstring& a_path, int a_width)
-	{
-		if (a_width != g_thumbWidth) {
-			g_thumbs.clear();
-			g_thumbQueue.clear();
-			g_thumbPending.clear();
-			g_thumbWidth = a_width;
-		}
-		if (const auto it = g_thumbs.find(a_path); it != g_thumbs.end()) return &it->second;
-		if (g_thumbPending.insert(a_path).second) {
-			g_thumbQueue.push_back(a_path);
-			if (!g_thumbWorker) {
-				g_thumbWorker = true;
-				std::thread(ThumbWorker).detach();
-			}
-			g_thumbCv.notify_one();
-		}
-		return nullptr;
-	}
 
 	// day of a photo for the grid's section headers: in-game date when tagged, else the real-world capture date
 	std::string DayOf(const Gallery::Photo& a_p)
@@ -137,7 +78,7 @@ namespace
 			m_confirm = false;
 		}
 
-		unsigned Seq() const override { return g_seq.load(); }  // a picture finished decoding
+		unsigned Seq() const override { return g_seq.load() + Images::Seq(); }  // a picture finished decoding
 
 		bool OnKey(OS::Key a_key) override
 		{
@@ -338,7 +279,10 @@ namespace
 				}
 				const auto& album = CurAlbum();
 				const auto  title = album.title;
-				const bool  ok = Gallery::Delete(m_photos[album.photos[std::size_t(std::clamp(m_index, 0, int(album.photos.size()) - 1))]]);
+				const auto& photo = m_photos[album.photos[std::size_t(std::clamp(m_index, 0, int(album.photos.size()) - 1))]];
+				const auto  display = photo.display;
+				const bool  ok = Gallery::Delete(photo);
+				if (ok) Images::Forget(display);
 				OS::Log("gallery: %s", ok ? "photo moved to the Recycle Bin" : "delete FAILED");
 				Reload();
 				// stay in the same album if it still has photos, else back to the album list
@@ -591,13 +535,12 @@ namespace
 				Rect(c, pad + tw, oy + h.y + int(hf * 0.82f), c.w - 2 * pad - tw, 1, kLine);
 			}
 			{
-				std::lock_guard lk(g_imgLock);
 				for (int i = 0; i < n; ++i) {
 					const auto& it = m_grid[std::size_t(i)];
 					const int   y = oy + it.y;
 					if (y > top + viewH || y + it.h < top) continue;
 					Rect(c, it.x, y, it.w, it.h, kPanel);
-					const Thumb* t = ThumbFor(m_files[std::size_t(i)], colW);
+					const auto t = Images::Get(m_files[std::size_t(i)], colW, colW * 3);
 					if (!t || t->px.empty()) {
 						if (t) TextCentered(c, it.x + it.w / 2, y + it.h / 2 - int(hf * 0.6f), "×", hf, kDim);
 						continue;

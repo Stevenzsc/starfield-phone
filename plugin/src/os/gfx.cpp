@@ -10,6 +10,7 @@
 #	include <stb/stb_truetype.h>
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -343,6 +344,61 @@ namespace Gfx
 				const float d = std::fabs(std::hypot(x + 0.5f - a_cx, y + 0.5f - a_cy) - a_r) - a_t / 2;
 				c.Blend(x, y, a_col, std::clamp(0.5f - d, 0.0f, 1.0f) * a_alpha);
 			}
+	}
+
+	namespace
+	{
+		// the source of each destination pixel of a cover fit (scale to cover the box, centre crop)
+		struct CoverMap
+		{
+			float scale = 1, ox = 0, oy = 0;  // source = (dest - box origin) / scale + offset
+			CoverMap(int w, int h, int a_iw, int a_ih)
+			{
+				scale = std::max(float(w) / float(a_iw), float(h) / float(a_ih));
+				ox = (float(a_iw) - float(w) / scale) * 0.5f;
+				oy = (float(a_ih) - float(h) / scale) * 0.5f;
+			}
+		};
+	}
+
+	void Cover(Canvas& c, int x0, int y0, int w, int h, const std::uint8_t* a_rgba, int a_iw, int a_ih)
+	{
+		if (!a_rgba || a_iw <= 0 || a_ih <= 0 || w <= 0 || h <= 0) return;
+		const CoverMap m(w, h, a_iw, a_ih);
+		const int      cx0 = std::max(0, x0), cx1 = std::min(c.w, x0 + w);
+		const int      cy0 = std::max({ 0, y0, c.clipY0 }), cy1 = std::min({ c.h, y0 + h, c.clipY1 });
+		if (cx0 >= cx1) return;
+		// source columns once per call, then plain row writes (opaque: the picture covers the box)
+		std::vector<int> col(std::size_t(cx1 - cx0));
+		for (int x = cx0; x < cx1; ++x) col[std::size_t(x - cx0)] = std::clamp(int(float(x - x0) / m.scale + m.ox), 0, a_iw - 1);
+		for (int y = cy0; y < cy1; ++y) {
+			const int   sy = std::clamp(int(float(y - y0) / m.scale + m.oy), 0, a_ih - 1);
+			const auto* src = a_rgba + std::size_t(sy) * a_iw * 4;
+			auto*       dst = &c.px[(std::size_t(y) * c.w + cx0) * 4];
+			for (const int sx : col) {
+				const auto* p = src + std::size_t(sx) * 4;
+				dst[0] = p[0], dst[1] = p[1], dst[2] = p[2], dst[3] = 255;
+				dst += 4;
+			}
+		}
+	}
+
+	void CoverDisc(Canvas& c, float a_cx, float a_cy, float a_r, const std::uint8_t* a_rgba, int a_iw, int a_ih)
+	{
+		if (!a_rgba || a_iw <= 0 || a_ih <= 0 || a_r <= 0) return;
+		const int      side = int(std::ceil(a_r * 2));
+		const int      x0 = int(std::floor(a_cx - a_r)), y0 = int(std::floor(a_cy - a_r));
+		const CoverMap m(side, side, a_iw, a_ih);
+		for (int y = y0; y <= y0 + side; ++y) {
+			const int   sy = std::clamp(int(float(y - y0) / m.scale + m.oy), 0, a_ih - 1);
+			const auto* src = a_rgba + std::size_t(sy) * a_iw * 4;
+			for (int x = x0; x <= x0 + side; ++x) {
+				const float a = std::clamp(a_r + 0.5f - std::hypot(x + 0.5f - a_cx, y + 0.5f - a_cy), 0.0f, 1.0f);
+				if (a <= 0) continue;
+				const auto* p = src + std::size_t(std::clamp(int(float(x - x0) / m.scale + m.ox), 0, a_iw - 1)) * 4;
+				c.Blend(x, y, { p[0], p[1], p[2] }, a);
+			}
+		}
 	}
 
 	std::string FirstChar(const std::string& a_utf8)

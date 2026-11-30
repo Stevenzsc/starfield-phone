@@ -17,6 +17,8 @@ namespace Music
 		bool                     playing = false;
 		int                      posMs = 0, lenMs = 0;
 		int                      volume = 60;  // percent
+		bool                     shuffle = false;
+		std::vector<int>         order;  // play order: indexes of titles (shuffled, or 0..n-1); Next follows it
 		std::string              folder;       // display path of the music folder
 		std::string              error;        // last error ("无法播放 xxx"), empty if none
 	};
@@ -30,6 +32,7 @@ namespace Music
 	void Prev();            // back to the start of the track, or the previous one in the first 3 s
 	void Play(int a_index); // play track a_index of titles (the loaded one carries on where it is)
 	void SetVolume(int a_percent);
+	void SetShuffle(bool a_on);  // a new random order starting with the current track (off: file order)
 	void SetLog(void (*a_log)(const char*));  // where to write what the player did and why a file did not play
 
 	// play quieter for a while (1 = normal, 0.1 = a tenth, e.g. during dialogue); fades over about half a second

@@ -11,6 +11,7 @@
 #include "lang.h"
 #include "os/app.h"
 #include "os/svc/settings.h"
+#include "media.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #if __has_include(<stb_image_write.h>)
@@ -290,6 +291,58 @@ namespace
 	{
 		if (!Ui::ExtKeyFirst(a_key)) Ui::Input(a_key);
 	}
+}
+
+// ---- a stand-in for the system media sessions (media.cpp needs Windows.Media.Control and a playing app) ----
+namespace Media
+{
+	namespace
+	{
+		Status   g_fake;
+		unsigned g_fakeSeq = 1;
+		const char* kTitles[] = { "Starfield", "Into the Starfield", "Constellation" };
+		int      g_track = 0;
+	}
+
+	void Start()
+	{
+		if (g_fake.started) return;
+		g_fake.started = g_fake.available = true;
+		g_fake.sessions = { { "Spotify.exe", "Spotify" }, { "cloudmusic.exe", "网易云音乐" } };
+		g_fake.id = "Spotify.exe";
+		g_fake.app = "Spotify";
+		g_fake.title = kTitles[0];
+		g_fake.artist = "Inon Zur";
+		g_fake.album = "Starfield (Original Soundtrack)";
+		g_fake.playing = true;
+		g_fake.posMs = 83000;
+		g_fake.lenMs = 241000;
+		g_fake.canToggle = g_fake.canNext = g_fake.canPrev = g_fake.canShuffle = true;
+		auto px = std::make_shared<std::vector<std::uint8_t>>(std::size_t(200) * 200 * 4);
+		for (int y = 0; y < 200; ++y)
+			for (int x = 0; x < 200; ++x) {
+				auto* d = &(*px)[(std::size_t(y) * 200 + x) * 4];
+				const float r = std::hypot(x - 100.0f, y - 100.0f);
+				d[0] = std::uint8_t(40 + x / 2), d[1] = std::uint8_t(30 + y / 3), d[2] = std::uint8_t(r < 60 ? 220 : 90), d[3] = 255;
+			}
+		g_fake.cover = px;
+		g_fake.coverW = g_fake.coverH = 200;
+		++g_fakeSeq;
+	}
+	Status   Get() { return g_fake; }
+	unsigned Seq() { return g_fakeSeq; }
+	void     Toggle() { g_fake.playing = !g_fake.playing, ++g_fakeSeq; }
+	void     Next() { g_fake.title = kTitles[++g_track % 3], g_fake.posMs = 0, ++g_fakeSeq; }
+	void     Prev() { g_fake.title = kTitles[(g_track += 2) % 3], g_fake.posMs = 0, ++g_fakeSeq; }
+	void     SetShuffle(bool a_on) { g_fake.shuffle = a_on, ++g_fakeSeq; }
+	void     Select(const std::string& a_id)
+	{
+		for (const auto& s : g_fake.sessions) {
+			if (s.id == a_id) g_fake.id = s.id, g_fake.app = s.app;
+		}
+		++g_fakeSeq;
+	}
+	void SetLog(void (*)(const char*)) {}
 }
 
 int main(int argc, char** argv)
@@ -599,6 +652,59 @@ int main(int argc, char** argv)
 	}
 	OS::Pump(true);
 	Sheet(out + "/x6-ext-settings.png", 12, 40);
+
+	// contact photos (from the Gallery's photos), and the Music app's source / shuffle rows and the system media player
+	{
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("contacts")) OS::Launch(*app);
+	}
+	OS::Pump(true);
+	Ui::SetContacts({ { "莎拉·摩根", "附近 5 m", 0x5986, 5.0f, false }, { "萨姆·科尔", "附近 52 m", 0x29D488, 52.0f, false },
+		{ "安德列娅", "飞船，加加林星", 0x59A9, -1.0f, false } });
+	Settle();
+	Press(Ui::Key::kRight);  // choose Sarah's photo
+	Settle();
+	Settle();  // thumbnails decode on the worker
+	Sheet(out + "/y-contacts-pick.png", 6, 40);
+	Press(Ui::Key::kRight);
+	Press(Ui::Key::kEnter);
+	Settle();
+	Settle();
+	Sheet(out + "/y1-contacts-avatar.png", 6, 40);
+	Press(Ui::Key::kEnter);  // the call screen with the photo
+	Settle();
+	Sheet(out + "/y2-contacts-call.png", 6, 40);
+	{
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("music")) OS::Launch(*app);
+	}
+	OS::Pump(true);
+	Settle();
+	auto setMusic = [](bool a_shuffle, int a_source) {  // as the list rows do (Enter on them)
+		std::lock_guard lk(OS::Lock());
+		auto            v = Svc::Settings::Get();
+		v.musicShuffle = a_shuffle;
+		v.musicSource = a_source;
+		Svc::Settings::Set(v);
+	};
+	setMusic(true, 0);
+	Settle();
+	Sheet(out + "/y3-music-rows.png", 6, 40);
+	setMusic(true, 1);  // system media (the source row also starts watching the sessions)
+	Media::Start();
+	{
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("music")) OS::Launch(*app);
+	}
+	OS::Pump(true);
+	Settle();
+	Sheet(out + "/y4-music-system-list.png", 6, 40);
+	Press(Ui::Key::kRight);  // the player of the session shown
+	Settle();
+	Sheet(out + "/y5-music-system-player.png", 12, 40);
+	Press(Ui::Key::kBack);
+	setMusic(false, 0);  // own files for the rest
+	Settle();
 
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
 	{

@@ -25,6 +25,7 @@
 #include <deque>
 #include <filesystem>
 #include <mutex>
+#include <random>
 #include <thread>
 
 #undef GetCurrentTime  // winbase.h macro; IMFMediaEngine has a method of that name
@@ -56,6 +57,7 @@ namespace
 	bool                      g_started = false;
 	bool                      g_scanned = false;
 	int                       g_playIndex = 0;  // track for Cmd::kPlay (the last Play call wins)
+	std::mt19937              g_rng{ std::random_device{}() };
 	std::atomic_uint32_t      g_seq{ 1 };
 	std::atomic<float>        g_duckTarget{ 1.0f };  // SetDuck
 	float                     g_duck = 1.0f;         // level applied now (worker thread only)
@@ -376,8 +378,48 @@ namespace
 		return false;
 	}
 
-	// open and play track a_index (wraps); skips files that cannot be played, at most one round
-	void PlayTrack(int a_index)
+	// g_lock held: the play order for the current files; shuffled, it starts with the current track so the one playing
+	// is not heard again soon
+	void RebuildOrder()
+	{
+		const int n = int(g_files.size());
+		auto&     order = g_status.order;
+		order.resize(std::size_t(n));
+		for (int i = 0; i < n; ++i) order[std::size_t(i)] = i;
+		if (!g_status.shuffle || n < 2) return;
+		std::shuffle(order.begin(), order.end(), g_rng);
+		if (const int cur = g_status.index; cur >= 0 && cur < n) {
+			std::iter_swap(order.begin(), std::find(order.begin(), order.end(), cur));
+		}
+	}
+
+	// g_lock held: the track a_dir steps from a_index in the play order (wraps; a shuffled order is dealt again when it
+	// runs out, without repeating the last track first)
+	int StepLocked(int a_index, int a_dir)
+	{
+		const auto& order = g_status.order;
+		const int   n = int(order.size());
+		if (!n) return -1;
+		const auto it = std::find(order.begin(), order.end(), a_index);
+		if (it == order.end()) return order[a_dir >= 0 ? 0 : std::size_t(n - 1)];
+		const int pos = int(it - order.begin()) + (a_dir >= 0 ? 1 : -1);
+		if (pos >= 0 && pos < n) return order[std::size_t(pos)];
+		if (g_status.shuffle && a_dir >= 0 && n > 1) {  // a new round
+			RebuildOrder();
+			if (g_status.order.front() == a_index) std::iter_swap(g_status.order.begin(), g_status.order.begin() + 1);
+			return g_status.order.front();
+		}
+		return order[std::size_t((pos + n) % n)];
+	}
+
+	int Step(int a_index, int a_dir)
+	{
+		std::lock_guard lk(g_lock);
+		return StepLocked(a_index, a_dir);
+	}
+
+	// open and play track a_index; a file that cannot be played is skipped in a_dir (play order), at most one round
+	void PlayTrack(int a_index, int a_dir = 1)
 	{
 		Close();
 		std::vector<std::wstring> files;
@@ -395,8 +437,8 @@ namespace
 			return;
 		}
 		std::string error;
-		for (int tries = 0; tries < n; ++tries) {
-			const int   i = ((a_index + tries) % n + n) % n;
+		int         i = std::clamp(a_index, 0, n - 1);
+		for (int tries = 0; tries < n; ++tries, i = Step(i, a_dir)) {
 			const auto  name = Utf8(std::filesystem::path(files[i]).filename().wstring());
 			std::string why;
 			if (!Open(files[i], why)) {
@@ -453,6 +495,7 @@ namespace
 			if (g_files[i] == current) g_status.index = i;
 		}
 		g_status.folder = Utf8(dir);
+		RebuildOrder();
 		g_scanned = true;
 	}
 
@@ -500,7 +543,7 @@ namespace
 					break;
 				case Cmd::kNext:
 					if (!g_scanned) Scan();
-					PlayTrack(index + 1);
+					PlayTrack(Step(index, 1));
 					break;
 				case Cmd::kPrev:
 					if (!g_scanned) Scan();
@@ -511,7 +554,7 @@ namespace
 						g_status.playing = true;
 						g_status.posMs = 0;
 					} else {
-						PlayTrack(index < 0 ? 0 : index - 1);
+						PlayTrack(Step(index, -1), -1);
 					}
 					break;
 				case Cmd::kVolume:
@@ -565,7 +608,7 @@ namespace
 					len = g_status.lenMs;
 				}
 				if (playing && Ended(pos, len)) {
-					PlayTrack(index + 1);
+					PlayTrack(Step(index, 1));
 				}
 				if (playing) ++g_seq;
 			}
@@ -622,6 +665,17 @@ namespace Music
 		if (g_started) {
 			g_wake.notify_one();  // start the fade now
 		}
+	}
+
+	void SetShuffle(bool a_on)
+	{
+		{
+			std::lock_guard lk(g_lock);
+			if (g_status.shuffle == a_on && !g_status.order.empty()) return;
+			g_status.shuffle = a_on;
+			RebuildOrder();
+		}
+		++g_seq;
 	}
 
 	void SetVolume(int a_percent)
