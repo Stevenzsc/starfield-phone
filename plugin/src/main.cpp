@@ -25,6 +25,7 @@
 #include "lang.h"
 #include "camera.h"
 #include "gamepad.h"
+#include "padhook.h"
 #include "gallery.h"
 #include "music.h"
 #include "screen.h"
@@ -368,28 +369,33 @@ namespace
 	// A game menu that takes the controls is up (pause menu, console, ...). The phone ignores its keys and buttons
 	// then: B closes the pause menu and must not also put the phone away (the engine refuses the close while the menu
 	// is up, which looked like a stale phone and gave the controls back with the phone still in hand).
-	bool GameMenuOpen()
+	bool GameMenuOpen(bool a_ignoreFavorites = false)
 	{
 		static const RE::BSFixedString kMenus[] = { "PauseMenu", "Console", "MessageBoxMenu", "LoadingMenu", "DataMenu",
 			"InventoryMenu", "MainMenu", "PhotoModeMenu", "DialogueMenu", "BarterMenu", "ContainerMenu",
 			"SpaceshipEditorMenu", "SleepWaitMenu", "PickpocketMenu", "LockpickingMenu", "SecurityMenu", "FavoritesMenu",
 			"GalaxyStarMapMenu", "WorkshopMenu", "SkillsMenu", "StatusMenu", "LevelUpMenu", "BookMenu", "TerminalMenu",
 			"MonocleMenu" };
+		static const RE::BSFixedString kFavorites{ "FavoritesMenu" };
 		static auto next = std::chrono::steady_clock::time_point{};
-		static bool open = false;
+		static bool open = false, openOther = false;  // any menu / any menu but the quick menu (FavoritesMenu)
 		const auto  now = std::chrono::steady_clock::now();
-		if (now < next) return open;
-		next = now + std::chrono::milliseconds(50);
-		open = false;
-		if (auto* ui = RE::UI::GetSingleton()) {
-			for (const auto& m : kMenus) {
-				if (ui->IsMenuOpen(m)) {
-					open = true;
-					break;
+		if (now >= next) {
+			next = now + std::chrono::milliseconds(50);
+			open = openOther = false;
+			if (auto* ui = RE::UI::GetSingleton()) {
+				for (const auto& m : kMenus) {
+					if (ui->IsMenuOpen(m)) {
+						open = true;
+						if (m != kFavorites) {
+							openOther = true;
+							break;
+						}
+					}
 				}
 			}
 		}
-		return open;
+		return a_ignoreFavorites ? openOther : open;
 	}
 
 	void QueuePreloadOpen()
@@ -707,6 +713,17 @@ namespace
 		return used;
 	}
 
+	// Third person: the phone is a 1st-person hand-held object, so the view goes to 1st person for it and back to 3rd
+	// person once it is put away. PlayerCamera::ForceFirstPerson ID 113397 (FUN_141E8C7B0) / ForceThirdPerson ID 113398
+	// (FUN_141E8C840); camera state pointers at +0x188 (index 0 first person, 20 third person), current state +0x10
+	// (CommonLibSF IsInFirstPerson / IsInThirdPerson); checked in Ghidra for 1.16.244, NOT yet verified in game.
+	bool                                  g_restoreThird = false;  // the phone switched the view: go back to 3rd person
+	std::chrono::steady_clock::time_point g_viewWaitUntil{};       // switching to 1st person for an open (0: not)
+	std::chrono::steady_clock::time_point g_viewReached{};         // 1st person reached during that wait (0: not yet)
+	std::chrono::steady_clock::time_point g_viewRestoreAt{};       // go back to 3rd person then (0: not)
+	constexpr auto kViewSettle = std::chrono::milliseconds(400);   // 1st-person body ready before the raise animation
+	constexpr auto kViewRestoreDelay = std::chrono::milliseconds(1500);  // after a close: the put-away animation
+
 	// weapon out when the phone was asked for: holster it first, open once it is away (or after a timeout)
 	std::chrono::steady_clock::time_point g_holsterUntil{};
 	bool                                  g_holstering = false;
@@ -717,6 +734,17 @@ namespace
 			if (g_holstering) return;  // already putting the weapon away for the phone
 			if (Stats::IsSneaking()) {  // the hand animation does not play crouched: no phone
 				Stats::HudNotify(Tr("蹲下时无法使用手机"));
+				return;
+			}
+			if (g_viewWaitUntil != std::chrono::steady_clock::time_point{}) return;  // already going to 1st person
+			if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && cam->IsInThirdPerson()) {
+				// 1st person first; Tick opens the phone once the view is there
+				REX::INFO("phone: third person, switching to first person first");
+				cam->ForceFirstPerson();
+				g_restoreThird = true;
+				g_viewRestoreAt = {};
+				g_viewReached = {};
+				g_viewWaitUntil = std::chrono::steady_clock::now() + std::chrono::seconds(2);
 				return;
 			}
 			if (const int state = Stats::WeaponState(); state != 0) {
@@ -864,9 +892,28 @@ namespace
 		}
 		// the gesture only takes the phone out; with the pad, B puts it away (on the home screen). Holding D-pad down to
 		// scroll must not close it.
-		if (Gamepad::OpenGesture(Gamepad::Open(Ui::GetSettings().padOpen)) && g_steps.empty() && !g_open && !menu) {
-			TogglePhone();
+		// The D-pad opens the game's quick menu (FavoritesMenu) on its own: a gesture held through it still counts, the
+		// quick menu is closed and the phone comes out once it is gone.
+		static std::chrono::steady_clock::time_point padOpenAt{};
+		if (Gamepad::OpenGesture(Gamepad::Open(Ui::GetSettings().padOpen)) && g_steps.empty() && !g_open && !GameMenuOpen(true)) {
+			if (menu) {
+				static const RE::BSFixedString kFavorites{ "FavoritesMenu" };
+				if (auto* q = RE::UIMessageQueue::GetSingleton()) q->AddMessage(kFavorites, RE::UI_MESSAGE_TYPE::kHide);
+				padOpenAt = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+				REX::INFO("input: pad gesture over the quick menu: closed it, phone next");
+			} else {
+				TogglePhone();
+			}
 			g_padNavHold = true;  // the gesture's buttons are still down: no navigation until they are released
+		}
+		if (padOpenAt != std::chrono::steady_clock::time_point{} && std::chrono::steady_clock::now() >= padOpenAt) {
+			if (!menu) {
+				padOpenAt = {};
+				if (!g_open && g_steps.empty()) TogglePhone();
+			} else if (std::chrono::steady_clock::now() >= padOpenAt + std::chrono::seconds(2)) {
+				padOpenAt = {};  // the quick menu stayed: give up
+				REX::INFO("input: quick menu still open, phone not taken out");
+			}
 		}
 		if (menu) {
 			g_padNavHold = true;  // buttons pressed in the menu (B closes it) do nothing on the phone until released
@@ -958,6 +1005,41 @@ namespace
 				if (ui && ui->IsMenuOpen(kFavorites)) {
 					if (auto* q = RE::UIMessageQueue::GetSingleton()) q->AddMessage(kFavorites, RE::UI_MESSAGE_TYPE::kHide);
 					REX::INFO("input: FavoritesMenu opened over the phone, closed");
+				}
+			}
+		}
+
+		// third person (TogglePhone): open once the view is 1st person and has settled; back to 3rd person after a close
+		{
+			using tp = std::chrono::steady_clock::time_point;
+			const auto now = std::chrono::steady_clock::now();
+			auto*      cam = RE::PlayerCamera::GetSingleton();
+			if (g_viewWaitUntil != tp{}) {
+				if (g_viewReached == tp{} && cam && cam->IsInFirstPerson()) g_viewReached = now;
+				if (g_viewReached != tp{} && now - g_viewReached >= kViewSettle) {
+					g_viewWaitUntil = {};
+					g_viewReached = {};
+					if (!g_open && !menu) TogglePhone();
+				} else if (now >= g_viewWaitUntil) {
+					REX::INFO("phone: no first person view after 2 s, not opening");
+					g_viewWaitUntil = {};
+					g_viewReached = {};
+					g_restoreThird = false;
+				}
+			}
+			static bool wasOpen = false;
+			if (g_open && !wasOpen) {
+				g_viewRestoreAt = {};  // open again (or the preload's second open): stay in 1st person
+			} else if (!g_open && wasOpen && g_restoreThird) {
+				g_viewRestoreAt = now + kViewRestoreDelay;
+			}
+			wasOpen = g_open;
+			if (g_viewRestoreAt != tp{} && now >= g_viewRestoreAt && !g_open && g_steps.empty() && !g_holstering && !menu) {
+				g_viewRestoreAt = {};
+				g_restoreThird = false;
+				if (cam && cam->IsInFirstPerson()) {
+					REX::INFO("phone: back to third person");
+					cam->ForceThirdPerson();
 				}
 			}
 		}
@@ -1294,6 +1376,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Tuner::Install();
 	Stats::InstallPhotoModeHook();
+	PadHook::Install();
 	if (const auto* msg = SFSE::GetMessagingInterface(); !msg || !msg->RegisterListener(OnMessage)) {
 		REX::ERROR("could not register for SFSE messages");
 	}

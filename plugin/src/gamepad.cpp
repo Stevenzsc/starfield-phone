@@ -1,4 +1,4 @@
-// XInput controller polling for the phone.
+// Controller input for the phone: the game's button events (FeedGame) merged with XInput polling.
 
 #include "gamepad.h"
 
@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <cstdlib>
+#include <mutex>
 
 namespace
 {
@@ -26,6 +27,16 @@ namespace
 	bool              g_gestureLatched = false;
 	bool              g_stickActive = false;  // a stick is pushed (last poll)
 	bool              g_active = false;       // pad used in the last Update (button down or stick pushed)
+
+	// the game's button events (FeedGame, any thread): a held button sends an event every game frame, so a button not
+	// heard of for kGameStale counts as released (a release event the hooks did not see must not leave it stuck)
+	std::mutex        g_gameLock;
+	std::uint32_t     g_gameHeld = 0;   // down in the last event of each button
+	std::uint32_t     g_gameTaps = 0;   // went down since the last Update (a press and release between two Updates)
+	clock::time_point g_gameSeen[32]{};
+	clock::time_point g_gameLast{};     // last gamepad event of any button
+	constexpr auto    kGameStale = std::chrono::milliseconds(250);
+	constexpr auto    kGameConnected = std::chrono::seconds(30);  // a pad the game heard from lately counts as connected
 
 	constexpr auto kPollEvery = std::chrono::milliseconds(8);
 	constexpr auto kScanEvery = std::chrono::seconds(1);  // XInputGetState on an empty slot is slow: look rarely
@@ -68,18 +79,11 @@ namespace
 		                std::abs(int(st.Gamepad.sThumbRX)) > kStickActive || std::abs(int(st.Gamepad.sThumbRY)) > kStickActive;
 		return b;
 	}
-}
 
-namespace Gamepad
-{
-	void Update()
+	// the buttons XInput reports down (0 without an XInput pad)
+	std::uint32_t ReadXInput(clock::time_point a_now)
 	{
-		g_pressed = 0;
-		g_repeat = 0;
-		g_active = false;
-		const auto now = clock::now();
-		if (now < g_nextPoll || !Load()) return;
-		g_nextPoll = now + kPollEvery;
+		if (!Load()) return 0;
 		std::uint32_t b = 0;
 		bool          ok = false;
 		if (g_pad >= 0) {
@@ -87,20 +91,72 @@ namespace Gamepad
 			if (!ok) g_pad = -1;
 		}
 		if (g_pad < 0) {
-			if (now < g_nextScan) {
-				g_now = g_prev = 0;
-				return;
-			}
-			g_nextScan = now + kScanEvery;
+			g_stickActive = false;
+			if (a_now < g_nextScan) return 0;
+			g_nextScan = a_now + kScanEvery;
 			for (int i = 0; i < 4 && g_pad < 0; ++i) {
 				b = Read(i, ok);
 				if (ok) g_pad = i;
 			}
 			if (g_pad < 0) {
-				g_now = g_prev = 0;
-				return;
+				g_stickActive = false;
+				return 0;
 			}
 		}
+		return b;
+	}
+
+	// the buttons the game's events report down, plus the ones tapped since the last call
+	std::uint32_t ReadGame(clock::time_point a_now)
+	{
+		std::lock_guard lk(g_gameLock);
+		for (int i = 0; i < 32; ++i) {
+			const std::uint32_t m = 1u << i;
+			if ((g_gameHeld & m) && a_now - g_gameSeen[i] > kGameStale) g_gameHeld &= ~m;
+		}
+		const std::uint32_t b = g_gameHeld | g_gameTaps;
+		g_gameTaps = 0;
+		return b;
+	}
+}
+
+namespace Gamepad
+{
+	void FeedGame(std::uint32_t a_code, float a_value, float a_held)
+	{
+		std::uint32_t m = 0;
+		if (a_code == 9) {
+			m = kLT;
+		} else if (a_code == 10) {
+			m = kRT;
+		} else if (a_code != 0 && (a_code & (a_code - 1)) == 0 && (a_code & 0xF3FF)) {
+			m = a_code;  // one button: its XInput mask
+		}
+		if (!m) return;  // thumbsticks (11, 12) and anything else
+		const bool down = a_value > 0.5f;
+		const auto now = clock::now();
+		std::lock_guard lk(g_gameLock);
+		g_gameLast = now;
+		const int i = Bit(m);
+		if (down) {
+			// a new press (not a hold that went stale over a long frame, which would press the button a second time)
+			if (!(g_gameHeld & m) && a_held <= 0.0f) g_gameTaps |= m;
+			g_gameHeld |= m;
+			g_gameSeen[i] = now;
+		} else {
+			g_gameHeld &= ~m;
+		}
+	}
+
+	void Update()
+	{
+		g_pressed = 0;
+		g_repeat = 0;
+		g_active = false;
+		const auto now = clock::now();
+		if (now < g_nextPoll) return;
+		g_nextPoll = now + kPollEvery;
+		const std::uint32_t b = ReadXInput(now) | ReadGame(now);
 		g_prev = g_now;
 		g_now = b;
 		g_pressed = g_now & ~g_prev;
@@ -121,7 +177,12 @@ namespace Gamepad
 		}
 	}
 
-	bool          Connected() { return g_pad >= 0; }
+	bool Connected()
+	{
+		if (g_pad >= 0) return true;
+		std::lock_guard lk(g_gameLock);
+		return g_gameLast != clock::time_point{} && clock::now() - g_gameLast < kGameConnected;
+	}
 	bool          Active() { return g_active; }
 	bool          Down(std::uint32_t a_buttons) { return a_buttons && (g_now & a_buttons) == a_buttons; }
 	bool          Pressed(std::uint32_t a_button) { return (g_pressed & a_button) != 0; }

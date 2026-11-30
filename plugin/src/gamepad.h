@@ -2,8 +2,10 @@
 
 #include <cstdint>
 
-// Controller input for the phone, read with XInput (the game reads the same pad; XInput allows several readers).
-// Call Update() once per game tick; the rest reports what Update() saw. Game thread only.
+// Controller input for the phone from two sources: the game's own button events (FeedGame, from padhook.cpp: every
+// pad the game supports, PlayStation pads included) and XInput (the game reads the same pad; XInput allows several
+// readers). A button is down when either source says so.
+// Call Update() once per game tick; the rest reports what Update() saw. Game thread only, except FeedGame.
 // This file does not use CommonLibSF.
 namespace Gamepad
 {
@@ -26,6 +28,11 @@ namespace Gamepad
 		kLT = 0x10000,  // triggers past half way
 		kRT = 0x20000,
 	};
+
+	// a gamepad button event from the game's input queue: a_code = the game's button code (the XInput mask of the button,
+	// 9 = left trigger, 10 = right trigger), a_value = 1 down / 0 released (triggers: 0..1), a_held = seconds it has
+	// been down before this event (0 on the press itself). Any thread.
+	void FeedGame(std::uint32_t a_code, float a_value, float a_held);
 
 	void Update();
 	bool Connected();
