@@ -1,11 +1,16 @@
-// Phone UI translations (Chinese source text -> English).
+// Phone UI translations: Chinese source text -> English (compiled in) or another language (a file read by Lang::Init).
 
 #include "lang.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cstdio>
 #include <deque>
+#include <filesystem>
+#include <fstream>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -13,8 +18,7 @@
 
 namespace
 {
-	std::atomic_int  g_mode{ 2 };  // English unless the ini says otherwise
-	std::atomic_bool g_gameEnglish{ false };
+	std::atomic_int g_mode{ 2 };  // English unless the ini says otherwise
 
 	// runtime translations (Lang::AddRuntime): never removed, so Tr's pointers stay valid
 	std::mutex                                       g_runtimeLock;
@@ -38,6 +42,10 @@ namespace
 			{ "前哨站", "Outposts" },
 			{ "档案", "Profile" },
 			{ "切换", "Switch" },
+			// Music app glyphs when the icon font is missing
+			{ "乐", "♪" },
+			{ "停", "II" },
+			{ "播", ">" },
 			// SolNet browser
 			{ "搜索星网…", "Search SolNet..." },
 			{ "支持拼音首字母", "Words or pinyin initials" },
@@ -722,70 +730,264 @@ namespace
 	constexpr const char* kWeekZhLong[] = { "星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六" };
 	constexpr const char* kWeekEn[] = { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" };
 	constexpr const char* kWeekEnLong[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+
+	// a language file (tools/lang_strings.py): translations by Chinese source text, plus the calendar keys ("@month1")
+	struct File
+	{
+		std::map<std::string, std::string, std::less<>> text;
+	};
+
+	// Languages and files are set up by Init before the phone runs and never change afterwards, so readers need no lock.
+	// Files are never freed: Tr hands out pointers into them.
+	std::vector<Lang::Language>                  g_langs = { { "zhhans", "中文" }, { "en", "English" } };
+	std::map<std::string, std::unique_ptr<File>> g_files;
+	std::mutex                                   g_gameLock;
+	std::string                                  g_gameCode = "en";  // auto mode (g_gameLock)
+	std::atomic_int                              g_shown{ 1 };       // index into g_langs of the language shown now
+	std::atomic<const File*>                     g_file{ nullptr };  // its file; nullptr for Chinese and English
+
+	std::string Lower(std::string_view a_s)
+	{
+		std::string out(a_s);
+		for (auto& ch : out) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+		return out;
+	}
+
+	std::string Unescape(std::string_view a_s)
+	{
+		std::string out;
+		out.reserve(a_s.size());
+		for (std::size_t i = 0; i < a_s.size(); ++i) {
+			if (a_s[i] == '\\' && i + 1 < a_s.size()) {
+				const char n = a_s[++i];
+				out += n == 'n' ? '\n' : n == 't' ? '\t' : n;
+			} else {
+				out += a_s[i];
+			}
+		}
+		return out;
+	}
+
+	std::unique_ptr<File> ReadFile(const std::filesystem::path& a_path)
+	{
+		std::ifstream in(a_path, std::ios::binary);
+		if (!in) return nullptr;
+		auto        file = std::make_unique<File>();
+		std::string line;
+		bool        first = true;
+		while (std::getline(in, line)) {
+			if (!line.empty() && line.back() == '\r') line.pop_back();
+			if (first && line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);  // UTF-8 BOM
+			first = false;
+			if (line.empty() || line[0] == '#') continue;
+			const auto tab = line.find('\t');
+			if (tab == std::string::npos) continue;
+			const auto end = line.find('\t', tab + 1);
+			auto       value = Unescape(std::string_view(line).substr(tab + 1, end == std::string::npos ? std::string::npos : end - tab - 1));
+			if (value.empty()) continue;  // not translated yet: English
+			file->text.emplace(Unescape(std::string_view(line).substr(0, tab)), std::move(value));
+		}
+		return file;
+	}
+
+	// the language shown, from the mode and the game's language
+	void Apply()
+	{
+		const int mode = g_mode.load();
+		int       shown = 1;
+		if (mode == 0) {
+			std::lock_guard lk(g_gameLock);
+			for (std::size_t i = 0; i < g_langs.size(); ++i) {
+				if (g_langs[i].code == g_gameCode) shown = int(i);
+			}
+		} else if (mode - 1 < int(g_langs.size())) {
+			shown = mode - 1;
+		}
+		const File* file = nullptr;
+		if (shown >= 2) {
+			const auto it = g_files.find(g_langs[std::size_t(shown)].code);
+			file = it == g_files.end() ? nullptr : it->second.get();
+		}
+		g_file = file;
+		g_shown = shown;
+	}
+
+	// a calendar word of the current language file, else a_fallback
+	std::string Cal(const std::string& a_key, std::string a_fallback)
+	{
+		const auto* s = Lang::Find(a_key);
+		return s ? *s : a_fallback;
+	}
+
+	// "{d} {mon} {y}": day, month number, short month name, month name, year
+	std::string Fill(std::string a_format, unsigned a_year, unsigned a_m0, unsigned a_day)
+	{
+		const unsigned    m = a_m0 % 12;
+		const std::string monthEn = kMonthsEn[m];
+		const std::pair<const char*, std::string> vars[] = {
+			{ "{d}", std::to_string(a_day) },
+			{ "{m}", std::to_string(m + 1) },
+			{ "{mon}", Cal("@mon" + std::to_string(m + 1), monthEn.substr(0, 3)) },
+			{ "{month}", Cal("@month" + std::to_string(m + 1), monthEn) },
+			{ "{y}", std::to_string(a_year) },
+		};
+		for (const auto& [key, value] : vars) {
+			const std::string_view k(key);
+			for (auto at = a_format.find(k); at != std::string::npos; at = a_format.find(k, at + value.size())) {
+				a_format.replace(at, k.size(), value);
+			}
+		}
+		return a_format;
+	}
 }
 
 namespace Lang
 {
-	void SetMode(int a_mode) { g_mode = (a_mode < 0 || a_mode > 2) ? 2 : a_mode; }
-	int  Mode() { return g_mode.load(); }
+	void Init(const char* a_folder)
+	{
+		std::error_code       ec;
+		std::vector<Language> found;
+		for (const auto& entry : std::filesystem::directory_iterator(a_folder, ec)) {
+			if (!entry.is_regular_file(ec) || Lower(entry.path().extension().string()) != ".tsv") continue;
+			const auto code = Lower(entry.path().stem().string());
+			if (code == "zhhans" || code == "en" || g_files.count(code)) continue;
+			auto file = ReadFile(entry.path());
+			if (!file) continue;
+			const auto name = file->text.find("@name");
+			found.push_back({ code, name == file->text.end() ? code : name->second });
+			g_files.emplace(code, std::move(file));
+		}
+		std::sort(found.begin(), found.end(), [](const Language& a, const Language& b) { return a.code < b.code; });
+		g_langs.insert(g_langs.end(), found.begin(), found.end());
+		Apply();
+	}
+
+	const std::vector<Language>& Languages() { return g_langs; }
+
+	void SetMode(int a_mode)
+	{
+		g_mode = (a_mode < 0 || a_mode >= ModeCount()) ? 2 : a_mode;
+		Apply();
+	}
+
+	int Mode() { return g_mode.load(); }
+	int ModeCount() { return 1 + int(g_langs.size()); }
 
 	const char* ModeName(int a_mode)
 	{
-		switch (a_mode) {
-		case 1: return "中文";
-		case 2: return "English";
-		default: return Tr("自动");
-		}
+		if (a_mode <= 0 || a_mode > int(g_langs.size())) return Tr("自动");
+		return g_langs[std::size_t(a_mode - 1)].name.c_str();
 	}
 
-	void SetGameEnglish(bool a_english) { g_gameEnglish = a_english; }
-
-	bool English()
+	int ModeOf(std::string_view a_ini)
 	{
-		const int m = g_mode.load();
-		return m == 2 || (m == 0 && g_gameEnglish.load());
+		while (!a_ini.empty() && (a_ini.back() == ' ' || a_ini.back() == '\t')) a_ini.remove_suffix(1);
+		while (!a_ini.empty() && (a_ini.front() == ' ' || a_ini.front() == '\t')) a_ini.remove_prefix(1);
+		const auto s = Lower(a_ini);
+		if (s == "auto" || s == "0") return 0;
+		if (s == "1" || s == "zh") return 1;
+		if (s == "2") return 2;
+		for (std::size_t i = 0; i < g_langs.size(); ++i) {
+			if (g_langs[i].code == s) return int(i) + 1;
+		}
+		return -1;
+	}
+
+	std::string ModeIni(int a_mode)
+	{
+		if (a_mode <= 0 || a_mode > int(g_langs.size())) return "auto";
+		return g_langs[std::size_t(a_mode - 1)].code;
+	}
+
+	void SetGameLanguage(const std::string& a_code)
+	{
+		{
+			std::lock_guard lk(g_gameLock);
+			g_gameCode = Lower(a_code);
+		}
+		Apply();
+	}
+
+	const std::string& Code() { return g_langs[std::size_t(g_shown.load())].code; }
+	bool               Chinese() { return g_shown.load() == 0; }
+
+	const std::string* Find(std::string_view a_zh)
+	{
+		const File* file = g_file.load();
+		if (!file) return nullptr;
+		const auto it = file->text.find(a_zh);
+		return it == file->text.end() ? nullptr : &it->second;
+	}
+
+	const char* Pick(const char* a_zh, const char* a_en)
+	{
+		if (!a_zh || Chinese()) return a_zh;
+		if (const auto* s = Find(a_zh)) return s->c_str();
+		return a_en && *a_en ? a_en : a_zh;
+	}
+
+	const std::string& Pick(const std::string& a_zh, const std::string& a_en)
+	{
+		if (Chinese()) return a_zh.empty() ? a_en : a_zh;
+		if (const auto* s = Find(a_zh)) return *s;
+		return a_en.empty() ? a_zh : a_en;
 	}
 
 	std::string Date(unsigned a_year, unsigned a_m0, unsigned a_day)
 	{
-		char buf[64];
-		if (English()) std::snprintf(buf, sizeof(buf), "%.3s %u, %u", kMonthsEn[a_m0 % 12], a_day, a_year);
-		else std::snprintf(buf, sizeof(buf), "%u年%u月%u日", a_year, a_m0 + 1, a_day);
-		return buf;
+		if (Chinese()) {
+			char buf[64];
+			std::snprintf(buf, sizeof(buf), "%u年%u月%u日", a_year, a_m0 % 12 + 1, a_day);
+			return buf;
+		}
+		return Fill(Cal("@date", "{mon} {d}, {y}"), a_year, a_m0, a_day);
 	}
 
 	std::string MonthDay(unsigned a_m0, unsigned a_day)
 	{
-		char buf[32];
-		if (English()) std::snprintf(buf, sizeof(buf), "%.3s %u", kMonthsEn[a_m0 % 12], a_day);
-		else std::snprintf(buf, sizeof(buf), "%u月%u日", a_m0 + 1, a_day);
-		return buf;
+		if (Chinese()) {
+			char buf[32];
+			std::snprintf(buf, sizeof(buf), "%u月%u日", a_m0 % 12 + 1, a_day);
+			return buf;
+		}
+		return Fill(Cal("@monthday", "{mon} {d}"), 0, a_m0, a_day);
 	}
 
 	std::string Month(unsigned a_m0)
 	{
-		char buf[32];
-		if (English()) std::snprintf(buf, sizeof(buf), "%s", kMonthsEn[a_m0 % 12]);
-		else std::snprintf(buf, sizeof(buf), "%u月", a_m0 + 1);
-		return buf;
+		if (Chinese()) return std::to_string(a_m0 % 12 + 1) + "月";
+		return Fill("{month}", 0, a_m0, 1);
 	}
 
 	std::string Year(unsigned a_year)
 	{
-		char buf[16];
-		std::snprintf(buf, sizeof(buf), English() ? "%u" : "%u年", a_year);
-		return buf;
+		if (Chinese()) return std::to_string(a_year) + "年";
+		return Fill(Cal("@year", "{y}"), a_year, 0, 1);
 	}
 
-	const char* WeekdayShort(int a_wd) { return (English() ? kWeekEn : kWeekZh)[((a_wd % 7) + 7) % 7]; }
-	const char* WeekdayLong(int a_wd) { return (English() ? kWeekEnLong : kWeekZhLong)[((a_wd % 7) + 7) % 7]; }
+	const char* WeekdayShort(int a_wd)
+	{
+		const int wd = ((a_wd % 7) + 7) % 7;
+		if (Chinese()) return kWeekZh[wd];
+		const auto* s = Find("@wd" + std::to_string(wd));
+		return s ? s->c_str() : kWeekEn[wd];
+	}
+
+	const char* WeekdayLong(int a_wd)
+	{
+		const int wd = ((a_wd % 7) + 7) % 7;
+		if (Chinese()) return kWeekZhLong[wd];
+		const auto* s = Find("@wdlong" + std::to_string(wd));
+		return s ? s->c_str() : kWeekEnLong[wd];
+	}
 }
 
 const char* Tr(const char* a_zh)
 {
-	if (!a_zh || !Lang::English()) {
+	if (!a_zh || Lang::Chinese()) {
 		return a_zh;
 	}
+	if (const auto* s = Lang::Find(a_zh)) return s->c_str();
 	const auto& t = Table();
 	const auto  it = t.find(a_zh);
 	if (it != t.end()) return it->second;

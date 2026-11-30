@@ -1,0 +1,1081 @@
+# StarPhone UI in Russian. Columns: Chinese source, Russian, English (reference). Format: tools/lang_strings.py.
+@name	Русский
+@date	{d} {mon} {y}
+@monthday	{d} {mon}
+@year	{y}
+@month1	Январь
+@month2	Февраль
+@month3	Март
+@month4	Апрель
+@month5	Май
+@month6	Июнь
+@month7	Июль
+@month8	Август
+@month9	Сентябрь
+@month10	Октябрь
+@month11	Ноябрь
+@month12	Декабрь
+@mon1	января
+@mon2	февраля
+@mon3	марта
+@mon4	апреля
+@mon5	мая
+@mon6	июня
+@mon7	июля
+@mon8	августа
+@mon9	сентября
+@mon10	октября
+@mon11	ноября
+@mon12	декабря
+@wd0	Вс
+@wd1	Пн
+@wd2	Вт
+@wd3	Ср
+@wd4	Чт
+@wd5	Пт
+@wd6	Сб
+@wdlong0	Воскресенье
+@wdlong1	Понедельник
+@wdlong2	Вторник
+@wdlong3	Среда
+@wdlong4	Четверг
+@wdlong5	Пятница
+@wdlong6	Суббота
+应用出错，已停止响应。	Приложение столкнулось с ошибкой и перестало отвечать.	The app ran into an error and stopped responding.
+退格	Bksp	Bksp
+返回	Назад	Back
+日历	Календарь	Calendar
+拍照	Снимок	Shoot
+变焦	Зум	Zoom
+滤镜	Фильтр	Filter
+取景中…	Кадрирование…	Framing…
+充电中…按任意键	Зарядка... нажмите любую клавишу	Charging... press any key
+收起	Убрать	Put away
+连接充电器	Подключить зарядку	Connect charger
+充电	Зарядка	Charge
+电量耗尽	Батарея разряжена	Battery empty
+已找到充电器	Зарядка найдена	Charger found
+附近没有充电器	Здесь нет зарядки	No charger here
+仅限前哨站、家园飞船和房产	Только на аванпостах, на своём корабле и в домах	Outposts, home ship and houses only
+亮屏	Экран вкл.	Screen on
+自上次充满	С полной зарядки	Since full charge
+电池消耗已关闭（设置）	Расход батареи выключен (Настройки)	Battery drain is off (Settings)
+还没有用过电	Батарея ещё не расходовалась	No battery used yet
+正在请求…	Запрос…	Requesting…
+选择	Выбрать	Select
+呼叫	Позвонить	Call
+%d 人	%d	%d
+联系人	Контакты	Contacts
+读取中…	Загрузка…	Loading…
+没有船员	Нет экипажа	No crew
+分配到家园飞船的船员会出现在这里	Здесь появятся экипаж и спутники	Ship crew and companions appear here
+已阵亡	Мёртв	Dead
+叫过来	Ко мне	Come here
+挂断	Сбросить	Hang up
+无法接通	Недоступен	Unreachable
+通话中…	Идёт звонок…	In call…
+让对方传送到你身边	Переносит их к вам	Brings them to where you are
+确认	Подтвердить	Confirm
+切换	Сменить	Switch
+输入	Тип	Type
+打开	Открыть	Open
+加载中…	Загрузка…	Loading…
+确定	ОК	OK
+未知日期	Дата неизвестна	Unknown date
+全部照片	Все фото	All photos
+未知位置	Место неизвестно	Unknown location
+没有位置记录的照片	Фото без места	Photos without a location
+%d 张	Фото: %d	%d photos
+相册	Галерея	Gallery
+还没有照片	Фото пока нет	No photos yet
+手机相机或拍照模式拍的照片会出现在这里	Здесь появятся снимки камеры телефона и фоторежима	Phone camera and photo mode shots appear here
+照片	 фото	 photos
+翻看	Смотреть	Browse
+确认删除	Подтвердить	Confirm
+删除	Удалить	Delete
+这个相册是空的	Альбом пуст	This album is empty
+无法打开	Не удаётся открыть	Cannot open
+手机	Телефон	Phone
+拍照模式	Фоторежим	Photo mode
+再按 Enter 删除（移到回收站）	Ещё раз Enter: удалить (в корзину)	Enter again: delete (Recycle Bin)
+位置未知	Место неизвестно	Location unknown
+，	, 	, 
+GPS 无信号	Нет сигнала GPS	GPS no signal
+查看	Смотреть	View
+滚动	Прокрутка	Scroll
+确认清除	Подтвердить	Confirm
+全部清除	Очистить всё	Clear all
+%d 条	%d	%d
+消息	Сообщения	Messages
+没有消息	Нет сообщений	No messages
+任务目标更新、升级会出现在这里	Здесь появятся обновления заданий и новые уровни	Quest updates and level-ups appear here
+切歌	Следить	Track
+暂停	Пауза	Pause
+播放	Играть	Play
+音量	Громкость	Volume
+音乐	Музыка	Music
+没有音乐	Нет музыки	No music
+把 mp3 / wav / wma 文件放进这个文件夹，再打开音乐：	Положите файлы mp3 / wav / wma в эту папку и снова откройте «Музыку»:	Put mp3 / wav / wma files in this folder, then reopen Music:
+文档\\My Games\\Starfield\\PhoneMusic	Documents\\My Games\\Starfield\\PhoneMusic	Documents\\My Games\\Starfield\\PhoneMusic
+乐	♪	♪
+未播放	Остановлено	Stopped
+正在播放	Играет	Playing
+已暂停	Пауза	Paused
+停	II	II
+播	>	>
+音量 %d%%	Громкость %d%%	Volume %d%%
+音量 100%	Громкость 100%	Volume 100%
+接下来	Далее	Up next
+%d 首	Треков: %d	%d tracks
+把 mp3 / m4a / flac / wav / wma 文件放进这个文件夹，再打开音乐：	Положите файлы mp3 / m4a / flac / wav / wma в эту папку и снова откройте «Музыку»:	Put mp3 / m4a / flac / wav / wma files in this folder, then reopen Music:
+详情	Подробнее	Details
+任务	Задания	Quests
+没有进行中的任务	Нет активных заданий	No active quests
+任务详情	Задание	Quest details
+取消追踪	Не следить	Untrack
+追踪	Следить	Track
+◆ 正在追踪	◆ Отслеживается	◆ Tracking
+未追踪	Не отслеживается	Not tracked
+范围 %.0f m	Радиус %.0f м	Range %.0f m
+敌对 %d	Враги: %d	Hostile %d
+扫描仪	Сканер	Scanner
+扫描中…	Сканирование…	Scanning…
+附近没有发现生命体	Рядом нет признаков жизни	No life signs nearby
+语言	Язык	Language
+调整	Изменить	Adjust
+设置	Настройки	Settings
+屏幕亮度	Яркость	Brightness
+打开手机	Клавиша	Open key
+按键音效	Звук кнопок	Key sounds
+手柄震动	Вибрация	Rumble
+手柄打开	Геймпад	Pad opens
+电池消耗	Расход батареи	Battery drain
+应用设置	Настройки приложений	App settings
+关于手机	О телефоне	About phone
+开	Вкл.	On
+关	Выкл.	Off
+没有应用设置	Ни у одного приложения нет настроек.	No installed app has settings.
+设备	Устройство	Device
+系统	Система	System
+版本	Версия	Version
+构建	Сборка	Build
+内置应用	Встроенные приложения	Built-in apps
+广告	Реклама	Ad
+查看广告	Смотреть рекламу	View ad
+关闭	Закрыть	Close
+星网	СолНет	SolNet
+搜索星网…	Поиск в СолНет...	Search SolNet...
+收藏夹	Избранное	Favorites
+最近访问	Недавние	Recent
+移除	Удалить	Remove
+调整数量	Количество	Amount
+取消收藏	Из избранного	Unfavorite
+收藏	В избранное	Favorite
+正在搜索信号…	Поиск сигнала…	Looking for a signal…
+无法连接到星网	Нет связи с СолНет	Can't reach SolNet
+当前没有信号。回到飞船附近，或去人多的定居点再试。	Здесь нет сигнала. Подойдите к своему кораблю или туда, где есть люди, и попробуйте снова.	No signal here. Get close to your ship, or go where people are, and try again.
+离线 · 显示的是缓存内容	Офлайн · сохранённые страницы	Offline · showing cached content
+页面不存在。	Страница не найдена.	Page not found.
+已保存	Сохранено	Saved
+已保存 · 	Сохранено · 	Saved · 
+保存失败	Не удалось сохранить	Save failed
+北纬	С	N
+南纬	Ю	S
+东经	В	E
+西经	З	W
+角色	Персонаж	Character
+飞船	Корабль	Ship
+星图	Звёздная карта	Star Map
+相机	Камера	Camera
+前哨站	Аванпосты	Outposts
+档案	Профиль	Profile
+支持拼音首字母	Слова или их начало	Words or pinyin initials
+网站	Сайты	Sites
+资讯	Новости и справка	News & info
+生活	Жизнь	Living
+社交与工作	Общение и работа	Social & work
+更多网站	Ещё сайты	More sites
+输入关键词或拼音首字母	Введите слово или его начало	Type a word or pinyin initials
+后退 / 收藏	Назад / Избр.	Prev / Fav
+后退 / 取消收藏	Назад / Убрать	Prev / Unfav
+星搜：	Поиск: 	Search: 
+{n} 赞	Нравится: {n}	{n} likes
+版块	Разделы	Boards
+{n} 个帖子	Тем: {n}	{n} threads
+最新帖子	Новые темы	Latest threads
+版块不存在。	Такого раздела нет.	No such board.
+返回论坛	Назад на форум	Back to the forum
+{n} 回复	Ответов: {n}	{n} replies
+回复（{n}）	Ответы ({n})	Replies ({n})
+返回版块	Назад в раздел	Back to the board
+帖子不存在或已被删除。	Тема не существует или удалена.	This thread does not exist or was deleted.
+{n} 封未读	Непрочитанных: {n}	{n} unread
+没有未读邮件	Нет непрочитанных писем	No unread mail
+可能是垃圾邮件	возможно, спам	possibly spam
+邮件不存在。	Письмо не найдено.	No such mail.
+返回收件箱	Назад во входящие	Back to the inbox
+发件人	От	From
+日期	Дата	Date
+星邮提示：这封邮件可能是垃圾邮件，请勿付款或回复。	SolMail: возможно, это спам. Не платите и не отвечайте.	SolMail: this may be spam. Don't pay or reply.
+请输入关键词。	Введите, что искать.	Type something to search for.
+重新搜索	Новый поиск	New search
+星际论坛	Форум «Правый борт»	Starboard Forum
+星邮	SolMail	SolMail
+没有找到与“{q}”相关的结果。	По запросу «{q}» ничего не найдено.	Nothing found for "{q}".
+找到 {n} 条与“{q}”相关的结果	Результатов по «{q}»: {n}	{n} results for "{q}"
+去论坛提问	Спросить на форуме	Ask on the forum
+你附近	Рядом с вами	Near you
+热门搜索	Популярный запрос	Popular search
+你身上没有可以出售的物品。	Вам нечего продать.	You carry nothing to sell.
+全部估价	Общая стоимость	Total value
+你的物品	Ваши предметы	Your items
+每件 {p} 信用点 · 共 {t}	{p} кр. за шт. · {t} всего	{p} credits each · {t} in all
+你已经没有这件物品了。	У вас больше нет этого предмета.	You no longer have this item.
+返回二手市场	Назад на рынок	Back to the market
+持有	У вас	You have
+物品价值	Цена предмета	Item value
+买家出价	Покупатель даёт	Buyer offers
+ 信用点 / 件	 кр. за шт.	 credits each
+你身上的数量不够了。	У вас уже нет столько.	You don't have that many any more.
+二手市场：	Рынок: 	Market: 
+成交	Продано	Sold
+物品	Предмет	Item
+到账	Получено	Paid in
+继续出售	Продать ещё	Sell more
+出售	Продать	Sell
+出售一半	Продать половину	Sell half
+全部出售	Продать всё	Sell all
+约 {n} 分钟	около {n} мин	about {n} min
+约 {n} 小时	около {n} ч	about {n} h
+二手市场成交：	Продажа на рынке: 	Market sale: 
+挂单中	Выставлено	Listed
+最多同时挂 {n} 件物品。撤回一件或等它成交后再挂。	Одновременно можно выставить до {n} предметов. Снимите один или дождитесь продажи.	Up to {n} items can be on sale at once. Take one back or wait for a sale.
+等待买家，	ждёт покупателя, 	waiting for a buyer, 
+选中可撤回	выберите, чтобы снять	select to withdraw
+最近成交	Недавно продано	Recently sold
+商店收购价 {p} 信用点 / 件	Цена торговца: {p} кр. за шт.	Trader price {p} credits each
+挂单价	Цена	Listing price
+挂单价和商店收购价相同（含你的商业技能）。物品挂出后离开背包，买家几小时内（游戏时间）付款；成交前可以撤回。	Цена как у торговца (с учётом навыка «Торговля»). Выставленные предметы уходят из рюкзака; покупатель платит в течение нескольких игровых часов. До продажи лот можно снять.	Priced like a trader would pay you (Commerce included). Listed items leave your pack; a buyer pays within a few in-game hours. You can withdraw before it sells.
+挂出	Выставить	List
+挂出一半	Выставить половину	List half
+全部挂出	Выставить всё	List all
+已挂出	Выставлено	Listed
+预计成交	Ожидаемая продажа	Expected sale
+成交后信用点自动到账，并会收到星邮通知。	Кредиты придут сами после продажи, с чеком в SolMail.	The credits arrive by themselves when it sells, with a SolMail receipt.
+继续挂单	Выставить ещё	List more
+已经成交，无法撤回。	Уже продано, снять нельзя.	Already sold; it can't be withdrawn.
+这笔挂单已经撤回了。	Этот лот уже снят.	This listing was already withdrawn.
+已撤回	Снято	Withdrawn
+物品已放回你的背包。	Предметы вернулись в рюкзак.	The items are back in your pack.
+搜索物品：	Предметы: 	Items: 
+搜索：	Поиск: 	Search: 
+重新搜索…	Искать снова...	Search again...
+英文按整词，拼音输全部首字母或完整拼音	Целые слова или их начало	Whole English words, or pinyin initials / syllables
+搜索结果	Результаты	Results
+你身上没有符合的物品。	У вас нет подходящих предметов.	Nothing you carry matches.
+搜索物品…	Поиск по предметам...	Search your items...
+武器	Оружие	Weapons
+装备	Одежда	Apparel
+资源	Ресурсы	Resources
+垃圾	Хлам	Junk
+杂物	Разное	Misc
+弹药	Боеприпасы	Ammo
+还有 {n} 件，用搜索查找。	Ещё {n}; найдите их через поиск.	{n} more; use the search to find them.
+挂出数量	Сколько выставить	Amount to list
+挂出 {n} 件 · 共 {total} 信用点 · 确认挂出	Выставить {n} за {total} кр. · Подтвердите	List {n} for {total} credits · Confirm to list
+按基础型号计价，改装和传奇词条不计入价格。身上穿戴的那一件不会挂出。	Цена базовой модели; модификации и легендарные эффекты не учитываются. Экипированный предмет остаётся у вас.	Priced as the base model; mods and legendary effects do not count. The one you have equipped stays with you.
+任务简介	Брифинг	Briefing
+没有这个任务板。	Такой доски нет.	No such board.
+那里	то место	that place
+的任务只在你身处	 — задания доступны только здесь: 	 missions only come up while you are in 
+时生成（游戏规则），远程刷新不了。到了那里再刷新，或直接用当地的终端。	 (правило игры), поэтому их нельзя обновить издалека. Обновите на месте или воспользуйтесь местным терминалом.	 (a game rule), so they can't be refreshed from afar. Refresh once you are there, or use the local terminal.
+这里附近没有发布任务的地方。去一座城市或定居点再刷新。	Поблизости никто не публикует задания. Обновите в городе или поселении.	No place nearby posts missions. Refresh in a city or settlement.
+终端暂时无法连接，稍后再试。	Терминал сейчас недоступен. Попробуйте позже.	The terminal can't be reached right now. Try again later.
+按顺序输入名字、拼音或首字母中的几个字母	Несколько букв названия по порядку	A few letters of the name, its pinyin or initials, in order
+蹲下时无法使用手机	Нельзя пользоваться телефоном в приседе	Can't use the phone while crouching
+无法连接终端：不知道你现在的位置。	Нет связи с терминалом: ваше местоположение неизвестно.	Can't reach the terminal: your location is unknown.
+二手市场交易失败：	Ошибка продажи на рынке: 	Market sale failed: 
+交易失败	Продажа не удалась	Sale failed
+稀有度	Редкость	Rarity
+传奇词条	Легендарные эффекты	Legendary effects
+已挂单	Выставлено	Listed
+挂单价和商店收购价相同（含你的商业技能）。物品留在背包里，买家几小时内（游戏时间）付款时才扣除；到时背包里不够，交易失败。成交前可以撤回。	Цена как у торговца (с учётом навыка «Торговля»). Предметы остаются в рюкзаке и забираются, когда покупатель платит в течение нескольких игровых часов; если их уже нет, продажа не состоится. До продажи лот можно снять.	Priced like a trader would pay you (Commerce included). The items stay in your pack and are taken when a buyer pays within a few in-game hours; if they are gone by then, the sale fails. You can withdraw before it sells.
+你身上有这件物品的多个不同版本，无法确定成交时扣除哪一件，所以暂时不能挂出。先把其他版本放进飞船货舱再来。	У вас несколько версий этого предмета, и продажа не может понять, какую взять, поэтому выставить его сейчас нельзя. Сначала переложите другие версии в трюм корабля.	You carry several versions of this item and the sale can't tell which one to take, so it can't be listed now. Put the other versions in your ship's hold first.
+这件物品已经全部挂出了。	Всё это уже выставлено.	All of these are listed already.
+物品留在你的背包里，成交时才扣除，信用点自动到账并会收到星邮通知。到时背包里不够，交易失败。	Предметы остаются в рюкзаке и забираются при продаже; кредиты придут сами, с чеком в SolMail. Если предметов уже не будет, продажа не состоится.	The items stay in your pack and are taken when it sells; the credits arrive by themselves with a SolMail receipt. If they are gone by then, the sale fails.
+这笔挂单已经结束了。	Этот лот уже закрыт.	This listing has already ended.
+挂单已撤回，物品在你的背包里。	Лот снят. Предметы в рюкзаке.	Listing withdrawn. The items are in your pack.
+通缉记录	Ваши награды за голову	Your bounties
+悬赏 {n} 信用点 · 在线缴清	Награда {n} кр. · оплатить онлайн	Bounty {n} credits · pay online
+悬赏 {n} 信用点（余额不足）	Награда {n} кр. (не хватает кредитов)	Bounty {n} credits (not enough credits)
+你目前没有被任何势力通缉。保持下去。	Вас сейчас никто не ищет. Так держать.	Nobody wants you right now. Keep it that way.
+各地执法	Юрисдикции	Jurisdictions
+无记录	Чисто	Clean
+请求无效。	Неверный запрос.	Invalid request.
+返回通缉查询	Назад к поиску наград	Back to bounty lookup
+罚款：	Штраф: 	Fine: 
+罚款已缴清	Штраф оплачен	Fine paid
+缴款未完成	Оплата не завершена	Payment not completed
+势力	Фракция	Faction
+金额	Сумма	Amount
+执法系统没有接受这笔付款，请稍后再试，或者当面缴纳。	Служба правопорядка не приняла оплату. Попробуйте позже или заплатите лично.	The law office did not accept the payment. Try again later, or pay in person.
+没有需要缴纳的罚款。	Штрафа нет.	There is no fine to pay.
+余额不足。	Не хватает кредитов.	Not enough credits.
+你在太空中，这里没有天气。	Вы в космосе. Погоды здесь нет.	You're in space. No weather here.
+气温	Температура	Temperature
+重力	Гравитация	Gravity
+气压	Давление	Pressure
+无大气	Нет атмосферы	No atmosphere
+一天长度	Длина суток	Day length
+%.1f 小时	%.1f ч	%.1f hours
+当地时间（估算）	Местное время (оценка)	Local time (estimate)
+勘察进度	Исследовано	Surveyed
+未来三天	Следующие три дня	Next three days
+没有大气，也就没有天气。注意辐射和温差。	Ни воздуха, ни погоды. Берегитесь радиации и перепадов температуры.	No air, no weather. Mind the radiation and the temperature swings.
+预报由星网气象站根据星球环境推算，仅供参考。	Прогноз СолНет-погоды по условиям планеты. Только для справки.	Forecast estimated by SolNet weather from the planet's environment. For reference only.
+明天	Завтра	Tomorrow
+后天	Послезавтра	Day after
+暴风雪	Метель	Blizzard
+冰晶雾	Ледяной туман	Ice fog
+晴，极寒	Ясно, лютый мороз	Clear, bitter cold
+大风，极寒	Ветрено, лютый мороз	Windy, bitter cold
+酷热	Палящий зной	Scorching
+沙尘暴	Пыльная буря	Dust storm
+晴，高温	Ясно, жарко	Clear, hot
+热浪	Жара	Heat wave
+晴	Ясно	Clear
+多云	Облачно	Cloudy
+小雨	Небольшой дождь	Light rain
+大风	Ветрено	Windy
+雾	Туман	Fog
+雷阵雨	Грозы	Thunderstorms
+空格	Космос	Space
+搜索	Перейти	Go
+我的房产	Ваши дома	Your homes
+你还没有自己的房子。	У вас пока нет дома.	You don't own a home yet.
+已拥有	Ваш	Owned
+在售房源	Продаётся	For sale
+非卖品，完成当地任务获得	Не продаётся: можно получить за местные задания	Not for sale: earned through local quests
+差 	не хватает 	short 
+二手市场 · 持有 {n}	Рынок · у вас {n}	Market · you have {n}
+星际地产	Settled Realty	Settled Realty
+星联执法 · 通缉查询	Закон Заселённых систем · награды	Settled Systems Law · bounties
+星球天气	Погода на планете	Planet Weather
+原图	Оригинал	Original
+黑白	Ч/Б	Mono
+怀旧	Сепия	Sepia
+鲜艳	Ярко	Vivid
+冷调	Холодный	Cool
+暖调	Тёплый	Warm
+胶片	Плёнка	Film
+星联	СолНет	SolNet
+即将推出	Скоро	Coming soon
+暂无数据	Нет данных	No data
+未知	Неизвестно	Unknown
+自动	Авто	Auto
+长按十字键下	Удерж. крестовину вниз	Hold D-pad down
+长按 View	Удерж. «Просмотр»	Hold View
+按下双摇杆	Нажать оба стика	Click both sticks
+全部	Все	All
+照片已保存（位置未知）	Фото сохранено (место неизвестно)	Photo saved (location unknown)
+照片已记录位置：	Место фото сохранено: 	Photo location saved: 
+主线	Основные	Main
+派系	Фракции	Faction
+支线	Побочные	Side
+任务板	Миссии	Missions
+活动	Занятия	Activities
+其他	Другое	Other
+新目标：	Новое: 	New: 
+已完成：	Выполнено: 	Completed: 
+已失败：	Провалено: 	Failed: 
+升级到 	Достигнут уровень 	Reached level 
+ 级		
+姓名	Имя	Name
+等级	Уровень	Level
+经验	Опыт	XP
+信用点	Кредиты	Credits
+状态	Состояние	Status
+生命	Здоровье	Health
+氧气	Кислород	Oxygen
+负重上限	Предел веса	Carry limit
+名称	Название	Name
+位置	Местоположение	Location
+船体	Корпус	Hull
+护盾	Щит	Shield
+跃迁燃料	Грав-топливо	Grav fuel
+性能	Характеристики	Performance
+跃迁距离	Дальность прыжка	Jump range
+ 光年	 св. л.	 LY
+货舱容量	Груз	Cargo
+反应堆	Реактор	Reactor
+船员	Экипаж	Crew
+乘客舱位	Места пассажиров	Passenger slots
+没有家园飞船	Нет своего корабля	No home ship
+当前位置	Текущее место	Current location
+星系	Система	System
+星球	Планета	Planet
+太空	Космос	Space
+地点	Место	Place
+在飞船上	На корабле	Aboard ship
+太空中	В космосе	In space
+地面	На поверхности	On the ground
+无信号	Нет сигнала	No signal
+家园飞船	Свой корабль	Home ship
+停靠	Пристыкован к	Docked at
+前哨站 	Аванпост 	Outpost 
+距离	Расстояние	Distance
+没有找到前哨站	Аванпосты не найдены	No outposts found
+附近 	Рядом: 	Nearby 
+已呼叫，正在赶来	Вызван, уже в пути	Called, on the way
+“收到，马上到。”	«Понял, иду».	"Copy that, on my way."
+前方	Впереди	Ahead
+右前	Впереди справа	Front right
+右侧	Справа	Right
+右后	Сзади справа	Rear right
+后方	Сзади	Behind
+左后	Сзади слева	Rear left
+左侧	Слева	Left
+左前	Впереди слева	Front left
+无法播放 	Не удаётся воспроизвести 	Cannot play 
+主屏幕	Главный экран	Home screen
+后台音乐	Воспроизведение музыки	Music playback
+待机	Ожидание	Standby
+锁骨	Ключица	Clavicle
+上臂	Плечо	Upper arm
+前臂	Предплечье	Forearm
+手腕	Запястье	Wrist
+小键盘调整：	Настройка с цифровой клавиатуры: 	Numpad tuning: 
+已重置	Сброс	Reset
+姿势已保存	Поза сохранена	Pose saved
+无服务	Нет связи	No service
+飞船中继	Ретранслятор корабля	Ship relay
+城市网络	Городская сеть	City network
+定居点网络	Сеть поселения	Settlement network
+附近设备	Устройства рядом	Nearby devices
+没有网站	Нет сайтов	No sites
+正在连接…	Подключение…	Connecting…
+离线，暂无内容	Офлайн, ничего не сохранено	Offline, nothing cached
+图片无法加载	Не удалось загрузить изображение	Image could not be loaded
+旅行者	Путешественник	Traveler
+头条	Главное	Headlines
+今天星系很平静。去冒险吧，你的故事会出现在这里。	Тихий день в Заселённых системах. Пойдите и сделайте новости — ваша история появится здесь.	A quiet day in the Settled Systems. Go make some news; your story will show up here.
+正在发生	Развивается	Developing
+近期报道	Последние истории	Recent stories
+独家追踪：	Эксклюзив: 	Exclusive: 
+：事件告一段落	: история подходит к концу	: the story wraps up
+派系动态：	Фракции под прицелом: 	Faction watch: 
+：尘埃落定	: пыль улеглась	: the dust settles
+社区：	Сообщество: 	Community: 
+进行中	Продолжается	Ongoing
+已结束	Завершено	Concluded
+ 条进展	 обновл.	 updates
+这篇报道已被删除。	Эта история удалена.	This story has been taken down.
+报道	История	Story
+星联快讯 · 	Новости Заселённых систем · 	Settled News · 
+本台记者持续关注此事。据知情人士透露，当事人 {name} 仍在行动中。	Наши репортёры следят за историей. По словам источников, {name} всё ещё занимается этим делом.	Our reporters are following the story. Sources say {name} is still on the case.
+事件以出人意料的方式收场。	История закончилась неожиданно.	The story ended in an unexpected way.
+事件已经结束。以下是本台整理的经过。	История завершена. Вот что произошло.	The story is over. Here is what happened.
+事件经过	Что произошло	What happened
+（未能达成）	 (провалено)	 (failed)
+最新进展	Последнее	Latest
+返回头条	Назад к главному	Back to headlines
+数据不足	Недостаточно данных	Not enough data
+空间站网络	Сеть станции	Station network
+前哨站中继	Ретранслятор аванпоста	Outpost relay
+行星网络	Планетарная сеть	Planet network
+开户	Счёт открыт	Account opened
+请先读取存档。	Сначала загрузите сохранение.	Load a save first.
+账户	Счёт	Account
+户名	Владелец	Holder
+余额	Баланс	Balance
+ 信用点	 кр.	 credits
+余额走势（最近 	Баланс (последние 	Balance (last 
+ 笔）	 записей)	 records)
+总收入	Всего поступило	Total in
+总支出	Всего списано	Total out
+收支明细	Операции	Transactions
+读取存档	Сохранение загружено	Save loaded
+还没有记录。	Записей пока нет.	No records yet.
+商品已下架。	Этот товар больше не продаётся.	This item is no longer sold.
+返回商城	Назад в магазин	Back to the shop
+数量	Количество	Quantity
+价格	Цена	Price
+你的余额	Ваш баланс	Your balance
+送货地址	Доставить	Deliver to
+ 货舱	 — трюм	 cargo hold
+背包	Ваш рюкзак	Your pack
+确认付款	Оплатить	Pay now
+订单无效。	Неверный заказ.	Invalid order.
+网购：	SolMart: 	SolMart: 
+，已送到	, доставка: 	, delivered to 
+付款成功	Оплата завершена	Payment complete
+商品	Товар	Item
+已扣除	Списано	Charged
+轻度	Лёгкий	Light
+真实	Реальный	Realistic
+手机已充满	Телефон полностью заряжен	Phone fully charged
+电量低	Батарея садится	Low battery
+剩余 20%。到前哨站、家园飞船或房产用“充电”充满。	Осталось 20%. Зарядите телефон на аванпосте, на своём корабле или в доме.	20% left. Use Charge at an outpost, your home ship or a house.
+剩余 5%，手机即将关机。	Осталось 5%. Телефон скоро выключится.	5% left. The phone will shut down soon.
+送达	Доставлено	Delivered to
+继续购物	Продолжить покупки	Keep shopping
+查看账户	К счёту	View account
+中立	Нейтрально	Neutral
+友谊	Дружба	Friendship
+好感	Привязанность	Affection
+承诺	Обязательства	Commitment
+在{place}待了一天。还算安静。	Провёл день в {place}. Довольно спокойно.	Spent the day at {place}. Quiet enough.
+又一次跃迁。希望这次的目的地值得。	Ещё один прыжок. Надеюсь, оно того стоит.	Another jump. Hope this one's worth it.
+检查了一遍装备，一切正常。	Дважды проверил снаряжение. Всё в порядке.	Checked the gear twice. All good.
+和{name}一起在{planet}跑了一圈，靴子里全是土。	Побегал по {planet} с {name}. Ботинки полны грязи.	Ran around {planet} with {name}. My boots are full of dirt.
+{name}今天的判断不错。记下了。	{name} сегодня принял(а) верное решение. Запомню.	{name} made a good call today. Noted.
+有人问我为什么跟着{name}。我说：总比坐办公室强。	Меня спросили, почему я иду за {name}. Лучше, чем сидеть в офисе, сказал я.	Someone asked why I follow {name}. Beats a desk job, I said.
+看着{planet}的地平线，突然觉得这一路很值。	Смотрю на горизонт {planet} — и вся эта поездка кажется не зря.	Looking at the horizon on {planet}, this whole trip feels worth it.
+{name}，下次着陆前记得吃点东西。	{name}, поешь перед следующей посадкой.	{name}, eat something before the next landing.
+今天有点想多说几句。算了，回船上再说。	Сегодня хотелось поговорить подольше. Потом, на корабле.	Felt like talking more today. Later, on the ship.
+不管去哪个星系，只要和{name}一起就好。	Любая система подойдёт, если рядом {name}.	Any system is fine, as long as it's with {name}.
+把今天的星空拍了下来。留给{name}。	Сфотографировал ночное небо. Это для {name}.	Took a picture of tonight's sky. It's for {name}.
+{name}，谢谢你。	{name}, спасибо.	{name}, thank you.
+听说了「{quest}」的事。我们会处理好的。	Слышал про «{quest}». Мы разберёмся.	Heard about "{quest}". We'll handle it.
+还没有同伴。招募船员或带上同伴后，他们的动态会出现在这里。	Спутников пока нет. Наберите экипаж или возьмите спутника — их записи появятся здесь.	No companions yet. Recruit crew or bring a companion and their posts show up here.
+动态	Записи	Posts
+：	: 	: 
+今天 · 	Сегодня · 	Today · 
+好感度	Симпатия	Affinity
+关系	Отношения	Relationship
+最近动态	Последние записи	Recent posts
+今天	Сегодня	Today
+昨天	Вчера	Yesterday
+前天	2 дня назад	2 days ago
+返回星友圈	Назад в Crewline	Back to Crewline
+找不到这个人。	Человек не найден.	Can't find this person.
+到任务终端接取	Принять в терминале миссий	Accept at a mission terminal
+已接任务	Принятые	Accepted
+可接任务	Открытые	Open
+没有已接的任务。	Нет принятых миссий.	No accepted missions.
+附近没有可接的任务。	Нет открытых миссий.	No open missions.
+这个任务已经下架。	Этой миссии больше нет.	This mission is gone.
+进行中 · 追踪中	Выполняется · отслеживается	Ongoing · tracked
+已完成	Выполнено	Completed
+可接	Открыта	Open
+目标	Цели	Objectives
+到任务终端接取这个任务后，目标会显示在这里。	Примите миссию в терминале миссий, и её цели появятся здесь.	Accept this mission at a mission terminal and its objectives show up here.
+返回任务板	Назад к доске заданий	Back to the job board
+已经发送过接取请求。	Запрос на принятие уже отправлен.	The accept request was already sent.
+正在接取…收起手机后会弹出确认框。	Принятие… окно подтверждения появится, когда вы уберёте телефон.	Accepting… the confirmation box appears once the phone is away.
+接取后，目标会显示在这里。	Цели появятся здесь после принятия.	Its objectives show up here once accepted.
+远程接取	Принять удалённо	Accept remotely
+订单已过期。	Срок заказа истёк.	This order has expired.
+搜索中…	Поиск…	Searching…
+图片加载中…	Загрузка изображения…	Loading image…
+账号	Номер счёта	Account no.
+时间线	Временные линии	Timelines
+当前：分支 	Текущая: ветка 	Current: branch 
+，共 	 из 	 of 
+ 条		
+全部记录	Все записи	All records
+ 笔	 записей	 records
+第 %zu 页 / 共 %zu 页	Страница %zu из %zu	Page %zu of %zu
+更早的记录	Раньше	Older
+较新的记录	Позже	Newer
+返回账户	Назад к счёту	Back to the account
+读取较早的存档时，余额会回到过去，之后的收支记在新的分支上。当前时间线 = 当前分支 + 它的祖先分支（到分叉点为止）。	Загрузка старого сохранения возвращает баланс в прошлое; всё, что случится дальше, записывается в новую ветку. Текущая временная линия — это текущая ветка и её предки до точки ветвления.	Loading an older save takes your balance back in time; what happens next is recorded on a new branch. The current timeline is the current branch plus its ancestors up to where it forked.
+分支 	Ветка 	Branch 
+（当前）	 (текущая)	 (current)
+（当前时间线的祖先）	 (на текущей линии)	 (on the current timeline)
+开始于	Начало	Started
+来源	Откуда	From
+新游戏	Новая игра	New game
+来源未知	Происхождение неизвестно	Unknown origin
+余额对不上	Баланс не совпадал: исправлено	Balance did not match: corrected
+导入的旧记录	Импортированы старые записи	Imported old records
+最后余额	Последний баланс	Last balance
+已接 %d · 可接 %d	Принято: %d · открыто: %d	%d accepted · %d open
+ 任务板	 — доска	 board
+联合殖民地	Объединённые Колонии	United Colonies
+自由星系联合体	Коллектив Фристар	Freestar Collective
+龙神工业	«Рюдзин Индастриз»	Ryujin Industries
+猩红舰队	Багровый флот	Crimson Fleet
+星座	«Созвездие»	Constellation
+通用	Общие	General
+赏金	Награды	Bounty
+货运	Грузы	Cargo
+载客	Пассажиры	Passengers
+勘测	Исследование	Survey
+补给	Снабжение	Supply
+走私	Контрабанда	Smuggling
+劫掠	Пиратство	Piracy
+盗窃	Кража	Theft
+救援	Спасение	Rescue
+狩猎	Охота	Hunt
+本地	Местные	Local
+这个任务板现在没有可接的任务。	На этой доске сейчас нет открытых миссий.	No open missions on this board right now.
+类型	Тип	Type
+接取后，目标会显示在这里，并自动追踪。	После принятия её цели появятся здесь, и она будет отслеживаться.	Once accepted, its objectives show up here and it is tracked.
+没有找到 SSNN 数据（ssnn.tsv）。	Данные SSNN (ssnn.tsv) не найдены.	SSNN data (ssnn.tsv) not found.
+正在连接 SSNN…	Подключение к SSNN…	Connecting to SSNN…
+无法读取游戏的本地化文件：	Не удаётся прочитать файл локализации игры: 	Cannot read the game's localization file: 
+早前	Ранее	Earlier
+暂时没有头条。	Заголовков пока нет.	No headlines yet.
+滚动新闻	Новости	News
+赞助	Спонсор	Sponsored
+这条新闻还没有播出。	Эта история ещё не выходила в эфир.	This story has not aired yet.
+返回 SSNN	Назад в SSNN	Back to SSNN
+你还不认识任何人。招募船员、带上同伴，或者和人聊聊天，他们的动态就会出现在这里。	Вы пока никого не знаете. Наберите экипаж, возьмите спутника или поговорите с людьми — их записи появятся здесь.	You don't know anyone yet. Recruit crew, bring a companion or talk to people, and their posts show up here.
+认识的人	Знакомые	People you know
+认识于 	Встреча: 	Met at 
+认识于	Где встретились	Met at
+熟人	Знакомый	Acquaintance
+时间	Когда	When
+最近没有发帖。	Давно ничего не писали.	No posts lately.
+还没有人发帖。	Пока никто ничего не написал.	Nobody has posted yet.
+查看全部头条	Все заголовки	All headlines
+连接终端，刷新任务	Подключиться к терминалу: новые миссии	Connect to the terminal: new missions
+现在没有任务。连接一个阵营的终端来生成任务。	Сейчас миссий нет. Подключитесь к терминалу фракции, чтобы их получить.	No missions right now. Connect to a faction's terminal to get some.
+连接阵营终端	Терминалы фракций	Faction terminals
+在手机上打开各阵营的任务终端，生成新任务	Откройте терминал миссий каждой фракции с телефона, чтобы получить новые миссии	Open each faction's mission terminal from the phone for new missions
+和在终端前打开任务板一样，会重新生成可接任务	Как открыть доску у терминала: открытые миссии создаются заново	Like opening the board at its terminal: open missions are made again
+刚刚刷新过，请稍后再试。	Только что обновлено. Попробуйте чуть позже.	Refreshed a moment ago. Try again shortly.
+已连接终端，正在生成任务。几秒后回到任务板查看。	Подключено к терминалу, миссии создаются. Загляните на доску через несколько секунд.	Connected to the terminal; missions are being made. Check the board again in a few seconds.
+查看全部滚动新闻	Все новости	All news
+听说{name}接手了「{quest}」。需要人手的话，算我一个。	Слышал, {name} взялся за «{quest}». Нужна помощь? Я в деле.	Heard {name} took on "{quest}". Need a hand? Count me in.
+「{quest}」？这活可不轻松。{name}，小心点。	«{quest}»? Непростое дело. Осторожнее, {name}.	"{quest}"? That's no easy job. Careful, {name}.
+刚看到{name}的新目标：{goal}。祝顺利。	Только что увидел новую цель {name}: {goal}. Удачи.	Just saw {name}'s new goal: {goal}. Good luck.
+又有新麻烦找上{name}了——「{quest}」。我们什么时候出发？	{name} снова нашёл неприятности: «{quest}». Когда вылетаем?	New trouble found {name} again: "{quest}". When do we leave?
+{name}最近在忙「{quest}」。我帮忙查了点资料。	{name} занят «{quest}». Я раскопал кое-какую информацию.	{name}'s busy with "{quest}". I dug up some info.
+「{quest}」……我有种预感，这事没那么简单。	«{quest}»… Чувствую, всё не так просто.	"{quest}"... I have a feeling it's not that simple.
+「{quest}」这一步搞定了：{goal}。干得漂亮，{name}。	«{quest}»: {goal}. Готово. Отличная работа, {name}.	"{quest}": {goal}. Done. Nice work, {name}.
+{name}又办成了一件事。{goal}——这事我能吹好几天。	{name} снова справился. {goal}. Буду хвастаться несколько дней.	{name} did it again. {goal}. I'll be bragging for days.
+听说「{quest}」有进展了。今晚请大家喝一杯？	Слышал, «{quest}» сдвинулось с места. Выпьем вечером?	Heard "{quest}" moved forward. Drinks tonight?
+看到{name}完成了「{quest}」的目标，我就知道没跟错人。	Глядя, как {name} справляется с «{quest}», понимаю, что выбрал верную команду.	Seeing {name} get "{quest}" done, I know I picked the right crew.
+{goal}。就这么简单？{name}从不让人失望。	{goal}. Так просто? {name} никогда не подводит.	{goal}. That easy? {name} never disappoints.
+「{quest}」又往前推了一步。继续！	«{quest}» продвинулось ещё на шаг. Так держать!	"{quest}" moves another step. Keep going!
+「{quest}」没成……没关系，{name}，下次一定。	«{quest}» не удалось… Ничего, {name}. В следующий раз.	"{quest}" didn't work out... It's fine, {name}. Next time.
+失败也是经验。{goal}这一步，我们换个办法。	Неудачи тоже учат. {goal}: попробуем иначе.	Failing teaches too. {goal}: we'll try another way.
+有时候事情就是不顺。{name}，别太往心里去。	Иногда всё идёт не так. Не переживай, {name}.	Sometimes things just go wrong. Don't take it hard, {name}.
+{name}升到 {level} 级了！我就说这人有前途。	{name} достиг уровня {level}! Я же говорил, далеко пойдёт.	{name} hit level {level}! Told you they'd go far.
+{level} 级的{name}。下次出任务我可以少操点心了。	{name} на уровне {level}. На следующей миссии мне меньше беспокоиться.	{name} at level {level}. Less for me to worry about next mission.
+又变强了，{name}。{level} 级，恭喜。	Снова сильнее, {name}. Уровень {level}, поздравляю.	Stronger again, {name}. Level {level}, congrats.
+庆祝{name}达到 {level} 级——这次我请客。	За {name} и уровень {level}. Я угощаю.	To {name} reaching level {level}. My treat.
+到{at}了。空气闻起来不一样。	Добрались до {at}. Воздух пахнет иначе.	Made it to {at}. The air smells different.
+{name}带我们来了{at}。先找个地方补给。	{name} привёз нас в {at}. Сначала пополним запасы.	{name} brought us to {at}. Let's resupply first.
+第一次来{at}？我有个老朋友在这儿。	Впервые в {at}? У меня тут старый друг.	First time at {at}? I have an old friend here.
+{at}的风景不错，拍了张照。	Красивый вид в {at}. Сфотографировал.	Nice view at {at}. Took a picture.
+降落在{at}。有人想先去酒吧吗？	Сели в {at}. Кто первым в бар?	Landed at {at}. Bar first, anyone?
+{at}……希望这次一切顺利。	{at}… надеюсь, в этот раз всё пройдёт гладко.	{at}... hope it all goes well this time.
+{name}又在星网商城下单了：{item}。钱包还好吗？	{name} снова заказал в SolMart: {item}. Как там кошелёк?	{name} ordered from SolMart again: {item}. How's the wallet?
+收到一批货：{item}。货舱快满了，{name}。	Доставка: {item}. Трюм заполняется, {name}.	Delivery in: {item}. The hold's getting full, {name}.
+{item}到了。有备无患。	{item} доставлено. Лучше перестраховаться.	{item} arrived. Better safe than sorry.
+{name}在{at}拍了张照片。构图不错嘛。	{name} сфотографировал {at}. Хороший кадр.	{name} took a photo at {at}. Nice framing.
+又被{name}拍进照片里了。下次提前说一声！	Снова попал на фото {name}. Предупреждай в следующий раз!	Caught in {name}'s photo again. Warn me next time!
+{name}又停下来拍照了。我等着就是。	{name} опять остановился ради фото. Я подожду.	{name} stopped for a photo again. I'll wait.
+{at}确实值得拍一张。	{at} и правда стоит снимка.	{at} is worth a photo, all right.
+{name}刚才是在拍我吗？给我看看。	{name} меня сейчас фотографировал? Дай посмотреть.	Was {name} just taking my picture? Let me see.
+拍我之前能不能先让我准备一下？	Дай мне секунду собраться, прежде чем снимать?	Give me a second to get ready before you take my picture?
+修好了船上一块松动的面板。小事一桩。	Закрепил болтающуюся панель на корабле. Пустяк.	Fixed a loose panel on the ship. Nothing to it.
+接了个新活：「{quest}」。报酬应该不错。	Новая работа: «{quest}». Должны хорошо заплатить.	New job: "{quest}". Should pay well.
+{name}从任务板上挑了「{quest}」。我去准备装备。	{name} взял «{quest}» с доски. Я соберу снаряжение.	{name} picked "{quest}" off the board. I'll get the gear.
+「{quest}」……听起来有点意思。	«{quest}»… звучит интересно.	"{quest}"... sounds interesting.
+又一单生意：「{quest}」。出发！	Ещё один контракт: «{quest}». Вперёд!	Another contract: "{quest}". Let's go!
+{name}认识了{who}。人脉越来越广了。	{name} познакомился с {who}. Связи растут.	{name} met {who}. The network keeps growing.
+听说{name}和{who}聊上了。新朋友？	Слышал, {name} разговорился с {who}. Новый друг?	Heard {name} got talking with {who}. New friend?
+{who}？我听说过这个人。	{who}? Слышал о них.	{who}? I've heard of them.
+刚在 SSNN 上看到：{headline}	Только что в SSNN: {headline}	Just saw on SSNN: {headline}
+SSNN 报道了：{headline} 这事你们怎么看？	SSNN сообщает: {headline} Что думаете?	SSNN reports: {headline} What do you think?
+{headline}——星系里总有新鲜事。	{headline} В Заселённых системах скучно не бывает.	{headline} Never a dull day in the Settled Systems.
+有人看到这条新闻了吗？{headline}	Кто-нибудь видел? {headline}	Anyone see this? {headline}
+又是普通的一天。检查装备，吃饭，睡觉。	Ещё один обычный день. Проверить снаряжение, поесть, поспать.	Another ordinary day. Check gear, eat, sleep.
+在{place}附近转了转。	Прогулялся по {place}.	Took a walk around {place}.
+和{name}一起出任务总有意外收获。	С {name} на миссиях всегда что-нибудь находится.	Missions with {name} always turn up something.
+有{name}在，我睡得踏实多了。	Когда {name} рядом, я сплю спокойнее.	With {name} around, I sleep better.
+{name}，今天也辛苦了。	{name}, спасибо за сегодня.	{name}, thanks for today.
+{where}今天很热闹。	Насыщенный день в {where}.	Busy day at {where}.
+还记得在{where}遇到的那个旅行者吗？就是{name}。	Помните путешественника, которого я встретил в {where}? Это {name}.	Remember the traveler I met at {where}? That's {name}.
+{where}的物价又涨了。	Цены в {where} опять выросли.	Prices at {where} went up again.
+今天在{where}值班，平安无事。	Сегодня на смене в {where}. Всё спокойно.	On shift at {where} today. All quiet.
+好久没见到{name}了，下次来{where}找我。	Давно не видел {name}. Заходи в {where} в следующий раз.	Haven't seen {name} in a while. Stop by {where} next time.
+听说外面不太平。还是{where}待着舒服。	Говорят, там неспокойно. Мне и в {where} хорошо.	Heard it's rough out there. {where} suits me fine.
+收起手机后，游戏会弹出确认框	Игра попросит подтверждение, когда вы уберёте телефон	The game asks to confirm once the phone is away
+可远程接取	Можно принять удалённо	Can be accepted remotely
+新闻讨论	Обсуждение новостей	News talk
+SSNN 报道和各地传闻	Истории и слухи SSNN	SSNN stories and rumours
+探索与旅行	Исследование	Exploration
+星球、城市、景点和生存技巧	Планеты, города, достопримечательности и советы по выживанию	Planets, cities, sights and survival tips
+任务与委托	Работа и контракты	Jobs & contracts
+委托、悬赏和任务求助	Контракты, награды и помощь с заданиями	Contracts, bounties and quest help
+飞船与改装	Корабли и модули	Ships & mods
+船坞、零件和配装	Верфи, детали и сборки	Shipyards, parts and builds
+交易	Торговля	Trading
+买卖、行情和砍价	Покупка, продажа и цены	Buying, selling and prices
+闲聊	Флуд	Off-topic
+什么都能聊	Обо всём	Anything goes
+【置顶】论坛规则（发帖前必读）	[Закреплено] Правила форума (прочтите перед публикацией)	[Pinned] Forum rules (read before posting)
+1. 不要发布飞船注册码。2. 不要在交易区卖违禁品，执法部门也在看。3. 吵架请去私信。4. 新人提问请先用星搜。	1. Не публикуйте регистрационные коды кораблей. 2. Никакой контрабанды в «Торговле»: власти это тоже читают. 3. Ссоры — в личку. 4. Новичок? Сначала попробуйте поиск СолНет.	1. Don't post ship registration codes. 2. No contraband in Trading; the authorities read this too. 3. Take fights to DMs. 4. New here? Try SolNet Search first.
+收到。	Понял.	Got it.
+第二条是认真的吗？	Правило 2 серьёзно?	Is rule 2 serious?
+是认真的。	Серьёзно.	It is.
+新手第一艘船：先升级什么？	Первый корабль: что улучшать сначала?	First ship: what to upgrade first?
+刚攒了点钱，想改一下船。护盾、引擎还是货舱？	Накопил немного и хочу улучшить корабль. Щиты, двигатели или трюм?	Saved up a bit and want to improve my ship. Shields, engines or cargo?
+护盾。活下来才能谈别的。	Щиты. Сначала надо выжить.	Shields. You need to survive first.
+货舱。钱是赚出来的。	Трюм. Деньги приносят перевозки.	Cargo. Money comes from hauling.
+跃迁驱动！跳得远才能去好地方。	Грав-двигатель! Дальность ведёт в хорошие места.	Grav drive! Range takes you to the good places.
+先把反应堆功率分配搞明白。	Сначала разберитесь с распределением мощности реактора.	Learn reactor power allocation first.
+有人在 Neon 的船坞改过船吗？	Кто-нибудь улучшал корабль на верфи Неона?	Anyone modded a ship at the Neon shipyard?
+听说那边零件便宜，但是质量……	Говорят, детали там дешёвые, но качество…	I hear parts are cheap there, but the quality...
+便宜没好货。	Что заплатишь, то и получишь.	You get what you pay for.
+我在那装的引擎用了三年。	Мой двигатель оттуда прослужил три года.	My engine from there lasted three years.
+价格还行，排队太久。	Цены нормальные, очередь — нет.	Prices are fine, the queue is not.
+哪个星球的日落最好看？	На какой планете лучшие закаты?	Which planet has the best sunsets?
+收集一下大家拍的日落，我先来：Jemison 的海边。	Давайте собирать закаты. Начну: побережье Джемисона.	Let's collect sunsets. I'll start: the coast on Jemison.
+Akila 的平原，没有之一。	Равнины Акилы. Без вариантов.	The plains of Akila. No contest.
+在没有大气的卫星上看恒星升起也很震撼。	Звезда, встающая над безвоздушной луной, тоже что-то.	A star rising over an airless moon is something too.
+我在气态巨行星旁边的卫星上拍过，绝了。	Снял один на луне газового гиганта. Нереально.	Shot one on a moon of a gas giant. Unreal.
+氧气总是不够用怎么办？	Постоянно заканчивается кислород?	Always running out of oxygen?
+跑两步就喘，是我体质太差吗？	Пара шагов — и я задыхаюсь. Это со мной что-то не так?	A few steps and I'm out of breath. Is it me?
+货物太重了吧，看看负重。	Наверное, у вас перегруз.	You're probably over-encumbered.
+练一下体能技能。	Прокачайте навык «Фитнес».	Train the fitness skill.
+少跑多走，或者别背那么多石头。	Больше ходите, меньше бегайте и перестаньте таскать камни.	Walk more, run less, and stop carrying rocks.
+任务板上的委托靠谱吗？	Контракты с доски заданий — это честно?	Are the mission board contracts legit?
+报酬看着不错，但总觉得有坑。	Платят хорошо, но что-то тут не так.	The pay looks good, but something feels off.
+运货的最稳。	Перевозка грузов — самое безопасное.	Cargo runs are the safest.
+清剿海盗的报酬高，但要带好医疗包。	Зачистка пиратов хорошо оплачивается. Берите аптечки.	Pirate clearing pays well. Bring med packs.
+用手机的任务板可以远程接，太方便了。	Их можно принять удалённо через доску заданий в телефоне. Очень удобно.	You can accept them remotely from the phone's job board. So handy.
+资源价格行情帖（每日更新）	Тема цен на ресурсы (обновляется ежедневно)	Resource price thread (updated daily)
+铁和铝还是老价格，稀有资源在涨。卖东西之前先来看看。	Железо и алюминий без изменений, редкие ресурсы дорожают. Загляните сюда перед продажей.	Iron and aluminium are flat; rare resources are rising. Check here before you sell.
+二手市场收货价只有六折，亏。	Барахолка платит только 60%. Больно.	The second-hand market only pays 60%. Ouch.
+但是不用找商人，躺着就能卖。	Зато не надо искать торговца. Продаёшь прямо с койки.	But you don't have to find a trader. Sell from your bunk.
+商人的钱是有限的，二手市场不限。	У торговцев кончаются кредиты, у рынка — нет.	Traders run out of credits; the market doesn't.
+求购：任何能修跃迁驱动的零件	Куплю: всё, что чинит грав-двигатель	WTB: anything that fixes a grav drive
+价格好商量，私信我。	Цена договорная, пишите в личку.	Price negotiable, DM me.
+顶。	Ап.	Bump.
+你确定不是被骗了？	Уверены, что вас не обманывают?	Sure you're not being scammed?
+SSNN 的主播是真人吗？	Ведущие SSNN — живые люди?	Are the SSNN anchors real people?
+声音太完美了，我怀疑是合成的。	Голоса слишком идеальные. Подозреваю, что синтетические.	The voices are too perfect. I suspect they're synthetic.
+是真人，我在新亚特兰蒂斯见过。	Живые. Видел одного в Новой Атлантиде.	They're real. Saw one in New Atlantis.
+谁在乎，新闻是真的就行。	Какая разница, лишь бы новости были правдой.	Who cares, as long as the news is true.
+你们手机都装了什么应用？	Какие приложения у вас на телефоне?	What apps do you have on your phone?
+我主要用星网和相机，偶尔听听歌。	В основном СолНет и камера, иногда музыка.	Mostly SolNet and the camera, sometimes music.
+二手市场，一天看八遍。	Барахолка. Восемь раз в день.	The second-hand market. Eight times a day.
+星友圈，看同伴吐槽我。	Crewline — читать, как экипаж на меня жалуется.	Crewline, to read my crew complaining about me.
+扫描仪，安全第一。	Сканер. Безопасность прежде всего.	Scanner. Safety first.
+大家最想去哪个星系度假？	Куда бы вы поехали в отпуск?	Where would you go on holiday?
+预算有限，但想去个安静的地方。	Бюджет ограничен, но хочется тишины.	Limited budget, but I want somewhere quiet.
+Paradiso，度假村就是为这个造的。	Парадизо. Курорт для этого и создан.	Paradiso. The resort is made for it.
+随便找颗没人的星球，搭个前哨站。	На любую пустую планету. Построить аванпост.	Any empty planet. Build an outpost.
+通缉金怎么消？	Как снять награду за голову?	How do I clear a bounty?
+不小心在城里拔枪了，现在到处被追。	Случайно достал оружие в городе, и теперь все за мной гоняются.	Drew a weapon in town by accident and now everyone's after me.
+星联执法的网站可以在线缴罚款。	На сайте «Закон Заселённых систем» можно оплатить штрафы онлайн.	The Settled Systems Law site lets you pay fines online.
+去自首，或者躲远一点。	Сдайтесь или держитесь подальше.	Turn yourself in, or stay far away.
+网上缴最省事，不用坐牢。	Онлайн проще всего. Без тюрьмы.	Paying online is easiest. No jail.
+【讨论】{a}	[Обсуждение] {a}	[Discuss] {a}
+有人看了今天的 SSNN 吗？{a}	Кто-нибудь видел сегодняшний SSNN? {a}	Anyone see today's SSNN? {a}
+{a}——大家怎么看？	{a} — что думаете?	{a} - thoughts?
+刚在 SSNN 上看到的，消息靠谱吗？	Только что увидел в SSNN. Это правда?	Just saw it on SSNN. Is it legit?
+这事会影响航线吗？	Это повлияет на торговые пути?	Will this affect the shipping lanes?
+我在 {place} 也听人说起这件事。	В {place} тоже об этом говорят.	I heard people talk about it in {place} too.
+刚到 {a}，有什么推荐的？	Только что прибыл в {a}. Есть советы?	Just arrived at {a}. Any tips?
+{a} 生存指南（新人向）	{a}: гайд по выживанию для новичков	{a}: a survival guide for newcomers
+{a} 的风景，谁拍过照片？	У кого есть фото {a}?	Who has photos of {a}?
+第一次来，想知道哪里值得去、哪里别去。	Впервые здесь. Куда стоит идти, а куда нет?	First time here. Where should I go, where shouldn't I?
+整理了一些注意事项，欢迎补充。	Собрал несколько советов. Добавляйте свои.	Collected a few tips. Add yours.
+求美图，我的相机拍不出那种感觉。	Покажите свои снимки. У меня всё выходит не так.	Show me your shots. Mine never look right.
+接了「{a}」，有人做过吗？	Взял «{a}». Кто-нибудь проходил?	Took "{a}". Anyone done it?
+「{a}」报酬值不值？	«{a}» стоит своих денег?	Is "{a}" worth the pay?
+想先问问有没有坑。	Сначала хочу узнать подвох.	Want to know the catch first.
+看描述挺简单的，但我不信。	Звучит просто. Не верю.	Sounds easy. I don't believe it.
+「{a}」：{b}——怎么做？	«{a}»: {b} — как?	"{a}": {b} - how?
+「{a}」求助	Помогите с «{a}»	Help with "{a}"
+卡了好久了，求大佬指点。	Застрял надолго. Буду благодарен за помощь.	Stuck for ages. Help appreciated.
+目标写的是“{b}”，可我完全没头绪。	Пишет «{b}», и я без понятия.	It says "{b}" and I have no idea.
+{a} 级了，技能点该怎么加？	Уровень {a}. Куда вложить очко навыка?	Level {a}. Where do I put my skill point?
+庆祝一下：{a} 级！	Праздную: уровень {a}!	Celebrating: level {a}!
+纠结很久了，大家给点建议。	Не могу решить. Есть советы?	Can't decide. Suggestions?
+一路走来不容易。	Долгий был путь.	It's been a long road.
+星网商城买{a}划算吗？	{a} из SolMart — выгодно?	Is {a} from SolMart a good deal?
+晒单：{a}	Улов: {a}	Haul: {a}
+送货到船上确实方便，就是贵了点。	Доставка на корабль удобна, только дорого.	Delivery to the ship is handy, just pricey.
+下单五秒，到货五秒。	Пять секунд на заказ, пять на доставку.	Five seconds to order, five to deliver.
+二手市场收货价太低了吧	Барахолка платит слишком мало	Second-hand market pays too little
+刚卖了{a}	Только что продал {a}	Just sold {a}
+价格和商店一样，就是要等几个小时。	Цена как у торговца, просто ждёшь несколько часов.	Same price as a trader, you just wait a few hours.
+清货舱真舒服。	Освободить трюм — это прекрасно.	Clearing the hold feels great.
+我觉得是真的。	Думаю, это правда.	I think it's true.
+SSNN 又在制造焦虑。	SSNN опять нагнетает.	SSNN fearmongering again.
+坐等后续。	Жду продолжения.	Waiting for the follow-up.
+这事我朋友亲眼看见了。	Мой друг видел это своими глазами.	A friend of mine saw it happen.
+又是这种新闻。	Опять такие новости.	This kind of news again.
+转发了。	Поделился.	Shared.
+别在晚上乱逛。	Не гуляйте там ночью.	Don't wander around at night.
+当地的面条一定要尝。	Попробуйте местную лапшу.	Try the local noodles.
+带够氧气。	Берите достаточно кислорода.	Bring enough oxygen.
+那边信号不太好。	Сигнал там плохой.	Signal there is bad.
+我上个月刚去过，挺好的。	Был там в прошлом месяце. Хорошее место.	Was there last month. Nice place.
+注意当地的执法。	Соблюдайте местные законы.	Mind the local law.
+做过，很简单。	Проходил, легко.	Done it, easy.
+带上同伴。	Берите спутника.	Bring a companion.
+报酬还行。	Платят нормально.	Pay is OK.
+有坑，小心埋伏。	Это ловушка, ждите засаду.	It's a trap, watch for an ambush.
+我放弃了。	Я бросил.	I gave up on it.
+先看看任务目标的位置。	Сначала проверьте, где цель.	Check where the objective is first.
+去问问附近的人。	Поспрашивайте местных.	Ask around nearby.
+我当时也卡了，后来自己就通了。	Я тоже застрял, а потом вдруг понял.	I was stuck too, then it just clicked.
+扫描仪能帮上忙。	Сканер помогает.	The scanner helps.
+恭喜！	Поздравляю!	Congrats!
+加潜行，相信我。	Скрытность. Поверьте.	Stealth. Trust me.
+加说服，省钱。	Убеждение. Экономит кредиты.	Persuasion. Saves credits.
+飞船驾驶！	Пилотирование!	Piloting!
+我都 60 级了还没想好。	У меня 60-й уровень, и я всё ещё не решил.	I'm level 60 and still undecided.
+贵了。	Слишком дорого.	Overpriced.
+我也买了。	Тоже купил.	Bought it too.
+去商人那里买更便宜。	У торговца дешевле.	Cheaper at a trader.
+方便就是钱。	Удобство того стоит.	Convenience is worth it.
+商人那边能多卖一点。	Торговцы платят чуть больше.	Traders pay a bit more.
+卖得好。	Хорошая продажа.	Good sale.
+我全卖了。	Я всё продал.	I sold everything.
+星尘旅人	ЗвёзднаяПыль	Stardust
+货舱满了	ТрюмПолон	HoldIsFull
+跃迁新手	ГравНовичок	GravNewbie
+UC老兵	ВетеранОК	UCVeteran
+霓虹夜猫	НеоновыйКот	NeonCat
+阿基拉牛仔	КовбойАкилы	AkilaCowboy
+先锋队粉丝	ФанАвангарда	VanguardFan
+红色舰队不是我	НеБагровыйФлот	NotCrimsonFleet
+前哨站大师	ПрофиАванпостов	OutpostPro
+咖啡因星人	НаКофеине	Caffeinated
+慢慢飞	МедленныйПилот	SlowFlyer
+氧气不够	МалоКислорода	LowOxygen
+矿工老王	ШахтёрВан	MinerWang
+星图收藏家	КоллекционерКарт	MapCollector
+深夜船长	ПолуночныйКапитан	MidnightCaptain
+欢迎使用星邮	Добро пожаловать в SolMail	Welcome to SolMail
+你好！这是你的星邮邮箱。订单、收据、委托确认和各地的消息都会寄到这里。小心陌生人发来的“中奖通知”。	Здравствуйте! Это ваш почтовый ящик SolMail. Сюда приходят заказы, чеки, подтверждения контрактов и новости со всех Заселённых систем. Остерегайтесь «уведомлений о выигрыше» от незнакомцев.	Hello! This is your SolMail inbox. Orders, receipts, contract confirmations and news from around the Settled Systems arrive here. Beware of "prize notifications" from strangers.
+打开星搜	Открыть поиск СолНет	Open SolNet Search
+星系职业协会	Гильдия карьеры Заселённых систем	Settled Careers Guild
+恭喜升到 {a} 级	Поздравляем с уровнем {a}	Congratulations on level {a}
+我们注意到你的经验又增长了。新的等级意味着新的技能点，祝你在星系中一帆风顺。	Мы заметили, что ваш опыт снова вырос. Новый уровень — новое очко навыка. Счастливого пути.	We noticed your experience has grown again. A new level means a new skill point. Safe travels.
+去论坛聊聊	Пообщаться на форуме	Chat on the forum
+星网商城	SolMart	SolMart
+订单确认：{a}	Заказ подтверждён: {a}	Order confirmed: {a}
+感谢你的购买！商品已经送达。如有问题，请联系我们的客服（客服目前不在线）。	Спасибо за покупку! Товары доставлены. За помощью обращайтесь в службу поддержки (сейчас офлайн).	Thank you for your purchase! Your items have been delivered. For help, contact customer service (currently offline).
+二手市场	Барахолка	Second-hand Market
+成交通知：{a}	Продано: {a}	Sold: {a}
+你出售的物品已被买家收走，{b} 信用点已到账。	Покупатель забрал ваши предметы. Зачислено {b} кр.	Your items were picked up by the buyer. {b} credits have been paid in.
+回到二手市场	Назад на рынок	Back to the market
+交易失败：{a}	Продажа не состоялась: {a}	Sale failed: {a}
+买家来取货时，你的背包里没有足够的物品（只找到 {b} 件），这笔交易已取消。物品需要一直留在背包里，直到成交。	Когда покупатель пришёл за товаром, в вашем рюкзаке оказалось недостаточно (найдено только {b}), поэтому продажа отменена. Выставленные предметы должны оставаться в рюкзаке до продажи.	When the buyer came to collect, your pack did not hold enough (only {b} found), so the sale was called off. Listed items must stay in your pack until they sell.
+买家来取货时，你的背包里有这件物品的多个不同版本，无法确定该交出哪一件，这笔交易已取消。	Когда покупатель пришёл за товаром, в рюкзаке было несколько версий этого предмета и было неясно, какую отдать, поэтому продажа отменена.	When the buyer came to collect, your pack held several versions of this item and it was unclear which one to hand over, so the sale was called off.
+星联执法	Закон Заселённых систем	Settled Systems Law
+罚款已缴清：{a}	Штраф оплачен: {a}	Fine paid: {a}
+我们已收到你缴纳的 {b} 信用点罚款，你在{a}的通缉记录已清除。请遵守当地法律。	Мы получили ваш штраф в размере {b} кр. Ваша репутация у фракции «{a}» чиста. Соблюдайте местные законы.	We received your fine of {b} credits. Your record with {a} is clear. Please obey local laws.
+查看通缉记录	Проверить свой статус	Check your record
+委托确认：{a}	Контракт принят: {a}	Contract accepted: {a}
+委托方已收到你的确认。完成后请回到委托方领取报酬。	Заказчик получил ваше подтверждение. Вернитесь к нему за оплатой, когда всё будет сделано.	The client has your confirmation. Return to them for payment when it's done.
+{a}旅游局	Туристическое бюро: {a}	{a} Tourism Board
+欢迎来到{a}！	Добро пожаловать в {a}!	Welcome to {a}!
+欢迎光临{a}！本地商户期待你的光临。请注意安全，带够氧气。	Добро пожаловать в {a}! Местные заведения ждут вас. Берегите себя и не забудьте кислород.	Welcome to {a}! Local businesses look forward to your visit. Stay safe and bring oxygen.
+查看当地天气	Местная погода	Local weather
+SSNN 每日简报	Ежедневная сводка SSNN	SSNN Daily Brief
+今日头条：{a}	Главное сегодня: {a}	Today's headline: {a}
+今天最受关注的报道：{a}。点击阅读全文，或去论坛参与讨论。	Главная история дня: {a}. Читайте полностью или обсудите на форуме.	Today's top story: {a}. Read it in full, or join the discussion on the forum.
+阅读新闻	Читать новости	Read the news
+幸运星抽奖中心	Лотерея «Счастливая звезда»	Lucky Star Draw
+恭喜！你中了 1,000,000 信用点！！！	Поздравляем! Вы выиграли 1 000 000 кредитов!!!	Congratulations! You won 1,000,000 credits!!!
+只需先支付 500 信用点手续费，大奖立即到账！名额有限！	Оплатите всего 500 кредитов за обработку, и приз ваш! Количество мест ограничено!	Just pay a 500-credit processing fee and the prize is yours! Limited spots!
+跃迁驱动保修部	Отдел гарантии грав-двигателей	Grav Drive Warranty Dept.
+你的跃迁驱动保修即将到期	Гарантия на ваш грав-двигатель скоро истекает	Your grav drive warranty is about to expire
+我们多次尝试联系你，关于你的跃迁驱动的延长保修……	Мы пытались связаться с вами по поводу расширенной гарантии на ваш грав-двигатель...	We've been trying to reach you about your grav drive's extended warranty...
+Neon 夜生活	Ночная жизнь Неона	Neon Nightlife
+今晚 Astral Lounge 全场半价	Сегодня в Astral Lounge скидка 50%	Half price at the Astral Lounge tonight
+带上这封邮件，第一杯免费。仅限今晚。	Покажите это письмо и получите первый напиток бесплатно. Только сегодня.	Show this mail for a free first drink. Tonight only.
+你的梦想之家正在等你	Дом вашей мечты ждёт	Your dream home is waiting
+新亚特兰蒂斯、阿基拉、Neon 均有房源。现在入手，享受无敌景观！	Дома в Новой Атлантиде, Акила-Сити и Неоне. Покупайте сейчас — непревзойдённые виды!	Homes in New Atlantis, Akila City and Neon. Buy now for unbeatable views!
+看房源	Смотреть объявления	View listings
+某位王子	Принц	A Prince
+紧急：需要你的帮助	Срочно: нужна ваша помощь	Urgent: your help is needed
+我是一个遥远星系的王子，我的资产被冻结了，只要你帮我转一笔小钱……	Я принц далёкой системы, и мои активы заморожены. Если бы вы могли перевести небольшую сумму...	I am a prince of a faraway system, and my assets are frozen. If you could transfer a small sum...
+限时特惠：医疗包买五送零	Распродажа: купи пять аптечек — получи ноль в подарок	Flash sale: buy five med packs, get zero free
+价格不变，但现在有限时特惠的感觉。	Цена та же, но теперь это ощущается как скидка.	Same price, but now it feels like a sale.
+去看看	Взглянуть	Take a look
+医疗包	Аптечка	Med Pack
+跃迁驱动	Грав-двигатель	Grav drive
+通缉	Награда	Bounty
+公寓	Квартира	Apartment
+天气	Погода	Weather
+校准型	Калиброванный	Calibrated
+优选型	Улучшенный	Refined
+改进型	Продвинутый	Advanced
+卓越型	Превосходный	Superior
+普通	Обычный	Common
+稀有	Редкий	Rare
+史诗	Эпический	Epic
+传奇	Легендарный	Legendary
+罕见	Необычный	Uncommon
+奇异	Экзотический	Exotic
+独特	Уникальный	Unique
+自由星系	Коллектив Фристар	Freestar Collective
+瓦鲁恩家族	Дом Ва'руун	House Va'ruun
+深红舰队	Багровый флот	Crimson Fleet
+Eleos 疗养院	Убежище «Элеос»	Eleos Retreat
+红里	Красная миля	Red Mile
+井区公寓	Квартира в «Колодце»	The Well apartment
+新亚特兰蒂斯	Новая Атлантида	New Atlantis
+顶层公寓	Пентхаус	Penthouse
+核心区住宅	Дом в Ядре	Core house
+阿基拉城	Акила-Сити	Akila City
+中城住宅	Дом в Мидтауне	Midtown house
+贸易塔公寓	Квартира в Торговой башне	Trade Tower apartment
+睡眠舱	Спальная капсула	Sleepcrate
+Bayu 顶层公寓	Пентхаус Баю	Bayu's penthouse
+SSNN 新闻	Новости SSNN	SSNN News
+星联新闻网：头条 · 滚动新闻 · 专栏	Новостная сеть Заселённых систем: главное, новости, колонки	Settled Systems News Network: headlines, news, columns
+专栏	Колонки	Columns
+跃迁驱动保养：出发前的五项检查	Уход за грав-двигателем: пять проверок перед прыжком	Grav drive care: five checks before you jump
+航行	Путешествия	Travel
+信用点去哪儿了？星际旅行者的记账法	Куда уходят кредиты? Бухгалтерия для космолётчиков	Where did the credits go? Bookkeeping for spacers
+理财	Деньги	Money
+为什么你的手机在荒野没有信号	Почему в глуши у телефона нет сигнала	Why your phone has no signal in the wild
+科技	Технологии	Tech
+跃迁驱动保养	Уход за грав-двигателем	Grav Drive Care
+星联快讯 · 航行专栏	Новости Заселённых систем · Путешествия	Settled News · Travel
+每一次跃迁都是在时空上打一个小小的褶。驱动状态良好时，乘客几乎感觉不到；状态不好时，你可能会在错误的星系醒来。	Каждый прыжок оставляет в пространстве-времени маленькую складку. Исправный двигатель делает это безболезненным, а запущенный может разбудить вас не в той системе.	Every jump folds a small crease into spacetime. A healthy drive makes it painless; a neglected one may wake you up in the wrong system.
+五项检查	Пять проверок	Five checks
+一、跃迁燃料是否充足。二、反应堆功率是否分配给了跃迁驱动。三、船体是否完好。四、货舱是否超重。五、船员是否都已登船。	Первое: достаточно грав-топлива. Второе: мощность реактора подана на грав-двигатель. Третье: корпус цел. Четвёртое: груз в пределах нормы. Пятое: весь экипаж на борту.	One: enough grav fuel. Two: reactor power routed to the grav drive. Three: hull intact. Four: cargo within limits. Five: the whole crew aboard.
+{name}，你的飞船数据可以在“星系百科 → 我的飞船”实时查看。	{name}, живые данные вашего корабля — в Settled Wiki → Мой корабль.	{name}, your ship's live data is on Settled Wiki → My ship.
+查看我的飞船	Открыть «Мой корабль»	Open My ship
+信用点去哪儿了？	Куда уходят кредиты?	Where Did the Credits Go?
+星联快讯 · 理财专栏	Новости Заселённых систем · Деньги	Settled News · Money
+弹药、医疗包、船坞维修、前哨站材料……星际旅行者的钱总是悄悄溜走。记账的第一步，是知道自己现在有多少。	Патроны, аптечки, ремонт на верфи, материалы для аванпоста... деньги космолётчика утекают незаметно. Первый шаг бухгалтерии — знать, сколько у вас есть.	Ammo, med packs, shipyard repairs, outpost materials... a spacer's money slips away quietly. Step one of bookkeeping is knowing what you have.
+当前余额	Баланс	Balance
+{credits} 信用点	{credits} кр.	{credits} credits
+建议：每次着陆前给自己定一个预算，把多余的战利品卖给商人，而不是全部塞进货舱。	Совет: задавайте бюджет перед каждой посадкой и продавайте лишнюю добычу торговцам, а не забивайте трюм.	Tip: set a budget before each landing, and sell spare loot to traders instead of filling the cargo hold.
+星系百科	Settled Wiki	Settled Wiki
+实时数据与旅行指南	Живые данные и путеводители	Live data and travel guides
+欢迎，{name}。你现在位于 {place}。	Добро пожаловать, {name}. Вы находитесь: {place}.	Welcome, {name}. You are at {place}.
+实时数据	Живые данные	Live data
+星系、星球、坐标	Система, планета, координаты	System, planet, coordinates
+我的飞船	Мой корабль	My ship
+船体、护盾、燃料	Корпус, щиты, топливо	Hull, shields, fuel
+个人档案	Мой профиль	My profile
+等级、经验、信用点	Уровень, опыт, кредиты	Level, XP, credits
+指南	Путеводители	Guides
+星网信号	Сигнал СолНет	SolNet signal
+氧气与负重	Кислород и переносимый вес	Oxygen and carry weight
+为星网投稿（模组作者）	Публикация в СолНет (для авторов модов)	Publish on SolNet (mod authors)
+星网没有覆盖整个星系的基站。你的手机通过三种方式上网：城镇和空间站的网络、附近人们的设备组成的网络，以及家园飞船的中继。	У СолНет нет вышек, покрывающих целые системы. Ваш телефон выходит в сеть тремя путями: через сети городов и станций, через сеть устройств людей поблизости и через ретранслятор вашего корабля.	SolNet has no towers covering whole systems. Your phone gets online three ways: the networks of towns and stations, the mesh of devices carried by people nearby, and your home ship's relay.
+城市、城镇	Город, поселение	City, town
+人群中（附近 12 人以上）	В толпе (рядом 12+ человек)	In a crowd (12+ people near)
+空间站 / 飞船上	Космическая станция / на корабле	Space station / aboard a ship
+前哨站、自己的房产	Аванпост, ваш дом	Outpost, your own home
+飞船附近（800 米内）	Рядом с кораблём (до 800 м)	Near your ship (within 800 m)
+有人定居的星球，城镇以外	Заселённая планета, вне городов	Settled planet, outside towns
+荒野、深处室内	Глубокая глушь	Wilderness, deep inside
+没有信号时，你仍然可以看到本次已经打开过的页面（离线缓存），但实时数据不会更新。	Без сигнала можно читать открытые ранее страницы (офлайн-кэш), но живые данные перестают обновляться.	Without a signal you can still read pages you opened before (offline cache), but live data stops updating.
+奔跑会消耗氧气，氧气耗尽后开始消耗二氧化碳耐受。超重时氧气消耗更快。	Бег расходует кислород; когда он кончится, накапливается CO2. При перегрузе кислород расходуется быстрее.	Running uses oxygen; once it is gone, CO2 builds up. Being over-encumbered burns oxygen faster.
+把不需要的物品存进飞船货舱，或者交给同伴携带。	Сложите ненужное в трюм корабля или отдайте спутнику.	Store what you don't need in the ship's cargo hold, or hand it to a companion.
+查看我的档案	Открыть «Мой профиль»	Open My profile
+为星网投稿	Публикация в СолНет	Publish on SolNet
+任何人都可以给星网添加网站：在 Data\\SFSE\\Plugins\\PhoneTest\\web\\ 放一个 .json 文件，重启游戏后它会出现在书签里。	Любой может добавить сайт: положите файл .json в Data\\SFSE\\Plugins\\PhoneTest\\web\\, и после перезапуска игры он появится в закладках.	Anyone can add a site: put a .json file in Data\\SFSE\\Plugins\\PhoneTest\\web\\ and it shows up in the bookmarks after a game restart.
+文件格式	Формат	Format
+文字可以写成 "..."，也可以写成 {"zh": "...", "en": "...", "ru": "..."}（键是语言代码）。	Текст — "..." или {"zh": "...", "en": "...", "ru": "..."}; ключ — код языка.	Text is "..." or {"zh": "...", "en": "...", "ru": "..."} (keys are language codes).
+内容块	Блоки	Blocks
+小标题	заголовок	heading
+段落	абзац	paragraph
+名称 / 数值	метка / значение	label / value
+链接	ссылка	link
+图片	изображение	image
+注释 / 分隔线	заметка / линия	note / rule
+嵌入实时页面	живая страница	live page
+折线图	линейный график	line chart
+链接目标	Цели ссылок	Link targets
+"page" 本站页面；"site:page" 其他网站；"site:" 其他网站首页；"@news" "@here" "@ship" "@me" "@bank" "@social" "@missions" 实时页面。	"page" — этот сайт; "site:page" — другой сайт; "site:" — его главная; "@news" "@here" "@ship" "@me" "@bank" "@social" "@missions" — живые страницы.	"page" this site; "site:page" another site; "site:" its home; "@news" "@here" "@ship" "@me" "@bank" "@social" "@missions" live pages.
+"@buy:0000ABF9:5:400" 是一件商品：物品 ID、数量、价格（信用点）。打开后显示确认页，付款后送到家园飞船货舱（没有飞船时送到背包）。	"@buy:0000ABF9:5:400" продаёт предмет: ID формы, количество, цена в кредитах. Открывается страница подтверждения; оплаченное попадает в трюм своего корабля (или в рюкзак, если корабля нет).	"@buy:0000ABF9:5:400" sells an item: form ID, count, price in credits. It opens a confirmation page; paid items go to the home ship's cargo hold (or your pack without a ship).
+变量	Переменные	Variables
+星际银行	Звёздный банк	Stellar Bank
+余额与收支记录	Баланс и операции	Balance and transactions
+记录从你第一次带着手机开始。读取存档时的余额变化不计入收支。	Записи начинаются, когда вы впервые берёте телефон. Изменения баланса от загрузки сохранений не учитываются.	Records start when you first carry the phone. Balance changes from loading a save are not counted.
+下单后送到你的飞船货舱	Доставка в трюм вашего корабля	Delivered to your ship's cargo hold
+你的余额：{credits} 信用点	Ваш баланс: {credits} кр.	Your balance: {credits} credits
+医疗	Медицина	Medical
+医疗包 ×5	Аптечка ×5	Med Pack ×5
+400 信用点	400 кр.	400 credits
+创伤包 ×3	Травматический набор ×3	Trauma Pack ×3
+600 信用点	600 кр.	600 credits
+急救箱 ×2	Аварийный набор ×2	Emergency Kit ×2
+900 信用点	900 кр.	900 credits
+飞船零件 ×3	Корабельные детали ×3	Ship Parts ×3
+1200 信用点	1200 кр.	1200 credits
+250 信用点	250 кр.	250 credits
+300 信用点	300 кр.	300 credits
+350 信用点	350 кр.	350 credits
+450 信用点	450 кр.	450 credits
+霰弹 ×50	Патроны для дробовика ×50	Shotgun shells ×50
+500 信用点	500 кр.	500 credits
+确认页会显示游戏里的物品名称。没有家园飞船时，商品直接放进背包。	На странице подтверждения показано игровое название предмета. Если корабля нет, товары попадают прямо в рюкзак.	The confirmation page shows the item's in-game name. Without a home ship, items go straight into your pack.
+星友圈	Crewline	Crewline
+同伴的动态与好感度	Записи и симпатия ваших спутников	Your companions' posts and affinity
+星搜	SolSearch	SolSearch
+搜索网页、论坛、邮件和你的物品	Поиск по страницам, форуму, почте и вашим предметам	Search pages, the forum, mail and your items
+输入关键词…	Введите запрос...	Type to search...
+英文按整词，拼音输全部首字母或完整拼音（如 ylb 或 yiliao = 医疗包）	Целые слова или их начало	Whole English words, or pinyin: all initials or full syllables (ylb or yiliao = 医疗包)
+热搜榜	Популярное	Trending
+旅行者们的讨论区	Где общаются космолётчики	Where spacers talk
+订单、收据和来信	Заказы, чеки и письма	Orders, receipts and letters
+收件箱	Входящие	Inbox
+把背包里的东西卖给全星系的买家	Продавайте то, что носите, покупателям по всем системам	Sell what you carry to buyers across the systems
+挂单价和游戏里商店的收购价相同。物品留在背包里，买家在几个小时（游戏时间）内付款时才扣除，信用点自动到账；到时背包里不够，交易失败。可以出售武器、装备、资源、垃圾、杂物、补给和弹药；任务物品和身上穿戴的不会列出。	Цена лотов — как у торговца. Выставленные предметы остаются в рюкзаке, пока покупатель не заплатит (в течение нескольких игровых часов); если их уже не будет, продажа не состоится. Продавать можно оружие, одежду, ресурсы, хлам, разное, медикаменты и патроны; предметы заданий и надетое не выставляются.	Listings are priced like a trader would pay you. Listed items stay in your pack until a buyer pays, within a few in-game hours; if they are gone by then, the sale fails. Weapons, apparel, resources, junk, misc items, aid and ammo can be sold; quest items and what you wear are not listed.
+通缉查询与在线缴罚款	Поиск наград и онлайн-штрафы	Bounty lookup and online fines
+通缉查询	Поиск наград	Bounty Lookup
+在线缴纳罚款后，相应势力的通缉会被清除，不需要坐牢。赃物不会被没收。	Онлайн-оплата снимает награду фракции без тюрьмы. Украденное не изымается.	Paying online clears that faction's bounty without jail. Stolen items are not confiscated.
+当前星球的环境和预报	Условия и прогноз там, где вы находитесь	Conditions and forecast where you are
+可购买的住宅和你的房产	Дома на продажу и ваши дома	Homes for sale and the ones you own
+房屋需要在当地向房东或中介当面购买。持有房门钥匙即视为已拥有。	Дома покупаются лично у местного владельца или агента. Ключ от дома означает, что он ваш.	Homes are bought in person from the local landlord or agent. Holding the key counts as owning it.
+星网广告	Реклама СолНет	SolNet Ads
+广告 · 赞助内容	Реклама · Спонсор	Ad · Sponsored
+Oishi 拉面：深夜也营业	Лапша «Ойси»: открыто допоздна	Oishi Noodles: open late
+Neon 和新亚特兰蒂斯均有门店	В Неоне и Новой Атлантиде	In Neon and New Atlantis
+跑完一趟货，最想吃的是什么？一碗热汤面。Oishi 的汤底每天现熬十二小时，面条在店里手工拉制。	Вернулись из рейса — чего хочется больше всего? Горячей лапши. «Ойси» варит бульон по двенадцать часов в день и тянет лапшу вручную.	Back from a cargo run, what do you want most? A hot bowl of noodles. Oishi simmers its broth for twelve hours a day and pulls the noodles by hand.
+Neon 的 Oishi 二十四小时营业，新亚特兰蒂斯的门店营业到午夜。出示星联驾照，第二碗半价。	«Ойси» в Неоне не закрывается никогда, в Новой Атлантиде — работает до полуночи. Покажите пилотскую лицензию — вторая порция за полцены.	Oishi in Neon never closes; the New Atlantis shop stays open until midnight. Show your pilot's licence for half off a second bowl.
+在星搜里查找门店	Найти заведение в SolSearch	Find a shop on SolSearch
+Nova Galactic：为探索而造	Nova Galactic: создано для исследований	Nova Galactic: built to explore
+新船体现已上市，去船坞看看	Новые корпуса уже на вашей верфи	New hulls now at your shipyard
+Nova Galactic 的船体从月面船坞出厂，每一块装甲板都经过真空测试。我们不造最快的船，我们造能把你带回家的船。	Корпуса Nova Galactic покидают наши лунные верфи, проверенные вакуумом лист за листом. Мы не строим самые быстрые корабли. Мы строим те, что возвращают вас домой.	Nova Galactic hulls leave our lunar yards vacuum-tested plate by plate. We don't build the fastest ships. We build the ones that bring you home.
+新款驾驶舱和居住舱已在各大船坞上架。来星际论坛的飞船版看看船长们的真实评价。	Новые кабины и жилые модули — на всех крупных верфях. Что говорят настоящие капитаны, читайте в разделе кораблей на форуме.	New cockpits and habs are at every major shipyard. See what real captains say on the forum's ships board.
+去飞船版看看	В раздел кораблей	Visit the ships board
+Taiyo 航天：更远，更快	Taiyo Astroneering: дальше, быстрее	Taiyo Astroneering: further, faster
+跃迁驱动限时九折	Грав-двигатели со скидкой 10% на ограниченное время	Grav drives 10% off for a limited time
+Taiyo 跃迁驱动：同样的燃料，多跳一个星系。龙神工业工程师推荐的长途航线首选。	Грав-двигатели Taiyo: то же топливо — на одну систему дальше за прыжок. Выбор инженеров «Рюдзин» для дальних рейсов.	Taiyo grav drives: the same fuel, one more system per jump. The long-haul choice of Ryujin engineers.
+限时九折，在任何船坞的改装台都能安装。补给和零件可以在星网商城下单，直接送到货舱。	Скидка 10% на ограниченное время, установка на любой верфи. Заказывайте припасы и детали в SolMart с доставкой в трюм.	10% off for a limited time, fitted at any shipyard. Order supplies and parts on SolMart, delivered to your hold.
+去星网商城	В SolMart	Go to SolMart
+Deimos 船坞：军规品质	Deimos Staryard: военный стандарт	Deimos Staryard: military grade
+火星原厂零件	Заводские детали с Марса	Factory parts from Mars
+联合殖民地舰队用的是什么，你也可以用。Deimos 的护盾和武器模块全部在火星原厂生产，十年质保。	На чём летает флот ОК, можете летать и вы. Каждый модуль щита и оружия Deimos сделан на нашем марсианском заводе, с гарантией на десять лет.	What the UC fleet flies, you can fly. Every Deimos shield and weapon module is made in our Mars plant, with a ten-year warranty.
+Deimos 船坞位于火星轨道，营业时间与联合殖民地标准时间一致。	Deimos Staryard на орбите Марса работает по стандартному времени ОК.	Deimos Staryard orbits Mars and keeps UC standard hours.
+看看船长们怎么说	Что говорят капитаны	See what captains say
+Stroud-Eklund：奢华之选	Stroud-Eklund: выбор ценителей	Stroud-Eklund: the luxury choice
+你的下一艘船，应该更舒适	Ваш следующий корабль должен быть удобнее	Your next ship should be comfier
+真皮座椅，静音推进器，宽敞的船员舱。Stroud-Eklund 相信，星辰之间的旅程也可以很舒服。	Кожаные кресла, тихие двигатели, просторные каюты. Stroud-Eklund уверены: путешествие между звёздами может быть комфортным.	Leather seats, quiet thrusters, roomy crew quarters. Stroud-Eklund believes a trip between the stars can be comfortable.
+新亚特兰蒂斯展厅现已开放预约试驾。	Тест-полёты можно забронировать в нашем салоне в Новой Атлантиде.	Test flights can now be booked at our New Atlantis showroom.
+星际地产：在城市里安个家	Settled Realty: дом в городе	Settled Realty: a home in the city
+新亚特兰蒂斯、阿基拉、Neon 房源	Объявления в Новой Атлантиде, Акила-Сити, Неоне	Listings in New Atlantis, Akila City, Neon
+在飞船上睡久了，想要一扇能看到城市的窗吗？星际地产整理了新亚特兰蒂斯、阿基拉城和 Neon 的在售房源。	Надоело спать на корабле? Хочется окно с видом на город? Settled Realty предлагает дома в Новой Атлантиде, Акила-Сити и Неоне.	Tired of sleeping on your ship? Want a window over a city? Settled Realty lists homes for sale in New Atlantis, Akila City and Neon.
+从 Neon 的胶囊公寓到阿基拉的独栋住宅，价格和地点一目了然。	От спальных капсул Неона до домов в Акиле — все цены и места с первого взгляда.	From Neon sleepcrates to houses in Akila, see every price and place at a glance.
+查看房源	Смотреть объявления	See the listings
+货舱太满？挂到二手市场	Трюм переполнен? Выставьте на рынок	Hold too full? List it on the market
+按商店收购价，几小时内成交	Цены торговцев, продажа за часы	Trader prices, sold within hours
+背包里的资源、武器和杂物，不用跑到商店也能卖。挂单价和商店收购价一样，你的商业技能同样有效。	Продавайте ресурсы, оружие и всякую мелочь из рюкзака, не разыскивая торговца. Лоты оплачиваются как у торговца, с учётом навыка «Торговля».	Sell the resources, weapons and odds and ends in your pack without finding a trader. Listings pay what a trader would, Commerce skill included.
+挂出后买家会在几个小时（游戏时间）内付款，信用点自动到账。成交前随时可以撤回。	Покупатель платит в течение нескольких игровых часов, и кредиты приходят сами. Снять лот можно в любой момент до продажи.	A buyer pays within a few in-game hours and the credits arrive by themselves. Withdraw any time before it sells.
+去二手市场	На барахолку	Go to the Used Market
+Trident 豪华航线	Trident Luxury Lines	Trident Luxury Lines
+在星辰间度个假	Отпуск среди звёзд	A holiday among the stars
+Trident 的星际邮轮带你游览殖民地最美的风景：从 Paradiso 的海滩到木卫二的冰原。	Звёздные лайнеры Trident доставят вас к лучшим видам колоний — от пляжей Парадизо до льдов Европы.	Trident's star liners take you to the colonies' finest views, from the beaches of Paradiso to the ice of Europa.
+出发前查一下目的地的天气和环境，旅途会更愉快。	Перед отъездом проверьте погоду в месте назначения — поездка от этого только выиграет.	Check the weather where you're going before you leave; the trip will be all the better for it.
+查看星球天气	Проверить погоду на планете	Check planet weather
+Chunks：一块就够	Chunks: одного достаточно	Chunks: one is enough
+营养均衡，形状可疑	Сбалансированное питание, сомнительная форма	Balanced nutrition, questionable shape
+Chunks 把一顿饭的营养压缩成一块。早餐味、午餐味、晚餐味，还有神秘的“混合味”。	Chunks упаковывает целую трапезу в один брусок. Вкус завтрака, вкус обеда, вкус ужина и загадочный «микс».	Chunks packs a whole meal into one block. Breakfast flavour, lunch flavour, dinner flavour, and the mysterious "mixed".
+不好看，但能填饱肚子。星网商城有售医疗包和补给。	Некрасиво, зато сытно. В SolMart есть аптечки и припасы.	Not pretty, but filling. SolMart stocks med packs and supplies.
+星联执法提醒您	Сообщение от Закона Заселённых систем	A message from Settled Systems Law
+有通缉？在线缴罚款，免坐牢	В розыске? Заплатите онлайн и избегите тюрьмы	Wanted? Pay online, skip jail
+一时冲动留下了案底？不用等到被保安拦下。星联执法支持在线查询通缉并缴纳罚款。	Минутная слабость в вашем досье? Не ждите, пока вас остановит охрана. Найдите и оплатите свои награды онлайн.	A moment of weakness on your record? Don't wait for security to stop you. Look up and pay your bounties online.
+缴清罚款后通缉即刻清除，不需要坐牢。	После оплаты штрафа награда снимается сразу. Без тюремного срока.	Once the fine is paid the bounty is cleared at once. No jail time.
+查询通缉	Найти награды	Look up bounties

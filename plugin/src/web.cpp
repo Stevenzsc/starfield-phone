@@ -42,8 +42,12 @@ namespace
 		if (a_j.is_string()) {
 			t.zh = a_j.get<std::string>();
 		} else if (a_j.is_object()) {
-			if (auto it = a_j.find("zh"); it != a_j.end() && it->is_string()) t.zh = it->get<std::string>();
-			if (auto it = a_j.find("en"); it != a_j.end() && it->is_string()) t.en = it->get<std::string>();
+			for (auto it = a_j.begin(); it != a_j.end(); ++it) {
+				if (!it->is_string()) continue;
+				if (it.key() == "zh") t.zh = it->get<std::string>();
+				else if (it.key() == "en") t.en = it->get<std::string>();
+				else t.more.emplace_back(it.key(), it->get<std::string>());
+			}
 		} else if (a_j.is_number()) {
 			t.zh = a_j.dump();
 		}
@@ -258,7 +262,7 @@ namespace
             "en": "Anyone can add a site: put a .json file in Data\\SFSE\\Plugins\\PhoneTest\\web\\ and it shows up in the bookmarks after a game restart." } },
    { "h": { "zh": "文件格式", "en": "Format" } },
    { "p": "{ \"id\": \"mysite\", \"title\": \"...\", \"sub\": \"...\", \"icon\": \"E909\", \"pages\": { \"home\": { \"title\": \"...\", \"blocks\": [ ... ] } } }" },
-   { "p": { "zh": "文字可以写成 \"...\"，也可以写成 {\"zh\": \"...\", \"en\": \"...\"}。", "en": "Text is \"...\" or {\"zh\": \"...\", \"en\": \"...\"}." } },
+   { "p": { "zh": "文字可以写成 \"...\"，也可以写成 {\"zh\": \"...\", \"en\": \"...\", \"ru\": \"...\"}（键是语言代码）。", "en": "Text is \"...\" or {\"zh\": \"...\", \"en\": \"...\", \"ru\": \"...\"} (keys are language codes)." } },
    { "h": { "zh": "内容块", "en": "Blocks" } },
    { "kv": [ "{\"h\": T}", { "zh": "小标题", "en": "heading" } ] },
    { "kv": [ "{\"p\": T}", { "zh": "段落", "en": "paragraph" } ] },
@@ -491,8 +495,16 @@ namespace Web
 {
 	const std::string& Text::Get() const
 	{
-		if (Lang::English()) return en.empty() ? zh : en;
-		return zh.empty() ? en : zh;
+		if (Lang::Chinese()) return zh.empty() ? en : zh;
+		if (const auto& code = Lang::Code(); code != "en") {
+			for (const auto& [c, t] : more) {
+				if (c == code) return t;
+			}
+			if (!zh.empty()) {
+				if (const auto* s = Lang::Find(zh)) return *s;
+			}
+		}
+		return en.empty() ? zh : en;
 	}
 
 	void Load(const char* a_folder, void (*a_log)(const char*))

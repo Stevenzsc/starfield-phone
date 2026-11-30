@@ -31,7 +31,7 @@ namespace
 		const char* zh;
 		const char* en;
 	};
-	const char* L(const T& a_t) { return Lang::English() && a_t.en ? a_t.en : a_t.zh; }
+	const char* L(const T& a_t) { return Lang::Pick(a_t.zh, a_t.en); }
 
 	std::string Fill(std::string a_text, std::initializer_list<std::pair<const char*, std::string>> a_vars)
 	{

@@ -40,7 +40,7 @@ namespace
 	std::vector<Ui::ExtEvent> g_queue;            // events for the game thread (OS lock), sent by Ui::ExtPump
 	int                       g_shown = -1;       // slot on screen
 	bool                      g_phoneOut = false;  // phone out at the last ExtPump
-	int                       g_language = 0;      // language at the last ExtPump, 0 = not sent yet
+	std::string               g_language;          // language code at the last ExtPump, empty = not sent yet
 	int                       g_openTarget = -1;   // slot that opens on its settings page next (ExtOpenSettings)
 
 	class ExtApp final : public OS::App
@@ -107,7 +107,7 @@ namespace
 			return l ? l->target : std::string{};
 		}
 
-		const char* Label() const override { return (Lang::English() ? desc.nameEn : desc.nameZh).c_str(); }
+		const char* Label() const override { return Lang::Pick(desc.nameZh, desc.nameEn).c_str(); }
 		int         Badge() const override { return badge; }
 
 		void OnOpen() override
@@ -368,7 +368,7 @@ namespace Ui
 		s.battery = std::clamp(Svc::Power::Percent(), 0, 100);
 		s.canCharge = Svc::Power::CanCharge();
 		s.signal = Svc::Signal::Bars();
-		s.language = Lang::English() ? 2 : 1;
+		s.language = Lang::Chinese() ? 1 : 2;
 		s.phoneOut = g_phoneOut;
 		s.shownApp = g_shown;
 		return s;
@@ -581,8 +581,8 @@ namespace Ui
 			auto everyone = [&](int a_type, int a_value) {
 				for (int i = 0; i < int(g_apps.size()); ++i) g_queue.push_back({ a_type, i, {}, 0, a_value });
 			};
-			const int lang = Lang::English() ? 2 : 1;
-			if (g_language != 0 && lang != g_language) everyone(kExtLanguage, lang);
+			const auto& lang = Lang::Code();  // also English -> Russian: the value stays 2, LanguageCode() tells them apart
+			if (!g_language.empty() && lang != g_language) everyone(kExtLanguage, Lang::Chinese() ? 1 : 2);
 			g_language = lang;
 			if (a_phoneOut != g_phoneOut) everyone(kExtPhone, a_phoneOut ? 1 : 0);
 			g_phoneOut = a_phoneOut;

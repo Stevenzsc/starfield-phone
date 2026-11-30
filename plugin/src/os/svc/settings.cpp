@@ -30,7 +30,7 @@ namespace Svc::Settings
 		v.brightness = std::clamp(v.brightness, 30, 100);
 		v.openKey = std::clamp(v.openKey, 0, int(std::size(kOpenKeys)) - 1);
 		v.musicVolume = std::clamp(v.musicVolume, 0, 100);
-		v.language = std::clamp(v.language, 0, 2);
+		v.language = std::clamp(v.language, 0, Lang::ModeCount() - 1);
 		v.padOpen = std::clamp(v.padOpen, 0, int(Gamepad::Open::kCount) - 1);
 		v.battery = std::clamp(v.battery, 0, 2);
 		Lang::SetMode(v.language);

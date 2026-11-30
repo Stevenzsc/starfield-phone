@@ -10,10 +10,12 @@
 // This file does not use CommonLibSF.
 namespace Web
 {
-	// text in both UI languages; Get() picks the current one (falls back to the other when one is missing)
+	// text in the UI languages; Get() picks the current one. Other languages: the JSON's own key ("ru"), else the
+	// language file's translation of zh (Lang::Find), else English; Chinese and English fall back to each other.
 	struct Text
 	{
-		std::string zh, en;
+		std::string                                      zh, en;
+		std::vector<std::pair<std::string, std::string>> more;  // { language code, text } from JSON keys besides zh / en
 
 		const std::string& Get() const;
 		bool               Empty() const { return zh.empty() && en.empty(); }

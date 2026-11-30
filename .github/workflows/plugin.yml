@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - "plugin/**"
+      - "defaults/lang/**"
+      - "tools/lang_strings.py"
       - ".github/workflows/plugin.yml"
   pull_request:
     paths:
       - "plugin/**"
+      - "defaults/lang/**"
+      - "tools/lang_strings.py"
       - ".github/workflows/plugin.yml"
   workflow_dispatch:
 
@@ -47,12 +51,21 @@ jobs:
           & $exe.FullName battery-scratch
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: translation check
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem defaults/lang -Filter *.tsv) {
+            python -I tools/lang_strings.py plugin/src $f.FullName --check
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
       - name: collect
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force out | Out-Null
           Get-ChildItem plugin/build -Recurse -Include PhoneTest.dll,PhoneTest.pdb | Copy-Item -Destination out
           Copy-Item defaults/PhoneTest_arm_pose.txt,defaults/PhoneTest_camera_offset.txt -Destination out
+          Copy-Item -Recurse defaults/lang -Destination out/lang
           Get-ChildItem out
           New-Item -ItemType Directory -Force out-hello | Out-Null
           Get-ChildItem plugin/build -Recurse -Include StarPhoneHello.dll | Copy-Item -Destination out-hello

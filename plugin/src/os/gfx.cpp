@@ -29,7 +29,7 @@ namespace Gfx
 		stbtt_fontinfo             info{};
 		bool                       ok = false;
 	};
-	Face g_cjk, g_latin, g_icons;
+	Face g_cjk, g_latin, g_icons, g_extra;
 	bool g_fontOk = false;
 
 	bool LoadFace(Face& a_face, std::initializer_list<const char*> a_paths, const char* a_what)
@@ -56,13 +56,15 @@ namespace Gfx
 		// .ttc files hold several faces, face 0 is the regular one
 		LoadFace(g_latin, { "C:\\Windows\\Fonts\\bahnschrift.ttf", "C:\\Windows\\Fonts\\segoeui.ttf" }, "latin");
 		LoadFace(g_icons, { "C:\\Windows\\Fonts\\SegoeIcons.ttf", "C:\\Windows\\Fonts\\segmdl2.ttf" }, "icon");
+		// last resort for letters the others lack (Cyrillic, Greek, accented Latin of the language files)
+		LoadFace(g_extra, { "C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf" }, "fallback");
 		return LoadFace(g_cjk,
 			{ "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simhei.ttf", "C:\\Windows\\Fonts\\simsun.ttc",
 				"C:\\Windows\\Fonts\\segoeui.ttf" },
 			"text");
 	}
 
-	// face and glyph for a code point: icons (private use area) -> latin (below U+2000) -> CJK
+	// face and glyph for a code point: icons (private use area) -> latin (below U+2000) -> CJK -> fallback
 	const Face& FaceFor(int a_cp, int& a_glyph)
 	{
 		if (a_cp >= 0xE000 && a_cp <= 0xF8FF && g_icons.ok) {
@@ -75,7 +77,13 @@ namespace Gfx
 				return g_latin;
 			}
 		}
-		a_glyph = stbtt_FindGlyphIndex(&g_cjk.info, a_cp);
+		a_glyph = g_cjk.ok ? stbtt_FindGlyphIndex(&g_cjk.info, a_cp) : 0;
+		if (a_glyph == 0 && g_extra.ok) {
+			if (const int g = stbtt_FindGlyphIndex(&g_extra.info, a_cp); g != 0) {
+				a_glyph = g;
+				return g_extra;
+			}
+		}
 		return g_cjk;
 	}
 

@@ -86,7 +86,9 @@ namespace
 		Ui::ExtNotify(a_app, Str(a_title), Str(a_text));
 	}
 
-	int32_t __cdecl Language() { return Lang::English() ? 2 : 1; }
+	int32_t __cdecl Language() { return Lang::Chinese() ? 1 : 2; }
+
+	const char* __cdecl LanguageCode() { return Lang::Code().c_str(); }
 
 	int32_t __cdecl IsShown(int32_t a_app) { return Ui::ExtShown(a_app) ? 1 : 0; }
 
@@ -187,6 +189,7 @@ namespace
 		ApiStoreSet,
 		ApiStoreGet,
 		ApiQuery,
+		LanguageCode,
 	};
 }
 

@@ -40,7 +40,8 @@
  *       ]
  *     }
  *
- *   Every text can be a string or { "zh": "...", "en": "..." }; the phone shows the player's language.
+ *   Every text can be a string or { "zh": "...", "en": "...", "ru": "..." } (any LanguageCode() as a key); the phone
+ *   shows the player's language, else English.
  *   Pictures are cached by path: write a changed picture under a new file name.
  *
  *   Controls (all selectable with Up / Down like links):
@@ -99,7 +100,7 @@ extern "C" {
 #define STARPHONE_EVENT_CLOSE    2 /* your page left the screen (Back, another app, or the phone was put away) */
 #define STARPHONE_EVENT_LINK     3 /* Enter on a link or slider, or Back with a page "back": target = its "to" */
 #define STARPHONE_EVENT_KEY      4 /* a key while your page is shown: key = STARPHONE_KEY_*; return 1 if used */
-#define STARPHONE_EVENT_LANGUAGE 5 /* to every app: the UI language changed, value = 1 Chinese / 2 English */
+#define STARPHONE_EVENT_LANGUAGE 5 /* to every app: the UI language changed, value = 1 Chinese / 2 any other (LanguageCode) */
 #define STARPHONE_EVENT_PHONE    6 /* to every app: value = 1 the phone was taken out, 0 put away */
 #define STARPHONE_EVENT_TEXT     7 /* keyboard closed: target = your tag (or the input block's "to"), text = the text;
                                       value = 1 entered (text may be ""), 0 cancelled with Back */
@@ -157,7 +158,7 @@ typedef struct StarPhoneState
 	int32_t  battery;    /* 0..100 percent (0 = empty: the phone shows only its Charge page) */
 	int32_t  can_charge; /* 1 at an outpost, aboard the home ship or in a player house */
 	int32_t  signal;     /* SolNet bars 0..4, -1 not measured yet */
-	int32_t  language;   /* 1 Chinese, 2 English */
+	int32_t  language;   /* 1 Chinese, 2 any other language (LanguageCode) */
 	int32_t  phone_out;  /* 1 while the phone is in the player's hand */
 	int32_t  shown_app;  /* handle of the external app on screen, -1 none */
 } StarPhoneState;
@@ -178,7 +179,7 @@ typedef struct StarPhoneAPI
 	/* Put a message in the phone's Messages app (with a banner while the phone is out). NULL title = app name. */
 	void (*Notify)(int32_t app, const char* title_utf8, const char* text_utf8);
 
-	/* The phone's UI language now: 1 Chinese, 2 English. */
+	/* The phone's UI language now: 1 Chinese, 2 any other language (LanguageCode tells which). */
 	int32_t (*Language)(void);
 
 	/* 1 while this app's page is on screen and the phone is out, else 0. */
@@ -224,6 +225,10 @@ typedef struct StarPhoneAPI
 	/* Game data by key (see "More" above) into buf (size bytes, always 0-terminated, cut if too small). Returns the
 	   full length in bytes, or -1 for an unknown key or before the game has given it. */
 	int32_t (*Query)(const char* key, char* buf, uint32_t size);
+
+	/* The phone's UI language now as a code: "zhhans", "en", or a language file's name ("ru"). Check size first:
+	   phones before this field have a smaller sizeof(StarPhoneAPI). */
+	const char* (*LanguageCode)(void);
 } StarPhoneAPI;
 
 /* exported by PhoneTest.dll; returns NULL if a_version is newer than the phone */

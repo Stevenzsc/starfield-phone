@@ -181,7 +181,7 @@ namespace
 			} else if (line.rfind("music_volume=", 0) == 0) {
 				st.musicVolume = std::atoi(line.c_str() + 13);
 			} else if (line.rfind("language=", 0) == 0) {
-				st.language = std::atoi(line.c_str() + 9);
+				if (const int m = Lang::ModeOf(line.c_str() + 9); m >= 0) st.language = m;
 			} else if (line.rfind("pad_open=", 0) == 0) {
 				st.padOpen = std::atoi(line.c_str() + 9);
 			} else if (line.rfind("dev_keys=", 0) == 0) {
@@ -200,7 +200,8 @@ namespace
 	}
 
 	// "auto" language: the phone follows the language of the game's own text. The name of the Credits form (MISC
-	// 0000000F, "信用点" / "Credits") read through GetFullName (ID 47496): Chinese if it holds a CJK character.
+	// 0000000F) read through GetFullName (ID 47496) tells it: the game's translations, or the script for community
+	// translations that replace the English text (Russian).
 	void DetectGameLanguage()
 	{
 		const char* name = nullptr;
@@ -208,16 +209,31 @@ namespace
 			using fn_t = const char* (*)(const RE::TESForm*);
 			name = reinterpret_cast<fn_t>(REL::ID(47496).address())(credits);
 		}
-		bool cjk = false;
-		for (const auto* p = reinterpret_cast<const unsigned char*>(name ? name : ""); *p; ++p) {
-			// UTF-8 lead bytes 0xE4..0xE9 = CJK ideographs (U+4000..U+9FFF); Japanese "クレジット" (kana) and Korean stay English
-			if (*p >= 0xE4 && *p <= 0xE9) {
-				cjk = true;
+		const std::string text = name ? name : "";
+		static const std::pair<const char*, const char*> kNames[] = { { "Crédits", "fr" }, { "Créditos", "es" }, { "Crediti", "it" },
+			{ "Kredyty", "pl" }, { "Credits", "en" } };
+		std::string code = "en";
+		for (const auto& [credits, lang] : kNames) {
+			if (text == credits) code = lang;
+		}
+		for (std::size_t i = 0; i < text.size(); ++i) {
+			const auto b = static_cast<unsigned char>(text[i]);
+			// UTF-8 lead bytes: 0xD0 / 0xD1 Cyrillic (U+0400..U+047F), 0xE3 0x82 / 0x83 kana, 0xE4..0xE9 CJK ideographs
+			if (b == 0xD0 || b == 0xD1) {
+				code = "ru";
+				break;
+			}
+			if (b == 0xE3 && i + 1 < text.size() && (static_cast<unsigned char>(text[i + 1]) == 0x82 || static_cast<unsigned char>(text[i + 1]) == 0x83)) {
+				code = "ja";
+				break;
+			}
+			if (b >= 0xE4 && b <= 0xE9) {
+				code = "zhhans";
 				break;
 			}
 		}
-		Lang::SetGameEnglish(name && *name && !cjk);
-		REX::INFO("language: game text '{}' -> {}", name ? name : "", cjk ? "Chinese" : "English");
+		Lang::SetGameLanguage(code);
+		REX::INFO("language: game text '{}' -> {} (shown: {})", text, code, Lang::Code());
 	}
 
 	// rewrite the settings lines of the ini, keeping every other line
@@ -245,7 +261,7 @@ namespace
 		lines.push_back(std::string("sound=") + (st.sound ? "1" : "0"));
 		lines.push_back(std::string("vibration=") + (st.vibration ? "1" : "0"));
 		lines.push_back("music_volume=" + std::to_string(st.musicVolume));
-		lines.push_back("language=" + std::to_string(st.language));
+		lines.push_back("language=" + Lang::ModeIni(st.language));
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
 		lines.push_back("battery=" + std::to_string(st.battery));
 		std::ofstream out(kIniPath, std::ios::trunc);
@@ -1413,6 +1429,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Net::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Music::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Lang::Init("Data\\SFSE\\Plugins\\PhoneTest\\lang");  // more UI languages (*.tsv); the folder is optional
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Tuner::Install();

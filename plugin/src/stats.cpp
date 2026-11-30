@@ -1072,7 +1072,7 @@ namespace
 	constexpr const char* kWebFolder = "Data\\SFSE\\Plugins\\PhoneTest\\web";
 	constexpr const char* kLocalization = "Data\\Starfield - Localization.ba2";
 
-	const char* NewsLang() { return Lang::English() ? "en" : "zhhans"; }
+	const char* NewsLang() { return Lang::Chinese() ? "zhhans" : "en"; }
 
 	// stories seen unlocked, with the game date they were first seen (PhoneBank\<character>\ssnn.tsv)
 	struct Seen
@@ -2171,10 +2171,10 @@ namespace
 	std::string QualityName(int a_level)
 	{
 		switch (a_level) {
-		case 2: return Lang::English() ? "Calibrated" : "校准型";
-		case 3: return Lang::English() ? "Refined" : "优选型";
-		case 4: return Lang::English() ? "Advanced" : "改进型";
-		case 5: return Lang::English() ? "Superior" : "卓越型";
+		case 2: return Lang::Pick("校准型", "Calibrated");
+		case 3: return Lang::Pick("优选型", "Refined");
+		case 4: return Lang::Pick("改进型", "Advanced");
+		case 5: return Lang::Pick("卓越型", "Superior");
 		default: return {};
 		}
 	}
@@ -2184,20 +2184,20 @@ namespace
 	{
 		const auto type = At<std::uint8_t>(a_form, 0x2E);
 		if (type == kTypeWEAP || type == kTypeARMO) {
-			static const char* const zh[] = { "普通", "稀有", "史诗", "传奇" };
-			static const char* const en[] = { "Common", "Rare", "Epic", "Legendary" };
+			static const std::pair<const char*, const char*> names[] = { { "普通", "Common" }, { "稀有", "Rare" }, { "史诗", "Epic" },
+				{ "传奇", "Legendary" } };
 			// stars = legendary effects, as the game shows them (up to four: ap_Legendary_rank_4 on four-star items)
 			const auto  stars = a_v.effects.size();
 			const auto  i = std::min<std::size_t>(stars, 3);
-			std::string out = Lang::English() ? en[i] : zh[i];
+			std::string out = Lang::Pick(names[i].first, names[i].second);
 			if (stars) out += " ";
 			for (std::size_t s = 0; s < stars; ++s) out += "\xE2\x98\x85";  // ★
 			return out;
 		}
-		static const char* const zh[] = { "普通", "罕见", "稀有", "奇异", "独特" };
-		static const char* const en[] = { "Common", "Uncommon", "Rare", "Exotic", "Unique" };
+		static const std::pair<const char*, const char*> names[] = { { "普通", "Common" }, { "罕见", "Uncommon" }, { "稀有", "Rare" },
+			{ "奇异", "Exotic" }, { "独特", "Unique" } };
 		for (std::uint32_t k = 0; k < 5; ++k) {
-			if (FormHasKeyword(a_form, 0x0006FDB4 + k)) return Lang::English() ? en[k] : zh[k];
+			if (FormHasKeyword(a_form, 0x0006FDB4 + k)) return Lang::Pick(names[k].first, names[k].second);
 		}
 		return {};
 	}
@@ -2751,7 +2751,7 @@ namespace
 	std::string FactionName(const CrimeFaction& a_f)
 	{
 		auto name = Name(RE::TESForm::LookupByID(a_f.id));
-		return name.empty() ? std::string(Lang::English() ? a_f.en : a_f.zh) : name;
+		return name.empty() ? std::string(Lang::Pick(a_f.zh, a_f.en)) : name;
 	}
 
 	int CrimeGold(std::uint32_t a_faction)
@@ -2978,8 +2978,8 @@ namespace Stats
 		for (const auto& h : kHomeList) {
 			(ItemCount(p, RE::TESForm::LookupByID(h.key)) > 0 ? owned : sale).push_back(&h);
 		}
-		auto name = [](const HomeDef& a_h) { return std::string(Lang::English() ? a_h.en : a_h.zh); };
-		auto city = [](const HomeDef& a_h) { return std::string(Lang::English() ? a_h.cityEn : a_h.cityZh); };
+		auto name = [](const HomeDef& a_h) { return std::string(Lang::Pick(a_h.zh, a_h.en)); };
+		auto city = [](const HomeDef& a_h) { return std::string(Lang::Pick(a_h.cityZh, a_h.cityEn)); };
 		out.push_back(Web::Heading(Tr("我的房产")));
 		if (owned.empty()) out.push_back(Web::Paragraph(Tr("你还没有自己的房子。")));
 		for (const auto* h : owned) out.push_back(Web::Pair(name(*h), city(*h) + " · " + Tr("已拥有")));
@@ -3004,7 +3004,7 @@ namespace Stats
 				"market:" + h.Link(), h.effects });
 		}
 		for (const auto& h : kHomeList) {
-			extra.push_back({ std::string(Lang::English() ? h.en : h.zh), std::string(Tr("星际地产")) + " · " + (Lang::English() ? h.cityEn : h.cityZh), "homes:",
+			extra.push_back({ std::string(Lang::Pick(h.zh, h.en)), std::string(Tr("星际地产")) + " · " + Lang::Pick(h.cityZh, h.cityEn), "homes:",
 				std::string(h.zh) + " " + h.en + " " + h.cityZh + " " + h.cityEn });
 		}
 		for (const auto& f : kCrimeFactions) {

@@ -21,6 +21,15 @@ namespace
 	using namespace Gfx;
 	using namespace Kit;
 
+	// "语言 / Language" in every language but English, so a player who picked a language they cannot read finds it
+	const char* LanguageLabel()
+	{
+		static std::string label;
+		label = Tr("语言");
+		if (Lang::Code() != "en") label += " / Language";
+		return label.c_str();
+	}
+
 	enum Screen
 	{
 		kList = 0,
@@ -110,7 +119,7 @@ namespace
 			case kOpenKey: v.openKey = wrap(v.openKey, int(Svc::Settings::OpenKeys().size())); break;
 			case kSound: v.sound = !v.sound; break;
 			case kVibration: v.vibration = !v.vibration; break;
-			case kLanguage: v.language = wrap(v.language, 3); break;  // auto / 中文 / English
+			case kLanguage: v.language = wrap(v.language, Lang::ModeCount()); break;  // auto / 中文 / English / files
 			case kPadOpen: v.padOpen = wrap(v.padOpen, int(Gamepad::Open::kCount)); break;
 			case kBatteryMode: v.battery = wrap(v.battery, 3); break;  // off / light / real
 			default: return;
@@ -133,7 +142,7 @@ namespace
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
 			const char* labels[kRowCount] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"),
-				Lang::English() ? "Language" : "语言 / Language", Tr("手柄打开"), Tr("电池消耗"), Tr("应用设置"), Tr("关于手机") };
+				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("应用设置"), Tr("关于手机") };
 			const char* values[kRowCount] = { bright, Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
 				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "", "" };

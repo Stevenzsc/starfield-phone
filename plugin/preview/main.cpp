@@ -8,6 +8,9 @@
 #include "ui.h"
 #include "os/os.h"
 #include "gallery.h"
+#include "lang.h"
+#include "os/app.h"
+#include "os/svc/settings.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #if __has_include(<stb_image_write.h>)
@@ -314,6 +317,7 @@ int main(int argc, char** argv)
 		g_ctlApp = Ui::ExtRegister(c);
 		CtlPicture();
 	}
+	Lang::Init("defaults/lang");  // Russian and any other language file
 	Ui::LoadWeb("defaults/web");  // built-in sites; CI runs this from the repo root (the news banner is there)
 	Ui::SetGameTime(330, 10, 28, 14.5f);
 	Ui::SetSignal(4, "城市网络");
@@ -595,6 +599,33 @@ int main(int argc, char** argv)
 	}
 	OS::Pump(true);
 	Sheet(out + "/x6-ext-settings.png", 12, 40);
+
+	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
+	{
+		auto v = Svc::Settings::Get();
+		v.language = Lang::ModeOf("ru");
+		std::printf("russian: mode %d, code %s
+", v.language, Lang::Code().c_str());
+		Svc::Settings::Set(v);
+		std::printf("russian: shown %s, Tr(设置) = %s
+", Lang::Code().c_str(), Tr("设置"));
+	}
+	for (const char* id : { "settings", "calendar", "quests", "web", "music" }) {
+		{
+			std::lock_guard lk(OS::Lock());
+			if (auto* app = OS::Find(id)) OS::Launch(*app);
+		}
+		OS::Pump(true);
+		Settle();
+		if (std::string(id) == "settings") {
+			for (int i = 0; i < 4; ++i) Press(Ui::Key::kDown);  // the language row
+		}
+		Sheet(out + "/z-ru-" + id + ".png", 6, 40);
+	}
+	Press(Ui::Key::kBack);
+	OS::Pump(true);
+	Settle();
+	Sheet(out + "/z-ru-home.png", 6, 40);
 	OS::Pump(false);  // phone put away
 	std::printf("external app events: %s\n", g_extLog.c_str());
 	return 0;

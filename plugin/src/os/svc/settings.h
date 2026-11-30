@@ -15,7 +15,7 @@ namespace Svc::Settings
 		bool sound = true;       // button sounds
 		bool vibration = true;   // controller rumble
 		int  musicVolume = 60;   // Music app, percent
-		int  language = 2;       // 0 auto (game text language), 1 中文, 2 English (default)
+		int  language = 2;       // Lang mode: 0 auto (game text language), 1 中文, 2 English (default), 3+ files
 		int  padOpen = 1;        // Gamepad::Open: how the controller takes the phone out (0 off)
 		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
 	};
