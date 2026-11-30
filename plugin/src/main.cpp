@@ -1378,6 +1378,13 @@ namespace
 		}
 		// SFSE for Starfield has no load-game message; press the keys only after a save is loaded.
 		if (a_msg->type == SFSE::MessagingInterface::kPostDataLoad) {
+			// The screen texture hooks need a D3D12 device's vtables, taken from a throwaway device. Made here, when the
+			// game's own device exists, not at plugin load: a device made before the game's could be taken for the game's
+			// by DXGI / D3D12 wrappers (OptiScaler frame generation, Luma; a report of the game not starting). The
+			// screen texture is made when the phone is first opened, and the view target only after ArmViewTarget, both
+			// later than this.
+			Screen::Install(kScreenWidth, kScreenHeight, [](const char* a_msg) { REX::INFO("{}", a_msg); });
+			Screen::WatchViewTarget(ViewProbe::kTargetWidth, ViewProbe::kTargetHeight);
 			if (const auto* tasks = SFSE::GetTaskInterface()) {
 				Tuner::Load();
 				DetectGameLanguage();
@@ -1407,8 +1414,6 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Music::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
-	Screen::Install(kScreenWidth, kScreenHeight, [](const char* a_msg) { REX::INFO("{}", a_msg); });
-	Screen::WatchViewTarget(ViewProbe::kTargetWidth, ViewProbe::kTargetHeight);
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Tuner::Install();
 	Stats::InstallPhotoModeHook();
