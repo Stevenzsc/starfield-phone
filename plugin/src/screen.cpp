@@ -47,6 +47,12 @@ namespace
 	constexpr int kSlotCreatePlacedResource = 29;
 	constexpr int kSlotCreatePlacedResource1 = 70;
 	constexpr int kSlotCreatePlacedResource2 = 77;
+	constexpr int kSlotCreateReservedResource = 30;
+	constexpr int kSlotCreateCommittedResource1 = 53;  // ID3D12Device4
+	constexpr int kSlotCreateReservedResource1 = 55;   // ID3D12Device4
+	constexpr int kSlotCreateCommittedResource2 = 69;  // ID3D12Device8
+	constexpr int kSlotCreateCommittedResource3 = 76;  // ID3D12Device10
+	constexpr int kSlotCreateReservedResource2 = 78;   // ID3D12Device10
 	constexpr int kSlotExecuteCommandLists = 10;
 
 	using CreateCommitted_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_HEAP_PROPERTIES*, D3D12_HEAP_FLAGS,
@@ -57,12 +63,31 @@ namespace
 		D3D12_RESOURCE_STATES, const D3D12_CLEAR_VALUE*, REFIID, void**);
 	using CreatePlaced2_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, ID3D12Heap*, UINT64, const D3D12_RESOURCE_DESC1*,
 		D3D12_BARRIER_LAYOUT, const D3D12_CLEAR_VALUE*, UINT32, const DXGI_FORMAT*, REFIID, void**);
+	using CreateReserved_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_RESOURCE_DESC*, D3D12_RESOURCE_STATES,
+		const D3D12_CLEAR_VALUE*, REFIID, void**);
+	using CreateCommitted1_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_HEAP_PROPERTIES*, D3D12_HEAP_FLAGS,
+		const D3D12_RESOURCE_DESC*, D3D12_RESOURCE_STATES, const D3D12_CLEAR_VALUE*, ID3D12ProtectedResourceSession*, REFIID, void**);
+	using CreateReserved1_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_RESOURCE_DESC*, D3D12_RESOURCE_STATES,
+		const D3D12_CLEAR_VALUE*, ID3D12ProtectedResourceSession*, REFIID, void**);
+	using CreateCommitted2_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_HEAP_PROPERTIES*, D3D12_HEAP_FLAGS,
+		const D3D12_RESOURCE_DESC1*, D3D12_RESOURCE_STATES, const D3D12_CLEAR_VALUE*, ID3D12ProtectedResourceSession*, REFIID, void**);
+	using CreateCommitted3_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_HEAP_PROPERTIES*, D3D12_HEAP_FLAGS,
+		const D3D12_RESOURCE_DESC1*, D3D12_BARRIER_LAYOUT, const D3D12_CLEAR_VALUE*, ID3D12ProtectedResourceSession*, UINT32,
+		const DXGI_FORMAT*, REFIID, void**);
+	using CreateReserved2_t = HRESULT(STDMETHODCALLTYPE*)(ID3D12Device*, const D3D12_RESOURCE_DESC*, D3D12_BARRIER_LAYOUT,
+		const D3D12_CLEAR_VALUE*, ID3D12ProtectedResourceSession*, UINT32, const DXGI_FORMAT*, REFIID, void**);
 	using Execute_t = void(STDMETHODCALLTYPE*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
 
 	CreateCommitted_t g_createCommitted = nullptr;
 	CreatePlaced_t    g_createPlaced = nullptr;
 	CreatePlaced1_t   g_createPlaced1 = nullptr;
 	CreatePlaced2_t   g_createPlaced2 = nullptr;
+	CreateReserved_t   g_createReserved = nullptr;
+	CreateCommitted1_t g_createCommitted1 = nullptr;
+	CreateReserved1_t  g_createReserved1 = nullptr;
+	CreateCommitted2_t g_createCommitted2 = nullptr;
+	CreateCommitted3_t g_createCommitted3 = nullptr;
+	CreateReserved2_t  g_createReserved2 = nullptr;
 	Execute_t         g_execute = nullptr;
 
 	std::uint32_t g_width = 0;
@@ -303,6 +328,110 @@ namespace
 		return g_createPlaced2(a_this, a_heap, a_offset, a_desc, a_layout, a_clear, a_numCastable, a_castable, a_riid, a_out);
 	}
 
+	// ---- the other creation methods: the screen texture only (no view target) ----
+	// The game, the driver or a wrapper may create the texture through any of them; on some machines the four hooks
+	// above never saw it (1.3.2 logs: "texture NOT captured, matches 0").
+
+	// a_create(desc): first with simultaneous access (the writer copies without barriers), then as asked
+	template <class Desc, class Create>
+	HRESULT CreateScreen(const char* a_via, const Desc* a_desc, REFIID a_riid, void** a_out, Create&& a_create)
+	{
+		Desc desc = *a_desc;
+		desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
+		const auto hr = a_create(&desc);
+		if (SUCCEEDED(hr)) {
+			Capture(a_via, a_riid, a_out, desc.Format, desc.MipLevels);
+			return hr;
+		}
+		Log("%s with simultaneous access failed (0x%08X); retrying without", a_via, (unsigned)hr);
+		const auto hr2 = a_create(a_desc);
+		if (SUCCEEDED(hr2)) {
+			Capture(a_via, a_riid, a_out, a_desc->Format, a_desc->MipLevels);
+		}
+		return hr2;
+	}
+
+	template <class Desc>
+	bool IsScreen(const char* a_via, const Desc* a_desc)
+	{
+		if (!a_desc) {
+			return false;
+		}
+		NoteTexture(a_via, a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Format);
+		return IsScreenDesc(a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Format);
+	}
+
+	HRESULT STDMETHODCALLTYPE CreateReserved_Hook(ID3D12Device* a_this, const D3D12_RESOURCE_DESC* a_desc,
+		D3D12_RESOURCE_STATES a_state, const D3D12_CLEAR_VALUE* a_clear, REFIID a_riid, void** a_out)
+	{
+		if (IsScreen("CreateReservedResource", a_desc)) {
+			return CreateScreen("CreateReservedResource", a_desc, a_riid, a_out,
+				[&](const D3D12_RESOURCE_DESC* d) { return g_createReserved(a_this, d, a_state, a_clear, a_riid, a_out); });
+		}
+		return g_createReserved(a_this, a_desc, a_state, a_clear, a_riid, a_out);
+	}
+
+	HRESULT STDMETHODCALLTYPE CreateCommitted1_Hook(ID3D12Device* a_this, const D3D12_HEAP_PROPERTIES* a_heap,
+		D3D12_HEAP_FLAGS a_flags, const D3D12_RESOURCE_DESC* a_desc, D3D12_RESOURCE_STATES a_state,
+		const D3D12_CLEAR_VALUE* a_clear, ID3D12ProtectedResourceSession* a_session, REFIID a_riid, void** a_out)
+	{
+		if (IsScreen("CreateCommittedResource1", a_desc)) {
+			return CreateScreen("CreateCommittedResource1", a_desc, a_riid, a_out, [&](const D3D12_RESOURCE_DESC* d) {
+				return g_createCommitted1(a_this, a_heap, a_flags, d, a_state, a_clear, a_session, a_riid, a_out);
+			});
+		}
+		return g_createCommitted1(a_this, a_heap, a_flags, a_desc, a_state, a_clear, a_session, a_riid, a_out);
+	}
+
+	HRESULT STDMETHODCALLTYPE CreateReserved1_Hook(ID3D12Device* a_this, const D3D12_RESOURCE_DESC* a_desc,
+		D3D12_RESOURCE_STATES a_state, const D3D12_CLEAR_VALUE* a_clear, ID3D12ProtectedResourceSession* a_session,
+		REFIID a_riid, void** a_out)
+	{
+		if (IsScreen("CreateReservedResource1", a_desc)) {
+			return CreateScreen("CreateReservedResource1", a_desc, a_riid, a_out, [&](const D3D12_RESOURCE_DESC* d) {
+				return g_createReserved1(a_this, d, a_state, a_clear, a_session, a_riid, a_out);
+			});
+		}
+		return g_createReserved1(a_this, a_desc, a_state, a_clear, a_session, a_riid, a_out);
+	}
+
+	HRESULT STDMETHODCALLTYPE CreateCommitted2_Hook(ID3D12Device* a_this, const D3D12_HEAP_PROPERTIES* a_heap,
+		D3D12_HEAP_FLAGS a_flags, const D3D12_RESOURCE_DESC1* a_desc, D3D12_RESOURCE_STATES a_state,
+		const D3D12_CLEAR_VALUE* a_clear, ID3D12ProtectedResourceSession* a_session, REFIID a_riid, void** a_out)
+	{
+		if (IsScreen("CreateCommittedResource2", a_desc)) {
+			return CreateScreen("CreateCommittedResource2", a_desc, a_riid, a_out, [&](const D3D12_RESOURCE_DESC1* d) {
+				return g_createCommitted2(a_this, a_heap, a_flags, d, a_state, a_clear, a_session, a_riid, a_out);
+			});
+		}
+		return g_createCommitted2(a_this, a_heap, a_flags, a_desc, a_state, a_clear, a_session, a_riid, a_out);
+	}
+
+	HRESULT STDMETHODCALLTYPE CreateCommitted3_Hook(ID3D12Device* a_this, const D3D12_HEAP_PROPERTIES* a_heap,
+		D3D12_HEAP_FLAGS a_flags, const D3D12_RESOURCE_DESC1* a_desc, D3D12_BARRIER_LAYOUT a_layout,
+		const D3D12_CLEAR_VALUE* a_clear, ID3D12ProtectedResourceSession* a_session, UINT32 a_numCastable,
+		const DXGI_FORMAT* a_castable, REFIID a_riid, void** a_out)
+	{
+		if (IsScreen("CreateCommittedResource3", a_desc)) {
+			return CreateScreen("CreateCommittedResource3", a_desc, a_riid, a_out, [&](const D3D12_RESOURCE_DESC1* d) {
+				return g_createCommitted3(a_this, a_heap, a_flags, d, a_layout, a_clear, a_session, a_numCastable, a_castable, a_riid, a_out);
+			});
+		}
+		return g_createCommitted3(a_this, a_heap, a_flags, a_desc, a_layout, a_clear, a_session, a_numCastable, a_castable, a_riid, a_out);
+	}
+
+	HRESULT STDMETHODCALLTYPE CreateReserved2_Hook(ID3D12Device* a_this, const D3D12_RESOURCE_DESC* a_desc,
+		D3D12_BARRIER_LAYOUT a_layout, const D3D12_CLEAR_VALUE* a_clear, ID3D12ProtectedResourceSession* a_session,
+		UINT32 a_numCastable, const DXGI_FORMAT* a_castable, REFIID a_riid, void** a_out)
+	{
+		if (IsScreen("CreateReservedResource2", a_desc)) {
+			return CreateScreen("CreateReservedResource2", a_desc, a_riid, a_out, [&](const D3D12_RESOURCE_DESC* d) {
+				return g_createReserved2(a_this, d, a_layout, a_clear, a_session, a_numCastable, a_castable, a_riid, a_out);
+			});
+		}
+		return g_createReserved2(a_this, a_desc, a_layout, a_clear, a_session, a_numCastable, a_castable, a_riid, a_out);
+	}
+
 	// ---- writer: our own command list, executed on the game's direct queue before its lists ----
 
 	constexpr int kSlots = 3;
@@ -527,8 +656,30 @@ namespace Screen
 		auto** qv = *reinterpret_cast<void***>(queue);
 		Patch(dv, kSlotCreateCommittedResource, &CreateCommitted_Hook, g_createCommitted, "CreateCommittedResource");
 		Patch(dv, kSlotCreatePlacedResource, &CreatePlaced_Hook, g_createPlaced, "CreatePlacedResource");
-		Patch(dv, kSlotCreatePlacedResource1, &CreatePlaced1_Hook, g_createPlaced1, "CreatePlacedResource1");
-		Patch(dv, kSlotCreatePlacedResource2, &CreatePlaced2_Hook, g_createPlaced2, "CreatePlacedResource2");
+		Patch(dv, kSlotCreateReservedResource, &CreateReserved_Hook, g_createReserved, "CreateReservedResource");
+		// the newer methods only where the runtime has them (a shorter vtable must not be written past its end)
+		auto has = [&](REFIID a_iid, const char* a_name) {
+			IUnknown* p = nullptr;
+			if (FAILED(dev->QueryInterface(a_iid, reinterpret_cast<void**>(&p))) || !p) {
+				Log("%s not available: its creation methods are not hooked", a_name);
+				return false;
+			}
+			p->Release();
+			return true;
+		};
+		if (has(__uuidof(ID3D12Device4), "ID3D12Device4")) {
+			Patch(dv, kSlotCreateCommittedResource1, &CreateCommitted1_Hook, g_createCommitted1, "CreateCommittedResource1");
+			Patch(dv, kSlotCreateReservedResource1, &CreateReserved1_Hook, g_createReserved1, "CreateReservedResource1");
+		}
+		if (has(__uuidof(ID3D12Device8), "ID3D12Device8")) {
+			Patch(dv, kSlotCreateCommittedResource2, &CreateCommitted2_Hook, g_createCommitted2, "CreateCommittedResource2");
+			Patch(dv, kSlotCreatePlacedResource1, &CreatePlaced1_Hook, g_createPlaced1, "CreatePlacedResource1");
+		}
+		if (has(__uuidof(ID3D12Device10), "ID3D12Device10")) {
+			Patch(dv, kSlotCreateCommittedResource3, &CreateCommitted3_Hook, g_createCommitted3, "CreateCommittedResource3");
+			Patch(dv, kSlotCreatePlacedResource2, &CreatePlaced2_Hook, g_createPlaced2, "CreatePlacedResource2");
+			Patch(dv, kSlotCreateReservedResource2, &CreateReserved2_Hook, g_createReserved2, "CreateReservedResource2");
+		}
 		Patch(qv, kSlotExecuteCommandLists, &Execute_Hook, g_execute, "ExecuteCommandLists");
 
 		// the vtables live in the D3D12 runtime and stay valid; the dummy objects are no longer needed
