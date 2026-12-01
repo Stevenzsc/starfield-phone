@@ -552,6 +552,11 @@ namespace
 			Screen::SetActive(false);
 			Camera::SetActive(false);
 			BlockGameInput(false);
+		} else if (!g_open && a_b.formID == 0x0001901F) {
+			// The other way round: a save made with the phone out loads with the slate back in the hands while we
+			// think it is away, and the engine refuses every open. Put it away; the next open works.
+			REX::INFO("phone: open refused, the slate may still be held (a save made with the phone out); putting it away");
+			RetryClose(std::chrono::milliseconds(300));
 		}
 		return ok;
 	}
@@ -1326,6 +1331,9 @@ namespace
 				Screen::SetActive(false);
 				Camera::SetActive(false);
 				BlockGameInput(false);
+				// a save made with the phone out puts the slate back in the hands, dead (we think it is away): put it
+				// away once the loaded game runs (refused, and harmless, when the hands are empty)
+				RetryClose(std::chrono::milliseconds(1500));
 			}
 			// battery standby drain over game time as it runs (about 20 game seconds a real second); a jump (sleep,
 			// waiting, fast travel, a load) costs nothing
