@@ -345,7 +345,7 @@ namespace Ledger
 			g_tips[e.branch] = e;
 		}
 		if (g_branches.empty() && g_seg.empty() && g_index.empty()) Import(a_legacy, a_legacyName);
-		Log("ledger: %s: %zu branches, %u segments, next #%llu", fs::path(g_dir).filename().string().c_str(), g_branches.size(),
+		Log("ledger: %s: %zu branches, %u segments, next #%llu", reinterpret_cast<const char*>(fs::path(g_dir).filename().u8string().c_str()), g_branches.size(),
 			g_segment, (unsigned long long)g_nextSeq);
 	}
 

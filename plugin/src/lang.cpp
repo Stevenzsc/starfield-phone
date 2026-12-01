@@ -543,6 +543,14 @@ namespace
 			{ "仅限哨站、家园飞船和房产", "Outposts, home ship and houses only" },
 			{ "充电中…按任意键", "Charging... press any key" },
 			{ "手机已充满", "Phone fully charged" },
+			{ "手机黑屏：屏幕贴图被缩小成了 %ux%u（应为 %ux%u）", "Phone screen is black: its texture was shrunk to %ux%u (should be %ux%u)" },
+			{ "贴图优化 mod 改了 PhoneScreenTest.dds：让它跳过这个文件，再重装 StarPhone", "A texture optimizer changed PhoneScreenTest.dds: exclude that file, then reinstall StarPhone" },
+			{ "手机黑屏：屏幕贴图被转换成了压缩格式", "Phone screen is black: its texture was converted to a compressed format" },
+			{ "贴图压缩工具改了 PhoneScreenTest.dds：让它跳过这个文件，再重装 StarPhone", "A texture compressor changed PhoneScreenTest.dds: exclude that file, then reinstall StarPhone" },
+			{ "手机黑屏：屏幕组件无法启动（D3D12）", "Phone screen is black: the screen writer could not start (D3D12)" },
+			{ "详情见 PhoneTest.log", "Details in PhoneTest.log" },
+			{ "手机黑屏：游戏没有加载手机屏幕贴图", "Phone screen is black: the game never loaded the phone's screen texture" },
+			{ "可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装", "Possibly a conflict with a graphics mod (OptiScaler, frame generation, ReShade), or the texture file is not installed" },
 			{ "电量低", "Low battery" },
 			{ "剩余 20%。到哨站、家园飞船或房产用“充电”充满。", "20% left. Use Charge at an outpost, your home ship or a house." },
 			{ "剩余 5%，手机即将关机。", "5% left. The phone will shut down soon." },
@@ -830,6 +838,52 @@ namespace
 		return out;
 	}
 
+	// a path part as UTF-8 (path::string() throws for characters the system code page lacks)
+	std::string U8(const std::filesystem::path& a_p)
+	{
+		const auto u8 = a_p.u8string();
+		return std::string(u8.begin(), u8.end());
+	}
+
+	// the printf conversions of a_s, in order: for each, its '*' arguments, length modifier and conversion
+	// ("%%" is no argument; a broken conversion gives "?"). Translations are used as printf formats
+	// (Tr("%d 张")), so a translation must ask for exactly the arguments its source text does.
+	std::string FormatSig(std::string_view a_s)
+	{
+		std::string sig;
+		for (std::size_t i = 0; i < a_s.size(); ++i) {
+			if (a_s[i] != '%') continue;
+			if (i + 1 < a_s.size() && a_s[i + 1] == '%') {
+				++i;
+				continue;
+			}
+			std::size_t j = i + 1;
+			while (j < a_s.size() && std::string_view("-+ #0").find(a_s[j]) != std::string_view::npos) ++j;  // flags
+			auto widthOrPrecision = [&]() {
+				if (j < a_s.size() && a_s[j] == '*') {
+					sig += '*';
+					++j;
+				} else {
+					while (j < a_s.size() && std::isdigit(static_cast<unsigned char>(a_s[j]))) ++j;
+				}
+			};
+			widthOrPrecision();
+			if (j < a_s.size() && a_s[j] == '.') {
+				++j;
+				widthOrPrecision();
+			}
+			while (j < a_s.size() && std::string_view("hlLjztqwI0123456789").find(a_s[j]) != std::string_view::npos) sig += a_s[j++];  // length (MSVC I64 too)
+			if (j < a_s.size() && std::string_view("diouxXeEfFgGaAcCsSp").find(a_s[j]) != std::string_view::npos) {
+				sig += a_s[j];
+				sig += ';';
+			} else {
+				return "?";  // %n, %$ positions, a cut-off '%': never safe as a format
+			}
+			i = j;
+		}
+		return sig;
+	}
+
 	std::string Unescape(std::string_view a_s)
 	{
 		std::string out;
@@ -862,7 +916,11 @@ namespace
 			const auto end = line.find('\t', tab + 1);
 			auto       value = Unescape(std::string_view(line).substr(tab + 1, end == std::string::npos ? std::string::npos : end - tab - 1));
 			if (value.empty()) continue;  // not translated yet: English
-			file->text.emplace(Unescape(std::string_view(line).substr(0, tab)), std::move(value));
+			auto key = Unescape(std::string_view(line).substr(0, tab));
+			// a source text with printf arguments is a format: its translation must ask for the same ones, else English.
+			// Text without them ("音量 100%", "50% off": empty or "?") is never a format and may hold a plain '%'.
+			if (const auto sig = FormatSig(key); !sig.empty() && sig != "?" && sig != FormatSig(value)) continue;
+			file->text.emplace(std::move(key), std::move(value));
 		}
 		return file;
 	}
@@ -925,8 +983,8 @@ namespace Lang
 		std::error_code       ec;
 		std::vector<Language> found;
 		for (const auto& entry : std::filesystem::directory_iterator(a_folder, ec)) {
-			if (!entry.is_regular_file(ec) || Lower(entry.path().extension().string()) != ".tsv") continue;
-			const auto code = Lower(entry.path().stem().string());
+			if (!entry.is_regular_file(ec) || Lower(U8(entry.path().extension())) != ".tsv") continue;
+			const auto code = Lower(U8(entry.path().stem()));
 			if (code == "zhhans" || code == "en" || g_files.count(code)) continue;
 			auto file = ReadFile(entry.path());
 			if (!file) continue;
@@ -1082,6 +1140,7 @@ const char* Tr(const char* a_zh)
 void Lang::AddRuntime(const std::string& a_zh, const std::string& a_en)
 {
 	if (a_zh.empty() || a_en.empty() || a_zh == a_en) return;
+	if (const auto sig = FormatSig(a_zh); !sig.empty() && sig != "?" && sig != FormatSig(a_en)) return;  // see ReadFile
 	std::lock_guard lk(g_runtimeLock);
 	if (g_runtime.count(a_zh)) return;
 	g_runtime.emplace(a_zh, g_runtimeText.emplace_back(a_en).c_str());

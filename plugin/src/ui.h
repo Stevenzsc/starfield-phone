@@ -163,6 +163,7 @@ namespace Ui
 		int         icon = 0;      // Segoe Fluent / MDL2 code point, 0 = the name's first character
 		float       drain = 0.1f;  // battery drain while shown (App::drain)
 		std::string dir;           // folder for relative picture paths (UTF-8)
+		bool        localPaths = false;  // may name absolute local paths ("img", PlayFile): native plugins, not scripts
 		bool        settings = false;  // listed in Settings > App settings (opens with kExtOpen target "settings")
 		std::function<int(const ExtEvent&)> onEvent;  // on the game thread; kExtKey: 1 = used
 	};

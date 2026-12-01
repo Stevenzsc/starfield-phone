@@ -548,6 +548,14 @@ QQ音乐	QQ Music	QQ Music
 轻度	Лёгкий	Light
 真实	Реальный	Realistic
 手机已充满	Телефон полностью заряжен	Phone fully charged
+手机黑屏：屏幕贴图被缩小成了 %ux%u（应为 %ux%u）	Чёрный экран телефона: текстура экрана уменьшена до %ux%u (нужно %ux%u)	Phone screen is black: its texture was shrunk to %ux%u (should be %ux%u)
+贴图优化 mod 改了 PhoneScreenTest.dds：让它跳过这个文件，再重装 StarPhone	Оптимизатор текстур изменил PhoneScreenTest.dds: исключите этот файл и переустановите StarPhone	A texture optimizer changed PhoneScreenTest.dds: exclude that file, then reinstall StarPhone
+手机黑屏：屏幕贴图被转换成了压缩格式	Чёрный экран телефона: текстура экрана переведена в сжатый формат	Phone screen is black: its texture was converted to a compressed format
+贴图压缩工具改了 PhoneScreenTest.dds：让它跳过这个文件，再重装 StarPhone	Компрессор текстур изменил PhoneScreenTest.dds: исключите этот файл и переустановите StarPhone	A texture compressor changed PhoneScreenTest.dds: exclude that file, then reinstall StarPhone
+手机黑屏：屏幕组件无法启动（D3D12）	Чёрный экран телефона: модуль экрана не запустился (D3D12)	Phone screen is black: the screen writer could not start (D3D12)
+详情见 PhoneTest.log	Подробности в PhoneTest.log	Details in PhoneTest.log
+手机黑屏：游戏没有加载手机屏幕贴图	Чёрный экран телефона: игра не загрузила текстуру экрана	Phone screen is black: the game never loaded the phone's screen texture
+可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装	Возможен конфликт с графическим модом (OptiScaler, генерация кадров, ReShade) или файл текстуры не установлен	Possibly a conflict with a graphics mod (OptiScaler, frame generation, ReShade), or the texture file is not installed
 电量低	Батарея садится	Low battery
 剩余 20%。到哨站、家园飞船或房产用“充电”充满。	Осталось 20%. Зарядите телефон на аванпосте, на своём корабле или в доме.	20% left. Use Charge at an outpost, your home ship or a house.
 剩余 5%，手机即将关机。	Осталось 5%. Телефон скоро выключится.	5% left. The phone will shut down soon.

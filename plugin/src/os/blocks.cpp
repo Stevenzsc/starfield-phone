@@ -8,6 +8,7 @@
 #include "os/os.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -43,8 +44,17 @@ namespace
 			const auto it = g_memImages.find(*a_src.mem + a_file.substr(4));
 			return it != g_memImages.end() ? &it->second : nullptr;  // not given yet: "loading"
 		}
+		if (!PathAllowed(a_file, a_src.absolute)) {
+			static const Picture kRefused;
+			static std::string   logged;
+			if (logged != a_file) {
+				logged = a_file;
+				OS::Log("web: image path '%s' refused (outside its folder, or a network path)", a_file.c_str());
+			}
+			return &kRefused;
+		}
 		const std::string* a_dir = a_src.dir;
-		const bool         absolute = a_file.size() > 2 && (a_file[1] == ':' || (a_file[0] == '\\' && a_file[1] == '\\'));
+		const bool         absolute = a_file.size() > 2 && a_file[1] == ':';
 		const std::string  u8 = !a_dir || a_dir->empty() || absolute ? a_file : *a_dir + "\\" + a_file;
 		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
 		const auto         it = g_images.find(path);
@@ -734,6 +744,32 @@ namespace Kit
 			g_memImages.insert_or_assign(a_key, Picture{ std::move(a_rgba), a_w, a_h });
 		}
 		OS::Invalidate();
+	}
+
+	bool PathAllowed(const std::string& a_path, bool a_absolute)
+	{
+		if (a_path.empty() || a_path.find('\0') != std::string::npos) return false;
+		auto slash = [](char ch) { return ch == '\\' || ch == '/'; };
+		if (slash(a_path[0])) return false;  // \\server, //server, \\?\, \\.\ and root-relative "\x"
+		const auto colon = a_path.find(':');
+		if (colon != std::string::npos) {
+			// only "C:\..." (a local drive), and only where absolute paths are allowed
+			const bool drive = colon == 1 && std::isalpha(static_cast<unsigned char>(a_path[0])) && a_path.size() > 2 && slash(a_path[2]);
+			if (!a_absolute || !drive || a_path.find(':', 2) != std::string::npos) return false;
+		}
+		if (!a_absolute) {
+			// no ".." part ("..", "a\..\..", "a/../b")
+			std::size_t start = 0;
+			while (start <= a_path.size()) {
+				std::size_t end = start;
+				while (end < a_path.size() && !slash(a_path[end])) ++end;
+				std::string_view part(a_path.data() + start, end - start);
+				while (!part.empty() && (part.back() == ' ' || part.back() == '.') && part != ".." && part != ".") part.remove_suffix(1);  // Windows drops trailing dots / spaces: ".. " is ".."
+				if (part == "..") return false;
+				start = end + 1;
+			}
+		}
+		return true;
 	}
 
 	void DropImages(const std::string& a_prefix)
