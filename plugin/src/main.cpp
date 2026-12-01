@@ -377,6 +377,9 @@ namespace
 	std::array<bool, 6>                g_navDown{};
 	constexpr std::size_t              kStepPhotoMode = 99;  // Step::binding value: open the game's photo mode
 	constexpr std::size_t              kStepAcceptMission = 98;  // Step::binding value: accept g_acceptQuest
+	constexpr std::size_t              kStepViewThird = 97;      // Step::binding value: to 3rd person (graph rebuild)
+	constexpr std::size_t              kStepViewFirst = 96;      // Step::binding value: back to 1st person
+	int                                g_recoverTries = 0;  // closes left for a slate a loaded save put in the hands
 	std::uint32_t                      g_acceptQuest = 0;
 	std::uint32_t                      g_acceptWatch = 0;  // accepted remotely: track it once its objectives show
 	std::chrono::steady_clock::time_point g_acceptUntil{};
@@ -524,6 +527,19 @@ namespace
 		}
 		if (ok) {
 			g_lastAction = std::chrono::steady_clock::now();
+			const bool recovered = !g_open && a_b.formID != 0x0001901F && g_recoverTries > 0;
+			g_recoverTries = 0;
+			if (recovered) {
+				// The slate a loaded save put in the hands is away, but the 1st-person graph does not go back to walking
+				// (the player can move only while holding the phone; seen in game). A view switch rebuilds the graph:
+				// to 3rd person once the put-away animation is over, and back.
+				auto* cam = RE::PlayerCamera::GetSingleton();
+				if (cam && cam->IsInFirstPerson()) {
+					REX::INFO("phone: slate from the loaded save put away; switching the view to reset the 1st-person graph");
+					g_steps.push_back({ g_lastAction + std::chrono::milliseconds(1500), kStepViewThird });
+					g_steps.push_back({ g_lastAction + std::chrono::milliseconds(2000), kStepViewFirst });
+				}
+			}
 			g_open = a_b.formID == 0x0001901F;
 			if (g_open) {
 				LoadScreenOptions();
@@ -556,7 +572,11 @@ namespace
 			// The other way round: a save made with the phone out loads with the slate back in the hands while we
 			// think it is away, and the engine refuses every open. Put it away; the next open works.
 			REX::INFO("phone: open refused, the slate may still be held (a save made with the phone out); putting it away");
+			g_recoverTries = 1;
 			RetryClose(std::chrono::milliseconds(300));
+		} else if (!g_open && g_recoverTries > 0 && --g_recoverTries > 0) {
+			// the close after a load: refused while the loaded game is still settling; try again
+			RetryClose(std::chrono::milliseconds(1500));
 		}
 		return ok;
 	}
@@ -1184,6 +1204,14 @@ namespace
 					g_acceptWatch = g_acceptQuest;
 					g_acceptUntil = std::chrono::steady_clock::now() + std::chrono::minutes(3);
 				}
+			} else if (b == kStepViewThird || b == kStepViewFirst) {
+				if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && !g_open) {
+					if (b == kStepViewThird && cam->IsInFirstPerson()) {
+						cam->ForceThirdPerson();
+					} else if (b == kStepViewFirst && cam->IsInThirdPerson()) {
+						cam->ForceFirstPerson();
+					}
+				}
 			} else {
 				Perform(kBindings[b]);
 			}
@@ -1332,7 +1360,9 @@ namespace
 				Camera::SetActive(false);
 				BlockGameInput(false);
 				// a save made with the phone out puts the slate back in the hands, dead (we think it is away): put it
-				// away once the loaded game runs (refused, and harmless, when the hands are empty)
+				// away once the loaded game runs (refused, and harmless, when the hands are empty; the first try 1.5 s after
+				// was refused in game while the load settled, so up to 5 tries 1.5 s apart)
+				g_recoverTries = 5;
 				RetryClose(std::chrono::milliseconds(1500));
 			}
 			// battery standby drain over game time as it runs (about 20 game seconds a real second); a jump (sleep,
