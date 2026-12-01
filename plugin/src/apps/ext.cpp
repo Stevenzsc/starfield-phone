@@ -215,7 +215,7 @@ namespace
 			if (hasPage && !extra.canvas.empty()) {
 				// the app's own picture over the whole area under the status bar: no header, no prompts
 				m_layout = {};
-				if (!DrawCanvasPage(c, { &desc.dir, nullptr, &m_mem }, extra.canvas, 0, a_y, c.w, c.h - a_y)) {
+				if (!DrawCanvasPage(c, { &desc.dir, nullptr, &m_mem, desc.localPaths }, extra.canvas, 0, a_y, c.w, c.h - a_y)) {
 					TextCentered(c, c.w / 2, a_y + int(H * 0.3f), Tr("加载中…"), std::max(13.0f, H * 0.04f), kDim);
 				}
 				return;
@@ -239,7 +239,7 @@ namespace
 				TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("加载中…"), std::max(13.0f, H * 0.04f), kDim);
 				return;
 			}
-			DrawBlocks(c, top, bottom - int(H * 0.01f), page.blocks, { &desc.dir, nullptr, &m_mem }, key, m_sel, m_scroll, SelId(), m_layout);
+			DrawBlocks(c, top, bottom - int(H * 0.01f), page.blocks, { &desc.dir, nullptr, &m_mem, desc.localPaths }, key, m_sel, m_scroll, SelId(), m_layout);
 		}
 
 	private:
@@ -902,7 +902,8 @@ namespace Ui
 			std::lock_guard lk(OS::Lock());
 			const ExtApp* app = At(a_app);
 			if (!app || a_path.empty()) return -1;
-			const bool absolute = a_path.size() > 2 && (a_path[1] == ':' || (a_path[0] == '\\' && a_path[1] == '\\'));
+			if (!Kit::PathAllowed(a_path, app->desc.localPaths)) return -1;  // never a network path
+			const bool absolute = a_path.size() > 2 && a_path[1] == ':';
 			full = absolute || app->desc.dir.empty() ? a_path : app->desc.dir + "\\" + a_path;
 		}
 		std::error_code ec;

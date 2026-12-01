@@ -45,6 +45,7 @@ namespace
 		d.icon = int(a_desc->icon);
 		d.drain = a_desc->drain;
 		d.dir = Str(a_desc->dir);
+		d.localPaths = true;  // a native plugin: absolute paths as documented in StarPhoneAPI.h (never network paths)
 		d.settings = a_desc->size >= sizeof(StarPhoneAppDesc) && (a_desc->flags & STARPHONE_APP_HAS_SETTINGS);
 		if (const auto fn = a_desc->on_event) {
 			void* const user = a_desc->user;

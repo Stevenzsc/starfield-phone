@@ -45,7 +45,13 @@ namespace Kit
 		const std::string*                        dir = nullptr;   // folder for relative picture paths (UTF-8)
 		const std::map<std::string, std::string>* vars = nullptr;  // {name} variables to expand (SolNet only)
 		const std::string*                        mem = nullptr;   // "img": "mem:<name>" -> picture "<*mem><name>"
+		bool                                      absolute = false;  // may name absolute local paths (native apps only)
 	};
+
+	// a file path from page / app data that may be opened: never a network or device path (\\server\share,
+	// //server, \\?\...: opening one makes Windows connect out and send the user's credentials); with
+	// a_absolute false also only relative paths that stay in their folder (no drive, no leading slash, no "..")
+	bool PathAllowed(const std::string& a_path, bool a_absolute);
 
 	// a picture an app drew itself (StarPhoneAPI SetImage), shown by "img": "mem:<name>"; a_key = BlockSource::mem +
 	// name. Empty a_rgba removes it. Kept until replaced (not in the file picture cache). OS lock held.

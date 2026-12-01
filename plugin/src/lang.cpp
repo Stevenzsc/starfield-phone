@@ -819,6 +819,52 @@ namespace
 		return out;
 	}
 
+	// a path part as UTF-8 (path::string() throws for characters the system code page lacks)
+	std::string U8(const std::filesystem::path& a_p)
+	{
+		const auto u8 = a_p.u8string();
+		return std::string(u8.begin(), u8.end());
+	}
+
+	// the printf conversions of a_s, in order: for each, its '*' arguments, length modifier and conversion
+	// ("%%" is no argument; a broken conversion gives "?"). Translations are used as printf formats
+	// (Tr("%d 张")), so a translation must ask for exactly the arguments its source text does.
+	std::string FormatSig(std::string_view a_s)
+	{
+		std::string sig;
+		for (std::size_t i = 0; i < a_s.size(); ++i) {
+			if (a_s[i] != '%') continue;
+			if (i + 1 < a_s.size() && a_s[i + 1] == '%') {
+				++i;
+				continue;
+			}
+			std::size_t j = i + 1;
+			while (j < a_s.size() && std::string_view("-+ #0").find(a_s[j]) != std::string_view::npos) ++j;  // flags
+			auto widthOrPrecision = [&]() {
+				if (j < a_s.size() && a_s[j] == '*') {
+					sig += '*';
+					++j;
+				} else {
+					while (j < a_s.size() && std::isdigit(static_cast<unsigned char>(a_s[j]))) ++j;
+				}
+			};
+			widthOrPrecision();
+			if (j < a_s.size() && a_s[j] == '.') {
+				++j;
+				widthOrPrecision();
+			}
+			while (j < a_s.size() && std::string_view("hlLjztqwI0123456789").find(a_s[j]) != std::string_view::npos) sig += a_s[j++];  // length (MSVC I64 too)
+			if (j < a_s.size() && std::string_view("diouxXeEfFgGaAcCsSp").find(a_s[j]) != std::string_view::npos) {
+				sig += a_s[j];
+				sig += ';';
+			} else {
+				return "?";  // %n, %$ positions, a cut-off '%': never safe as a format
+			}
+			i = j;
+		}
+		return sig;
+	}
+
 	std::string Unescape(std::string_view a_s)
 	{
 		std::string out;
@@ -851,7 +897,11 @@ namespace
 			const auto end = line.find('\t', tab + 1);
 			auto       value = Unescape(std::string_view(line).substr(tab + 1, end == std::string::npos ? std::string::npos : end - tab - 1));
 			if (value.empty()) continue;  // not translated yet: English
-			file->text.emplace(Unescape(std::string_view(line).substr(0, tab)), std::move(value));
+			auto key = Unescape(std::string_view(line).substr(0, tab));
+			// a source text with printf arguments is a format: its translation must ask for the same ones, else English.
+			// Text without them ("音量 100%", "50% off": empty or "?") is never a format and may hold a plain '%'.
+			if (const auto sig = FormatSig(key); !sig.empty() && sig != "?" && sig != FormatSig(value)) continue;
+			file->text.emplace(std::move(key), std::move(value));
 		}
 		return file;
 	}
@@ -914,8 +964,8 @@ namespace Lang
 		std::error_code       ec;
 		std::vector<Language> found;
 		for (const auto& entry : std::filesystem::directory_iterator(a_folder, ec)) {
-			if (!entry.is_regular_file(ec) || Lower(entry.path().extension().string()) != ".tsv") continue;
-			const auto code = Lower(entry.path().stem().string());
+			if (!entry.is_regular_file(ec) || Lower(U8(entry.path().extension())) != ".tsv") continue;
+			const auto code = Lower(U8(entry.path().stem()));
 			if (code == "zhhans" || code == "en" || g_files.count(code)) continue;
 			auto file = ReadFile(entry.path());
 			if (!file) continue;
@@ -1071,6 +1121,7 @@ const char* Tr(const char* a_zh)
 void Lang::AddRuntime(const std::string& a_zh, const std::string& a_en)
 {
 	if (a_zh.empty() || a_en.empty() || a_zh == a_en) return;
+	if (const auto sig = FormatSig(a_zh); !sig.empty() && sig != "?" && sig != FormatSig(a_en)) return;  // see ReadFile
 	std::lock_guard lk(g_runtimeLock);
 	if (g_runtime.count(a_zh)) return;
 	g_runtime.emplace(a_zh, g_runtimeText.emplace_back(a_en).c_str());

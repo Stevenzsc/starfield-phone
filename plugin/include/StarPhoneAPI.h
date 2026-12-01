@@ -31,6 +31,7 @@
  *         { "slider": "Volume", "to": "vol:{n}", "sub": "{n} %", "min": 0, "max": 100, "start": 60 },
  *         { "note": "small dim text" },
  *         { "img": "C:\\path\\cover.png" },          absolute, or relative to StarPhoneAppDesc.dir
+ *                                                     (never a network path: \\\\server\\share is refused)
  *         { "img": "mem:map" },                       a picture you drew: SetImage(app, "map", ...)
  *         { "chart": [1, 4, 2, 8], "title": "caption" },
  *         { "toggle": "Alarm", "to": "alarm:{on}", "on": true, "sub": "a dim second line" },
@@ -286,7 +287,8 @@ typedef struct StarPhoneAPI
 	   apps' lines take turns. Returns 0 or -1. */
 	int32_t (*SetWidget)(int32_t app, const char* text);
 
-	/* Play a .wav file (absolute, or relative to your dir); one at a time. Returns 0, or -1 if the file is missing. */
+	/* Play a .wav file (absolute, or relative to your dir; not a network path); one at a time. Returns 0, or -1 if the
+	   file is missing or the path is refused. */
 	int32_t (*PlayFile)(int32_t app, const char* path);
 } StarPhoneAPI;
 

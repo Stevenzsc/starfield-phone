@@ -150,7 +150,9 @@ namespace
 	// the game's own archive (worker thread, g_bookLock held)
 	std::shared_ptr<StringsFile> Strings(const std::string& a_plugin, const std::string& a_lang, std::string& a_err)
 	{
-		std::string stem = fs::path(a_plugin).stem().string();
+		// a plugin file name ("Foo.esm"): its stem by hand (path::string() throws for names outside the code page)
+		const auto  dot = a_plugin.rfind('.');
+		std::string stem = dot == std::string::npos || dot == 0 ? a_plugin : a_plugin.substr(0, dot);
 		std::string low = stem;
 		for (auto& ch : low) ch = char(std::tolower(static_cast<unsigned char>(ch)));
 		const std::string file = low + "_" + a_lang + ".dlstrings";
@@ -159,11 +161,12 @@ namespace
 			return it->second;
 		}
 		std::vector<char> data;
-		std::ifstream     loose(fs::path("Data") / "Strings" / file, std::ios::binary);
+		auto              u8path = [](const std::string& a_u8) { return fs::path(std::u8string(a_u8.begin(), a_u8.end())); };
+		std::ifstream     loose(fs::path("Data") / "Strings" / u8path(file), std::ios::binary);
 		if (loose) {
 			data.assign(std::istreambuf_iterator<char>(loose), std::istreambuf_iterator<char>());
 		} else {
-			const fs::path archives[] = { fs::path("Data") / (stem + " - Localization.ba2"), fs::path("Data") / "Starfield - Localization.ba2" };
+			const fs::path archives[] = { fs::path("Data") / u8path(stem + " - Localization.ba2"), fs::path("Data") / "Starfield - Localization.ba2" };
 			bool           found = false;
 			for (const auto& ba2 : archives) {
 				std::error_code ec;
@@ -294,18 +297,25 @@ namespace
 	{
 		std::string answer, err, raw;
 		bool        ok = false;
-		{
-			std::lock_guard lk(g_bookLock);
-			auto            sf = Strings(a_plugin, a_lang, err);
-			if (sf && !Lookup(*sf, a_descId, raw)) err = "text " + Hex8(a_descId) + " not in the strings of " + a_plugin;
-		}
-		if (err.empty()) {
-			json pages = json::array();
-			for (auto& p : CleanBook(raw, a_player)) pages.push_back(std::move(p));
-			answer = Dump({ { "id", Hex8(a_id) }, { "name", a_name }, { "pages", std::move(pages) } });
-			ok = true;
-		} else {
-			answer = err;
+		// a worker thread: an exception leaving it (a damaged strings file or archive, a file name the system code
+		// page cannot spell) would end the game. The askers are answered either way.
+		try {
+			{
+				std::lock_guard lk(g_bookLock);
+				auto            sf = Strings(a_plugin, a_lang, err);
+				if (sf && !Lookup(*sf, a_descId, raw)) err = "text " + Hex8(a_descId) + " not in the strings of " + a_plugin;
+			}
+			if (err.empty()) {
+				json pages = json::array();
+				for (auto& p : CleanBook(raw, a_player)) pages.push_back(std::move(p));
+				answer = Dump({ { "id", Hex8(a_id) }, { "name", a_name }, { "pages", std::move(pages) } });
+				ok = true;
+			} else {
+				answer = err;
+			}
+		} catch (const std::exception& e) {
+			ok = false;
+			err = answer = std::string("cannot read this book's text: ") + e.what();
 		}
 		std::vector<std::pair<int, std::string>> waiting;
 		{

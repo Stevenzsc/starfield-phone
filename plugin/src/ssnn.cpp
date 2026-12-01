@@ -79,6 +79,9 @@ namespace
 	// one file out of a GNRL archive
 	bool ReadFromBa2(const fs::path& a_ba2, const std::string& a_name, std::vector<char>& a_out, std::string& a_err)
 	{
+		std::error_code ec;
+		const auto      fileSize = fs::file_size(a_ba2, ec);
+		if (ec) return a_err = "cannot open the archive", false;
 		std::ifstream f(a_ba2, std::ios::binary);
 		if (!f) return a_err = "cannot open the archive", false;
 		char          magic[4], type[4];
@@ -89,6 +92,10 @@ namespace
 		if (!f || std::memcmp(magic, "BTDX", 4) || std::memcmp(type, "GNRL", 4)) return a_err = "not a GNRL archive", false;
 		if (version >= 2) f.ignore(8);
 		if (version == 3) f.read(reinterpret_cast<char*>(&comp), 4);
+		// the header's numbers come from a file any mod can ship: every size is checked against the file before it is
+		// allocated (a damaged count would ask for gigabytes and end the game)
+		constexpr std::uint64_t kMaxEntry = 64ull << 20;  // a strings file is a few MB
+		if (std::uint64_t(count) * 36 > fileSize || nameOffset > fileSize) return a_err = "damaged archive", false;
 		struct Ent
 		{
 			std::uint64_t offset;
@@ -113,8 +120,12 @@ namespace
 				if (c == '\\') c = '/';
 			}
 			if (Lower(name) != want) continue;
-			const auto& e = ents[i];
-			std::vector<char> raw(e.packed ? e.packed : e.size);
+			const auto&         e = ents[i];
+			const std::uint64_t stored = e.packed ? e.packed : e.size;
+			if (stored > kMaxEntry || e.size > kMaxEntry || e.offset > fileSize || stored > fileSize - e.offset) {
+				return a_err = a_name + " is damaged in the archive", false;
+			}
+			std::vector<char> raw(stored);
 			f.clear();
 			f.seekg(std::streamoff(e.offset));
 			f.read(raw.data(), std::streamsize(raw.size()));
@@ -140,24 +151,31 @@ namespace
 		std::vector<char> data;
 		std::string       err;
 		std::unordered_map<std::uint32_t, std::string> text;
-		if (ReadFromBa2(a_ba2, "strings/starfield_" + a_lang + ".ilstrings", data, err)) {
-			std::uint32_t count = 0;
-			if (data.size() >= 8) std::memcpy(&count, data.data(), 4);
-			const std::size_t base = 8 + std::size_t(count) * 8;
-			for (std::uint32_t i = 0; base <= data.size() && i < count; ++i) {
-				std::uint32_t id = 0, off = 0;
-				std::memcpy(&id, data.data() + 8 + i * 8, 4);
-				std::memcpy(&off, data.data() + 12 + i * 8, 4);
-				if (!a_ids.count(id) || base + off + 4 > data.size()) continue;
-				std::uint32_t len = 0;
-				std::memcpy(&len, data.data() + base + off, 4);
-				if (base + off + 4 + len > data.size()) continue;
-				std::string s(data.data() + base + off + 4, len);
-				while (!s.empty() && s.back() == '\0') s.pop_back();
-				text[id] = std::move(s);
+		// a worker thread: an exception leaving it (out of memory on a damaged file) would end the game
+		try {
+			if (ReadFromBa2(a_ba2, "strings/starfield_" + a_lang + ".ilstrings", data, err)) {
+				std::uint32_t count = 0;
+				if (data.size() >= 8) std::memcpy(&count, data.data(), 4);
+				const std::size_t base = 8 + std::size_t(count) * 8;
+				for (std::uint32_t i = 0; base <= data.size() && i < count; ++i) {
+					std::uint32_t id = 0, off = 0;
+					std::memcpy(&id, data.data() + 8 + i * 8, 4);
+					std::memcpy(&off, data.data() + 12 + i * 8, 4);
+					if (!a_ids.count(id) || base + off + 4 > data.size()) continue;
+					std::uint32_t len = 0;
+					std::memcpy(&len, data.data() + base + off, 4);
+					if (base + off + 4 + len > data.size()) continue;
+					std::string s(data.data() + base + off + 4, len);
+					while (!s.empty() && s.back() == '\0') s.pop_back();
+					text[id] = std::move(s);
+				}
+				Log("ssnn: %zu of %zu lines read from starfield_%s.ilstrings", text.size(), a_ids.size(), a_lang.c_str());
+			} else {
+				Log("ssnn: %s", err.c_str());
 			}
-			Log("ssnn: %zu of %zu lines read from starfield_%s.ilstrings", text.size(), a_ids.size(), a_lang.c_str());
-		} else {
+		} catch (const std::exception& e) {
+			text.clear();
+			err = std::string("cannot read the news text: ") + e.what();
 			Log("ssnn: %s", err.c_str());
 		}
 		{

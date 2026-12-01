@@ -569,6 +569,9 @@ namespace Web
 		}
 		std::sort(files.begin(), files.end());
 		for (const auto& f : files) {
+			// the file name as UTF-8 (path::string() throws for characters outside the system code page)
+			const auto        nameU8 = f.filename().u8string();
+			const std::string name(nameU8.begin(), nameU8.end());
 			try {
 				std::ifstream in(f, std::ios::binary);
 				std::stringstream ss;
@@ -576,17 +579,17 @@ namespace Web
 				Site        site;
 				std::string error;
 				if (!SiteOf(json::parse(ss.str(), nullptr, true, true), site, error)) {
-					Log("web: " + f.filename().string() + ": " + error);
+					Log("web: " + name + ": " + error);
 					continue;
 				}
 				const auto u8 = f.parent_path().u8string();
 				site.dir.assign(u8.begin(), u8.end());
 				const int at = Find(site.id);
-				Log("web: site '" + site.id + "' from " + f.filename().string() + (at >= 0 ? " (replaces built-in)" : ""));
+				Log("web: site '" + site.id + "' from " + name + (at >= 0 ? " (replaces built-in)" : ""));
 				if (at >= 0) g_sites[std::size_t(at)] = std::move(site);
 				else g_sites.push_back(std::move(site));
 			} catch (const std::exception& e) {
-				Log("web: " + f.filename().string() + ": " + e.what());
+				Log("web: " + name + ": " + e.what());
 			}
 		}
 	}
