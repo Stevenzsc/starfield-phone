@@ -332,8 +332,9 @@ namespace
 			BlockGameInput(false);
 			g_inputOpenedForSave = true;
 		} else if (!a_saving && g_inputOpenedForSave) {
+			// the save ran synchronously between Begin and its result: the phone is still out
 			g_inputOpenedForSave = false;
-			if (g_open) BlockGameInput(true);
+			BlockGameInput(true);
 		}
 	}
 
