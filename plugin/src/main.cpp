@@ -293,9 +293,12 @@ namespace
 	RE::BSInputEnableLayer* g_inputLayer = nullptr;
 	bool                    g_inputBlocked = false;
 
-	void BlockGameInput(bool a_block)
+	// a_force: apply even if our state says it is applied. A save made with the phone out stores our layer's disabled
+	// controls and the load restores them after our own reset (seen in game: no jumping after a load until the phone
+	// was opened and put away again), so after a load the controls are enabled once more by force.
+	void BlockGameInput(bool a_block, bool a_force = false)
 	{
-		if (a_block == g_inputBlocked) {
+		if (a_block == g_inputBlocked && !a_force) {
 			return;
 		}
 		auto* mgr = RE::BSInputEnableManager::GetSingleton();
@@ -513,6 +516,17 @@ namespace
 		g_steps.push_back({ std::chrono::steady_clock::now() + a_after, 1 });
 	}
 
+	// queue a close for a slate a loaded save put in the hands: it runs only while we still think the phone is away and
+	// tries are left, so it never puts away a phone the player has just taken out
+	constexpr std::size_t kStepRecoverClose = 95;
+	void RecoverClose(std::chrono::milliseconds a_after)
+	{
+		for (const auto& s : g_steps) {
+			if (s.binding == kStepRecoverClose) return;
+		}
+		g_steps.push_back({ std::chrono::steady_clock::now() + a_after, kStepRecoverClose });
+	}
+
 	// black screen check: a few seconds after an open the screen texture must be ours, else tell the player why
 	std::chrono::steady_clock::time_point g_screenCheckAt{};
 	bool                                  g_blackWarned = false;  // once per game session
@@ -573,10 +587,10 @@ namespace
 			// think it is away, and the engine refuses every open. Put it away; the next open works.
 			REX::INFO("phone: open refused, the slate may still be held (a save made with the phone out); putting it away");
 			g_recoverTries = 1;
-			RetryClose(std::chrono::milliseconds(300));
+			RecoverClose(std::chrono::milliseconds(300));
 		} else if (!g_open && g_recoverTries > 0 && --g_recoverTries > 0) {
-			// the close after a load: refused while the loaded game is still settling; try again
-			RetryClose(std::chrono::milliseconds(1500));
+			// the close after a load: refused while the loaded game is still settling (or nothing is held); try again
+			RecoverClose(std::chrono::milliseconds(1500));
 		}
 		return ok;
 	}
@@ -1028,12 +1042,18 @@ namespace
 			g_holstering = false;
 			g_screenCheckAt = {};
 		}
-		if (g_loadDone.exchange(false) && g_recoverAfterLoad) {
+		if (g_loadDone.exchange(false)) {
+			// the loaded save may have been made with the phone out, whatever our state was before the load (seen in
+			// game: a save made earlier with the phone out, loaded while the phone was away). Its disabled controls
+			// came back with it: enable them again. A slate it put in the hands is put away (retried while the loaded
+			// game settles; refused, and harmless, when the hands are empty), then the view is switched so the player
+			// can walk again (Perform).
+			REX::INFO("phone: save loaded (phone was {} before); restoring controls, putting away a slate the save may hold",
+				g_recoverAfterLoad ? "out" : "away");
 			g_recoverAfterLoad = false;
-			// the save put the slate back in the hands: put it away (retried while the loaded game settles), then
-			// switch the view so the player can walk again (Perform)
+			BlockGameInput(false, true);
 			g_recoverTries = 5;
-			RetryClose(std::chrono::milliseconds(1500));
+			RecoverClose(std::chrono::milliseconds(1500));
 		}
 	}
 
@@ -1266,6 +1286,10 @@ namespace
 					g_acceptWatch = g_acceptQuest;
 					g_acceptUntil = std::chrono::steady_clock::now() + std::chrono::minutes(3);
 				}
+			} else if (b == kStepRecoverClose) {
+				if (!g_open && g_recoverTries > 0) {
+					Perform(kBindings[1]);
+				}
 			} else if (b == kStepViewThird || b == kStepViewFirst) {
 				if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && !g_open) {
 					if (b == kStepViewThird && cam->IsInFirstPerson()) {
@@ -1424,8 +1448,9 @@ namespace
 				// a save made with the phone out puts the slate back in the hands, dead (we think it is away): put it
 				// away once the loaded game runs (refused, and harmless, when the hands are empty; the first try 1.5 s after
 				// was refused in game while the load settled, so up to 5 tries 1.5 s apart)
+				BlockGameInput(false, true);
 				g_recoverTries = 5;
-				RetryClose(std::chrono::milliseconds(1500));
+				RecoverClose(std::chrono::milliseconds(1500));
 			}
 			// battery standby drain over game time as it runs (about 20 game seconds a real second); a jump (sleep,
 			// waiting, fast travel, a load) costs nothing
