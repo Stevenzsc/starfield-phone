@@ -322,6 +322,49 @@ namespace
 		REX::INFO("input: game controls {} (layer {})", a_block ? "blocked" : "restored", g_inputLayer->GetLayerID());
 	}
 
+	// A save stores the input layers. While the phone is out our layer has controls disabled, so a save made then would
+	// load with them disabled (no jumping). At a save's Begin (SaveLoadEvent, sent right before the save is written) the
+	// controls are enabled for the save and disabled again once it is done.
+	bool g_inputOpenedForSave = false;
+	void OpenInputForSave(bool a_saving)
+	{
+		if (a_saving && g_inputBlocked) {
+			BlockGameInput(false);
+			g_inputOpenedForSave = true;
+		} else if (!a_saving && g_inputOpenedForSave) {
+			g_inputOpenedForSave = false;
+			if (g_open) BlockGameInput(true);
+		}
+	}
+
+	// The 1st-person graph's movement locks (graph variables, as ChronoMark's WristReset clears them on load and put-away):
+	// a slate a loaded save put in the hands can leave them set after it is put away, and the player cannot walk. Returns
+	// true if one was set (and is now cleared). Setter = what Papyrus SetAnimationVariableInt calls (FUN_140F0A370, ID 73224:
+	// holder player+0x60, name, value, 0; the VM is used only for its error message); getter = holder vtable +0x98.
+	bool ClearMovementLocks()
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return false;
+		}
+		static const RE::BSFixedString names[] = { RE::BSFixedString("DisableAnimationDriven"), RE::BSFixedString("DisableAllowRotation") };
+		static REL::Relocation<bool (*)(std::uintptr_t, const RE::BSFixedString*, std::int32_t, std::uint64_t)> set{ REL::ID(73224) };
+		const auto holder = reinterpret_cast<std::uintptr_t>(player) + 0x60;
+		using Get_t = bool (*)(std::uintptr_t, const RE::BSFixedString*, std::int32_t*);
+		const auto get = (*reinterpret_cast<Get_t* const*>(holder))[0x98 / 8];
+		bool       any = false;
+		for (const auto& n : names) {
+			std::int32_t v = 0;
+			const bool   found = get(holder, &n, &v);
+			REX::INFO("phone: graph variable {} = {}{}", n.c_str(), v, found ? "" : " (not found)");
+			if (found && v != 0) {
+				any = true;
+				set(holder, &n, 0, 0);
+			}
+		}
+		return any;
+	}
+
 	// controller rumble, if enabled in the Settings app
 	void Buzz(float a_small, float a_big, float a_seconds)
 	{
@@ -382,6 +425,7 @@ namespace
 	constexpr std::size_t              kStepAcceptMission = 98;  // Step::binding value: accept g_acceptQuest
 	constexpr std::size_t              kStepViewThird = 97;      // Step::binding value: to 3rd person (graph rebuild)
 	constexpr std::size_t              kStepViewFirst = 96;      // Step::binding value: back to 1st person
+	constexpr std::size_t              kStepUnlock = 94;         // Step::binding value: clear movement locks after a load
 	int                                g_recoverTries = 0;  // closes left for a slate a loaded save put in the hands
 	std::uint32_t                      g_acceptQuest = 0;
 	std::uint32_t                      g_acceptWatch = 0;  // accepted remotely: track it once its objectives show
@@ -544,15 +588,12 @@ namespace
 			const bool recovered = !g_open && a_b.formID != 0x0001901F && g_recoverTries > 0;
 			g_recoverTries = 0;
 			if (recovered) {
-				// The slate a loaded save put in the hands is away, but the 1st-person graph does not go back to walking
-				// (the player can move only while holding the phone; seen in game). A view switch rebuilds the graph:
-				// to 3rd person once the put-away animation is over, and back.
-				auto* cam = RE::PlayerCamera::GetSingleton();
-				if (cam && cam->IsInFirstPerson()) {
-					REX::INFO("phone: slate from the loaded save put away; switching the view to reset the 1st-person graph");
-					g_steps.push_back({ g_lastAction + std::chrono::milliseconds(1500), kStepViewThird });
-					g_steps.push_back({ g_lastAction + std::chrono::milliseconds(2000), kStepViewFirst });
-				}
+				// The slate a loaded save put in the hands is away, but the 1st-person graph may not go back to walking
+				// (the player could move only while holding the phone; seen in game). Once the put-away animation is
+				// over: clear the graph's movement locks; if none was set, switch the view (3rd person and back rebuilds
+				// the graph, which fixed it by hand).
+				REX::INFO("phone: slate from the loaded save put away; checking the movement locks in 1.5 s");
+				g_steps.push_back({ g_lastAction + std::chrono::milliseconds(1500), kStepUnlock });
 			}
 			g_open = a_b.formID == 0x0001901F;
 			if (g_open) {
@@ -1009,6 +1050,16 @@ namespace
 			using St = RE::SaveLoadEvent::Status;
 			const auto op = a_event.opType;
 			const bool load = op == Op::kLoadMostRecent || op == Op::kQuickload || op == Op::kLoad || op == Op::kLoadNamedFile;
+			const bool save = op == Op::kAutosave || op == Op::kQuicksave || op == Op::kManualSave || op == Op::kExitSaveToMainMenu ||
+			                  op == Op::kExitSaveToDesktop;
+			if (save) {
+				// the save is written right after Begin: our layer must not be saved with controls disabled
+				if (a_event.status == St::kBegin || g_inputOpenedForSave) {
+					REX::INFO("saveload: save op {} status {}", int(op), int(a_event.status));
+				}
+				OpenInputForSave(a_event.status == St::kBegin);
+				return RE::BSEventNotifyControl::kContinue;
+			}
 			if (!load) {
 				return RE::BSEventNotifyControl::kContinue;
 			}
@@ -1285,6 +1336,17 @@ namespace
 				if (Quests::AcceptMission(g_acceptQuest)) {
 					g_acceptWatch = g_acceptQuest;
 					g_acceptUntil = std::chrono::steady_clock::now() + std::chrono::minutes(3);
+				}
+			} else if (b == kStepUnlock) {
+				if (!g_open) {
+					if (ClearMovementLocks()) {
+						REX::INFO("phone: movement locks cleared");
+					} else if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && cam->IsInFirstPerson()) {
+						REX::INFO("phone: no movement lock set; switching the view to reset the 1st-person graph");
+						const auto now = std::chrono::steady_clock::now();
+						g_steps.push_front({ now + std::chrono::milliseconds(500), kStepViewFirst });
+						g_steps.push_front({ now, kStepViewThird });
+					}
 				}
 			} else if (b == kStepRecoverClose) {
 				if (!g_open && g_recoverTries > 0) {
