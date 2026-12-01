@@ -509,6 +509,10 @@ namespace
 		g_steps.push_back({ std::chrono::steady_clock::now() + a_after, 1 });
 	}
 
+	// black screen check: a few seconds after an open the screen texture must be ours, else tell the player why
+	std::chrono::steady_clock::time_point g_screenCheckAt{};
+	bool                                  g_blackWarned = false;  // once per game session
+
 	// Returns true when the engine performed the action.
 	bool Perform(const Binding& a_b)
 	{
@@ -528,6 +532,8 @@ namespace
 			Screen::SetActive(g_open);
 			Camera::SetActive(g_open);
 			BlockGameInput(g_open);
+			// the first open of a model may load the texture late: give it 4 s
+			g_screenCheckAt = g_open ? g_lastAction + std::chrono::seconds(4) : std::chrono::steady_clock::time_point{};
 		} else if (g_open && a_b.formID != 0x0001901F && GameMenuOpen()) {
 			// a menu is up: the close comes again once it can run
 			REX::INFO("phone: close refused while a game menu is open; trying again in 1 s");
@@ -895,12 +901,62 @@ namespace
 		PlayFeedback(fb);
 	}
 
+	// The phone is out but its screen texture was never caught: the screen is black. The phone's own dialogs are drawn
+	// on that screen, so the reason goes to the game's HUD (two notifications: what happened, what to do), once.
+	void CheckBlackScreen()
+	{
+		using tp = std::chrono::steady_clock::time_point;
+		if (g_blackWarned || !g_open || g_screenCheckAt == tp{} || std::chrono::steady_clock::now() < g_screenCheckAt) {
+			return;
+		}
+		g_screenCheckAt = tp{};
+		const auto d = Screen::Diagnose();
+		if (d.cause == Screen::Diagnosis::kCaptured) {
+			return;
+		}
+		// nothing seen yet may only be a slow first load (a look-alike is certain): look once more 6 s later
+		static bool waited = false;
+		if (d.cause == Screen::Diagnosis::kNotSeen && !waited) {
+			waited = true;
+			g_screenCheckAt = std::chrono::steady_clock::now() + std::chrono::seconds(6);
+			REX::INFO("black screen check: no screen texture yet, looking again in 6 s");
+			return;
+		}
+		g_blackWarned = true;
+		char        what[256];
+		const char* fix = "";
+		switch (d.cause) {
+		case Screen::Diagnosis::kDownscaled:
+			std::snprintf(what, sizeof(what), Tr("手机黑屏：屏幕贴图被缩小成了 %ux%u（应为 %ux%u）"), d.width, d.height, kScreenWidth, kScreenHeight);
+			fix = Tr("贴图优化 mod 改了 PhoneScreenTest.dds：让它跳过这个文件，再重装 StarPhone");
+			break;
+		case Screen::Diagnosis::kConverted:
+			std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：屏幕贴图被转换成了压缩格式"));
+			fix = Tr("贴图压缩工具改了 PhoneScreenTest.dds：让它跳过这个文件，再重装 StarPhone");
+			break;
+		case Screen::Diagnosis::kNoHooks:
+			std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：屏幕组件无法启动（D3D12）"));
+			fix = Tr("详情见 PhoneTest.log");
+			break;
+		default:
+			std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：游戏没有加载手机屏幕贴图"));
+			fix = Tr("可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装");
+			break;
+		}
+		static constexpr const char* kCauses[] = { "captured", "no hooks", "downscaled", "converted", "not seen" };
+		REX::WARN("black screen: {} (look-alike {}x{} format {}); told the player: {} / {}", kCauses[int(d.cause)], d.width, d.height,
+			d.format, what, fix);
+		Stats::HudNotify(what);
+		Stats::HudNotify(fix);
+	}
+
 	// Runs on the game's task queue: poll the hotkeys, act on key-down edges.
 	void Tick()
 	{
 		if (!g_ready.load()) {
 			return;
 		}
+		CheckBlackScreen();
 		// ConstellationOS: app lifecycle and events, data feeds for the shown page (providers: InstallProviders)
 		OS::Pump(g_open);
 		// external apps' requests (StarPhoneAPI Fetch / Action) and topics; nothing to do without apps

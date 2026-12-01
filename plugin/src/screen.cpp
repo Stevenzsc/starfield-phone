@@ -14,6 +14,7 @@
 #include <windows.h>
 #include <d3d12.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdarg>
@@ -120,6 +121,46 @@ namespace
 				   a_fmt == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB);
 	}
 
+	// ---- black screen diagnosis: textures that look like the screen texture but are not taken ----
+	// A texture optimizer that halves textures makes it 378x666 (or 189x333 ...); a compressor makes it BC7 at the full
+	// size. Neither matches IsScreenDesc, so the screen stays black: remember the last one for Screen::Diagnose.
+	std::atomic_bool          g_installed{ false };
+	std::mutex                g_nearLock;
+	Screen::Diagnosis::Cause  g_nearCause = Screen::Diagnosis::kNotSeen;
+	std::uint32_t             g_nearW = 0, g_nearH = 0;
+	int                       g_nearFmt = 0;
+
+	void NoteTexture(const char* a_via, UINT64 a_width, UINT a_height, D3D12_RESOURCE_DIMENSION a_dim, DXGI_FORMAT a_fmt)
+	{
+		if (a_dim != D3D12_RESOURCE_DIMENSION_TEXTURE2D || !g_width || IsScreenDesc(a_width, a_height, a_dim, a_fmt)) {
+			return;
+		}
+		auto cause = Screen::Diagnosis::kNotSeen;
+		if (a_width == g_width && a_height == g_height) {
+			cause = Screen::Diagnosis::kConverted;  // the right size in another format (BC7, BGRA ...)
+		} else {
+			for (int k = 1; k <= 4; ++k) {  // exactly 1/2 .. 1/16 of the size: top mips dropped or the file downscaled
+				if (a_width == std::max(1u, g_width >> k) && a_height == std::max(1u, g_height >> k)) {
+					cause = Screen::Diagnosis::kDownscaled;
+					break;
+				}
+			}
+		}
+		if (cause == Screen::Diagnosis::kNotSeen) {
+			return;
+		}
+		std::lock_guard lk(g_nearLock);
+		if (g_nearCause == cause && g_nearW == a_width && g_nearH == a_height && g_nearFmt == int(a_fmt)) {
+			return;
+		}
+		g_nearCause = cause;
+		g_nearW = std::uint32_t(a_width);
+		g_nearH = a_height;
+		g_nearFmt = int(a_fmt);
+		Log("screen texture look-alike via %s: %llux%u fmt=%d (wanted %ux%u RGBA8): not used, the phone screen stays black",
+			a_via, (unsigned long long)a_width, a_height, int(a_fmt), g_width, g_height);
+	}
+
 	void Capture(const char* a_via, REFIID a_riid, void** a_out, DXGI_FORMAT a_fmt, UINT16 a_mips)
 	{
 		if (!a_out || !*a_out) {
@@ -143,6 +184,7 @@ namespace
 		D3D12_HEAP_FLAGS a_flags, const D3D12_RESOURCE_DESC* a_desc, D3D12_RESOURCE_STATES a_state,
 		const D3D12_CLEAR_VALUE* a_clear, REFIID a_riid, void** a_out)
 	{
+		if (a_desc) NoteTexture("CreateCommittedResource", a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Format);
 		if (a_desc && IsViewDesc(a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Flags, a_desc->SampleDesc.Count, a_desc->Format)) {
 			D3D12_RESOURCE_DESC desc = *a_desc;
 			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
@@ -171,6 +213,7 @@ namespace
 		const D3D12_RESOURCE_DESC* a_desc, D3D12_RESOURCE_STATES a_state, const D3D12_CLEAR_VALUE* a_clear,
 		REFIID a_riid, void** a_out)
 	{
+		if (a_desc) NoteTexture("CreatePlacedResource", a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Format);
 		if (a_desc && IsViewDesc(a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Flags, a_desc->SampleDesc.Count, a_desc->Format)) {
 			D3D12_RESOURCE_DESC desc = *a_desc;
 			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
@@ -206,6 +249,7 @@ namespace
 		const D3D12_RESOURCE_DESC1* a_desc, D3D12_RESOURCE_STATES a_state, const D3D12_CLEAR_VALUE* a_clear,
 		REFIID a_riid, void** a_out)
 	{
+		if (a_desc) NoteTexture("CreatePlacedResource1", a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Format);
 		if (a_desc && IsViewDesc(a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Flags, a_desc->SampleDesc.Count, a_desc->Format)) {
 			D3D12_RESOURCE_DESC1 desc = *a_desc;
 			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
@@ -234,6 +278,7 @@ namespace
 		const D3D12_RESOURCE_DESC1* a_desc, D3D12_BARRIER_LAYOUT a_layout, const D3D12_CLEAR_VALUE* a_clear,
 		UINT32 a_numCastable, const DXGI_FORMAT* a_castable, REFIID a_riid, void** a_out)
 	{
+		if (a_desc) NoteTexture("CreatePlacedResource2", a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Format);
 		if (a_desc && IsViewDesc(a_desc->Width, a_desc->Height, a_desc->Dimension, a_desc->Flags, a_desc->SampleDesc.Count, a_desc->Format)) {
 			D3D12_RESOURCE_DESC1 desc = *a_desc;
 			desc.Flags |= D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS;
@@ -490,6 +535,7 @@ namespace Screen
 		queue->Release();
 		dev->Release();
 		Log("screen writer armed for %ux%u RGBA8 textures", a_width, a_height);
+		g_installed = true;
 		return true;
 	}
 
@@ -527,6 +573,28 @@ namespace Screen
 		}
 		best->queue->AddRef();
 		return best->queue;
+	}
+
+	Diagnosis Diagnose()
+	{
+		Diagnosis d;
+		{
+			std::lock_guard lk(g_lock);
+			if (g_target) {
+				d.cause = Diagnosis::kCaptured;
+				return d;
+			}
+		}
+		if (!g_installed.load()) {
+			d.cause = Diagnosis::kNoHooks;
+			return d;
+		}
+		std::lock_guard lk(g_nearLock);
+		d.cause = g_nearCause;
+		d.width = g_nearW;
+		d.height = g_nearH;
+		d.format = g_nearFmt;
+		return d;
 	}
 
 	void SetMarker(std::uint32_t a_count)
