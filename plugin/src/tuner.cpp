@@ -22,6 +22,7 @@
 #include <cstring>
 #include <fstream>
 #include <mutex>
+#include <new>
 #include <numbers>
 #include <vector>
 
@@ -1533,5 +1534,26 @@ namespace Tuner
 		} else {
 			ArmRelease();
 		}
+	}
+
+	void ForgetForLoad()
+	{
+		// The world these objects live in is about to be torn down. Our references would keep them alive and the last
+		// release would come later, against a scene that is gone (a crash after loading a save made on the Camera
+		// page). Drop the pointers without releasing them: a few small objects leak per such load.
+		auto leak = [](RE::NiPointer<RE::NiAVObject>& a_p) { new (&a_p) RE::NiPointer<RE::NiAVObject>(); };
+		leak(g_root);
+		leak(g_bone);
+		{
+			std::lock_guard lk(g_captureLock);
+			leak(g_captured);
+		}
+		g_children.clear();
+		g_orig.clear();
+		g_applied = Mode::kNone;
+		g_target = 0;
+		ArmRelease();
+		ArmForget();
+		REX::INFO("tuner: save load starting; dropped the phone's 3D references");
 	}
 }

@@ -976,12 +976,74 @@ namespace
 		Stats::HudNotify(fix);
 	}
 
+	// ---- save loads ----
+	// SaveLoadEvent (BSTGlobalEvent source, ID 82710): the save / load request dispatcher (FUN_1418501B0) sends Begin
+	// synchronously right before it saves or loads, and the result after. At a load's Begin the old world still
+	// exists: the tuner drops its scene references then (they outlived the load and crashed the game after loading a
+	// save made on the Camera page). Our own state is reset at the next Tick; once the load succeeded, the slate the
+	// save put back in the hands is put away and the view switched (see g_recoverTries).
+	std::atomic_bool g_loadBegun{ false };
+	std::atomic_bool g_loadDone{ false };
+	bool             g_recoverAfterLoad = false;  // the phone was out when the load began
+
+	class SaveLoadSink : public RE::BSTEventSink<RE::SaveLoadEvent>
+	{
+	public:
+		RE::BSEventNotifyControl ProcessEvent(const RE::SaveLoadEvent& a_event, RE::BSTEventSource<RE::SaveLoadEvent>*) override
+		{
+			using Op = RE::SaveLoadEvent::OpType;
+			using St = RE::SaveLoadEvent::Status;
+			const auto op = a_event.opType;
+			const bool load = op == Op::kLoadMostRecent || op == Op::kQuickload || op == Op::kLoad || op == Op::kLoadNamedFile;
+			if (!load) {
+				return RE::BSEventNotifyControl::kContinue;
+			}
+			REX::INFO("saveload: load op {} status {}", int(op), int(a_event.status));
+			if (a_event.status == St::kBegin) {
+				Screen::SetActive(false);
+				Camera::SetActive(false);
+				Tuner::ForgetForLoad();
+				g_loadBegun = true;
+			} else if (a_event.status == St::kLoadSucceeded) {
+				g_loadDone = true;
+			}
+			return RE::BSEventNotifyControl::kContinue;
+		}
+	};
+	SaveLoadSink g_saveLoadSink;
+
+	// in Tick, first: the state a load leaves behind
+	void HandleLoad()
+	{
+		if (g_loadBegun.exchange(false)) {
+			if (g_open) {
+				REX::INFO("phone: a save load began while the phone was out; reset to closed");
+				g_recoverAfterLoad = true;
+			}
+			g_open = false;
+			Screen::SetActive(false);
+			Camera::SetActive(false);
+			BlockGameInput(false);
+			g_steps.clear();
+			g_holstering = false;
+			g_screenCheckAt = {};
+		}
+		if (g_loadDone.exchange(false) && g_recoverAfterLoad) {
+			g_recoverAfterLoad = false;
+			// the save put the slate back in the hands: put it away (retried while the loaded game settles), then
+			// switch the view so the player can walk again (Perform)
+			g_recoverTries = 5;
+			RetryClose(std::chrono::milliseconds(1500));
+		}
+	}
+
 	// Runs on the game's task queue: poll the hotkeys, act on key-down edges.
 	void Tick()
 	{
 		if (!g_ready.load()) {
 			return;
 		}
+		HandleLoad();
 		CheckBlackScreen();
 		// ConstellationOS: app lifecycle and events, data feeds for the shown page (providers: InstallProviders)
 		OS::Pump(g_open);
@@ -1573,6 +1635,10 @@ namespace
 				InstallProviders();
 				UseDefaultModel();
 				tasks->AddPermanentTask([]() { Tick(); });
+				if (auto* src = RE::SaveLoadEvent::GetEventSource()) {
+					src->RegisterSink(&g_saveLoadSink);
+					REX::INFO("saveload: listening for save loads");
+				}
 				g_ready = true;
 				REX::INFO("hotkey task installed (open key {} toggles the phone, F8 puts it away, F11 cycles the model)",
 					Ui::OpenKeyName(Ui::GetSettings().openKey));
