@@ -1609,7 +1609,12 @@ namespace
 			// a new planet or moon, once the player is outside on it (geo.gps): not every building or district (a villa
 			// got its own "welcome" mail), not an orbit after a grav jump
 			const auto place = geo.planet;
-			if (geo.gps && !place.empty() && place != lastPlace) {
+			// aboard a ship the "planet" is the ship itself (a tourism board mail for "Ship"): not a place reached, and
+			// lastPlace stays the real planet, so stepping back out onto it sends nothing either
+			using ship_t = void* (*)(void*, bool);
+			auto*      p = Player();
+			const bool aboard = p && reinterpret_cast<ship_t>(kGetSpaceship.address())(p, true) != nullptr;
+			if (geo.gps && !aboard && !place.empty() && place != lastPlace) {
 				if (!lastPlace.empty() && !a_silent) FeedEvent("arrive", place, OnSettledPlanet() ? "settled" : "");
 				lastPlace = place;
 			}
