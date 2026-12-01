@@ -1146,8 +1146,8 @@ namespace
 			}
 		}
 
-		// holstering for the phone: open 0.25 s after the weapon is away (the hands are free by then); give up waiting
-		// after 2 s and open anyway
+		// holstering for the phone: open 0.25 s after the weapon is away (the hands are free by then). Still out after
+		// 2 s: no open (a phone raised over a drawn weapon sits in the wrong place); the player is told to put it away.
 		if (g_holstering) {
 			static bool away = false;
 			const auto  now = std::chrono::steady_clock::now();
@@ -1157,10 +1157,15 @@ namespace
 				g_holsterUntil = now + std::chrono::milliseconds(250);
 			}
 			if (now >= g_holsterUntil) {
-				if (!away) REX::INFO("phone: weapon still out (state {}) after 2 s, opening anyway", state);
+				const bool open = away;
 				away = false;
 				g_holstering = false;
-				TogglePhone(true);
+				if (open) {
+					TogglePhone(true);
+				} else {
+					REX::INFO("phone: weapon still out (state {}) after 2 s, open cancelled", state);
+					Stats::HudNotify(Tr("请先收起武器"));
+				}
 			}
 		}
 

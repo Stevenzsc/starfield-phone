@@ -184,6 +184,7 @@ namespace
 			{ "终端暂时无法连接，稍后再试。", "The terminal can't be reached right now. Try again later." },
 			{ "按顺序输入名字、拼音或首字母中的几个字母", "A few letters of the name, its pinyin or initials, in order" },
 			{ "蹲下时无法使用手机", "Can't use the phone while crouching" },
+			{ "请先收起武器", "Put your weapon away first" },
 			{ "无法连接终端：不知道你现在的位置。", "Can't reach the terminal: your location is unknown." },
 			{ "二手市场交易失败：", "Market sale failed: " },
 			{ "交易失败", "Sale failed" },

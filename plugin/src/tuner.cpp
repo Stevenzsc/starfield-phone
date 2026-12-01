@@ -1273,6 +1273,21 @@ namespace
 		g_armWeight = 0.0F;
 	}
 
+	// some arm bone still holds our offset (the pose hook has not taken it out yet)
+	bool ArmWritten()
+	{
+		if (!g_hookBones[0].load()) {
+			return false;  // the hook no longer follows the bones: nothing can take an offset out
+		}
+		std::lock_guard lk(g_armLock);
+		for (const auto& b : g_arm.bones) {
+			if (b.node && b.haveWritten) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	void ArmForget()
 	{
 		for (auto& b : g_hookBones) {
@@ -1390,16 +1405,31 @@ namespace Tuner
 		static auto     last = now;
 		const float     dt = std::min(0.1F, std::chrono::duration<float>(now - last).count());
 		last = now;
+		// put away with the camera pose on the arm: the offsets come out in the pose hook (weight 0), which needs the
+		// bones; forget them only after that (or 0.5 s), else the arm can stay in the photo pose
+		static std::chrono::steady_clock::time_point forgetBy{};
 		if (!a_isOpen) {
 			if (g_root) {
 				Release();
 			}
 			g_applied = Mode::kNone;
 			weight = 0.0F;
-			ArmForget();
 			g_target = 0;
+			ArmRelease();
+			if (ArmWritten()) {
+				if (forgetBy == std::chrono::steady_clock::time_point{}) {
+					forgetBy = now + std::chrono::milliseconds(500);
+				}
+				if (now < forgetBy) {
+					return;
+				}
+				REX::INFO("arm: offsets still on the bones 0.5 s after the phone was put away; forgetting them");
+			}
+			forgetBy = {};
+			ArmForget();
 			return;
 		}
+		forgetBy = {};
 		weight = a_camera ? std::min(1.0F, weight + dt / kBlendTime) : std::max(0.0F, weight - dt / kBlendTime);
 		const Mode mode = (a_camera || weight > 0.0F) ? Mode::kCamera : (a_keys ? Mode::kNormal : Mode::kNone);
 		if (mode == Mode::kNone && g_applied == Mode::kNone) {
