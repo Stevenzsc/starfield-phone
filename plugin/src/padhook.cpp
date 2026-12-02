@@ -22,6 +22,7 @@
 #include "gamepad.h"
 
 #include <windows.h>
+#undef ERROR  // wingdi.h's ERROR macro breaks REX::ERROR
 
 #include <atomic>
 #include <cstdint>
