@@ -84,14 +84,26 @@ namespace
 		g_exeHi = g_exeLo + nt->OptionalHeader.SizeOfImage;
 	}
 
-	bool Collect(const void* a_head, PadEvent* a_pad, int& a_padCount, OtherEvent* a_other, int& a_otherCount)
+	// why a walk ended early (for the log): 0 = the list's end, 1 = a next pointer that is no address, 2 = an entry
+	// without a Starfield.exe vtable; a_bad = that pointer, a_at = its position in the list
+	struct Stop
+	{
+		int            reason = 0;
+		std::uintptr_t bad = 0;
+		int            at = 0;
+	};
+
+	bool Collect(const void* a_head, PadEvent* a_pad, int& a_padCount, OtherEvent* a_other, int& a_otherCount, Stop& a_stop)
 	{
 		a_padCount = a_otherCount = 0;
+		a_stop = {};
 		__try {
-			int guard = 0;  // a frame has a few dozen events at most
-			for (auto* e = static_cast<const std::uint8_t*>(a_head); Plausible(e) && guard < 256; e = Field<const std::uint8_t*>(e, 0x18), ++guard) {
+			int  guard = 0;  // a frame has a few dozen events at most
+			auto e = static_cast<const std::uint8_t*>(a_head);
+			for (; Plausible(e) && guard < 256; e = Field<const std::uint8_t*>(e, 0x18), ++guard) {
 				const auto vtbl = Field<std::uintptr_t>(e, 0);
 				if (vtbl < g_exeLo || vtbl >= g_exeHi) {
+					a_stop = { 2, reinterpret_cast<std::uintptr_t>(e), guard };
 					break;
 				}
 				const auto device = Field<std::uint8_t>(e, 0x08);
@@ -102,6 +114,9 @@ namespace
 				}
 				if (a_padCount < kMaxEvents) a_pad[a_padCount++] = { Field<std::uint32_t>(e, 0x30), Field<float>(e, 0x48), Field<float>(e, 0x4C) };
 			}
+			if (e && a_stop.reason == 0 && guard < 256) {
+				a_stop = { 1, reinterpret_cast<std::uintptr_t>(e), guard };  // not null, not an address: garbage
+			}
 		} __except (1) {
 			return false;
 		}
@@ -109,14 +124,22 @@ namespace
 	}
 
 	std::atomic_int g_faults{ 0 };
+	std::atomic_int g_stops{ 0 };
 
 	void Scan(const void* a_head, const char* a_who)
 	{
 		PadEvent   pad[kMaxEvents];
 		OtherEvent other[4];
 		int        padCount = 0, otherCount = 0;
-		if (!Collect(a_head, pad, padCount, other, otherCount) && g_faults.fetch_add(1) < 3) {
-			REX::WARN("padhook: {} event list unreadable (head {:X}); skipped", a_who, reinterpret_cast<std::uintptr_t>(a_head));
+		Stop       stop;
+		if (!Collect(a_head, pad, padCount, other, otherCount, stop)) {
+			if (g_faults.fetch_add(1) < 3) {
+				REX::WARN("padhook: {} event list unreadable (head {:X}); skipped", a_who, reinterpret_cast<std::uintptr_t>(a_head));
+			}
+		} else if (stop.reason != 0 && g_stops.fetch_add(1) < 5) {
+			// before 1.4.2 this entry was read and crashed the game (docking, some loads)
+			REX::WARN("padhook: {} event list: stopped at entry {} ({:X}): {}; {} events read before it", a_who, stop.at, stop.bad,
+				stop.reason == 1 ? "not an address" : "no game vtable", padCount + otherCount);
 		}
 		for (int i = 0; i < otherCount && g_loggedOther.load(std::memory_order_relaxed) < 4; ++i) {
 			++g_loggedOther;
