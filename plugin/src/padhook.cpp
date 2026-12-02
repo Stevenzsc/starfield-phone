@@ -145,14 +145,14 @@ namespace
 	bool Replace(const REL::ID& a_vtbl, Process_t a_hook, Process_t& a_orig, const char* a_name)
 	{
 		auto*         slot = reinterpret_cast<std::uintptr_t*>(a_vtbl.address() + 8);  // slot 1: PerformInputProcessing
-		std::uint32_t old = 0;
-		if (!REX::W32::VirtualProtect(slot, sizeof(*slot), REX::W32::PAGE_READWRITE, &old)) {
+		DWORD old = 0;  // <windows.h> is included here: its PAGE_READWRITE macro breaks REX::W32::PAGE_READWRITE
+		if (!VirtualProtect(slot, sizeof(*slot), PAGE_READWRITE, &old)) {
 			REX::ERROR("padhook: {}: VirtualProtect failed", a_name);
 			return false;
 		}
 		a_orig = reinterpret_cast<Process_t>(*slot);
 		*slot = reinterpret_cast<std::uintptr_t>(a_hook);
-		REX::W32::VirtualProtect(slot, sizeof(*slot), old, &old);
+		VirtualProtect(slot, sizeof(*slot), old, &old);
 		REX::INFO("padhook: {} receiver hooked (original {:X})", a_name, reinterpret_cast<std::uintptr_t>(a_orig));
 		return true;
 	}
