@@ -1711,10 +1711,11 @@ namespace
 		if (a_msg->type == SFSE::MessagingInterface::kPostDataLoad) {
 			// The screen texture hooks need a D3D12 device's vtables, taken from a throwaway device. Made here, when the
 			// game's own device exists, not at plugin load: a device made before the game's could be taken for the game's
-			// by DXGI / D3D12 wrappers (OptiScaler frame generation, Luma; a report of the game not starting). The
+			// by DXGI / D3D12 wrappers (OptiScaler frame generation, Luma; reports of the game not starting). The
 			// screen texture is made when the phone is first opened, and the view target only after ArmViewTarget, both
 			// later than this.
 			Screen::Install(kScreenWidth, kScreenHeight, [](const char* a_msg) { REX::INFO("{}", a_msg); });
+			Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });  // the same: a throwaway device and swap chain
 			Screen::WatchViewTarget(ViewProbe::kTargetWidth, ViewProbe::kTargetHeight);
 			if (const auto* tasks = SFSE::GetTaskInterface()) {
 				Tuner::Load();
@@ -1752,7 +1753,6 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Lang::Init("Data\\SFSE\\Plugins\\PhoneTest\\lang");  // more UI languages (*.tsv); the folder is optional
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
-	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Tuner::Install();
 	Stats::InstallPhotoModeHook();
 	PadHook::Install();
