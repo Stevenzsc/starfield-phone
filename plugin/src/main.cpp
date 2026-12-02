@@ -54,6 +54,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -804,6 +805,90 @@ namespace
 		return edge;
 	}
 
+	// ---- phone navigation keys: up, down, left, right, enter, back ----
+	// Defaults: arrows, Enter, Backspace. An optional Data\SFSE\Plugins\PhoneTest_keys.ini (its own file, so a mod
+	// update does not overwrite it, and a separate patch can ship one) remaps them: "up=W" ... "back=Q". Values: a
+	// letter or digit, a key name (Up, Down, Left, Right, Enter, Backspace, Space, Tab, Insert, Delete, Home, End,
+	// PageUp, PageDown, F1..F12, Numpad0..Numpad9) or a virtual-key code (0x51 / 81).
+	constexpr const char*      kKeysPath = "Data\\SFSE\\Plugins\\PhoneTest_keys.ini";
+	std::array<int, 6>         g_navVk{ 0x26, 0x28, 0x25, 0x27, 0x0D, 0x08 };
+	constexpr const char*      kNavNames[6] = { "up", "down", "left", "right", "enter", "back" };
+
+	// a key from the file: its virtual-key code and the label shown in the phone's prompts (0 if not understood)
+	int ParseKey(std::string a_text, std::string& a_label)
+	{
+		while (!a_text.empty() && (a_text.back() == ' ' || a_text.back() == '\t' || a_text.back() == '\r')) a_text.pop_back();
+		while (!a_text.empty() && (a_text.front() == ' ' || a_text.front() == '\t')) a_text.erase(0, 1);
+		if (a_text.empty()) return 0;
+		if (a_text.size() == 1 && std::isalnum(static_cast<unsigned char>(a_text[0]))) {
+			const char ch = char(std::toupper(static_cast<unsigned char>(a_text[0])));
+			a_label = std::string(1, ch);
+			return ch;  // VK_A.. = 'A'.., VK_0.. = '0'..
+		}
+		std::string low = a_text;
+		for (auto& ch : low) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+		static const std::pair<const char*, int> names[] = {
+			{ "up", 0x26 }, { "down", 0x28 }, { "left", 0x25 }, { "right", 0x27 }, { "enter", 0x0D }, { "return", 0x0D },
+			{ "backspace", 0x08 }, { "space", 0x20 }, { "tab", 0x09 }, { "insert", 0x2D }, { "delete", 0x2E }, { "home", 0x24 },
+			{ "end", 0x23 }, { "pageup", 0x21 }, { "pagedown", 0x22 },
+		};
+		for (const auto& [name, vk] : names) {
+			if (low == name) {
+				a_label = a_text;
+				return vk;
+			}
+		}
+		if (low.size() >= 2 && low.size() <= 3 && low[0] == 'f') {
+			const int n = std::atoi(low.c_str() + 1);
+			if (n >= 1 && n <= 12) {
+				a_label = "F" + std::to_string(n);
+				return 0x70 + n - 1;
+			}
+		}
+		if (low.rfind("numpad", 0) == 0 && low.size() == 7 && std::isdigit(static_cast<unsigned char>(low[6]))) {
+			a_label = "Num" + low.substr(6);
+			return 0x60 + (low[6] - '0');
+		}
+		const int vk = int(std::strtol(low.c_str(), nullptr, 0));  // 0x51 or 81
+		if (vk > 0 && vk < 0xFF) {
+			a_label = a_text;
+			return vk;
+		}
+		return 0;
+	}
+
+	void LoadNavKeys()
+	{
+		std::ifstream in(kKeysPath);
+		if (!in) {
+			return;  // no file: the defaults
+		}
+		std::array<std::string, 6> labels;
+		std::string                line;
+		while (std::getline(in, line)) {
+			if (line.empty() || line[0] == ';' || line[0] == '#') continue;
+			const auto eq = line.find('=');
+			if (eq == std::string::npos) continue;
+			std::string name = line.substr(0, eq);
+			while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) name.pop_back();
+			for (auto& ch : name) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+			for (int i = 0; i < 6; ++i) {
+				if (name != kNavNames[i]) continue;
+				std::string label;
+				const int   vk = ParseKey(line.substr(eq + 1), label);
+				if (vk) {
+					g_navVk[i] = vk;
+					labels[i] = label;
+				} else {
+					REX::WARN("keys: {}: '{}' is not a key; keeping the default", kNavNames[i], line.substr(eq + 1));
+				}
+			}
+		}
+		Ui::SetNavKeyLabels(labels);
+		REX::INFO("keys: phone navigation from {}: up 0x{:X} down 0x{:X} left 0x{:X} right 0x{:X} enter 0x{:X} back 0x{:X}", kKeysPath,
+			g_navVk[0], g_navVk[1], g_navVk[2], g_navVk[3], g_navVk[4], g_navVk[5]);
+	}
+
 	bool g_padNavHold = false;  // controller buttons used to open / close are still held
 
 	constexpr float kBackHoldSeconds = 0.6f;  // Back held this long: the open app's first page
@@ -1177,23 +1262,20 @@ namespace
 			g_padNavHold = false;
 		}
 
-		// phone navigation: arrows, Enter, Backspace (unbound in the game by default)
+		// phone navigation: arrows, Enter, Backspace by default (unbound in the game by default); PhoneTest_keys.ini
 		if (g_open && g_steps.empty()) {
-			constexpr std::pair<int, Ui::Key> nav[] = {
-				{ 0x26, Ui::Key::kUp }, { 0x28, Ui::Key::kDown }, { 0x25, Ui::Key::kLeft },
-				{ 0x27, Ui::Key::kRight }, { 0x0D, Ui::Key::kEnter }, { 0x08, Ui::Key::kBack },
-			};
-			for (std::size_t i = 0; i < std::size(nav); ++i) {
-				if (KeyEdge(nav[i].first, g_navDown[i]) && !menu) {
+			constexpr Ui::Key keys[] = { Ui::Key::kUp, Ui::Key::kDown, Ui::Key::kLeft, Ui::Key::kRight, Ui::Key::kEnter, Ui::Key::kBack };
+			for (std::size_t i = 0; i < std::size(keys); ++i) {
+				if (KeyEdge(g_navVk[i], g_navDown[i]) && !menu) {
 					Ui::SetPadPrompts(false);
-					Navigate(nav[i].second);
+					Navigate(keys[i]);
 				}
 			}
-			// Backspace held: the open app's first page (once per press)
+			// Back held: the open app's first page (once per press)
 			{
 				static std::chrono::steady_clock::time_point since{};
 				static bool                                  done = false;
-				if (!(GetAsyncKeyState(0x08) & 0x8000) || menu) {
+				if (!(GetAsyncKeyState(g_navVk[5]) & 0x8000) || menu) {
 					since = {};
 					done = menu;  // held through the menu: not a new press
 				} else if (since == std::chrono::steady_clock::time_point{}) {
@@ -1720,6 +1802,7 @@ namespace
 				Tuner::Load();
 				DetectGameLanguage();
 				LoadSettings();
+				LoadNavKeys();
 				InstallProviders();
 				UseDefaultModel();
 				tasks->AddPermanentTask([]() { Tick(); });

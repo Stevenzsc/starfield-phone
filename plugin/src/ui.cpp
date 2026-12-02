@@ -490,17 +490,58 @@ namespace
 	// the y under it
 	std::atomic_bool g_padPrompts{ false };  // last navigation came from the controller
 
-	// key label as shown: the controller's button when the pad is in use
+	// remapped keyboard navigation keys (Ui::SetNavKeyLabels): up, down, left, right, enter, back; "" = default
+	std::array<std::string, 6>         g_navLabels;
+	std::atomic_bool                   g_navRemapped{ false };
+	std::mutex                         g_promptLock;
+	std::map<std::string, std::string> g_promptCache;  // prompt key text -> as shown with the remapped keys
+
+	// "↑↓←→", "←→", "↓" ... with each arrow replaced by its key ("W/S/A/D"); other text unchanged
+	const char* RemapArrows(const char* a_key)
+	{
+		static constexpr std::string_view kArrows[4] = { "↑", "↓", "←", "→" };
+		std::lock_guard lk(g_promptLock);
+		const auto      it = g_promptCache.find(a_key);
+		if (it != g_promptCache.end()) return it->second.c_str();
+		std::string_view in = a_key;
+		std::string      out;
+		bool             any = false;
+		while (!in.empty()) {
+			int arrow = -1;
+			for (int i = 0; i < 4; ++i) {
+				if (in.substr(0, kArrows[i].size()) == kArrows[i]) arrow = i;
+			}
+			if (arrow < 0) {
+				out += in.front();
+				in.remove_prefix(1);
+				continue;
+			}
+			if (any) out += '/';
+			out += g_navLabels[arrow].empty() ? std::string(kArrows[arrow]) : g_navLabels[arrow];
+			any = true;
+			in.remove_prefix(kArrows[arrow].size());
+		}
+		return g_promptCache.emplace(a_key, std::move(out)).first->second.c_str();
+	}
+
+	// key label as shown: the controller's button when the pad is in use, a remapped key's name otherwise
 }
 namespace Kit
 {
 	const char* PromptKey(const char* a_key)
 	{
-		if (!g_padPrompts.load()) return a_key;
 		const std::string_view k = a_key;
-		if (k == "Enter") return "A";
-		if (k == Tr("退格") || k == "退格") return "B";
-		return a_key;  // arrows stay (D-pad)
+		const bool             enter = k == "Enter";
+		const bool             back = k == Tr("退格") || k == "退格";
+		if (g_padPrompts.load()) {
+			if (enter) return "A";
+			if (back) return "B";
+			return a_key;  // arrows stay (D-pad)
+		}
+		if (!g_navRemapped.load()) return a_key;
+		if (enter) return g_navLabels[4].empty() ? a_key : g_navLabels[4].c_str();
+		if (back) return g_navLabels[5].empty() ? a_key : g_navLabels[5].c_str();
+		return RemapArrows(a_key);
 	}
 
 	int Prompts(Canvas& c, std::initializer_list<Prompt> a_list, int a_top)
@@ -931,6 +972,16 @@ namespace Ui
 	{
 		std::lock_guard lk(g_lock);
 		return g_state.page == kHome;
+	}
+
+	void SetNavKeyLabels(const std::array<std::string, 6>& a_labels)
+	{
+		{
+			std::lock_guard lk(g_promptLock);
+			g_navLabels = a_labels;
+			g_promptCache.clear();
+		}
+		g_navRemapped = std::any_of(a_labels.begin(), a_labels.end(), [](const std::string& s) { return !s.empty(); });
 	}
 
 	void SetPadPrompts(bool a_pad)

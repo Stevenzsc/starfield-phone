@@ -4,6 +4,7 @@
 #include "os/svc/settings.h"
 #include "web.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -47,6 +48,9 @@ namespace Ui
 	bool   Animating();       // a page transition or the banner is moving: write the screen at a higher rate
 	bool   AtHome();          // the home screen is shown (controller B there puts the phone away)
 	void   SetPadPrompts(bool a_pad);  // button prompts as controller buttons (A / B) instead of keys
+	// keyboard prompts for remapped navigation keys (PhoneTest_keys.ini): up, down, left, right, enter, back; an empty
+	// label keeps the default (arrows, "Enter", Backspace). Set once at load.
+	void   SetNavKeyLabels(const std::array<std::string, 6>& a_labels);
 
 	// ---- settings (Settings app; saved in PhoneTest.ini) ----
 	using Settings = Svc::Settings::Values;
