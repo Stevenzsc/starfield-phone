@@ -21,6 +21,8 @@
 
 #include "gamepad.h"
 
+#include <windows.h>
+
 #include <atomic>
 #include <cstdint>
 
@@ -46,27 +48,85 @@ namespace
 		return *reinterpret_cast<const T*>(a_event + a_offset);
 	}
 
+	// A user-mode heap address (canonical, below 0x7FFF'FFFF'FFFF) aligned to 8: anything else is not an event.
+	bool Plausible(const void* a_p)
+	{
+		const auto v = reinterpret_cast<std::uintptr_t>(a_p);
+		return v >= 0x10000 && v < 0x00007FFFFFFFFFFFull && (v & 7) == 0;
+	}
+
+	struct PadEvent
+	{
+		std::uint32_t code;
+		float         value;
+		float         held;
+	};
+	struct OtherEvent
+	{
+		std::uint8_t  device;
+		std::uint32_t type;
+	};
+	constexpr int kMaxEvents = 64;
+
+	// Read the list only (no C++ objects here, so SEH can guard it). Some list reached this hook while docking with
+	// other mods installed (crash reports: StarfieldPauseLODHold / GravNav in the stack) whose +0x18 led to a garbage
+	// pointer; a bad pointer now ends the walk, and a fault there is caught. Returns false if the walk faulted.
+	// Every input event starts with its class's vtable, which lies in Starfield.exe: a list entry without one is not an
+	// event (the walk stops there).
+	std::uintptr_t g_exeLo = 0, g_exeHi = 0;
+	void InitExeRange()
+	{
+		const auto* base = reinterpret_cast<const std::uint8_t*>(GetModuleHandleW(nullptr));
+		const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+		const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+		g_exeLo = reinterpret_cast<std::uintptr_t>(base);
+		g_exeHi = g_exeLo + nt->OptionalHeader.SizeOfImage;
+	}
+
+	bool Collect(const void* a_head, PadEvent* a_pad, int& a_padCount, OtherEvent* a_other, int& a_otherCount)
+	{
+		a_padCount = a_otherCount = 0;
+		__try {
+			int guard = 0;  // a frame has a few dozen events at most
+			for (auto* e = static_cast<const std::uint8_t*>(a_head); Plausible(e) && guard < 256; e = Field<const std::uint8_t*>(e, 0x18), ++guard) {
+				const auto vtbl = Field<std::uintptr_t>(e, 0);
+				if (vtbl < g_exeLo || vtbl >= g_exeHi) {
+					break;
+				}
+				const auto device = Field<std::uint8_t>(e, 0x08);
+				const auto type = Field<std::uint32_t>(e, 0x10);
+				if (device != kDeviceGamepad || type != kEventButton) {
+					if (a_otherCount < 4) a_other[a_otherCount++] = { device, type };
+					continue;
+				}
+				if (a_padCount < kMaxEvents) a_pad[a_padCount++] = { Field<std::uint32_t>(e, 0x30), Field<float>(e, 0x48), Field<float>(e, 0x4C) };
+			}
+		} __except (1) {
+			return false;
+		}
+		return true;
+	}
+
+	std::atomic_int g_faults{ 0 };
+
 	void Scan(const void* a_head, const char* a_who)
 	{
-		int guard = 0;  // a frame has a few dozen events at most
-		for (auto* e = static_cast<const std::uint8_t*>(a_head); e && guard < 256; e = Field<const std::uint8_t*>(e, 0x18), ++guard) {
-			const auto device = Field<std::uint8_t>(e, 0x08);
-			const auto type = Field<std::uint32_t>(e, 0x10);
-			if (device != kDeviceGamepad || type != kEventButton) {
-				if (g_loggedOther.load(std::memory_order_relaxed) < 4) {
-					++g_loggedOther;
-					REX::INFO("padhook: {} event device {} type {}", a_who, device, type);
-				}
-				continue;
-			}
-			const auto code = Field<std::uint32_t>(e, 0x30);
-			const auto value = Field<float>(e, 0x48);
-			const auto held = Field<float>(e, 0x4C);
+		PadEvent   pad[kMaxEvents];
+		OtherEvent other[4];
+		int        padCount = 0, otherCount = 0;
+		if (!Collect(a_head, pad, padCount, other, otherCount) && g_faults.fetch_add(1) < 3) {
+			REX::WARN("padhook: {} event list unreadable (head {:X}); skipped", a_who, reinterpret_cast<std::uintptr_t>(a_head));
+		}
+		for (int i = 0; i < otherCount && g_loggedOther.load(std::memory_order_relaxed) < 4; ++i) {
+			++g_loggedOther;
+			REX::INFO("padhook: {} event device {} type {}", a_who, other[i].device, other[i].type);
+		}
+		for (int i = 0; i < padCount; ++i) {
 			if (g_loggedPad.load(std::memory_order_relaxed) < 12) {
 				++g_loggedPad;
-				REX::INFO("padhook: {} gamepad button {:X} value {:.2f} held {:.2f}", a_who, code, value, held);
+				REX::INFO("padhook: {} gamepad button {:X} value {:.2f} held {:.2f}", a_who, pad[i].code, pad[i].value, pad[i].held);
 			}
-			Gamepad::FeedGame(code, value, held);
+			Gamepad::FeedGame(pad[i].code, pad[i].value, pad[i].held);
 		}
 	}
 
@@ -102,6 +162,7 @@ namespace PadHook
 {
 	void Install()
 	{
+		InitExeRange();
 		Replace(kCameraReceiverVtbl, &Camera_Hook, g_origCamera, "camera");
 		Replace(kMenuControlsReceiverVtbl, &Menu_Hook, g_origMenu, "menu");
 	}
