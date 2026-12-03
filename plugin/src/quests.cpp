@@ -236,6 +236,13 @@ namespace
 
 namespace Quests
 {
+	void Reset()
+	{
+		std::lock_guard lock(g_questLock);
+		g_questIDs.clear();
+		g_scanned = false;
+	}
+
 	std::vector<Ui::QuestEntry> CollectActive(std::size_t a_maxQuests)
 	{
 		std::vector<Ui::QuestEntry> result;

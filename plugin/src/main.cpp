@@ -1154,6 +1154,7 @@ namespace
 				Screen::SetActive(false);
 				Camera::SetActive(false);
 				Tuner::ForgetForLoad();
+				Quests::Reset();
 				g_loadBegun = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
 				g_loadDone = true;
@@ -1574,6 +1575,20 @@ namespace
 
 		// Messages app: objective changes and level-ups, once a second
 		static auto nextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+		// Not in the main menu or a loading screen: no game is running there, and the main menu can reload every form
+		// (Creations / load order changes; a Nexus user crashed there with the quest scan holding freed forms).
+		static const RE::BSFixedString kMainMenu{ "MainMenu" }, kLoadingMenu{ "LoadingMenu" };
+		auto*      pollUi = RE::UI::GetSingleton();
+		const bool noGame = !pollUi || pollUi->IsMenuOpen(kMainMenu) || pollUi->IsMenuOpen(kLoadingMenu);
+		static bool wasNoGame = false;
+		if (noGame && !wasNoGame) {
+			Quests::Reset();  // scan again once a game runs: the forms may have been rebuilt meanwhile
+		}
+		wasNoGame = noGame;
+		if (noGame) {
+			nextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+			gameHours = -1;  // the first poll in the game records the state without messages
+		}
 		if (std::chrono::steady_clock::now() >= nextPoll) {
 			nextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(1);
 			double hours = gameHours;

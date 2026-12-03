@@ -11,6 +11,10 @@ namespace Quests
 {
 	std::vector<Ui::QuestEntry> CollectActive(std::size_t a_maxQuests);
 
+	// Forget the scanned quest list: a save load or a data reload (the main menu's Creations / load order changes)
+	// rebuilds the forms. The next call scans again. Any thread.
+	void Reset();
+
 	// Track / untrack a quest exactly like Papyrus Quest.SetActive (shows it in the HUD and on the compass).
 	bool SetTracked(std::uint32_t a_formID, bool a_tracked);
 
