@@ -1173,3 +1173,31 @@ Oishi 拉面：深夜也营业	Лапша «Ойси»: открыто допо�
 一时冲动留下了案底？不用等到被保安拦下。星联执法支持在线查询通缉并缴纳罚款。	Минутная слабость в вашем досье? Не ждите, пока вас остановит охрана. Найдите и оплатите свои награды онлайн.	A moment of weakness on your record? Don't wait for security to stop you. Look up and pay your bounties online.
 缴清罚款后通缉即刻清除，不需要坐牢。	После оплаты штрафа награда снимается сразу. Без тюремного срока.	Once the fine is paid the bounty is cleared at once. No jail time.
 查询通缉	Найти награды	Look up bounties
+位置详情	Подробности места	Location details
+分享码	Код координат	Share code
+设为降落目标后，打开星图，在这颗星球上任选一处降落。	Сделайте его целью посадки, затем откройте звёздную карту и садитесь в любом месте этой планеты.	Set it as your landing target, then open the star map and land anywhere on this planet.
+设为降落目标	Сделать целью посадки	Set as landing target
+保存	Сохранить	Save
+保存当前坐标	Сохранить это место	Save this location
+输入分享码	Ввести код координат	Enter a share code
+已保存的坐标	Сохранённые места	Saved places
+取消降落目标	Отменить цель посадки	Cancel landing target
+无法使用这个分享码	Этот код нельзя использовать	Can't use this share code
+删除这个坐标？	Удалить это место?	Delete this place?
+取消	Отмена	Cancel
+当前坐标分享码	Код этого места	Share code for this spot
+不在星球表面	Не на поверхности планеты	Not on a planet surface
+打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标。	Откройте звёздную карту и садитесь в любом месте этой планеты: корабль сядет в этих координатах.	Open the star map and land anywhere on this planet: the ship will set down at these coordinates.
+降落目标	Цель посадки	Landing target
+已按分享码降落	Посадка по коду	Landed by share code
+还没有保存的坐标	Сохранённых мест пока нет	No saved places yet
+在星图里保存当前坐标，或输入别人分享的分享码。	Сохраните текущее место в звёздной карте или введите чужой код.	Save where you stand in the Star Map, or enter a code someone shared.
+降落目标：	Цель посадки: 	Landing target: 
+分享码是 14 或 18 个字符	Код состоит из 14 или 18 символов	A share code has 14 or 18 characters
+分享码里没有 0、O、1、I 这几个字符	В кодах не бывает символов 0, O, 1 и I	Share codes never contain 0, O, 1 or I
+分享码有误，请检查是否输错	В коде опечатка: проверьте его	This code has a typo: check it and try again
+分享码里的坐标无效	Координаты в коде неверны	The coordinates in this code are invalid
+找不到这个星球	Этой планеты нет в вашей игре	This planet doesn't exist in your game
+名称（可留空）	Название (необязательно)	Name (optional)
+这个星球来自你没有安装的模组或 DLC	Эта планета из мода или DLC, которого у вас нет	This planet is from a mod or DLC you don't have
+这个游戏版本不支持按坐标降落	Эта версия игры не умеет садиться по координатам	This game version can't land at coordinates

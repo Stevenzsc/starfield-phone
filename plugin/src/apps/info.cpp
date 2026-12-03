@@ -1,5 +1,5 @@
 // Info apps: label / value pages filled by the game side ("info:<page>" topics). Profile has three tabs (character,
-// ship, outposts, Left / Right), Star map one page.
+// ship, outposts, Left / Right). The Star Map app (apps/starmap.cpp) shows the map page's rows with DrawInfoRows.
 
 #include "apps/apps.h"
 #include "lang.h"
@@ -30,11 +30,74 @@ namespace
 		{ Info::kShip, "info:ship", "飞船", "没有家园飞船" },
 		{ Info::kOutposts, "info:outposts", "哨站", "没有找到哨站" },
 	};
-	constexpr Tab kMapTabs[] = { { Info::kMap, "info:map", "星图", "暂无数据" } };
 
 	// the last rows of each page (OS lock); a page shows "loading" until its rows arrive after it was opened
 	std::vector<Ui::InfoRow> g_rows[5];
 	bool                     g_fresh[5]{};
+
+	// the rows of an info page from a_y down to a_bottom (the prompts' top): "loading" until they arrived, a_empty
+	// (Chinese source text) when there are none; a_scroll = first row shown
+	void DrawRows(Canvas& c, int a_y, int a_bottom, Info a_page, int a_scroll, const char* a_empty)
+	{
+		const float H = float(c.h), W = float(c.w);
+		const int   pad = Pad(c);
+		const int   bottom = a_bottom;
+		int         y = a_y;
+		const float f = std::max(13.0f, H * 0.042f);
+		const auto& rows = g_rows[int(a_page)];
+		if (!g_fresh[int(a_page)]) {
+			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("读取中…"), f, kDim);
+			return;
+		}
+		if (rows.empty()) {
+			TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr(a_empty), f, kDim);
+			return;
+		}
+		const int limit = bottom - int(H * 0.01f);
+		const int inner = int(W * 0.02f);
+		const int barH = std::max(3, int(H * 0.008f));
+		const int n = int(rows.size());
+		ListArea(y, limit);
+		for (int i = std::clamp(a_scroll, 0, n - 1); i < n; ++i) {
+			const auto& r = rows[i];
+			RowMark(i, y);
+			if (r.header) {
+				if (y + int(f * 1.7f) > limit) break;
+				y += int(f * 0.3f);
+				const float hf = f * 0.8f;
+				Text(c, pad, y, r.label.c_str(), hf, kStripe[1]);
+				const int gw = TextWidth(r.label.c_str(), hf) + int(hf * 0.6f);
+				Rect(c, pad + gw, y + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
+				y += int(f * 1.4f);
+				continue;
+			}
+			const int lw = TextWidth(r.label.c_str(), f);
+			const int avail = c.w - 2 * pad - 2 * inner;
+			const int vw = TextWidth(r.value.c_str(), f);
+			const bool twoLines = lw + int(f) + vw > avail;
+			const auto valueLines = twoLines ? Wrap(r.value, f, avail) : std::vector<std::string>{ r.value };
+			int h = int(f * 1.5f) + (twoLines ? int(f * 1.3f) * int(valueLines.size()) : 0) + (r.fraction >= 0 ? barH + int(f * 0.4f) : 0);
+			if (y + h > limit) break;
+			Text(c, pad + inner, y, r.label.c_str(), f, kDim);
+			int yy = y;
+			if (twoLines) {
+				for (const auto& l : valueLines) {
+					yy += int(f * 1.3f);
+					Text(c, pad + inner, yy, l.c_str(), f, kText);
+				}
+			} else {
+				Text(c, c.w - pad - inner - vw, y, r.value.c_str(), f, kText);
+			}
+			if (r.fraction >= 0) {
+				const int by = yy + int(f * 1.4f);
+				const int bw = c.w - 2 * pad - 2 * inner;
+				Rect(c, pad + inner, by, bw, barH, kPanel);
+				Rect(c, pad + inner, by, int(bw * r.fraction), barH, r.fraction < 0.25f ? kWarn : kText);
+			}
+			y += h + int(f * 0.35f);
+			Rect(c, pad, y - int(f * 0.2f), c.w - 2 * pad, 1, kLine, 0.5f);
+		}
+	}
 
 	class InfoApp final : public OS::App
 	{
@@ -69,7 +132,7 @@ namespace
 
 		void Draw(Canvas& c, int a_y) override
 		{
-			const float H = float(c.h), W = float(c.w);
+			const float H = float(c.h);
 			const int   pad = Pad(c);
 			const bool  tabs = m_tabs.size() > 1;
 			const int   bottom = tabs ? Prompts(c, { { "←→", Tr("切换") }, { "↑↓", Tr("滚动") }, { Tr("退格"), Tr("返回") } }) :
@@ -88,60 +151,7 @@ namespace
 				}
 				y += th + int(H * 0.02f);
 			}
-			const Tab& tab = Shown();
-			const auto& rows = g_rows[int(tab.page)];
-			if (!g_fresh[int(tab.page)]) {
-				TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("读取中…"), f, kDim);
-				return;
-			}
-			if (rows.empty()) {
-				TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr(tab.empty), f, kDim);
-				return;
-			}
-			const int limit = bottom - int(H * 0.01f);
-			const int inner = int(W * 0.02f);
-			const int barH = std::max(3, int(H * 0.008f));
-			const int n = int(rows.size());
-			ListArea(y, limit);
-			for (int i = std::clamp(m_scroll, 0, n - 1); i < n; ++i) {
-				const auto& r = rows[i];
-				RowMark(i, y);
-				if (r.header) {
-					if (y + int(f * 1.7f) > limit) break;
-					y += int(f * 0.3f);
-					const float hf = f * 0.8f;
-					Text(c, pad, y, r.label.c_str(), hf, kStripe[1]);
-					const int gw = TextWidth(r.label.c_str(), hf) + int(hf * 0.6f);
-					Rect(c, pad + gw, y + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
-					y += int(f * 1.4f);
-					continue;
-				}
-				const int lw = TextWidth(r.label.c_str(), f);
-				const int avail = c.w - 2 * pad - 2 * inner;
-				const int vw = TextWidth(r.value.c_str(), f);
-				const bool twoLines = lw + int(f) + vw > avail;
-				const auto valueLines = twoLines ? Wrap(r.value, f, avail) : std::vector<std::string>{ r.value };
-				int h = int(f * 1.5f) + (twoLines ? int(f * 1.3f) * int(valueLines.size()) : 0) + (r.fraction >= 0 ? barH + int(f * 0.4f) : 0);
-				if (y + h > limit) break;
-				Text(c, pad + inner, y, r.label.c_str(), f, kDim);
-				int yy = y;
-				if (twoLines) {
-					for (const auto& l : valueLines) {
-						yy += int(f * 1.3f);
-						Text(c, pad + inner, yy, l.c_str(), f, kText);
-					}
-				} else {
-					Text(c, c.w - pad - inner - vw, y, r.value.c_str(), f, kText);
-				}
-				if (r.fraction >= 0) {
-					const int by = yy + int(f * 1.4f);
-					const int bw = c.w - 2 * pad - 2 * inner;
-					Rect(c, pad + inner, by, bw, barH, kPanel);
-					Rect(c, pad + inner, by, int(bw * r.fraction), barH, r.fraction < 0.25f ? kWarn : kText);
-				}
-				y += h + int(f * 0.35f);
-				Rect(c, pad, y - int(f * 0.2f), c.w - 2 * pad, 1, kLine, 0.5f);
-			}
+			DrawRows(c, y, bottom, Shown().page, m_scroll, Shown().empty);
 		}
 
 	private:
@@ -154,13 +164,17 @@ namespace
 	};
 
 	InfoApp g_profile({ "profile", "档案", "档", 0xE77B, 0.15f }, kProfileTabs);  // Contact icon
-	InfoApp g_map({ "map", "星图", "星", 0xE774, 0.25f }, kMapTabs);              // Globe icon
 }
 
 namespace Apps
 {
 	OS::App& ProfileApp() { return g_profile; }
-	OS::App& MapApp() { return g_map; }
+	void DrawInfoRows(Gfx::Canvas& c, int a_y, int a_bottom, Ui::Info a_page, int a_scroll, const char* a_empty)
+	{
+		DrawRows(c, a_y, a_bottom, a_page, a_scroll, a_empty);
+	}
+	int  InfoRowCount(Ui::Info a_page) { return int(g_rows[int(a_page)].size()); }
+	void InfoReload(Ui::Info a_page) { g_fresh[int(a_page)] = false; }
 }
 
 namespace Ui

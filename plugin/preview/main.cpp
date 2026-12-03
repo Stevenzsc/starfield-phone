@@ -755,6 +755,61 @@ int main(int argc, char** argv)
 	Sheet(out + "/dd4-dice-home.png", 6, 40);
 	Apps::DiceSfxDump(out);  // the dice sounds, to listen to without the game
 
+	// Star Map: the current share code with an armed landing, saving it (keyboard with the planet's name), the saved
+	// places, a saved place's dialog, the details page
+	{
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("map")) OS::Launch(*app);
+	}
+	OS::Pump(true);
+	{
+		Ui::StarMapState st;
+		st.code = "2ZPN7-KZ6MF-HG5H";
+		st.planet = "杰米森";
+		st.coords = "北纬 12.345°  西经 67.890°";
+		st.armedCode = "WEJ24-RANSA-NT48-RCE2";
+		st.armedPlanet = "瓦伦凯";
+		st.armedCoords = "北纬 45.500°  东经 100.250°";
+		Ui::SetStarMap(st);
+	}
+	Settle();
+	Sheet(out + "/sm-starmap.png", 12, 40);
+	Press(Ui::Key::kEnter);  // save this location: the keyboard with the planet's name
+	Settle();
+	Sheet(out + "/sm1-save-keyboard.png", 6, 40);
+	Press(Ui::Key::kDown);  // row Z..M + OK: Left from Z wraps to OK
+	Press(Ui::Key::kDown);
+	Press(Ui::Key::kLeft);
+	Press(Ui::Key::kEnter);
+	Settle();
+	Sheet(out + "/sm2-saved-dialog.png", 6, 40);
+	Press(Ui::Key::kEnter);
+	Press(Ui::Key::kDown);  // enter a code
+	Press(Ui::Key::kEnter);
+	Settle();
+	Sheet(out + "/sm3-code-keyboard.png", 6, 40);
+	Press(Ui::Key::kBack);  // closes the empty keyboard
+	Press(Ui::Key::kDown);  // saved places
+	Press(Ui::Key::kEnter);
+	Settle();
+	Sheet(out + "/sm4-saved.png", 12, 40);
+	Press(Ui::Key::kEnter);
+	Settle();
+	Sheet(out + "/sm5-saved-place.png", 6, 40);
+	Press(Ui::Key::kBack);
+	Press(Ui::Key::kBack);
+	Settle();
+	Press(Ui::Key::kDown);  // location details
+	Press(Ui::Key::kEnter);
+	Ui::SetInfo(Ui::Info::kMap, { { "当前位置", "", -1.0f, true }, { "星系", "杰米森" }, { "星球", "杰米森" }, { "地点", "新亚特兰蒂斯" },
+		{ "GPS", "北纬 12.345°  西经 67.890°" } });
+	Settle();
+	Sheet(out + "/sm6-details.png", 12, 40);
+	Press(Ui::Key::kBack);
+	Press(Ui::Key::kBack);
+	OS::Pump(true);
+	Settle();
+
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
 	{
 		auto v = Svc::Settings::Get();
@@ -763,7 +818,7 @@ int main(int argc, char** argv)
 		Svc::Settings::Set(v);
 		std::printf("russian: shown %s, Tr(设置) = %s\n", Lang::Code().c_str(), Tr("设置"));
 	}
-	for (const char* id : { "settings", "calendar", "quests", "web", "music" }) {
+	for (const char* id : { "settings", "calendar", "quests", "web", "music", "map" }) {
 		{
 			std::lock_guard lk(OS::Lock());
 			if (auto* app = OS::Find(id)) OS::Launch(*app);

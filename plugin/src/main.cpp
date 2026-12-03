@@ -28,6 +28,7 @@
 #include "padhook.h"
 #include "scriptapps.h"
 #include "gallery.h"
+#include "landing.h"
 #include "media.h"
 #include "music.h"
 #include "screen.h"
@@ -1679,6 +1680,7 @@ namespace
 	// screen; the return value is the delay until the next refresh (ms)
 	void InstallProviders()
 	{
+		Landing::InstallProviders();  // Star Map share codes
 		// Charge app: fade the whole game to black; the next key fills the battery and puts the phone away
 		OS::Handle("charge:start", [](const std::string&) {
 			g_charging = true;
@@ -1857,7 +1859,7 @@ namespace
 
 SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 {
-	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 256 });
+	SFSE::Init(a_sfse, { .trampoline = true, .trampolineSize = 512 });
 	REX::INFO("PhoneTest loaded; PerformAction ptr at Starfield.exe+0x{:X}", kPerformActionPtr.offset());
 	Ui::Init([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ui::ExtSetDataDirs(std::filesystem::path("Data\\SFSE\\Plugins\\PhoneTest\\appdata").wstring(), {});  // apps' saved values
@@ -1872,6 +1874,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Tuner::Install();
+	Landing::Install();
 	Stats::InstallPhotoModeHook();
 	PadHook::Install();
 	ScriptApps::Install();

@@ -96,6 +96,21 @@ namespace Ui
 	};
 	void SetInfo(Info a_page, std::vector<InfoRow> a_rows);  // empty = not available
 
+	// ---- Star Map app: coordinate share codes (sharecode.h) and the armed landing (landing.cpp) ----
+	struct StarMapState
+	{
+		std::string code;    // share code of where the player stands (empty: not outside on a planet)
+		std::string planet;  // planet name
+		std::string coords;  // "北纬 12.345°  西经 67.890°"
+		std::string armedCode, armedPlanet, armedCoords;  // the next star map landing goes here (empty: none)
+		std::string landed;  // the last landing that used a code ("<planet>  <coords>"), until the next arming
+	};
+	void SetStarMap(StarMapState a_state);  // game side, topic "starmap"
+	// answer to the command "geo:check:<code>": a_planet = the planet's name, or a_error (Chinese source text)
+	void SetGeoLookup(std::string a_code, std::string a_planet, std::string a_error);
+	// game side: the saved places file (Data\SFSE\Plugins\PhoneTest\places.tsv); empty: kept in memory only
+	void SetPlacesFile(std::wstring a_path);
+
 	// ---- Contacts app (crew of the home ship) ----
 	struct Contact
 	{

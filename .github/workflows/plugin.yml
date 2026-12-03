@@ -51,6 +51,13 @@ jobs:
           & $exe.FullName battery-scratch
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: share code test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter ShareCodeTest.exe | Select-Object -First 1
+          & $exe.FullName
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: translation check
         shell: pwsh
         run: |
