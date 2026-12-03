@@ -1125,6 +1125,11 @@ namespace
 	// save put back in the hands is put away and the view switched (see g_recoverTries).
 	std::atomic_bool g_loadBegun{ false };
 	std::atomic_bool g_loadDone{ false };
+	// Save and quit (to the main menu or desktop): after the save the game tears the world down. Nothing of ours may
+	// touch game objects from then on until a load succeeded: a crash in a reference's destructor right after
+	// "save and quit to main menu" with the phone out (2026-12-03, Starfield.exe+B225E5, ~5 s after the save) had the
+	// phone's data feeds (signal: nearby actors by handle, looked up and released) still running through the teardown.
+	std::atomic_bool g_noWorld{ false };
 	bool             g_recoverAfterLoad = false;  // the phone was out when the load began
 
 	class SaveLoadSink : public RE::BSTEventSink<RE::SaveLoadEvent>
@@ -1144,6 +1149,17 @@ namespace
 					REX::INFO("saveload: save op {} status {}", int(op), int(a_event.status));
 				}
 				OpenInputForSave(a_event.status == St::kBegin);
+				const bool quit = op == Op::kExitSaveToMainMenu || op == Op::kExitSaveToDesktop;
+				if (quit && a_event.status == St::kBegin && !g_noWorld.exchange(true)) {
+					// the world goes away after this save: drop our scene references now, like at a load's Begin, and
+					// close the phone (HandleLoad); a save made with the phone out is recovered after the next load
+					REX::INFO("saveload: save and quit; phone work stops until a save is loaded");
+					Screen::SetActive(false);
+					Camera::SetActive(false);
+					Tuner::ForgetForLoad();
+					Quests::Reset();
+					g_loadBegun = true;
+				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
 			if (!load) {
@@ -1157,6 +1173,7 @@ namespace
 				Quests::Reset();
 				g_loadBegun = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
+				g_noWorld = false;
 				g_loadDone = true;
 			}
 			return RE::BSEventNotifyControl::kContinue;
@@ -1202,6 +1219,9 @@ namespace
 			return;
 		}
 		HandleLoad();
+		if (g_noWorld) {
+			return;  // save and quit: the world is being torn down (see g_noWorld); keys and feeds wait for a load
+		}
 		CheckBlackScreen();
 		// ConstellationOS: app lifecycle and events, data feeds for the shown page (providers: InstallProviders)
 		OS::Pump(g_open);
