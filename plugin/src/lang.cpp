@@ -38,7 +38,7 @@ namespace
 			{ "位置详情", "Location details" },
 			{ "分享码", "Share code" },
 			{ "设为降落目标后，打开星图，在这颗星球上任选一处降落。", "Set it as your landing target, then open the star map and land anywhere on this planet." },
-			{ "设为降落目标", "Set as landing target" },
+			{ "设为目标", "Set target" },
 			{ "保存", "Save" },
 			{ "保存当前坐标", "Save this location" },
 			{ "输入分享码", "Enter a share code" },

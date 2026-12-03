@@ -142,7 +142,7 @@ namespace
 			d.title = a_planet;
 			d.text = ShareCode::Group(ShareCode::Normalize(a_code)) + "  " + CodeCoords(a_code) + "  " +
 			         Tr("设为降落目标后，打开星图，在这颗星球上任选一处降落。");
-			d.buttons[0] = Tr("设为降落目标");
+			d.buttons[0] = Tr("设为目标");
 			d.buttons[1] = Tr("保存");
 			const std::string code = a_code, planet = a_planet;
 			d.done = [this, code, planet](int a_button) {
@@ -344,7 +344,7 @@ namespace
 				d.badge = Tr("已保存的坐标");
 				d.title = p.name;
 				d.text = p.code + "  " + p.planet + "  " + CodeCoords(p.code);
-				d.buttons[0] = Tr("设为降落目标");
+				d.buttons[0] = Tr("设为目标");
 				d.buttons[1] = Tr("删除");
 				d.done = [this, p](int a_button) {
 					if (a_button == 0) {
@@ -378,9 +378,14 @@ namespace
 			const int   pad = Pad(c);
 			const int   bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("确定") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("星图"));
-			const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f, cf = std::max(18.0f, H * 0.062f);
+			const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f;
 			const int   inner = int(W * 0.035f);
 			const int   cw = c.w - 2 * pad;
+			float       cf = std::max(18.0f, H * 0.062f);  // the code, as large as fits the card
+			if (!g_state.code.empty()) {
+				const int tw = TextWidth(g_state.code.c_str(), cf);
+				if (tw > cw - 2 * inner) cf = std::max(12.0f, cf * float(cw - 2 * inner) / float(tw) * 0.97f);
+			}
 			// the current code
 			{
 				const int ch = int(sf * 1.5f + cf * 1.5f + sf * 1.6f + f * 0.6f);
@@ -404,16 +409,18 @@ namespace
 			if (!g_state.armedCode.empty() || !g_state.landed.empty()) {
 				const bool armed = !g_state.armedCode.empty();
 				const auto hint = Wrap(armed ? Tr("打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标。") : g_state.landed, sf, cw - 2 * inner);
-				const int  lines = std::min<int>(3, int(hint.size()));
-				const int  ch = int(sf * 1.5f) + (armed ? int(f * 1.4f) : 0) + lines * int(sf * 1.3f) + int(f * 0.4f);
+				const int  lines = std::min<int>(5, int(hint.size()));
+				const int  ch = int(sf * 1.5f) + (armed ? int(f * 1.4f) + int(sf * 1.4f) : 0) + lines * int(sf * 1.3f) + int(f * 0.4f);
 				Rect(c, pad, y, cw, ch, kPanel, 0.85f);
 				Rect(c, pad, y, int(W * 0.012f) + 1, ch, armed ? kGold : kStripe[3]);
 				int yy = y + int(f * 0.3f);
 				Text(c, pad + inner, yy, armed ? Tr("降落目标") : Tr("已按分享码降落"), sf, armed ? kGold : kDim);
 				yy += int(sf * 1.5f);
 				if (armed) {
-					Text(c, pad + inner, yy, Fit(g_state.armedPlanet + "  " + g_state.armedCoords, f, cw - 2 * inner).c_str(), f, kText);
+					Text(c, pad + inner, yy, Fit(g_state.armedPlanet, f, cw - 2 * inner).c_str(), f, kText);
 					yy += int(f * 1.4f);
+					Text(c, pad + inner, yy, Fit(g_state.armedCoords, sf, cw - 2 * inner).c_str(), sf, kText);
+					yy += int(sf * 1.4f);
 				}
 				for (int i = 0; i < lines; ++i, yy += int(sf * 1.3f)) Text(c, pad + inner, yy, hint[std::size_t(i)].c_str(), sf, armed ? kDim : kText);
 				y += ch + int(H * 0.015f);
