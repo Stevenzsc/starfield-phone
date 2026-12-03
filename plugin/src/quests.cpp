@@ -18,7 +18,9 @@
 #include <cstring>
 #include <string>
 #include <fstream>
+#include <atomic>
 #include <map>
+#include <mutex>
 #include <unordered_map>
 
 namespace
@@ -172,11 +174,37 @@ namespace
 	constexpr REL::ID kAllFormsMap{ 883341 };
 	constexpr int     kQuestType = 91;  // form type byte (+0x2E) of MQ101, matches CommonLibSF's kQUST
 
-	std::vector<const RE::TESForm*> g_quests;  // every quest form, found once
-	bool                            g_scanned = false;
+	// Every quest's form ID, found once. IDs, not pointers: a form can be freed later (the scan may run while a save
+	// loads), and a cached pointer to a freed quest crashed PollChanges (2026-12-03, trainwreck: quests.cpp:303).
+	std::vector<std::uint32_t> g_questIDs;
+	std::mutex                 g_questLock;
+	std::atomic<bool>          g_scanned = false;
+
+	// the quest forms alive right now, looked up by ID on every call
+	std::vector<const RE::TESForm*> QuestForms()
+	{
+		std::vector<std::uint32_t> ids;
+		{
+			std::lock_guard lock(g_questLock);
+			ids = g_questIDs;
+		}
+		std::vector<const RE::TESForm*> out;
+		out.reserve(ids.size());
+		for (const auto id : ids) {
+			const auto* q = RE::TESForm::LookupByID(id);
+			if (q && q->GetFormID() == id && Read<std::uint8_t>(q, 0x2E) == kQuestType) {
+				out.push_back(q);
+			}
+		}
+		return out;
+	}
 
 	void ScanQuests()
 	{
+		std::lock_guard scanLock(g_questLock);
+		if (g_scanned) {
+			return;  // another thread scanned meanwhile
+		}
 		g_scanned = true;
 		auto* map = *reinterpret_cast<std::uint8_t**>(kAllFormsMap.address());
 		if (!map) {
@@ -196,12 +224,13 @@ namespace
 				continue;  // empty slot
 			}
 			++forms;
-			if (Read<std::uint8_t>(form, 0x2E) == kQuestType) {
-				g_quests.push_back(form);
+			// skip created forms (load order index FF): they come and go with saves
+			if (Read<std::uint8_t>(form, 0x2E) == kQuestType && (form->GetFormID() >> 24) != 0xFF) {
+				g_questIDs.push_back(form->GetFormID());
 			}
 		}
 		lock->UnlockRead();
-		REX::INFO("quests: scanned {} forms (map capacity {}), {} quests", forms, capacity, g_quests.size());
+		REX::INFO("quests: scanned {} forms (map capacity {}), {} quests", forms, capacity, g_questIDs.size());
 	}
 }
 
@@ -221,7 +250,7 @@ namespace Quests
 			Ui::QuestEntry     entry;
 		};
 		std::vector<Keyed> keyed;
-		for (const RE::TESForm* q : g_quests) {
+		for (const RE::TESForm* q : QuestForms()) {
 			const auto count = Read<std::uint32_t>(q, kObjCount);
 			const auto objs = Read<const void* const*>(q, kObjArray);
 			if (!objs || count == 0 || count > 1024) {
@@ -300,7 +329,7 @@ namespace Quests
 			ScanQuests();
 		}
 		std::size_t seen = 0;
-		for (const RE::TESForm* q : g_quests) {
+		for (const RE::TESForm* q : QuestForms()) {
 			const auto count = Read<std::uint32_t>(q, kObjCount);
 			const auto objs = Read<const void* const*>(q, kObjArray);
 			if (!objs || count == 0 || count > 1024) {
@@ -644,7 +673,7 @@ namespace Quests
 	{
 		if (!g_scanned) ScanQuests();
 		std::map<const Board*, std::pair<int, int>> counts;  // accepted, open
-		for (const RE::TESForm* q : g_quests) {
+		for (const RE::TESForm* q : QuestForms()) {
 			if (!IsMission(q) || !(Read<std::uint32_t>(q, kQuestFlags) & 1)) continue;
 			const auto t = TallyOf(q);
 			auto&      c = counts[BoardOf(q)];
@@ -673,7 +702,7 @@ namespace Quests
 			ScanQuests();
 		}
 		std::map<const Board*, std::pair<int, int>> counts;  // accepted, open
-		for (const RE::TESForm* q : g_quests) {
+		for (const RE::TESForm* q : QuestForms()) {
 			if (!IsMission(q)) continue;
 			const auto t = TallyOf(q);
 			const bool open = t.open.empty() && t.done.empty() && t.failed.empty() && (Read<std::uint32_t>(q, kQuestFlags) & 1);
@@ -753,7 +782,7 @@ namespace Quests
 			std::uint32_t id;
 		};
 		std::vector<Row> taken, open;
-		for (const RE::TESForm* q : g_quests) {
+		for (const RE::TESForm* q : QuestForms()) {
 			if (!IsMission(q) || (board && BoardOf(q) != board)) continue;
 			const auto t = TallyOf(q);
 			auto       name = MissionName(q);
