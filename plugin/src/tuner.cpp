@@ -1554,6 +1554,6 @@ namespace Tuner
 		g_target = 0;
 		ArmRelease();
 		ArmForget();
-		REX::INFO("tuner: save load starting; dropped the phone's 3D references");
+		REX::INFO("tuner: the world is going away (load, exit to main menu); dropped the phone's 3D references");
 	}
 }

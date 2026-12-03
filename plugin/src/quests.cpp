@@ -172,8 +172,13 @@ namespace
 	constexpr REL::ID kAllFormsMap{ 883341 };
 	constexpr int     kQuestType = 91;  // form type byte (+0x2E) of MQ101, matches CommonLibSF's kQUST
 
-	std::vector<const RE::TESForm*> g_quests;  // every quest form, found once
+	// every quest form, found once per loaded game. The pointers die with the game's form data: Quests::Forget drops
+	// them when the player leaves the world (main menu, a load), before the game frees or reloads the forms.
+	std::vector<const RE::TESForm*> g_quests;
 	bool                            g_scanned = false;
+	// PollChanges: (quest form ID << 16 | objective index) -> state, and whether a first state was recorded
+	std::unordered_map<std::uint64_t, int> g_lastStates;
+	bool                                   g_baseline = false;
 
 	void ScanQuests()
 	{
@@ -207,6 +212,18 @@ namespace
 
 namespace Quests
 {
+	void Forget()
+	{
+		if (g_scanned || !g_quests.empty()) {
+			REX::INFO("quests: forgot {} quest forms (left the world)", g_quests.size());
+		}
+		g_quests.clear();
+		g_quests.shrink_to_fit();
+		g_scanned = false;
+		g_lastStates.clear();
+		g_baseline = false;
+	}
+
 	std::vector<Ui::QuestEntry> CollectActive(std::size_t a_maxQuests)
 	{
 		std::vector<Ui::QuestEntry> result;
@@ -293,9 +310,9 @@ namespace Quests
 
 	std::vector<Change> PollChanges(bool a_silent)
 	{
-		static std::unordered_map<std::uint64_t, int> last;  // (quest form ID << 16 | objective index) -> state
-		static bool                                   baseline = false;
-		std::vector<Change>                           changes;
+		auto&               last = g_lastStates;
+		bool&               baseline = g_baseline;
+		std::vector<Change> changes;
 		if (!g_scanned) {
 			ScanQuests();
 		}

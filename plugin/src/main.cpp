@@ -501,13 +501,10 @@ namespace
 		}
 	}
 
+	// looked up each time, not kept: a mod list reload in the main menu (Creations) frees the form and loads a new one
 	RE::TESObjectANIO* PhoneANIO()
 	{
-		static RE::TESObjectANIO* anio = nullptr;
-		if (!anio) {
-			anio = RE::TESForm::LookupByEditorID<RE::TESObjectANIO>(RE::BSFixedString{ kPhoneANIO });
-		}
-		return anio;
+		return RE::TESForm::LookupByEditorID<RE::TESObjectANIO>(RE::BSFixedString{ kPhoneANIO });
 	}
 
 	void CycleModel()
@@ -1125,6 +1122,10 @@ namespace
 	// save put back in the hands is put away and the view switched (see g_recoverTries).
 	std::atomic_bool g_loadBegun{ false };
 	std::atomic_bool g_loadDone{ false };
+	// the world is going away: a load began, or a save before returning to the main menu ("Save and Exit to Main
+	// Menu") began. Cleared once a load succeeded or the main menu is up (see WorldTick).
+	std::atomic_bool                      g_leavingWorld{ false };
+	std::chrono::steady_clock::time_point g_leavingSince{};
 	bool             g_recoverAfterLoad = false;  // the phone was out when the load began
 
 	class SaveLoadSink : public RE::BSTEventSink<RE::SaveLoadEvent>
@@ -1144,6 +1145,16 @@ namespace
 					REX::INFO("saveload: save op {} status {}", int(op), int(a_event.status));
 				}
 				OpenInputForSave(a_event.status == St::kBegin);
+				if (op == Op::kExitSaveToMainMenu && a_event.status == St::kBegin) {
+					// the world is torn down after this save, as at a load: drop the phone's scene references first
+					Screen::SetActive(false);
+					Camera::SetActive(false);
+					Tuner::ForgetForLoad();
+					g_leavingSince = std::chrono::steady_clock::now();
+					g_leavingWorld = true;
+				} else if (op == Op::kExitSaveToMainMenu && a_event.status == St::kFailed) {
+					g_leavingWorld = false;  // not saved: the game goes on
+				}
 				return RE::BSEventNotifyControl::kContinue;
 			}
 			if (!load) {
@@ -1154,9 +1165,14 @@ namespace
 				Screen::SetActive(false);
 				Camera::SetActive(false);
 				Tuner::ForgetForLoad();
+				g_leavingSince = std::chrono::steady_clock::now();
+				g_leavingWorld = true;
 				g_loadBegun = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
+				g_leavingWorld = false;
 				g_loadDone = true;
+			} else if (a_event.status == St::kLoadDispatchRefused) {
+				g_leavingWorld = false;  // nothing was loaded: the old world is still there
 			}
 			return RE::BSEventNotifyControl::kContinue;
 		}
@@ -1194,6 +1210,51 @@ namespace
 		}
 	}
 
+	// ---- in the world or not ----
+	// Our task runs on every frame, the main menu included. The polls below read the game's forms (quests, the
+	// player, the calendar). Those go away when the player leaves the world: "Save and Exit to Main Menu" resets the
+	// game, and a mod list reload in the main menu (Creations) frees every form and loads new ones. Reading the quest
+	// forms kept from before crashed the game in the main menu (two reports). So the polls only run while a game is
+	// loaded and no loading screen is up, and the quest forms are dropped once the world is left.
+	bool g_inWorld = false;   // a game is loaded and running (no main menu, no loading screen)
+	bool g_leftWorld = true;  // main menu, or the world is going away: kept game forms are stale
+
+	void WorldTick()
+	{
+		static const RE::BSFixedString kMainMenu{ "MainMenu" };
+		static const RE::BSFixedString kLoadingMenu{ "LoadingMenu" };
+		auto*      ui = RE::UI::GetSingleton();
+		const bool mainMenu = !ui || ui->IsMenuOpen(kMainMenu);
+		if (g_leavingWorld && (mainMenu || std::chrono::steady_clock::now() - g_leavingSince > std::chrono::seconds(120))) {
+			g_leavingWorld = false;  // the main menu took over (or the save failed and the game went on)
+		}
+		const bool left = mainMenu || g_leavingWorld;
+		if (left && !g_leftWorld) {
+			REX::INFO("world: left ({})", mainMenu ? "main menu" : "save / load");
+		}
+		if (left) {
+			Quests::Forget();  // cheap once empty
+		}
+		const bool inWorld = !left && !ui->IsMenuOpen(kLoadingMenu) && RE::PlayerCharacter::GetSingleton() != nullptr;
+		if (inWorld && g_leftWorld) {
+			REX::INFO("world: entered");
+			// the plugin may have been enabled or reloaded in the main menu: give its phone form our model again
+			const auto models = LoadModels();
+			auto*      anio = PhoneANIO();
+			if (anio && models.size() > g_model && std::strcmp(anio->model.c_str(), models[g_model].c_str()) != 0) {
+				anio->model = models[g_model].c_str();
+				Screen::SetMarker(static_cast<std::uint32_t>(g_model + 1));
+				REX::INFO("model: '{}' ({:08X}) uses '{}' again", kPhoneANIO, anio->GetFormID(), models[g_model]);
+			}
+		}
+		if (inWorld) {
+			g_leftWorld = false;
+		} else if (left) {
+			g_leftWorld = true;
+		}
+		g_inWorld = inWorld;
+	}
+
 	// Runs on the game's task queue: poll the hotkeys, act on key-down edges.
 	void Tick()
 	{
@@ -1201,6 +1262,7 @@ namespace
 			return;
 		}
 		HandleLoad();
+		WorldTick();
 		CheckBlackScreen();
 		// ConstellationOS: app lifecycle and events, data feeds for the shown page (providers: InstallProviders)
 		OS::Pump(g_open);
@@ -1507,7 +1569,7 @@ namespace
 
 		// photo "GPS": keep the current location for photo tags; tag photo mode photos as they appear
 		static auto nextGeo = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-		if (std::chrono::steady_clock::now() >= nextGeo) {
+		if (g_inWorld && std::chrono::steady_clock::now() >= nextGeo) {
 			nextGeo = std::chrono::steady_clock::now() + std::chrono::seconds(1);
 			const auto here = Stats::CurrentGeo();
 			Gallery::SetCurrentGeo(here);
@@ -1565,7 +1627,10 @@ namespace
 		// is put away, so messages get the right time
 		static auto   nextTime = std::chrono::steady_clock::now();
 		static double gameHours = -1;  // game time at the last message poll, in hours
-		if (std::chrono::steady_clock::now() >= nextTime) {
+		if (g_leftWorld) {
+			gameHours = -1;  // back in a game: its first poll only records the state
+		}
+		if (g_inWorld && std::chrono::steady_clock::now() >= nextTime) {
 			nextTime = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
 			if (auto* cal = RE::Calendar::GetSingleton()) {
 				Ui::SetGameTime(cal->GetYear(), cal->GetMonth(), cal->GetDay(), cal->GetHour());
@@ -1574,7 +1639,7 @@ namespace
 
 		// Messages app: objective changes and level-ups, once a second
 		static auto nextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-		if (std::chrono::steady_clock::now() >= nextPoll) {
+		if (g_inWorld && std::chrono::steady_clock::now() >= nextPoll) {
 			nextPoll = std::chrono::steady_clock::now() + std::chrono::seconds(1);
 			double hours = gameHours;
 			if (auto* cal = RE::Calendar::GetSingleton()) {

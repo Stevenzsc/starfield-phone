@@ -18,6 +18,7 @@ namespace Tuner
 	// Hide / show the 1st-person body and the phone (for photos). Returns false if the branch was not found.
 	bool SetFirstPersonHidden(bool a_hide);
 
-	// a save load starts (SaveLoadEvent Begin): forget the phone's and the arm's scene objects before they go away
+	// a save load or "Save and Exit to Main Menu" starts (SaveLoadEvent Begin): forget the phone's and the arm's scene
+	// objects before they go away
 	void ForgetForLoad();
 }

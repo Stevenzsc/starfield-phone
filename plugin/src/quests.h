@@ -9,6 +9,11 @@
 // Call from the game's task thread.
 namespace Quests
 {
+	// Drop the quest forms found so far (and the objective states PollChanges keeps). Call when the player leaves the
+	// world (main menu, a save load, a mod list reload): the game frees those forms, and reading them crashed the game
+	// in the main menu. The next call that needs them scans again; only call those while a game is loaded.
+	void Forget();
+
 	std::vector<Ui::QuestEntry> CollectActive(std::size_t a_maxQuests);
 
 	// Track / untrack a quest exactly like Papyrus Quest.SetActive (shows it in the HUD and on the compass).
