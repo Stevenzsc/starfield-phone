@@ -1535,6 +1535,7 @@ namespace
 			nextGeo = std::chrono::steady_clock::now() + std::chrono::seconds(1);
 			const auto here = Stats::CurrentGeo();
 			Gallery::SetCurrentGeo(here);
+			Landing::Tick(here);  // share code navigation: the game's custom marker on the spot
 			// external apps (StarPhoneAPI Query / StoreGet): game data and the save folders, only while any app is
 			// registered
 			static int extTick = 0;

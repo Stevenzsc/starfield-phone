@@ -13,6 +13,16 @@
 // The player's latitude / longitude (Stats::GeoWith) is a flat projection from the landing zone's centre, so a code
 // made far out from the zone is a little off too: codes are 0.001 degree, real landings are good to about 1 km.
 //
+// The game's own navigation to the spot (static analysis 2026-12-04, Iced / Ghidra):
+//   PlaceCustomMarker             ID 102749 (FUN_141A43220) (float pos[3], space form, u32* marker handle,
+//                                 void** path data): the surface map's custom marker. Creates (or moves) the marker
+//                                 reference at pos (local metres), parent = the cell ('I') or the worldspace's
+//                                 persistent cell ('V', +0xD8), computes the path from the player and sends
+//                                 CustomMarkerUpdate. The player keeps the handle at +0xE40 and the path at +0xE48
+//                                 (saved with the game). The surface map calls it from its confirm callback ID 94971.
+//   ClearCustomMarker             ID 102750 (player)
+// The marker is the player's one custom marker: placing it replaces one the player put on the map.
+//
 // Planets in codes: Starfield.esm form IDs as they are; other plugins by file name hash + ID inside the file
 // (TESDataHandler compiled file collection: full XX______, medium FDXX____, small FEXXX___).
 
@@ -34,6 +44,8 @@
 namespace
 {
 	constexpr REL::ID        kGetCurrentPlanet{ 118491 };
+	constexpr REL::ID        kPlaceCustomMarker{ 102749 };
+	constexpr REL::ID        kPlanetManager{ 945580 };  // +0x98 lon, +0xA0 lat (radians, zone centre), +0x100 radius km
 	constexpr REL::ID        kStarMapLanding{ 97897 };
 	constexpr std::ptrdiff_t kStarMapLandingCall = 0x1EB;
 	constexpr std::uint8_t   kTypePNDT = 0xBA;
@@ -52,6 +64,16 @@ namespace
 	bool        g_armed = false;
 	Armed       g_target;
 	std::string g_landed;
+
+	// navigation to the code's spot: the game's custom marker, put down once the player is outside on its planet
+	struct Guide
+	{
+		bool          on = false;
+		std::uint32_t planet = 0;
+		double        lat = 0, lon = 0;
+		double        zoneLat = NAN, zoneLon = NAN;  // the landing zone the marker was placed in (NAN: not placed)
+	};
+	Guide g_guide;  // g_lock
 
 	std::string Coords(double a_lat, double a_lon)
 	{
@@ -234,6 +256,7 @@ namespace Landing
 		if (g_armed) REX::INFO("landing: armed target dropped (save load / quit)");
 		g_armed = false;
 		g_landed.clear();
+		g_guide = {};
 	}
 
 	void InstallProviders()
@@ -268,6 +291,7 @@ namespace Landing
 			{
 				std::lock_guard lk(g_lock);
 				g_armed = true;
+				g_guide = { true, id, p.lat, p.lon };
 				g_target = { id, p.lat, p.lon, ShareCode::Group(ShareCode::Normalize(code)), name };
 				g_landed.clear();
 			}
@@ -279,9 +303,75 @@ namespace Landing
 			{
 				std::lock_guard lk(g_lock);
 				g_armed = false;
+				g_guide = {};
 			}
 			REX::INFO("landing: disarmed");
 			Ui::SetStarMap(State());
 		});
+	}
+
+	void Tick(const Gallery::Geo& a_here)
+	{
+		Guide g;
+		{
+			std::lock_guard lk(g_lock);
+			g = g_guide;
+		}
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!g.on || !a_here.gps || !player) return;
+		using planet_t = void* (*)(void*, std::uint32_t, void*);
+		const auto* planet = static_cast<const RE::TESForm*>(reinterpret_cast<planet_t>(kGetCurrentPlanet.address())(nullptr, 0, player));
+		if (!planet || planet->GetFormID() != g.planet) return;
+		const auto* pm = reinterpret_cast<const std::uint8_t*>(kPlanetManager.address());
+		if (*reinterpret_cast<const std::uint32_t*>(pm + 0x80) != g.planet) return;
+		const double lon0 = *reinterpret_cast<const double*>(pm + 0x98) * kToDeg, lat0 = *reinterpret_cast<const double*>(pm + 0xA0) * kToDeg;
+		const double R = double(*reinterpret_cast<const float*>(pm + 0x100)) * 1000.0;
+		if (!(R > 1000.0) || !std::isfinite(lat0) || !std::isfinite(lon0)) return;
+		// the inverse of Stats::GeoWith: local metres from the zone centre, +X east, +Y north
+		double dLon = g.lon - lon0;
+		while (dLon > 180) dLon -= 360;
+		while (dLon < -180) dLon += 360;
+		const double y = (g.lat - lat0) / kToDeg * R;
+		const double x = dLon / kToDeg * R * std::max(0.01, std::cos(lat0 / kToDeg));
+		const auto*  pos = reinterpret_cast<const float*>(reinterpret_cast<std::uintptr_t>(player) + 0x8C);
+		const double dist = std::hypot(x - pos[0], y - pos[1]);
+		if (dist < 25.0) {
+			REX::INFO("landing: reached the share code spot ({:.0f} m)", dist);
+			{
+				std::lock_guard lk(g_lock);
+				g_guide.on = false;
+			}
+			Stats::HudNotify(Tr("已到达分享坐标"));
+			return;
+		}
+		if (g.zoneLat == lat0 && g.zoneLon == lon0) return;  // placed in this zone already
+		{
+			std::lock_guard lk(g_lock);
+			g_guide.zoneLat = lat0;
+			g_guide.zoneLon = lon0;  // once per zone, also when it cannot be placed
+		}
+		if (std::fabs(x) > 20000.0 || std::fabs(y) > 20000.0) {
+			REX::INFO("landing: share code spot {:.0f} km away; no marker", dist / 1000.0);
+			return;
+		}
+		// the space: the worldspace of the player's exterior cell ('V'), else the cell itself ('I')
+		const auto* cell = *reinterpret_cast<const std::uint8_t* const*>(reinterpret_cast<std::uintptr_t>(player) + 0xB0);
+		if (!cell || cell[0x2E] != 'I' || (cell[0x48] & 1)) return;
+		const void* space = cell;
+		for (const std::ptrdiff_t off : { 0x118, 0x120, 0x110 }) {
+			const auto* w = *reinterpret_cast<const std::uint8_t* const*>(cell + off);
+			if (w && w[0x2E] == 'V') {
+				space = w;
+				break;
+			}
+		}
+		float at[3] = { float(x), float(y), pos[2] };
+		auto* base = reinterpret_cast<std::uint8_t*>(player);
+		using place_t = void (*)(float*, const void*, std::uint32_t*, void**);
+		reinterpret_cast<place_t>(kPlaceCustomMarker.address())(at, space, reinterpret_cast<std::uint32_t*>(base + 0xE40),
+			reinterpret_cast<void**>(base + 0xE48));
+		REX::INFO("landing: custom marker at {:.0f} {:.0f} (zone {:.4f} {:.4f}), {:.0f} m away, space {} type {:c}, handle {:08X}", x, y,
+			lat0, lon0, dist, space, char(static_cast<const std::uint8_t*>(space)[0x2E]), *reinterpret_cast<std::uint32_t*>(base + 0xE40));
+		Stats::HudNotify(Tr("已在地图和罗盘上标出分享坐标"));
 	}
 }

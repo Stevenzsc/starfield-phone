@@ -35,6 +35,8 @@ namespace
 			{ "飞船", "Ship" },
 			{ "星图", "Star Map" },
 			// Star Map share codes (apps/starmap.cpp, landing.cpp)
+			{ "已到达分享坐标", "Reached the share code spot" },
+			{ "已在地图和罗盘上标出分享坐标", "Share code spot marked on your map and compass" },
 			{ "位置详情", "Location details" },
 			{ "分享码", "Share code" },
 			{ "设为降落目标后，打开星图，在这颗星球上任选一处降落。", "Set it as your landing target, then open the star map and land anywhere on this planet." },
