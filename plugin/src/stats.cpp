@@ -477,6 +477,8 @@ namespace
 		const auto  capacity = *reinterpret_cast<const std::uint64_t*>(map + 0x18);
 		for (std::uint64_t i = 0; entries && i < capacity && i < (1ull << 26); ++i) {
 			const auto* e = entries + i * 0x18;
+			// empty slot (next index -1): its pointer may be a removed form, see ScanQuests in quests.cpp
+			if (*reinterpret_cast<const std::int32_t*>(e + 0x10) == -1) continue;
 			const auto* form = *reinterpret_cast<const RE::TESForm* const*>(e + 8);
 			if (!form || *reinterpret_cast<const std::uint32_t*>(e) != form->GetFormID()) continue;
 			if (At<std::uint8_t>(form, 0x2E) == kTypeREFR && At<const void*>(form, 0x98) == base) {

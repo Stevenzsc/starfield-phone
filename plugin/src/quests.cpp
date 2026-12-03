@@ -169,8 +169,11 @@ namespace
 namespace
 {
 	// All forms by ID (TESForm::LookupByID, FUN_1405DE3B0, reads it): Address Library ID 883341 holds a pointer to a
-	// hash map; +0x10 entry array (0x18 bytes each: u32 form ID at +0, TESForm* at +8), +0x18 capacity,
-	// +0x30 BSReadWriteLock. CommonLibSF's TESDataHandler::formArrays looked empty for quests in this version.
+	// hash map; +0x10 entry array (0x18 bytes each: u32 form ID at +0, TESForm* at +8, u32 next index at +0x10),
+	// +0x18 capacity, +0x30 BSReadWriteLock. CommonLibSF's TESDataHandler::formArrays looked empty for quests in this
+	// version. A slot is empty when its next index is -1 (FUN_1405ACAD0, the find); an empty slot can still hold the
+	// pointer of a removed form, so never read the form before that check (Nexus CTD 2026-12-03 in 1.4.2:
+	// form->GetFormID() on a freed form while a save loaded).
 	constexpr REL::ID kAllFormsMap{ 883341 };
 	constexpr int     kQuestType = 91;  // form type byte (+0x2E) of MQ101, matches CommonLibSF's kQUST
 
@@ -219,9 +222,12 @@ namespace
 		std::uint64_t forms = 0;
 		for (std::uint64_t i = 0; entries && i < capacity && i < (1ull << 26); ++i) {
 			const auto* e = entries + i * 0x18;
+			if (*reinterpret_cast<const std::int32_t*>(e + 0x10) == -1) {
+				continue;  // empty slot
+			}
 			const auto* form = *reinterpret_cast<const RE::TESForm* const*>(e + 8);
 			if (!form || *reinterpret_cast<const std::uint32_t*>(e) != form->GetFormID()) {
-				continue;  // empty slot
+				continue;
 			}
 			++forms;
 			// skip created forms (load order index FF): they come and go with saves
