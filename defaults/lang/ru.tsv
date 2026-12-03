@@ -1187,7 +1187,7 @@ Oishi 拉面：深夜也营业	Лапша «Ойси»: открыто допо�
 取消	Отмена	Cancel
 当前坐标分享码	Код этого места	Share code for this spot
 不在星球表面	Не на поверхности планеты	Not on a planet surface
-打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标。	Откройте звёздную карту и садитесь в любом месте этой планеты: корабль сядет в этих координатах.	Open the star map and land anywhere on this planet: the ship will set down at these coordinates.
+打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标附近（可能偏差 1 km 左右）。	Откройте звёздную карту и садитесь в любом месте этой планеты: корабль сядет рядом с этими координатами (отклонение до 1 км).	Open the star map and land anywhere on this planet: the ship will set down near these coordinates (up to about 1 km off).
 降落目标	Цель посадки	Landing target
 已按分享码降落	Посадка по коду	Landed by share code
 还没有保存的坐标	Сохранённых мест пока нет	No saved places yet

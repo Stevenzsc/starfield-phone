@@ -10,6 +10,8 @@
 // once. Overriding exactly this call put the ship down at the stored coordinates in game (OSBLanding plugin).
 // Near a landing zone the player already explored the game keeps the old zone's frame and the ship can end up about
 // 1.2 km from the target; on unexplored ground the zone centre is the target.
+// The player's latitude / longitude (Stats::GeoWith) is a flat projection from the landing zone's centre, so a code
+// made far out from the zone is a little off too: codes are 0.001 degree, real landings are good to about 1 km.
 //
 // Planets in codes: Starfield.esm form IDs as they are; other plugins by file name hash + ID inside the file
 // (TESDataHandler compiled file collection: full XX______, medium FDXX____, small FEXXX___).
@@ -224,6 +226,14 @@ namespace Landing
 		}
 		g_original = reinterpret_cast<SetLandingSite_t>(REL::GetTrampoline().write_call<5>(src, SetLandingSite_Hook));
 		REX::INFO("landing: star map landing hooked at Starfield.exe+0x{:X}", kStarMapLanding.offset() + kStarMapLandingCall);
+	}
+
+	void Forget()
+	{
+		std::lock_guard lk(g_lock);
+		if (g_armed) REX::INFO("landing: armed target dropped (save load / quit)");
+		g_armed = false;
+		g_landed.clear();
 	}
 
 	void InstallProviders()

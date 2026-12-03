@@ -128,11 +128,21 @@ namespace
 			}
 		}
 
+		// the game side armed a landing (OS lock held): a "geo:arm" for that code is done
+		void OnArmed(const std::string& a_code)
+		{
+			if (m_pendingArm && !a_code.empty() && ShareCode::Normalize(a_code) == m_pending) {
+				m_pending.clear();
+				m_pendingArm = false;
+			}
+		}
+
 		// game side answered "geo:check:<code>" (OS lock held)
 		void OnLookup(const std::string& a_code, const std::string& a_planet, const std::string& a_error)
 		{
 			if (a_code != m_pending || OS::Shown() != this) return;
 			m_pending.clear();
+			m_pendingArm = false;
 			if (!a_error.empty() || a_planet.empty()) {
 				ErrorDialog(a_error.empty() ? "找不到这个星球" : a_error.c_str());
 				return;
@@ -157,6 +167,7 @@ namespace
 		int                m_savedSel = 0;
 		int                m_scroll = 0;  // details
 		std::string        m_pending;     // code sent to the game side, waiting for its answer
+		bool               m_pendingArm = false;  // m_pending was "geo:arm": only an error is answered
 		std::vector<Place> m_places;
 		bool               m_loaded = false;
 
@@ -210,7 +221,9 @@ namespace
 				if (t1 != std::string::npos) p.name = line.substr(t1 + 1, t2 == std::string::npos ? std::string::npos : t2 - t1 - 1);
 				if (t2 != std::string::npos) p.planet = line.substr(t2 + 1);
 				ShareCode::Place dummy;
-				if (ShareCode::Decode(p.code, dummy) == ShareCode::Error::kNone) m_places.push_back(std::move(p));
+				if (ShareCode::Decode(p.code, dummy) != ShareCode::Error::kNone) continue;
+				p.code = ShareCode::Group(ShareCode::Normalize(p.code));  // a hand-edited file: lower case, no dashes
+				if (std::none_of(m_places.begin(), m_places.end(), [&](const Place& x) { return x.code == p.code; })) m_places.push_back(std::move(p));
 			}
 		}
 
@@ -282,12 +295,14 @@ namespace
 				return;
 			}
 			m_pending = ShareCode::Normalize(a_typed);
+			m_pendingArm = false;
 			OS::Send("geo:check:" + m_pending);
 		}
 
 		void Arm(const std::string& a_code)
 		{
-			m_pending = ShareCode::Normalize(a_code);  // an error comes back through OnLookup
+			m_pending = ShareCode::Normalize(a_code);  // an error comes back through OnLookup, success as the armed state
+			m_pendingArm = true;
 			OS::Send("geo:arm:" + m_pending);
 			while (Depth() > 1) Pop();
 			m_sel = 0;
@@ -408,7 +423,7 @@ namespace
 			// the armed landing, or the last one that used a code
 			if (!g_state.armedCode.empty() || !g_state.landed.empty()) {
 				const bool armed = !g_state.armedCode.empty();
-				const auto hint = Wrap(armed ? Tr("打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标。") : g_state.landed, sf, cw - 2 * inner);
+				const auto hint = Wrap(armed ? Tr("打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标附近（可能偏差 1 km 左右）。") : g_state.landed, sf, cw - 2 * inner);
 				const int  lines = std::min<int>(5, int(hint.size()));
 				const int  ch = int(sf * 1.5f) + (armed ? int(f * 1.4f) + int(sf * 1.4f) : 0) + lines * int(sf * 1.3f) + int(f * 0.4f);
 				Rect(c, pad, y, cw, ch, kPanel, 0.85f);
@@ -507,6 +522,7 @@ namespace Ui
 		std::lock_guard lk(OS::Lock());
 		g_state = std::move(a_state);
 		g_stateFresh = true;
+		g_app.OnArmed(g_state.armedCode);
 		OS::Invalidate();
 	}
 

@@ -1159,6 +1159,7 @@ namespace
 					Camera::SetActive(false);
 					Tuner::ForgetForLoad();
 					Quests::Reset();
+					Landing::Forget();
 					g_loadBegun = true;
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -1172,6 +1173,7 @@ namespace
 				Camera::SetActive(false);
 				Tuner::ForgetForLoad();
 				Quests::Reset();
+				Landing::Forget();
 				g_loadBegun = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
 				g_noWorld = false;

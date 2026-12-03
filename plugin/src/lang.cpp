@@ -49,7 +49,7 @@ namespace
 			{ "取消", "Cancel" },
 			{ "当前坐标分享码", "Share code for this spot" },
 			{ "不在星球表面", "Not on a planet surface" },
-			{ "打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标。", "Open the star map and land anywhere on this planet: the ship will set down at these coordinates." },
+			{ "打开星图，在这颗星球上任选一处降落，飞船会落在这个坐标附近（可能偏差 1 km 左右）。", "Open the star map and land anywhere on this planet: the ship will set down near these coordinates (up to about 1 km off)." },
 			{ "降落目标", "Landing target" },
 			{ "已按分享码降落", "Landed by share code" },
 			{ "还没有保存的坐标", "No saved places yet" },
