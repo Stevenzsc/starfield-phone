@@ -417,6 +417,7 @@ namespace
 	std::array<bool, kBindings.size()> g_down{};
 	bool                               g_cycleDown = false;
 	std::size_t                        g_model = 0;
+	bool                               g_modelApplied = false;  // g_model was put on the phone's form (ini or F11)
 	std::atomic_bool                   g_ready{ false };
 	bool                               g_open = false;
 	bool                               g_preloaded = false;  // current model shown once (see QueuePreloadOpen)
@@ -518,6 +519,7 @@ namespace
 		g_model = (g_model + 1) % models.size();
 		REX::INFO("cycle: model {}/{} '{}'", g_model + 1, models.size(), models[g_model]);
 		anio->model = models[g_model].c_str();  // the phone's own AnimObject: NPCs never use it
+		g_modelApplied = true;
 		Screen::SetMarker(static_cast<std::uint32_t>(g_model + 1));
 		QueuePreloadOpen();
 		g_preloaded = true;
@@ -784,6 +786,7 @@ namespace
 		}
 		if (auto* anio = PhoneANIO()) {
 			g_model = 1;
+			g_modelApplied = true;
 			anio->model = models[1].c_str();  // the ini's model line wins over the plugin's
 			Screen::SetMarker(2);
 			REX::INFO("model: '{}' ({:08X}) uses '{}'", kPhoneANIO, anio->GetFormID(), models[1]);
@@ -1144,15 +1147,24 @@ namespace
 				if (a_event.status == St::kBegin || g_inputOpenedForSave) {
 					REX::INFO("saveload: save op {} status {}", int(op), int(a_event.status));
 				}
-				OpenInputForSave(a_event.status == St::kBegin);
-				if (op == Op::kExitSaveToMainMenu && a_event.status == St::kBegin) {
-					// the world is torn down after this save, as at a load: drop the phone's scene references first
+				const bool exitToMenu = op == Op::kExitSaveToMainMenu;
+				if (exitToMenu && a_event.status != St::kBegin && a_event.status != St::kFailed) {
+					// saved, and the game goes to the main menu: the phone state was reset at Begin (HandleLoad), so the
+					// controls stay enabled instead of being blocked again for a phone that is no longer out
+					g_inputOpenedForSave = false;
+				} else {
+					OpenInputForSave(a_event.status == St::kBegin);
+				}
+				if (exitToMenu && a_event.status == St::kBegin) {
+					// the world is torn down after this save, as at a load: drop the phone's scene references first, and
+					// reset the phone to closed at the next Tick (else g_open stayed set in the main menu)
 					Screen::SetActive(false);
 					Camera::SetActive(false);
 					Tuner::ForgetForLoad();
 					g_leavingSince = std::chrono::steady_clock::now();
 					g_leavingWorld = true;
-				} else if (op == Op::kExitSaveToMainMenu && a_event.status == St::kFailed) {
+					g_loadBegun = true;
+				} else if (exitToMenu && a_event.status == St::kFailed) {
 					g_leavingWorld = false;  // not saved: the game goes on
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -1184,7 +1196,7 @@ namespace
 	{
 		if (g_loadBegun.exchange(false)) {
 			if (g_open) {
-				REX::INFO("phone: a save load began while the phone was out; reset to closed");
+				REX::INFO("phone: a save load (or exit to the main menu) began while the phone was out; reset to closed");
 				g_recoverAfterLoad = true;
 			}
 			g_open = false;
@@ -1238,10 +1250,16 @@ namespace
 		const bool inWorld = !left && !ui->IsMenuOpen(kLoadingMenu) && RE::PlayerCharacter::GetSingleton() != nullptr;
 		if (inWorld && g_leftWorld) {
 			REX::INFO("world: entered");
-			// the plugin may have been enabled or reloaded in the main menu: give its phone form our model again
+			// the plugin may have been enabled or reloaded in the main menu: its phone form is new and has the plugin's
+			// model. Give it ours again, as UseDefaultModel / F11 would: the model chosen before, else the ini's second
+			// model line; with no choice and under two lines the plugin's own model stays (never the data slate fallback).
 			const auto models = LoadModels();
 			auto*      anio = PhoneANIO();
-			if (anio && models.size() > g_model && std::strcmp(anio->model.c_str(), models[g_model].c_str()) != 0) {
+			if (!g_modelApplied && models.size() >= 2) {
+				g_model = 1;
+				g_modelApplied = anio != nullptr;
+			}
+			if (anio && g_modelApplied && models.size() > g_model && std::strcmp(anio->model.c_str(), models[g_model].c_str()) != 0) {
 				anio->model = models[g_model].c_str();
 				Screen::SetMarker(static_cast<std::uint32_t>(g_model + 1));
 				REX::INFO("model: '{}' ({:08X}) uses '{}' again", kPhoneANIO, anio->GetFormID(), models[g_model]);
