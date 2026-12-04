@@ -374,8 +374,7 @@ int main(int argc, char** argv)
 	}
 	Lang::Init("defaults/lang");  // Russian and any other language file
 	Ui::LoadWeb("defaults/web");  // built-in sites; CI runs this from the repo root (the news banner is there)
-	Reviews::Load("defaults/reviews", [](const char* a_msg) { std::printf("%s
-", a_msg); });  // StarSpot
+	Reviews::Load("defaults/reviews", [](const char* a_msg) { std::printf("%s\n", a_msg); });  // StarSpot
 	Apps::ReviewsLoaded();
 	Ui::SetGameTime(330, 10, 28, 14.5f);
 	Ui::SetSignal(4, "城市网络");
@@ -770,8 +769,7 @@ int main(int argc, char** argv)
 		Apps::ReviewsSetCredits(here, 4321);
 		std::lock_guard lk(OS::Lock());
 		if (auto* app = OS::Find("starspot")) OS::Launch(*app);
-		else std::printf("starspot: not registered
-");
+		else std::printf("starspot: not registered\n");
 	}
 	OS::Pump(true);
 	Settle();

@@ -48,9 +48,12 @@ namespace
 		const auto& atoms = Reviews::Atoms();
 		if (g_conds.size() != atoms.size()) return false;
 		for (const auto& c : a_r.conds) {
-			const auto it = std::lower_bound(atoms.begin(), atoms.end(), c.atom);
-			if (it == atoms.end() || *it != c.atom) return false;
-			const bool done = g_conds[std::size_t(it - atoms.begin())] > 0;
+			bool done = false;
+			for (const auto& atom : c.any) {
+				const auto it = std::lower_bound(atoms.begin(), atoms.end(), atom);
+				if (it == atoms.end() || *it != atom) return false;
+				done = done || g_conds[std::size_t(it - atoms.begin())] > 0;
+			}
 			if (done == c.negate) return false;
 		}
 		return true;

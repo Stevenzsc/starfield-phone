@@ -35,6 +35,7 @@ R  review
    condition (optional): the review shows only while it holds. Comma separated checks, all must hold:
      <quest>:<stage>     the quest's stage is done (e.g. 000D249B:100)
      !<quest>:<stage>    the quest's stage is not done
+     a|b                 either of the stages is done (with ! in front: neither is done)
    Authors are known by their English name: the same name on reviews of several shops is one person.
 
 A  reviewer profile (optional)

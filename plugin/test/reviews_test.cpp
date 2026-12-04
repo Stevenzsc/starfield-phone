@@ -54,7 +54,7 @@ int main(int argc, char** argv)
 		"S\tK1\thot\tbar\t甲\tA\tt\tt\tb\tb\n"
 		"M\tK1\t0000AAAA,MyMod.esm:000801\t-\t0000BBBB\t-\n"
 		"R\tK1\t5\t2330-01-02\t人\tPerson\t好\tGood\n"
-		"R\tK1\t1\t2330-01-03\t人\tPerson\t坏\tBad\t000D249B:100,!000D249B:200\n"
+		"R\tK1\t1\t2330-01-03\t人\tPerson\t坏\tBad\t000D249B:100|000D249B:300,!000D249B:200\n"
 		"R\tK1\t6\t2330-01-03\t人\tPerson\tx\tx\n"            // bad stars
 		"R\tK1\t3\t2330-13-03\t人\tPerson\tx\tx\n"            // bad date
 		"R\tNOPE\t3\t2330-01-03\t人\tPerson\tx\tx\n"         // no S line: dropped
@@ -70,7 +70,8 @@ int main(int argc, char** argv)
 	Check(s.reviews.size() == 2, "two valid reviews");
 	Check(Reviews::All()[std::size_t(s.reviews[0])].date == "2330-01-03", "newest first");
 	Check(Reviews::All()[std::size_t(s.reviews[0])].conds.size() == 2 && Reviews::All()[std::size_t(s.reviews[0])].conds[1].negate, "conditions");
-	Check(Reviews::Atoms().size() == 2, "distinct atoms");
+	Check(Reviews::All()[std::size_t(s.reviews[0])].conds[0].any.size() == 2, "either stage");
+	Check(Reviews::Atoms().size() == 3, "distinct atoms");
 	Check(g_problems == 3, "three problem lines reported");
 	Check(Reviews::Authors().size() >= 1 && Reviews::Authors()[0].profile && Reviews::Authors()[0].Regular(), "profile");
 	std::string plugin;

@@ -179,8 +179,11 @@ namespace
 			for (auto& c : List(Field(p, 8))) {
 				Reviews::Cond cond;
 				cond.negate = c[0] == '!';
-				cond.atom = cond.negate ? c.substr(1) : c;
-				if (!ValidAtom(cond.atom)) return Warn(a_file, a_line, "R: bad condition (quest:stage)");
+				for (auto& atom : Split(cond.negate ? c.substr(1) : c, '|')) {
+					atom = Trim(atom);
+					if (!ValidAtom(atom)) return Warn(a_file, a_line, "R: bad condition (quest:stage)");
+					cond.any.push_back(std::move(atom));
+				}
 				r.conds.push_back(std::move(cond));
 			}
 			g_reviews.push_back(std::move(r));
@@ -232,7 +235,7 @@ namespace
 			g_shops[std::size_t(r.shop)].reviews.push_back(i);
 			g_authors[std::size_t(r.author)].reviews.push_back(i);
 			authorShops[std::size_t(r.author)].insert(r.shop);
-			for (const auto& c : r.conds) atoms.insert(c.atom);
+			for (const auto& c : r.conds) atoms.insert(c.any.begin(), c.any.end());
 		}
 		for (std::size_t i = 0; i < g_authors.size(); ++i) g_authors[i].shops = int(authorShops[i].size());
 		g_atoms.assign(atoms.begin(), atoms.end());

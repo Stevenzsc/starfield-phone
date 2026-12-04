@@ -14,11 +14,11 @@
 // This file does not use CommonLibSF.
 namespace Reviews
 {
-	// a review shows only while every check holds: quest stage done (or not done, negate)
+	// a review shows only while every check holds: one of the quest stages done (negate: none of them done)
 	struct Cond
 	{
-		std::string atom;  // "<quest form>:<stage>", as written
-		bool        negate = false;
+		std::vector<std::string> any;  // "<quest form>:<stage>" each, as written ("a|b" in the file)
+		bool                     negate = false;
 	};
 
 	struct Shop
