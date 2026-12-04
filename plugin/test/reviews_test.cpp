@@ -113,6 +113,13 @@ int main(int argc, char** argv)
 	Check(Reviews::Fill("{owner} @ {shop}", 0, false) == "Boss @ C" && Reviews::Fill("{shop}", 0, true) == "丙", "fill names");
 	Check(g_problems == 3, "bad reply, event, phrase reported");
 
+	// the first reviews that show, and calendar days
+	Check(Reviews::ShownAt(40, Reviews::kFirstShare) == 6 && Reviews::ShownAt(5, Reviews::kFirstShare) == 2 && Reviews::ShownAt(1, 0.15) == 1, "first share");
+	Check(Reviews::ShownAt(40, 1.0) == 40 && Reviews::ShownAt(40, 0.5) == 20, "share");
+	Check(Reviews::DayNumber(1970, 1, 1) == 0 && Reviews::DayNumber("2000-03-01") - Reviews::DayNumber("2000-02-28") == 2, "day numbers");
+	Check(Reviews::DayNumber("2330-03-01") - Reviews::DayNumber("2330-02-28") == 1 && Reviews::DayNumber("bad") == 0, "no 31-day months");
+	Check(Reviews::DateOf(Reviews::DayNumber("2330-12-31") + 1) == "2331-01-01" && Reviews::DateOf(Reviews::DayNumber("2332-02-29")) == "2332-02-29", "dates back");
+
 	std::printf(g_fail ? "%d checks failed\n" : "all checks passed\n", g_fail);
 	return g_fail ? 1 : 0;
 }

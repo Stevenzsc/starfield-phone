@@ -1739,6 +1739,8 @@ namespace
 	// screen; the return value is the delay until the next refresh (ms)
 	void InstallProviders()
 	{
+		// StarSpot: the player's review, the new reviews seen (apps/reviews.cpp)
+		OS::Handle("starspot:", [](const std::string& a_cmd) { Shops::Command(a_cmd); });
 		// Charge app: fade the whole game to black; the next key fills the battery and puts the phone away
 		OS::Handle("charge:start", [](const std::string&) {
 			g_charging = true;

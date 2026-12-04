@@ -303,6 +303,8 @@ namespace
 			{ "%.1f · %d 条点评", "%.1f · %d reviews" },
 			{ "你已到达", "You're here" },
 			{ "已歇业", "Closed" },
+			{ "最近新点评", "Recent reviews" },
+			{ "新", "New" },
 			{ "店主回复", "Owner's reply" },
 			{ "此刻", "Right now" },
 			{ "我", "Me" },

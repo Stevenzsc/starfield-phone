@@ -31,6 +31,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <set>
 #include <unordered_map>
 
@@ -249,10 +250,14 @@ namespace
 	//   X <shop key>                                  the shop's merchants are dead
 	//   D <merchant reference, hex>                   a merchant found dead
 	//   L <event>:<shop key> <game hours>             when that event last wrote a review there
+	//   S <shop key> <game hours> <visited> <seen>    when its next review comes; visited (1/0); new ones seen
+	//   N <shop key> <date>                           a review that came in that day (in order, oldest first)
+	// game hours: days since 1970 (Reviews::DayNumber) * 24 + the hour
 	struct Story
 	{
 		std::filesystem::path dir;
 		double                minutes = 0;
+		double                clock = -1;  // game hours at the last tick: play time counts only while they run
 		struct Gen
 		{
 			std::string   shop;
@@ -265,45 +270,54 @@ namespace
 			int         stars = 5, phrase = -1;
 			std::string date;
 		};
+		struct Shop
+		{
+			std::vector<std::string> dates;  // the day each review after the first ones came in
+			double                   next = -1;  // game hours when the next one comes
+			bool                     visited = false;
+			int                      seen = 0;  // of dates, how many the player has seen in the app
+		};
 		std::vector<Gen>              gens;
 		std::vector<Mine>             mine;
+		std::map<std::string, Shop>   shops;  // by shop key
 		std::set<std::string>         closed;
 		std::set<std::uint32_t>       dead;
 		std::map<std::string, double> last;
-		bool                          dirty = false;    // to save
-		bool                          publish = true;   // to hand to the app
-		double                        sentUnlock = -1;  // the unlock share the app has
-		struct Step
-		{
-			double      share = 0;
-			std::string date;      // "" the first (those reviews keep their own dates)
-			double      hours = 0;  // game hours then
-		};
-		std::vector<Step> steps;  // how the reviews without conditions unlocked
+		bool                          dirty = false;   // to save
+		bool                          publish = true;  // to hand to the app
 		std::chrono::steady_clock::time_point savedAt{}, tickAt{};
 	};
 	Story g_story;
 
-	// reviews without conditions: 15% show at first; more unlock with the hours played (all after 72 at the
-	// soonest), in steps at least 2 game days apart, dated the day they unlock
-	constexpr double kUnlockStart = 0.15, kUnlockHours = 72.0, kStepGameHours = 48.0;
-	double           Target() { return std::min(1.0, kUnlockStart + (1.0 - kUnlockStart) * g_story.minutes / (kUnlockHours * 60.0)); }
-	double           Unlock() { return g_story.steps.empty() ? kUnlockStart : g_story.steps.back().share; }
+	std::mutex               g_cmdLock;
+	std::vector<std::string> g_cmds;  // from the app (Shops::Command), applied by StoryTick
 
-	std::string GameDate()
+	// reviews without conditions come in over game days, each shop at its own pace (hot ones every 1-2 days, the
+	// others every 3-5), oldest first, dated the day they come; the hours played cap them (all after 72 at the
+	// soonest); a first visit brings a few at once
+	constexpr double kUnlockHours = 72.0;
+	constexpr int    kVisitReviews = 2;
+	double           Cap() { return std::min(1.0, Reviews::kFirstShare + (1.0 - Reviews::kFirstShare) * g_story.minutes / (kUnlockHours * 60.0)); }
+
+	double Interval(int a_shop, std::size_t a_n)
 	{
-		auto* cal = RE::Calendar::GetSingleton();
-		if (!cal) return "2330-01-01";
-		char buf[16];
-		std::snprintf(buf, sizeof(buf), "%04u-%02u-%02u", unsigned(cal->GetYear()), unsigned(cal->GetMonth()) + 1, unsigned(cal->GetDay()));
-		return buf;
+		const auto&   s = Reviews::Shops()[std::size_t(a_shop)];
+		std::uint32_t h = 2166136261u;
+		for (const char c : s.key + "#" + std::to_string(a_n)) h = (h ^ static_cast<unsigned char>(c)) * 16777619u;
+		const double r = double(h % 1000) / 1000.0;
+		return s.hot ? 24.0 + 24.0 * r : 72.0 + 48.0 * r;
 	}
 
 	double GameHours()
 	{
 		auto* cal = RE::Calendar::GetSingleton();
-		return cal ? ((double(cal->GetYear()) * 12 + cal->GetMonth()) * 31 + cal->GetDay()) * 24 + cal->GetHour() : 0.0;
+		if (!cal) return 0.0;
+		return double(Reviews::DayNumber(int(cal->GetYear()), unsigned(cal->GetMonth()) + 1, unsigned(cal->GetDay()))) * 24.0 + cal->GetHour();
 	}
+
+	std::string DateAt(double a_hours) { return Reviews::DateOf((long long)std::floor(a_hours / 24.0)); }
+
+	std::string GameDate() { return RE::Calendar::GetSingleton() ? DateAt(GameHours()) : std::string("2330-01-01"); }
 
 	const std::string& KeyOf(int a_shop) { return Reviews::Shops()[std::size_t(a_shop)].key; }
 
@@ -321,11 +335,10 @@ namespace
 		}
 		for (const auto& m : g_story.mine) out << "W\t" << m.shop << "\t" << m.stars << "\t" << m.phrase << "\t" << m.date << "\n";
 		for (const auto& c : g_story.closed) out << "X\t" << c << "\n";
-		for (const auto& s : g_story.steps) {
-			std::snprintf(num, sizeof(num), "%.4f", s.share);
-			out << "U\t" << num << "\t" << (s.date.empty() ? "-" : s.date);
-			std::snprintf(num, sizeof(num), "%.1f", s.hours);
-			out << "\t" << num << "\n";
+		for (const auto& [key, s] : g_story.shops) {
+			std::snprintf(num, sizeof(num), "%.2f", s.next);
+			out << "S\t" << key << "\t" << num << "\t" << (s.visited ? 1 : 0) << "\t" << s.seen << "\n";
+			for (const auto& date : s.dates) out << "N\t" << key << "\t" << date << "\n";
 		}
 		for (const auto d : g_story.dead) {
 			std::snprintf(num, sizeof(num), "%08X", d);
@@ -359,20 +372,37 @@ namespace
 			else if (p[0] == "G" && p.size() >= 4) g_story.gens.push_back({ p[1], std::uint32_t(std::strtoul(p[2].c_str(), nullptr, 16)), p[3] });
 			else if (p[0] == "W" && p.size() >= 5) g_story.mine.push_back({ p[1], std::atoi(p[2].c_str()), std::atoi(p[3].c_str()), p[4] });
 			else if (p[0] == "X" && p.size() >= 2) g_story.closed.insert(p[1]);
-			else if (p[0] == "U" && p.size() >= 4) g_story.steps.push_back({ std::atof(p[1].c_str()), p[2] == "-" ? std::string{} : p[2], std::atof(p[3].c_str()) });
+			else if (p[0] == "S" && p.size() >= 5) {
+				auto& s = g_story.shops[p[1]];
+				s.next = std::atof(p[2].c_str());
+				s.visited = p[3] == "1";
+				s.seen = std::atoi(p[4].c_str());
+			} else if (p[0] == "N" && p.size() >= 3) g_story.shops[p[1]].dates.push_back(p[2]);
 			else if (p[0] == "D" && p.size() >= 2) g_story.dead.insert(std::uint32_t(std::strtoul(p[1].c_str(), nullptr, 16)));
 			else if (p[0] == "L" && p.size() >= 3) g_story.last[p[1]] = std::atof(p[2].c_str());
 		}
 		g_story.savedAt = g_story.tickAt = std::chrono::steady_clock::now();
-		REX::INFO("starspot: story of this character: {:.0f} minutes played ({:.0f}% unlocked), {} written reviews, {} own, {} closed", g_story.minutes,
-			Unlock() * 100.0, g_story.gens.size(), g_story.mine.size(), g_story.closed.size());
+		REX::INFO("starspot: story of this character: {:.0f} minutes played (up to {:.0f}% of the reviews), {} written reviews, {} own, {} closed",
+			g_story.minutes, Cap() * 100.0, g_story.gens.size(), g_story.mine.size(), g_story.closed.size());
 	}
 
 	void StoryPublish()
 	{
 		Apps::StarSpotState st;
-		st.unlock = Unlock();
-		for (const auto& s : g_story.steps) st.steps.emplace_back(s.share, s.date);
+		st.known = true;
+		const auto& shops = Reviews::Shops();
+		st.shops.resize(shops.size());
+		for (std::size_t i = 0; i < shops.size(); ++i) {
+			const int first = Reviews::ShownAt(shops[i].plain, Reviews::kFirstShare);
+			auto&     out = st.shops[i];
+			out.shown = first;
+			if (const auto it = g_story.shops.find(shops[i].key); it != g_story.shops.end()) {
+				const auto n = std::min(it->second.dates.size(), std::size_t(std::max(0, shops[i].plain - first)));
+				out.dates.assign(it->second.dates.begin(), it->second.dates.begin() + std::ptrdiff_t(n));
+				out.shown = first + int(n);
+				out.seen = std::min(it->second.seen, int(n));
+			}
+		}
 		for (const auto& g : g_story.gens) {
 			const int shop = Reviews::FindShop(g.shop), tmpl = Reviews::FindTemplate(g.tmpl);
 			if (shop >= 0 && tmpl >= 0) st.gens.push_back({ shop, tmpl, g.date });
@@ -385,7 +415,6 @@ namespace
 			if (const int shop = Reviews::FindShop(c); shop >= 0) st.closed.push_back(shop);
 		}
 		st.player = Stats::PlayerName();
-		g_story.sentUnlock = st.unlock;
 		g_story.publish = false;
 		Apps::ReviewsSetState(std::move(st));
 	}
@@ -396,7 +425,7 @@ namespace
 	void Mention(int a_shop, const std::string& a_tag, const std::string& a_quote, bool a_phoneOut)
 	{
 		const auto st = Ui::GetSettings();
-		if (st.shopBanner == 0 || Stats::NetSignal().bars <= 0) return;
+		if (st.shopBanner == 0 || (st.shopBanner == 2 && !a_phoneOut) || (st.shopBanner == 3 && a_phoneOut) || Stats::NetSignal().bars <= 0) return;
 		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
 		REX::INFO("starspot: {} at {} ({})", a_tag, s.key, a_phoneOut ? "message" : "HUD");
 		if (a_phoneOut) {
@@ -419,7 +448,10 @@ namespace
 		if (a_shop < 0 || g_story.dir.empty()) return {};
 		const auto key = std::string(a_event) + ":" + KeyOf(a_shop);
 		const auto now = GameHours();
-		if (const auto it = g_story.last.find(key); it != g_story.last.end() && (a_every <= 0 || now - it->second < a_every)) return {};
+		// (a time more than 30 days ahead is from an earlier save, or an older file: it does not count)
+		if (const auto it = g_story.last.find(key); it != g_story.last.end() && it->second <= now + 24.0 * 30 && (a_every <= 0 || now - it->second < a_every)) {
+			return {};
+		}
 		auto list = Reviews::TemplatesFor(a_event, a_shop);
 		std::erase_if(list, [&](int t) {  // not one the shop already has
 			const auto id = Reviews::Templates()[std::size_t(t)].id;
@@ -429,6 +461,7 @@ namespace
 		g_story.last[key] = now;
 		const auto  date = GameDate();
 		std::string first;
+		int         written = 0;
 		std::uint32_t seed = std::uint32_t(std::hash<std::string>{}(key + date + std::to_string(g_story.gens.size())));
 		for (int i = 0; i < a_count && !list.empty(); ++i) {
 			const std::size_t pick = seed % list.size();
@@ -436,9 +469,10 @@ namespace
 			g_story.gens.push_back({ KeyOf(a_shop), t.id, date });
 			if (first.empty()) first = Reviews::Fill(Lang::Chinese() ? (t.text.zh.empty() ? t.text.en : t.text.zh) : (t.text.en.empty() ? t.text.zh : t.text.en), a_shop, Lang::Chinese());
 			list.erase(list.begin() + std::ptrdiff_t(pick));
+			++written;
 			seed = seed * 1103515245u + 12345u;
 		}
-		REX::INFO("starspot: {} at {}: {} review(s) written", a_event, KeyOf(a_shop), a_count);
+		REX::INFO("starspot: {} at {}: {} review(s) written", a_event, KeyOf(a_shop), written);
 		g_story.dirty = g_story.publish = true;
 		return first;
 	}
@@ -457,6 +491,22 @@ namespace
 		g_story.publish = true;
 	}
 
+	// a merchant found alive again (an earlier save loaded): the shop is open again, its closing reviews go
+	void StoryAlive(std::uint32_t a_ref, int a_shop)
+	{
+		if (g_story.dir.empty() || !g_story.dead.erase(a_ref)) return;
+		g_story.dirty = true;
+		const auto& key = KeyOf(a_shop);
+		if (!g_story.closed.erase(key)) return;
+		std::erase_if(g_story.gens, [&](const Story::Gen& g) {
+			const int t = Reviews::FindTemplate(g.tmpl);
+			return g.shop == key && t >= 0 && Reviews::Templates()[std::size_t(t)].event == "closed";
+		});
+		g_story.last.erase("closed:" + key);
+		REX::INFO("starspot: {} open again (a merchant is alive)", key);
+		g_story.publish = true;
+	}
+
 	// trading and crime at the shop the player is in (or was in a moment ago); quest reviews that just came up
 	struct Watch
 	{
@@ -471,43 +521,85 @@ namespace
 	};
 	Watch g_watch;
 
-	void StoryTick(int a_here, bool a_phoneOut, bool a_silent)
+	// the character: its folder, its story (before anything is written to it)
+	void StoryCharacter()
 	{
-		const auto now = std::chrono::steady_clock::now();
-		// the character: its folder, its story
 		if (const auto dir = Stats::CharacterDir(); !dir.empty() && dir != g_story.dir) {
 			StoryLoad(dir);
 			g_watch = {};
 		}
+	}
+
+	// the reviews that came in by a_hours (see kUnlockHours); a first visit to a_here brings some at once
+	void Arrivals(double a_hours, int a_here)
+	{
+		const auto&  shops = Reviews::Shops();
+		const double cap = Cap();
+		for (std::size_t i = 0; i < shops.size(); ++i) {
+			const int plain = shops[i].plain, first = Reviews::ShownAt(plain, Reviews::kFirstShare);
+			if (plain <= first || g_story.closed.count(shops[i].key)) continue;
+			auto& st = g_story.shops[shops[i].key];
+			int   shown = std::min(plain, first + int(st.dates.size()));
+			if (st.next < 0 || st.next > a_hours + 24.0 * 10) {  // new, or an earlier save: count from now
+				st.next = a_hours + Interval(int(i), st.dates.size());
+				g_story.dirty = true;
+			}
+			if (int(i) == a_here && !st.visited) {
+				st.visited = true;
+				for (int n = 0; n < kVisitReviews && shown < plain; ++n, ++shown) st.dates.push_back(DateAt(a_hours));
+				REX::INFO("starspot: first visit to {}", shops[i].key);
+				g_story.dirty = g_story.publish = true;
+			}
+			const int most = std::max(first, Reviews::ShownAt(plain, cap));
+			while (shown < plain && a_hours >= st.next) {
+				if (shown >= most) {
+					st.next = a_hours;  // due, held back by the hours played: it comes the day they allow
+					break;
+				}
+				st.dates.push_back(DateAt(st.next));
+				++shown;
+				st.next += Interval(int(i), st.dates.size());
+				g_story.dirty = g_story.publish = true;
+			}
+		}
+	}
+
+	void StoryTick(int a_here, bool a_phoneOut, bool a_silent)
+	{
+		const auto now = std::chrono::steady_clock::now();
 		if (g_story.dir.empty()) return;
-		// play time (the game running, not paused in the main menu: Tick only runs in a game)
+		// play time: only while the game clock runs (not paused, not in the menus that stop it); a jump counts nothing
 		const double secs = std::chrono::duration<double>(now - g_story.tickAt).count();
 		g_story.tickAt = now;
-		if (secs > 0 && secs < 5) g_story.minutes += secs / 60.0;
-		// unlock steps: the first now; then when play time allows more and 2 game days have passed since the last
 		const double hours = GameHours();
-		if (g_story.steps.empty()) {
-			g_story.steps.push_back({ kUnlockStart, {}, hours });
-			g_story.dirty = g_story.publish = true;
-		} else if (auto& last = g_story.steps.back(); hours < last.hours) {
-			last.hours = hours;  // an older save: count the 2 days from here
-			g_story.dirty = true;
-		} else if (Target() > last.share + 0.001 && hours - last.hours >= kStepGameHours && !a_silent) {
-			g_story.steps.push_back({ Target(), GameDate(), hours });
-			REX::INFO("starspot: more reviews unlocked ({:.0f}% now, {:.1f} hours played)", Unlock() * 100.0, g_story.minutes / 60.0);
-			g_story.dirty = g_story.publish = true;
-		}
-		if (std::abs(Unlock() - g_story.sentUnlock) >= 0.004) g_story.publish = true;
+		const bool   running = g_story.clock >= 0 && hours > g_story.clock && hours - g_story.clock < 0.05;
+		g_story.clock = hours;
+		if (running && secs > 0 && secs < 5) g_story.minutes += secs / 60.0;
+		Arrivals(hours, a_here);
 		if (a_here >= 0) g_watch.recentShop = a_here, g_watch.recentAt = now;
 		const int recent = a_here >= 0 ? a_here : now - g_watch.recentAt < std::chrono::seconds(30) ? g_watch.recentShop : -1;
 
-		// the player's posts from the app
-		for (const auto& post : Apps::ReviewsTakePosts()) {
-			if (post.shop < 0 || post.shop >= int(Reviews::Shops().size())) continue;
-			std::erase_if(g_story.mine, [&](const Story::Mine& m) { return m.shop == KeyOf(post.shop); });
-			g_story.mine.push_back({ KeyOf(post.shop), post.stars, post.phrase, GameDate() });
-			REX::INFO("starspot: the player reviewed {} ({} stars)", KeyOf(post.shop), post.stars);
-			g_story.dirty = g_story.publish = true;
+		// the app's commands: the player's review, the new reviews seen
+		std::vector<std::string> cmds;
+		{
+			std::lock_guard lk(g_cmdLock);
+			cmds.swap(g_cmds);
+		}
+		const int count = int(Reviews::Shops().size());
+		for (const auto& c : cmds) {
+			int shop = -1, a = 0, b = -1;
+			if (std::sscanf(c.c_str(), "starspot:post:%d:%d:%d", &shop, &a, &b) == 3 && shop >= 0 && shop < count && a >= 1 && a <= 5) {
+				std::erase_if(g_story.mine, [&](const Story::Mine& m) { return m.shop == KeyOf(shop); });
+				g_story.mine.push_back({ KeyOf(shop), a, b, GameDate() });
+				REX::INFO("starspot: the player reviewed {} ({} stars)", KeyOf(shop), a);
+				g_story.dirty = g_story.publish = true;
+			} else if (std::sscanf(c.c_str(), "starspot:seen:%d:%d", &shop, &a) == 2 && shop >= 0 && shop < count) {
+				auto& s = g_story.shops[KeyOf(shop)];
+				if (a > s.seen) {
+					s.seen = std::min(a, int(s.dates.size()));
+					g_story.dirty = g_story.publish = true;
+				}
+			}
 		}
 
 		// trading: the barter menu opened in a shop and closed with the credits changed
@@ -660,7 +752,21 @@ namespace Shops
 			located, unresolved);
 	}
 
-	void Forget() { g_forget = true; }
+	void Forget()
+	{
+		g_forget = true;
+		{
+			std::lock_guard lk(g_cmdLock);
+			g_cmds.clear();
+		}
+		Apps::ReviewsSetState({});  // the app shows none of this character's story until the loaded game publishes
+	}
+
+	void Command(const std::string& a_command)
+	{
+		std::lock_guard lk(g_cmdLock);
+		if (g_cmds.size() < 256) g_cmds.push_back(a_command);
+	}
 
 	void Tick(bool a_phoneOut, bool a_silent, bool a_afterLoadScreen)
 	{
@@ -680,8 +786,10 @@ namespace Shops
 			// the first tick in the world the save load made records the shop the game starts in, without a banner
 			g_forget = false;
 			a_silent = true;
+			g_story.publish = true;  // Forget cleared the app's copy
 			g_watch.bounty = -1, g_watch.barter = false, g_watch.holds.clear();
 		}
+		StoryCharacter();
 		const auto cell = FormID(At<void*>(p, 0xB0));
 		const auto me = PosOf(p);
 		int        best = -1;
@@ -697,6 +805,7 @@ namespace Shops
 				StoryDead(FormID(a.ref), it->second, g_places[std::size_t(it->second)].refs);
 				continue;
 			}
+			if (g_story.dead.count(FormID(a.ref))) StoryAlive(FormID(a.ref), it->second);
 			const float d = Distance(PosOf(a.ref), me);
 			if (d < kNear) near.insert(it->second);
 			if (FormID(At<void*>(a.ref, 0xB0)) != cell) continue;

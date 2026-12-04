@@ -5,6 +5,7 @@
 #include "lang.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -457,6 +458,49 @@ namespace Reviews
 		replace("{shop}", pick(s.name));
 		replace("{owner}", !s.owner.Empty() ? pick(s.owner) : std::string(a_zh ? "店主" : "the owner"));
 		return out;
+	}
+
+	int ShownAt(int a_plain, double a_share)
+	{
+		if (a_share >= 1.0) return a_plain;
+		return std::min(a_plain, std::max(2, int(std::ceil(a_plain * std::max(0.0, a_share)))));
+	}
+
+	// H. Hinnant's days_from_civil / civil_from_days
+	long long DayNumber(int a_year, unsigned a_month, unsigned a_day)
+	{
+		const long long y = (long long)a_year - (a_month <= 2 ? 1 : 0);
+		const long long era = (y >= 0 ? y : y - 399) / 400;
+		const long long yoe = y - era * 400;
+		const long long m = a_month > 2 ? (long long)a_month - 3 : (long long)a_month + 9;
+		const long long doy = (153 * m + 2) / 5 + (long long)a_day - 1;
+		const long long doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+		return era * 146097 + doe - 719468;
+	}
+
+	long long DayNumber(std::string_view a_iso)
+	{
+		if (a_iso.size() < 10 || a_iso[4] != '-' || a_iso[7] != '-') return 0;
+		const std::string s(a_iso.substr(0, 10));
+		const int         y = std::atoi(s.c_str()), m = std::atoi(s.c_str() + 5), day = std::atoi(s.c_str() + 8);
+		if (m < 1 || m > 12 || day < 1 || day > 31) return 0;
+		return DayNumber(y, unsigned(m), unsigned(day));
+	}
+
+	std::string DateOf(long long a_days)
+	{
+		const long long z = a_days + 719468;
+		const long long era = (z >= 0 ? z : z - 146096) / 146097;
+		const long long doe = z - era * 146097;
+		const long long yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+		const long long doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+		const long long mp = (5 * doy + 2) / 153;
+		const long long day = doy - (153 * mp + 2) / 5 + 1;
+		const long long m = mp < 10 ? mp + 3 : mp - 9;
+		const long long y = yoe + era * 400 + (m <= 2 ? 1 : 0);
+		char            buf[32];
+		std::snprintf(buf, sizeof(buf), "%04lld-%02lld-%02lld", y, m, day);
+		return buf;
 	}
 
 	bool SplitId(std::string_view a_text, std::string& a_plugin, unsigned& a_id)

@@ -9,6 +9,7 @@
 #include "lang.h"
 #include "os/app.h"
 #include "os/blocks.h"
+#include "os/events.h"
 #include "os/kit.h"
 #include "os/os.h"
 #include "os/svc/settings.h"
@@ -69,7 +70,7 @@ namespace
 	Incoming         g_in;
 	Incoming         g_sent;  // everything handed over so far: unchanged data is dropped (the game polls every second)
 	std::atomic_bool g_appOpen{ false };  // StarSpot is on screen: new data redraws it
-	std::vector<Apps::ReviewPost> g_posts;  // posted in the app, not taken by the game side yet (g_inLock)
+	std::vector<Apps::StarSpotState::Mine> g_local;  // posted here, not in a state from the game side yet (OS lock)
 
 	unsigned g_dataVer = 1;
 
@@ -99,6 +100,16 @@ namespace
 		}
 		if (in.state) {
 			g_state = std::move(in.st);
+			if (!g_state.known) g_local.clear();
+			// the player's posts the game side has not taken yet stay shown
+			std::erase_if(g_local, [](const Apps::StarSpotState::Mine& l) {
+				return std::any_of(g_state.mine.begin(), g_state.mine.end(),
+					[&](const Apps::StarSpotState::Mine& m) { return m.shop == l.shop && m.stars == l.stars && m.phrase == l.phrase; });
+			});
+			for (const auto& l : g_local) {
+				std::erase_if(g_state.mine, [&](const Apps::StarSpotState::Mine& m) { return m.shop == l.shop; });
+				g_state.mine.push_back(l);
+			}
 			changed = true;
 		}
 		if (changed) ++g_dataVer;
@@ -109,29 +120,36 @@ namespace
 		if (g_appOpen.load()) OS::Invalidate();
 	}
 
-	// reviews without conditions unlock over play time, oldest first: at first only a few of each shop's show
-	int Count(int a_plain, double a_share)
+	// reviews without conditions come in over game days, oldest first (the game side's story; before it tells, only
+	// the first ones show)
+	Apps::StarSpotState::Shop* ShopState(int a_shop)
 	{
-		if (a_share >= 1.0) return a_plain;
-		return std::min(a_plain, std::max(2, int(std::ceil(a_plain * std::max(0.0, a_share)))));
+		if (a_shop < 0 || a_shop >= int(g_state.shops.size()) || g_state.shops[std::size_t(a_shop)].shown < 0) return nullptr;
+		return &g_state.shops[std::size_t(a_shop)];
 	}
-	int Visible(int a_shop) { return Count(Reviews::Shops()[std::size_t(a_shop)].plain, g_state.unlock); }
-
-	// the date a review shows: the day it unlocked (a later step), else its own
+	int Visible(int a_shop)
+	{
+		if (const auto* s = ShopState(a_shop)) return s->shown;
+		return Reviews::ShownAt(Reviews::Shops()[std::size_t(a_shop)].plain, Reviews::kFirstShare);
+	}
+	// a review that came in during this game: its place in the shop's dates (-1 none)
+	int Arrival(const Reviews::Review& a_r)
+	{
+		const auto* s = a_r.conds.empty() ? ShopState(a_r.shop) : nullptr;
+		if (!s) return -1;
+		const int k = a_r.seq - (s->shown - int(s->dates.size()));
+		return k >= 0 && k < int(s->dates.size()) ? k : -1;
+	}
+	// the date a review shows: the day it came in, else its own
 	const std::string& ShownDate(const Reviews::Review& a_r)
 	{
-		if (a_r.conds.empty()) {
-			const int plain = Reviews::Shops()[std::size_t(a_r.shop)].plain;
-			for (const auto& [share, date] : g_state.steps) {
-				if (a_r.seq < Count(plain, share)) return date.empty() ? a_r.date : date;
-			}
-		}
-		return a_r.date;
+		const int k = Arrival(a_r);
+		return k >= 0 ? g_state.shops[std::size_t(a_r.shop)].dates[std::size_t(k)] : a_r.date;
 	}
 
 	bool Closed(int a_shop) { return std::find(g_state.closed.begin(), g_state.closed.end(), a_shop) != g_state.closed.end(); }
 
-	// game date "YYYY-MM-DD" and a day number for it (months of 31 days: only compared, never shown)
+	// game date "YYYY-MM-DD" and a day number for it
 	std::string Today()
 	{
 		const auto& n = Svc::Time::Get();
@@ -141,8 +159,7 @@ namespace
 	}
 	int DayNum(const std::string& a_iso)
 	{
-		if (a_iso.size() < 10) return 0;
-		return (std::atoi(a_iso.c_str()) * 12 + std::atoi(a_iso.c_str() + 5) - 1) * 31 + std::atoi(a_iso.c_str() + 8);
+		return int(Reviews::DayNumber(a_iso));
 	}
 
 	std::uint32_t Mix(std::string_view a_s, std::uint32_t a_h = 2166136261u)
@@ -193,7 +210,8 @@ namespace
 	std::string DataKey()
 	{
 		const auto& v = Svc::Settings::Get();
-		return std::to_string(g_dataVer) + ":" + (v.shopQuestReviews ? "1" : "0") + std::to_string(v.shopLang) + Lang::Code() + Today();
+		return std::to_string(g_dataVer) + ":" + (v.shopQuestReviews ? "1" : "0") + std::to_string(v.shopLang) + Lang::Code() + Today() + ":" +
+		       std::to_string(int(Svc::Time::Get().hour));  // the hour: how busy the shop is now
 	}
 
 	// every shop's score, made once per DataKey (lists show many shops, and pages are redrawn while the selection
@@ -530,6 +548,7 @@ namespace
 			int sel = -1, scroll = 0;
 			int sort = 0;  // shop page: 0 newest, 1 best, 2 worst
 			int stars = 5, phrase = 0;  // writing a review: the rating, the sentence (index in PhrasesFor(stars))
+			int seenBefore = 0;         // shop page: the shop's reviews that came in and were seen before it opened
 		};
 
 		static std::vector<int> PhrasesFor(int a_stars)
@@ -562,14 +581,13 @@ namespace
 		{
 			const auto list = PhrasesFor(p.stars);
 			if (list.empty()) return;
-			Apps::ReviewPost post{ p.param, p.stars, list[std::size_t(p.phrase) % list.size()] };
-			{
-				std::lock_guard lk(g_inLock);
-				g_posts.push_back(post);
-			}
+			const Apps::StarSpotState::Mine post{ p.param, p.stars, list[std::size_t(p.phrase) % list.size()], Today() };
+			OS::Send("starspot:post:" + std::to_string(post.shop) + ":" + std::to_string(post.stars) + ":" + std::to_string(post.phrase));
 			// shown at once; the game side saves it and sends it back with the date
+			std::erase_if(g_local, [&](const auto& m) { return m.shop == post.shop; });
+			g_local.push_back(post);
 			std::erase_if(g_state.mine, [&](const auto& m) { return m.shop == post.shop; });
-			g_state.mine.push_back({ post.shop, post.stars, post.phrase, Today() });
+			g_state.mine.push_back(post);
 			++g_dataVer;
 			Pop();
 			OS::Invalidate();
@@ -622,7 +640,18 @@ namespace
 			auto& p = Cur();
 			p = Page{};
 			p.param = a_param;
-			if (a_screen == kShop) p.sort = Svc::Settings::Get().shopSort;
+			if (a_screen == kShop) {
+				p.sort = Svc::Settings::Get().shopSort;
+				// the new reviews show as new on this page, and are seen from now on
+				if (auto* s = ShopState(a_param)) {
+					p.seenBefore = s->seen;
+					if (s->seen < int(s->dates.size())) {
+						s->seen = int(s->dates.size());
+						OS::Send("starspot:seen:" + std::to_string(a_param) + ":" + std::to_string(s->seen));
+						++g_dataVer;
+					}
+				}
+			}
 			OS::Invalidate();
 		}
 
@@ -642,6 +671,32 @@ namespace
 			}
 			if (!shown) b.push_back(Web::Note(Tr("附近没有收录的店铺。到城市或空间站里看看吧。")));
 			else if (int(g_near.size()) > 9) b.push_back(Web::Link(Tr("附近全部店铺"), "l:" + std::to_string(kNear)));
+			// the newest reviews that came in during this game, any shop
+			struct Recent
+			{
+				int                review;
+				const std::string* date;
+				bool               fresh;
+			};
+			std::vector<Recent> recent;
+			for (std::size_t si = 0; si < shops.size(); ++si) {
+				const auto* st = ShopState(int(si));
+				if (!st || st->dates.empty()) continue;
+				for (const int i : shops[si].reviews) {
+					const int k = Arrival(Reviews::All()[std::size_t(i)]);
+					if (k >= 0) recent.push_back({ i, &st->dates[std::size_t(k)], k >= st->seen });
+				}
+			}
+			if (!recent.empty()) {
+				std::stable_sort(recent.begin(), recent.end(), [](const Recent& x, const Recent& y) { return *x.date > *y.date; });
+				b.push_back(Web::Heading(Tr("最近新点评")));
+				for (std::size_t n = 0; n < recent.size() && n < 5; ++n) {
+					const auto& r = Reviews::All()[std::size_t(recent[n].review)];
+					std::string sub = Reviews::Authors()[std::size_t(r.author)].name.Get() + " · " + Date(*recent[n].date);
+					if (recent[n].fresh) sub += std::string(" · ") + Tr("新");
+					b.push_back(Web::Link(Stars(r.stars) + "  " + shops[std::size_t(r.shop)].name.Get(), "s:" + std::to_string(r.shop), sub));
+				}
+			}
 			b.push_back(Web::Heading(Tr("榜单")));
 			b.push_back(Web::Link(Tr("好评榜"), "l:" + std::to_string(kTop), Tr("殖民星系评分最高的店")));
 			b.push_back(Web::Link(Tr("常驻点评人"), "l:" + std::to_string(kRegulars), Tr("跟着老饕和老兵逛遍星系")));
@@ -695,11 +750,13 @@ namespace
 				int         index = 0;
 				int         stars = 3;
 				std::string date;
+				bool        fresh = false;  // came in since the page was last opened
 			};
 			std::vector<Item> list;
 			for (const int i : s.reviews) {
 				const auto& r = Reviews::All()[std::size_t(i)];
-				if (Holds(r)) list.push_back({ 0, i, r.stars, ShownDate(r) });
+				const int   k = Arrival(r);
+				if (Holds(r)) list.push_back({ 0, i, r.stars, ShownDate(r), k >= 0 && k >= p.seenBefore });
 			}
 			for (std::size_t i = 0; i < g_state.gens.size(); ++i) {
 				const auto& g = g_state.gens[i];
@@ -736,6 +793,7 @@ namespace
 				const auto& a = Reviews::Authors()[std::size_t(r.author)];
 				std::string sub = Date(it.date);
 				if (a.Regular()) sub += std::string(" · ") + Tr("常驻点评人");
+				if (it.fresh) sub += std::string(" · ") + Tr("新");
 				b.push_back(Web::Link(Stars(r.stars) + "  " + a.name.Get(), "u:" + std::to_string(r.author), sub));
 				b.push_back(Web::Paragraph(ReviewText(r.text)));
 				for (const int ri : r.replies) {
@@ -864,6 +922,8 @@ namespace Apps
 		g_credits.clear();
 		g_here = -1;
 		g_near.clear();
+		g_state = {};
+		g_local.clear();
 		std::lock_guard in(g_inLock);
 		g_in = {};
 		g_sent = {};
@@ -901,12 +961,6 @@ namespace Apps
 			g_in.st = std::move(a_state);
 		}
 		NewData();
-	}
-
-	std::vector<ReviewPost> ReviewsTakePosts()
-	{
-		std::lock_guard lk(g_inLock);
-		return std::exchange(g_posts, {});
 	}
 
 	void ReviewsSetConds(std::vector<signed char> a_states)

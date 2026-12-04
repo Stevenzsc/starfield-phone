@@ -102,6 +102,14 @@ namespace Reviews
 	// a template's text for a shop, {shop} and {owner} filled in with the names in Chinese (a_zh) or English
 	std::string Fill(const std::string& a_t, int a_shop, bool a_zh);
 
+	// reviews without conditions show oldest first: at first 15% of a shop's (at least 2); with a_share of them
+	constexpr double kFirstShare = 0.15;
+	int              ShownAt(int a_plain, double a_share);
+	// days since 1970-01-01 of a Gregorian date (a_month 1..12), of "YYYY-MM-DD" (0 when malformed), and back
+	long long   DayNumber(int a_year, unsigned a_month, unsigned a_day);
+	long long   DayNumber(std::string_view a_iso);
+	std::string DateOf(long long a_days);
+
 	// every distinct condition atom of all reviews ("<quest>:<stage>"), for the game side to check
 	const std::vector<std::string>& Atoms();
 

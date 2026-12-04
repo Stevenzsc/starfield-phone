@@ -58,14 +58,19 @@ namespace Apps
 	};
 	bool ReviewsShopCard(int a_shop, ShopCard& a_card);
 
-	// StarSpot's own story for this character, kept and saved by the game side (shops.cpp): how much of the review
-	// data has unlocked with play time, reviews written from templates when things happened, the player's own
-	// reviews and the shops whose merchants are dead
+	// StarSpot's own story for this character, kept and saved by the game side (shops.cpp): the reviews that came in
+	// over game days, reviews written from templates when things happened, the player's own reviews and the shops
+	// whose merchants are dead
 	struct StarSpotState
 	{
-		double unlock = 1.0;  // share of the reviews without conditions that show
-		// how they unlocked: share and game date per step ("" for the first: those keep their own dates)
-		std::vector<std::pair<double, std::string>> steps;
+		bool known = false;  // false: nothing from the game side (no game, or a load): the first reviews only
+		struct Shop
+		{
+			int                      shown = -1;  // reviews without conditions that show (oldest first)
+			std::vector<std::string> dates;       // the game day each of the last dates.size() of those came in
+			int                      seen = 0;    // of those, how many the player has seen (the rest are new)
+		};
+		std::vector<Shop> shops;  // per Reviews::Shops() index
 		struct Gen
 		{
 			int         shop = -1, tmpl = -1;  // Reviews::Templates() index
@@ -81,11 +86,7 @@ namespace Apps
 		std::vector<int>  closed;
 		std::string       player;  // the player's name
 	};
-	void ReviewsSetState(StarSpotState a_state);  // game side, any thread
-	// the reviews the player posted in the app since the last call (the game side takes and saves them)
-	struct ReviewPost
-	{
-		int shop = -1, stars = 5, phrase = -1;
-	};
-	std::vector<ReviewPost> ReviewsTakePosts();
+	// game side, any thread. The app sends back OS commands "starspot:post:<shop>:<stars>:<phrase>" (the player's
+	// review) and "starspot:seen:<shop>:<n>" (the first n of the shop's dates were seen), handled by Shops::Command
+	void ReviewsSetState(StarSpotState a_state);
 }
