@@ -16,6 +16,7 @@
 
 #include "apps/apps.h"
 #include "lang.h"
+#include "overlay.h"
 #include "os/svc/settings.h"
 #include "reviews.h"
 #include "stats.h"
@@ -250,7 +251,15 @@ namespace
 		const auto summary = Apps::ReviewsSummary(a_shop);
 		if (summary.empty()) return;
 		REX::INFO("starspot: arrived at {} ({})", Reviews::Shops()[std::size_t(a_shop)].key, a_phoneOut ? "banner" : "HUD");
-		if (a_phoneOut) Ui::FlashBanner(Tr("星点评"), summary);
+		if (a_phoneOut) {
+			Ui::FlashBanner(Tr("星点评"), summary);
+			return;
+		}
+		// phone away: a card on the game's picture; the HUD note if frames can't take one
+		std::vector<std::uint8_t> card;
+		int                       w = 0, h = 0;
+		const int                 screenH = Overlay::ScreenHeight();
+		if (Overlay::Ready() && screenH > 0 && Apps::ReviewsCard(a_shop, screenH, card, w, h)) Overlay::Show(std::move(card), w, h, 6500);
 		else Notify(std::string(Tr("星点评")) + ": " + summary);
 	}
 }

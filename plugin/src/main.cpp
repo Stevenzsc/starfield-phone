@@ -24,6 +24,7 @@
 #include "pch.h"
 #include "lang.h"
 #include "camera.h"
+#include "overlay.h"
 #include "gamepad.h"
 #include "padhook.h"
 #include "scriptapps.h"
@@ -653,6 +654,7 @@ namespace
 			}
 			Screen::SetActive(g_open);
 			Camera::SetActive(g_open);
+			if (g_open) Overlay::Hide();  // the phone shows its own banner
 			BlockGameInput(g_open);
 			// the first open of a model may load the texture late: give it 4 s
 			g_screenCheckAt = g_open ? g_lastAction + std::chrono::seconds(4) : std::chrono::steady_clock::time_point{};

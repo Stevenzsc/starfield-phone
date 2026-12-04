@@ -577,4 +577,79 @@ namespace Apps
 		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
 		return s.name.Get() + "  " + ScoreText(ShopScore(a_shop));
 	}
+
+	bool ReviewsCard(int a_shop, int a_screenH, std::vector<std::uint8_t>& a_rgba, int& a_w, int& a_h)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (a_shop < 0 || a_shop >= int(Reviews::Shops().size())) return false;
+		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
+		const auto& sc = ShopScore(a_shop);
+
+		// the newest good review that holds now, as a one-line quote
+		std::string quote;
+		for (const int i : s.reviews) {
+			const auto& r = Reviews::All()[std::size_t(i)];
+			if (r.stars >= 4 && Holds(r)) {
+				quote = ReviewText(r.text);
+				break;
+			}
+		}
+
+		const float k = float(std::clamp(a_screenH, 480, 4320)) / 1080.0f;  // laid out for 1080p
+		const int   W = int(560 * k), pad = int(20 * k), bw = std::max(2, int(2 * k));
+		const float fName = 30 * k, fScore = 22 * k, fSmall = 17 * k, fQuote = 18 * k;
+		const int   inner = W - 2 * pad;
+		std::string line;
+		if (!quote.empty()) {
+			const auto lines = Wrap(quote, fQuote, inner - TextWidth("“…”", fQuote));
+			line = "“" + (lines.empty() ? quote : lines[0]) + (lines.size() > 1 ? "…”" : "”");
+		}
+		std::string name = s.name.Get();
+		if (TextWidth(name.c_str(), fName) > inner) {
+			const auto lines = Wrap(name, fName, inner - TextWidth("…", fName));
+			if (!lines.empty()) name = lines[0] + "…";
+		}
+
+		int       y = pad;
+		const int yHead = y;
+		y += int(fSmall * 1.5f);
+		const int yName = y;
+		y += int(fName * 1.35f);
+		const int yScore = y;
+		y += int(fScore * 1.45f);
+		const int yQuote = y;
+		if (!line.empty()) y += int(fQuote * 1.5f);
+		const int H = y + pad - int(4 * k);
+
+		Canvas c;
+		c.Resize(W, H);
+		RoundRect(c, 0, 0, W, H, 0, kBgTop, kBgBottom);
+		Frame(c, 0, 0, W, H, bw, kLine);
+		Brackets(c, 0, 0, W, H, int(14 * k), bw, kText);
+
+		Stripes(c, pad, yHead + int(fSmall * 0.2f), int(5 * k), int(fSmall * 0.8f), int(2 * k));
+		const int hx = pad + int(30 * k);
+		Text(c, hx, yHead, Tr("星点评"), fSmall, kText);
+		const std::string where = std::string(Tr("你已到达")) + " · " + Reviews::TypeName(s.type);
+		Text(c, W - pad - TextWidth(where.c_str(), fSmall), yHead, where.c_str(), fSmall, kDim);
+
+		Text(c, pad, yName, name.c_str(), fName, kText);
+
+		if (sc.n) {
+			const std::string stars = Stars(int(sc.avg + 0.5));
+			Text(c, pad, yScore, stars.c_str(), fScore, kGold);
+			char buf[96];
+			std::snprintf(buf, sizeof(buf), Tr("%.1f · %d 条点评"), sc.avg, sc.n);
+			Text(c, pad + TextWidth(stars.c_str(), fScore) + int(12 * k), yScore, buf, fScore, kText);
+		} else {
+			Text(c, pad, yScore, Tr("暂无点评"), fScore, kDim);
+		}
+		if (!line.empty()) Text(c, pad, yQuote, line.c_str(), fQuote, kDim);
+
+		for (std::size_t i = 3; i < c.px.size(); i += 4) c.px[i] = 255;  // opaque
+		a_rgba = std::move(c.px);
+		a_w = W;
+		a_h = H;
+		return true;
+	}
 }

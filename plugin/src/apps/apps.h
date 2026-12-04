@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -48,4 +49,7 @@ namespace Apps
 	void        ReviewsSetCredits(int a_shop, long long a_credits);
 	void        ReviewsSetConds(std::vector<signed char> a_states);
 	std::string ReviewsSummary(int a_shop);  // "<name>  4.1★ · 30 条点评" for the arrival banner
+	// the arrival card drawn on the game's picture (Overlay) while the phone is away, sized for a screen a_screenH tall;
+	// RGBA8, false if there is no such shop
+	bool ReviewsCard(int a_shop, int a_screenH, std::vector<std::uint8_t>& a_rgba, int& a_w, int& a_h);
 }
