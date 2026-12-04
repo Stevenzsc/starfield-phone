@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace OS
@@ -63,6 +64,8 @@ namespace Apps
 	struct StarSpotState
 	{
 		double unlock = 1.0;  // share of the reviews without conditions that show
+		// how they unlocked: share and game date per step ("" for the first: those keep their own dates)
+		std::vector<std::pair<double, std::string>> steps;
 		struct Gen
 		{
 			int         shop = -1, tmpl = -1;  // Reviews::Templates() index

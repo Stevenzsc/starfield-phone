@@ -273,13 +273,22 @@ namespace
 		bool                          dirty = false;    // to save
 		bool                          publish = true;   // to hand to the app
 		double                        sentUnlock = -1;  // the unlock share the app has
+		struct Step
+		{
+			double      share = 0;
+			std::string date;      // "" the first (those reviews keep their own dates)
+			double      hours = 0;  // game hours then
+		};
+		std::vector<Step> steps;  // how the reviews without conditions unlocked
 		std::chrono::steady_clock::time_point savedAt{}, tickAt{};
 	};
 	Story g_story;
 
-	// reviews without conditions: 15% show at first, all after 12 hours played
-	constexpr double kUnlockStart = 0.15, kUnlockHours = 12.0;
-	double           Unlock() { return std::min(1.0, kUnlockStart + (1.0 - kUnlockStart) * g_story.minutes / (kUnlockHours * 60.0)); }
+	// reviews without conditions: 15% show at first; more unlock with the hours played (all after 72 at the
+	// soonest), in steps at least 2 game days apart, dated the day they unlock
+	constexpr double kUnlockStart = 0.15, kUnlockHours = 72.0, kStepGameHours = 48.0;
+	double           Target() { return std::min(1.0, kUnlockStart + (1.0 - kUnlockStart) * g_story.minutes / (kUnlockHours * 60.0)); }
+	double           Unlock() { return g_story.steps.empty() ? kUnlockStart : g_story.steps.back().share; }
 
 	std::string GameDate()
 	{
@@ -312,6 +321,12 @@ namespace
 		}
 		for (const auto& m : g_story.mine) out << "W\t" << m.shop << "\t" << m.stars << "\t" << m.phrase << "\t" << m.date << "\n";
 		for (const auto& c : g_story.closed) out << "X\t" << c << "\n";
+		for (const auto& s : g_story.steps) {
+			std::snprintf(num, sizeof(num), "%.4f", s.share);
+			out << "U\t" << num << "\t" << (s.date.empty() ? "-" : s.date);
+			std::snprintf(num, sizeof(num), "%.1f", s.hours);
+			out << "\t" << num << "\n";
+		}
 		for (const auto d : g_story.dead) {
 			std::snprintf(num, sizeof(num), "%08X", d);
 			out << "D\t" << num << "\n";
@@ -344,6 +359,7 @@ namespace
 			else if (p[0] == "G" && p.size() >= 4) g_story.gens.push_back({ p[1], std::uint32_t(std::strtoul(p[2].c_str(), nullptr, 16)), p[3] });
 			else if (p[0] == "W" && p.size() >= 5) g_story.mine.push_back({ p[1], std::atoi(p[2].c_str()), std::atoi(p[3].c_str()), p[4] });
 			else if (p[0] == "X" && p.size() >= 2) g_story.closed.insert(p[1]);
+			else if (p[0] == "U" && p.size() >= 4) g_story.steps.push_back({ std::atof(p[1].c_str()), p[2] == "-" ? std::string{} : p[2], std::atof(p[3].c_str()) });
 			else if (p[0] == "D" && p.size() >= 2) g_story.dead.insert(std::uint32_t(std::strtoul(p[1].c_str(), nullptr, 16)));
 			else if (p[0] == "L" && p.size() >= 3) g_story.last[p[1]] = std::atof(p[2].c_str());
 		}
@@ -356,6 +372,7 @@ namespace
 	{
 		Apps::StarSpotState st;
 		st.unlock = Unlock();
+		for (const auto& s : g_story.steps) st.steps.emplace_back(s.share, s.date);
 		for (const auto& g : g_story.gens) {
 			const int shop = Reviews::FindShop(g.shop), tmpl = Reviews::FindTemplate(g.tmpl);
 			if (shop >= 0 && tmpl >= 0) st.gens.push_back({ shop, tmpl, g.date });
@@ -467,6 +484,19 @@ namespace
 		const double secs = std::chrono::duration<double>(now - g_story.tickAt).count();
 		g_story.tickAt = now;
 		if (secs > 0 && secs < 5) g_story.minutes += secs / 60.0;
+		// unlock steps: the first now; then when play time allows more and 2 game days have passed since the last
+		const double hours = GameHours();
+		if (g_story.steps.empty()) {
+			g_story.steps.push_back({ kUnlockStart, {}, hours });
+			g_story.dirty = g_story.publish = true;
+		} else if (auto& last = g_story.steps.back(); hours < last.hours) {
+			last.hours = hours;  // an older save: count the 2 days from here
+			g_story.dirty = true;
+		} else if (Target() > last.share + 0.001 && hours - last.hours >= kStepGameHours && !a_silent) {
+			g_story.steps.push_back({ Target(), GameDate(), hours });
+			REX::INFO("starspot: more reviews unlocked ({:.0f}% now, {:.1f} hours played)", Unlock() * 100.0, g_story.minutes / 60.0);
+			g_story.dirty = g_story.publish = true;
+		}
 		if (std::abs(Unlock() - g_story.sentUnlock) >= 0.004) g_story.publish = true;
 		if (a_here >= 0) g_watch.recentShop = a_here, g_watch.recentAt = now;
 		const int recent = a_here >= 0 ? a_here : now - g_watch.recentAt < std::chrono::seconds(30) ? g_watch.recentShop : -1;

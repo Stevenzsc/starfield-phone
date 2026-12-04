@@ -60,7 +60,8 @@ T  a template: the app writes a review from it when something happens in the gam
 W  a sentence the player can pick for their own review
    W <stars> <text zh> <text en>
 
-Reviews without a condition unlock over play time, oldest first: 15% of each shop's (at least 2) at first, all
-after 12 hours played. Reviews with conditions show as soon as theirs hold.
+Reviews without a condition unlock over play time, oldest first: 15% of each shop's (at least 2) at first, then
+more with the hours played (all after 72 at the soonest), in steps at least 2 game days apart; a review unlocked in
+a later step shows the game date it unlocked. Reviews with conditions show as soon as theirs hold.
 
 Other languages: the app shows the zh text in Chinese and the en text in every other language.

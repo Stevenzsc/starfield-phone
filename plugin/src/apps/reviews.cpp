@@ -110,11 +110,23 @@ namespace
 	}
 
 	// reviews without conditions unlock over play time, oldest first: at first only a few of each shop's show
-	int Visible(int a_shop)
+	int Count(int a_plain, double a_share)
 	{
-		const int plain = Reviews::Shops()[std::size_t(a_shop)].plain;
-		if (g_state.unlock >= 1.0) return plain;
-		return std::min(plain, std::max(2, int(std::ceil(plain * std::max(0.0, g_state.unlock)))));
+		if (a_share >= 1.0) return a_plain;
+		return std::min(a_plain, std::max(2, int(std::ceil(a_plain * std::max(0.0, a_share)))));
+	}
+	int Visible(int a_shop) { return Count(Reviews::Shops()[std::size_t(a_shop)].plain, g_state.unlock); }
+
+	// the date a review shows: the day it unlocked (a later step), else its own
+	const std::string& ShownDate(const Reviews::Review& a_r)
+	{
+		if (a_r.conds.empty()) {
+			const int plain = Reviews::Shops()[std::size_t(a_r.shop)].plain;
+			for (const auto& [share, date] : g_state.steps) {
+				if (a_r.seq < Count(plain, share)) return date.empty() ? a_r.date : date;
+			}
+		}
+		return a_r.date;
 	}
 
 	bool Closed(int a_shop) { return std::find(g_state.closed.begin(), g_state.closed.end(), a_shop) != g_state.closed.end(); }
@@ -687,7 +699,7 @@ namespace
 			std::vector<Item> list;
 			for (const int i : s.reviews) {
 				const auto& r = Reviews::All()[std::size_t(i)];
-				if (Holds(r)) list.push_back({ 0, i, r.stars, r.date });
+				if (Holds(r)) list.push_back({ 0, i, r.stars, ShownDate(r) });
 			}
 			for (std::size_t i = 0; i < g_state.gens.size(); ++i) {
 				const auto& g = g_state.gens[i];
@@ -722,7 +734,7 @@ namespace
 				}
 				const auto& r = Reviews::All()[std::size_t(it.index)];
 				const auto& a = Reviews::Authors()[std::size_t(r.author)];
-				std::string sub = Date(r.date);
+				std::string sub = Date(it.date);
 				if (a.Regular()) sub += std::string(" · ") + Tr("常驻点评人");
 				b.push_back(Web::Link(Stars(r.stars) + "  " + a.name.Get(), "u:" + std::to_string(r.author), sub));
 				b.push_back(Web::Paragraph(ReviewText(r.text)));
@@ -775,7 +787,7 @@ namespace
 				const auto& r = Reviews::All()[std::size_t(i)];
 				if (!Holds(r)) continue;
 				const auto& s = Reviews::Shops()[std::size_t(r.shop)];
-				b.push_back(Web::Link(Stars(r.stars) + "  " + s.name.Get(), "s:" + std::to_string(r.shop), Date(r.date)));
+				b.push_back(Web::Link(Stars(r.stars) + "  " + s.name.Get(), "s:" + std::to_string(r.shop), Date(ShownDate(r))));
 				b.push_back(Web::Paragraph(ReviewText(r.text)));
 			}
 		}
