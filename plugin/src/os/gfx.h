@@ -75,6 +75,17 @@ namespace Gfx
 	void Icon(Canvas& c, int a_cx, int a_cy, int a_cp, float a_px, Rgb a_color);  // centred by its own bitmap box
 	std::vector<std::string> Wrap(const std::string& a_utf8, float a_px, int a_maxW);
 
+	// a text line as glyph outlines (for vector drawing elsewhere, e.g. a Scaleform Graphics): y grows down, a_y is the
+	// top of the line as in Text. Latin uses a static face (the variable one's contours overlap, which even-odd fills
+	// turn into holes). kind: 0 contour start, 1 line to, 2 quadratic curve (cx, cy) to (x, y); each glyph ends with
+	// kind 3 (fill it). Returns the line's width.
+	struct PathOp
+	{
+		std::uint8_t kind;
+		float        x, y, cx, cy;
+	};
+	float TextOutline(float a_x, float a_y, const char* a_utf8, float a_px, std::vector<PathOp>* a_out);
+
 	// anti-aliased filled disc / ring (ring: line width a_t)
 	void Disc(Canvas& c, float a_cx, float a_cy, float a_r, Rgb a_col, float a_alpha = 1.0f);
 	void Ring(Canvas& c, float a_cx, float a_cy, float a_r, float a_t, Rgb a_col, float a_alpha = 1.0f);

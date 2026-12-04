@@ -89,6 +89,58 @@ namespace Gfx
 		return g_cjk;
 	}
 
+	float TextOutline(float a_x, float a_y, const char* a_utf8, float a_px, std::vector<PathOp>* a_out)
+	{
+		int ascent = 0, descent = 0, gap = 0;
+		stbtt_GetFontVMetrics(&g_cjk.info, &ascent, &descent, &gap);
+		const float baseline = a_y + float(ascent) * stbtt_ScaleForPixelHeight(&g_cjk.info, a_px);
+		const auto  cps = Decode(a_utf8);
+		float       x = a_x;
+		const Face* prev = nullptr;
+		int         prevGlyph = 0;
+		for (const int cp : cps) {
+			int         glyph = 0;
+			const Face* f = &FaceFor(cp, glyph);
+			if (f == &g_latin && g_extra.ok) {  // a static face for outlines
+				if (const int g = stbtt_FindGlyphIndex(&g_extra.info, cp); g != 0) f = &g_extra, glyph = g;
+			}
+			const float scale = stbtt_ScaleForPixelHeight(&f->info, a_px);
+			if (prev == f) x += scale * stbtt_GetGlyphKernAdvance(&f->info, prevGlyph, glyph);
+			if (a_out) {
+				stbtt_vertex* v = nullptr;
+				const int     n = stbtt_GetGlyphShape(&f->info, glyph, &v);
+				float         lx = 0, ly = 0;
+				for (int i = 0; i < n; ++i) {
+					const float px = x + v[i].x * scale, py = baseline - v[i].y * scale;
+					switch (v[i].type) {
+					case STBTT_vmove: a_out->push_back({ 0, px, py, 0, 0 }); break;
+					case STBTT_vline: a_out->push_back({ 1, px, py, 0, 0 }); break;
+					case STBTT_vcurve: a_out->push_back({ 2, px, py, x + v[i].cx * scale, baseline - v[i].cy * scale }); break;
+					case STBTT_vcubic: {  // CFF: a few straight pieces
+						const float c1x = x + v[i].cx * scale, c1y = baseline - v[i].cy * scale;
+						const float c2x = x + v[i].cx1 * scale, c2y = baseline - v[i].cy1 * scale;
+						for (int k = 1; k <= 4; ++k) {
+							const float t = k / 4.0f, u = 1 - t;
+							a_out->push_back({ 1, u * u * u * lx + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * px,
+								u * u * u * ly + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * py, 0, 0 });
+						}
+						break;
+					}
+					default: break;
+					}
+					lx = px, ly = py;
+				}
+				if (n > 0) a_out->push_back({ 3, 0, 0, 0, 0 });
+				stbtt_FreeShape(&f->info, v);
+			}
+			int adv = 0, lsb = 0;
+			stbtt_GetGlyphHMetrics(&f->info, glyph, &adv, &lsb);
+			x += adv * scale;
+			prev = f, prevGlyph = glyph;
+		}
+		return x - a_x;
+	}
+
 	bool HasIcon(int a_cp)
 	{
 		return g_icons.ok && stbtt_FindGlyphIndex(&g_icons.info, a_cp) != 0;
