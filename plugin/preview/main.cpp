@@ -821,6 +821,10 @@ int main(int argc, char** argv)
 	Press(Ui::Key::kEnter);  // the shop the player is in
 	Settle();
 	Sheet(out + "/sp7-starspot-shop-zh.png", 12, 40);
+	Ui::SetSignal(0, "");  // no signal: StarSpot shows only a notice
+	OS::Invalidate();
+	Sheet(out + "/sp8-starspot-offline.png", 12, 40);
+	Ui::SetSignal(3, "飞船中继");
 	{
 		auto v = Ui::GetSettings();
 		v.language = 2;

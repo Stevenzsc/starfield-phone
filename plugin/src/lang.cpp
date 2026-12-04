@@ -331,6 +331,7 @@ namespace
 			{ "%d 条点评 · %d 家店", "%d reviews · %d shops" },
 			{ "这里还没有店铺。", "No shops here yet." },
 			{ "到店提醒", "Shop arrival note" },
+			{ "星点评需要星网信号。回到飞船附近，或去人多的定居点再试。", "StarSpot needs a SolNet signal. Go back near your ship, or try a busy settlement." },
 			// App settings: StarSpot, Messages, Scanner
 			{ "仅手机拿出时", "Phone out only" },
 			{ "仅手机收起时", "Phone away only" },

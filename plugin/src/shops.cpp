@@ -18,6 +18,7 @@
 #include "lang.h"
 #include "os/svc/settings.h"
 #include "reviews.h"
+#include "stats.h"
 #include "ui.h"
 
 #include <atomic>
@@ -241,6 +242,7 @@ namespace
 	{
 		const auto st = Ui::GetSettings();
 		if (st.shopBanner == 0 || (st.shopBanner == 2 && !a_phoneOut) || (st.shopBanner == 3 && a_phoneOut)) return;
+		if (Stats::NetSignal().bars <= 0) return;  // a SolNet service: no signal, no note (it comes again next time)
 		const auto now = std::chrono::steady_clock::now();
 		const auto again = std::chrono::minutes(Svc::Settings::kShopRepeatMinutes[std::size_t(st.shopRepeat)]);
 		if (auto it = g_lastBanner.find(a_shop); it != g_lastBanner.end() && now - it->second < again) return;

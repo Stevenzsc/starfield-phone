@@ -183,8 +183,11 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 隐藏	Скрывать	Hide
 点评语言	Язык отзывов	Review language
 默认排序	Порядок по умолчанию	Default order
-排序	Сортировка	Sort
 星点评	StarSpot	StarSpot
+正在搜索信号…	Поиск сигнала…	Looking for a signal…
+无法连接到星网	Нет связи с СолНет	Can't reach SolNet
+星点评需要星网信号。回到飞船附近，或去人多的定居点再试。	Для StarSpot нужен сигнал SolNet. Вернитесь к кораблю или попробуйте в многолюдном поселении.	StarSpot needs a SolNet signal. Go back near your ship, or try a busy settlement.
+排序	Сортировка	Sort
 没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。	Данные отзывов не найдены. Проверьте папку Data\\SFSE\\Plugins\\PhoneTest\\reviews.	No review data found. Check the Data\\SFSE\\Plugins\\PhoneTest\\reviews folder.
 你在这里	Вы здесь	You are here
 附近	Рядом	Nearby
@@ -250,8 +253,6 @@ TA 的点评	Отзывы автора	Their reviews
 调整数量	Количество	Amount
 取消收藏	Из избранного	Unfavorite
 收藏	В избранное	Favorite
-正在搜索信号…	Поиск сигнала…	Looking for a signal…
-无法连接到星网	Нет связи с СолНет	Can't reach SolNet
 当前没有信号。回到飞船附近，或去人多的定居点再试。	Здесь нет сигнала. Подойдите к своему кораблю или туда, где есть люди, и попробуйте снова.	No signal here. Get close to your ship, or go where people are, and try again.
 离线 · 显示的是缓存内容	Офлайн · сохранённые страницы	Offline · showing cached content
 页面不存在。	Страница не найдена.	Page not found.

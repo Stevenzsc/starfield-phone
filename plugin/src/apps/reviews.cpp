@@ -12,6 +12,7 @@
 #include "os/kit.h"
 #include "os/os.h"
 #include "os/svc/settings.h"
+#include "os/svc/signal.h"
 #include "reviews.h"
 
 #include <algorithm>
@@ -199,6 +200,7 @@ namespace
 
 		bool OnKey(OS::Key a_key) override
 		{
+			if (Svc::Signal::Bars() <= 0) return a_key != OS::Key::kBack;  // offline: only Back (the system closes the app)
 			auto&       p = Cur();
 			const auto  key = Key();
 			switch (a_key) {
@@ -231,8 +233,34 @@ namespace
 			}
 		}
 
+		// StarSpot is a SolNet service: without signal only a notice (-1: not measured since the phone came out)
+		void DrawOffline(Canvas& c, int a_y)
+		{
+			const float H = float(c.h);
+			const int   pad = Pad(c);
+			Prompts(c, { { Tr("退格"), Tr("返回") } });
+			const int   top = Header(c, a_y, Tr("星点评"));
+			const float f = std::max(13.0f, H * 0.04f);
+			m_layout = {};
+			if (Svc::Signal::Bars() < 0) {
+				TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("正在搜索信号…"), f, kDim);
+				return;
+			}
+			if (HasIcon(0xE871)) Icon(c, c.w / 2, top + int(H * 0.12f), 0xE871, H * 0.08f, kDim);
+			TextCentered(c, c.w / 2, top + int(H * 0.2f), Tr("无法连接到星网"), std::max(16.0f, H * 0.05f), kText);
+			int ly = top + int(H * 0.28f);
+			for (const auto& l : Wrap(Tr("星点评需要星网信号。回到飞船附近，或去人多的定居点再试。"), f * 0.85f, c.w - 4 * pad)) {
+				TextCentered(c, c.w / 2, ly, l.c_str(), f * 0.85f, kDim);
+				ly += int(f * 1.25f);
+			}
+		}
+
 		void Draw(Canvas& c, int a_y) override
 		{
+			if (Svc::Signal::Bars() <= 0) {
+				DrawOffline(c, a_y);
+				return;
+			}
 			const float H = float(c.h);
 			const int   pad = Pad(c);
 			auto&       p = Cur();
