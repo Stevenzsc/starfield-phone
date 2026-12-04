@@ -11,11 +11,13 @@
 #include "os/blocks.h"
 #include "os/kit.h"
 #include "os/os.h"
+#include "os/svc/settings.h"
 #include "reviews.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <mutex>
 
@@ -45,6 +47,7 @@ namespace
 	bool Holds(const Reviews::Review& a_r)
 	{
 		if (a_r.conds.empty()) return true;
+		if (!Svc::Settings::Get().shopQuestReviews) return false;  // the player turned the quest-progress ones off
 		const auto& atoms = Reviews::Atoms();
 		if (g_conds.size() != atoms.size()) return false;
 		for (const auto& c : a_r.conds) {
@@ -127,10 +130,57 @@ namespace
 		return a_shops;
 	}
 
+	// a review's text in the language picked in the app's options (the other one when it has only that)
+	const std::string& ReviewText(const Web::Text& a_t)
+	{
+		switch (Svc::Settings::Get().shopLang) {
+		case 1: return a_t.zh.empty() ? a_t.en : a_t.zh;
+		case 2: return a_t.en.empty() ? a_t.zh : a_t.en;
+		default: return a_t.Get();
+		}
+	}
+
+	template <class T>
+	std::string Choice(const T& a_labels, int a_i)
+	{
+		return Tr(a_labels[std::size_t(a_i)]);
+	}
+
 	class ReviewsApp final : public OS::App
 	{
 	public:
 		ReviewsApp() : App({ "starspot", "星点评", "评", 0xE734, 0.12f }) {}  // FavoriteStar icon
+
+		void Options(std::vector<std::pair<std::string, std::string>>& a_rows) const override
+		{
+			static const char* kBanner[] = { "关", "开", "仅手机拿出时", "仅手机收起时" };
+			static const char* kRepeat[] = { "5 分钟", "15 分钟", "30 分钟", "1 小时" };
+			static const char* kLang[] = { "跟随手机", "中文", "English" };
+			static const char* kSortName[] = { "最新", "好评优先", "差评优先" };
+			const auto& v = Svc::Settings::Get();
+			a_rows.emplace_back(Tr("到店提醒"), Choice(kBanner, v.shopBanner));
+			a_rows.emplace_back(Tr("同一家店再次提醒"), Choice(kRepeat, v.shopRepeat));
+			a_rows.emplace_back(Tr("随任务变化的点评"), v.shopQuestReviews ? Tr("显示") : Tr("隐藏"));
+			a_rows.emplace_back(Tr("点评语言"), v.shopLang == 0 ? Tr(kLang[0]) : kLang[v.shopLang]);  // native names
+			a_rows.emplace_back(Tr("默认排序"), Choice(kSortName, v.shopSort));
+		}
+
+		void ChangeOption(int a_row, int a_dir) override
+		{
+			auto v = Svc::Settings::Get();
+			auto wrap = [&](int a_value, int a_count) { return (a_value + a_dir + a_count) % a_count; };
+			switch (a_row) {
+			case 0: v.shopBanner = wrap(v.shopBanner, 4); break;
+			case 1: v.shopRepeat = wrap(v.shopRepeat, int(std::size(Svc::Settings::kShopRepeatMinutes))); break;
+			case 2: v.shopQuestReviews = !v.shopQuestReviews; break;
+			case 3: v.shopLang = wrap(v.shopLang, 3); break;
+			case 4: v.shopSort = wrap(v.shopSort, 3); break;
+			default: return;
+			}
+			Svc::Settings::Set(v);
+			Svc::Settings::Changed();
+			OS::Invalidate();
+		}
 
 		void OnOpen() override
 		{
@@ -243,6 +293,7 @@ namespace
 			auto& p = Cur();
 			p = Page{};
 			p.param = a_param;
+			if (a_screen == kShop) p.sort = Svc::Settings::Get().shopSort;
 			OS::Invalidate();
 		}
 
@@ -317,7 +368,7 @@ namespace
 				std::string sub = Date(r.date);
 				if (a.Regular()) sub += std::string(" · ") + Tr("常驻点评人");
 				b.push_back(Web::Link(Stars(r.stars) + "  " + a.name.Get(), "u:" + std::to_string(r.author), sub));
-				b.push_back(Web::Paragraph(r.text.Get()));
+				b.push_back(Web::Paragraph(ReviewText(r.text)));
 			}
 		}
 
@@ -345,7 +396,7 @@ namespace
 				if (!Holds(r)) continue;
 				const auto& s = Reviews::Shops()[std::size_t(r.shop)];
 				b.push_back(Web::Link(Stars(r.stars) + "  " + s.name.Get(), "s:" + std::to_string(r.shop), Date(r.date)));
-				b.push_back(Web::Paragraph(r.text.Get()));
+				b.push_back(Web::Paragraph(ReviewText(r.text)));
 			}
 		}
 

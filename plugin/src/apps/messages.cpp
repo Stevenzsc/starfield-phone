@@ -6,9 +6,12 @@
 #include "os/app.h"
 #include "os/kit.h"
 #include "os/svc/notify.h"
+#include "os/svc/settings.h"
+#include "os/os.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 
 namespace
 {
@@ -32,6 +35,44 @@ namespace
 		void OnClose() override { Svc::Notify::SetReading(false); }
 		int  Badge() const override { return Svc::Notify::Unread(); }
 		bool Banners() const override { return false; }  // the new message shows in the list
+
+		// what becomes a message, the banner, how many are kept
+		void Options(std::vector<std::pair<std::string, std::string>>& a_rows) const override
+		{
+			const auto& v = Svc::Settings::Get();
+			auto onOff = [](bool a_on) { return std::string(a_on ? Tr("开") : Tr("关")); };
+			a_rows.emplace_back(Tr("新任务目标"), onOff(v.msgObjective));
+			a_rows.emplace_back(Tr("目标完成或失败"), onOff(v.msgQuestDone));
+			a_rows.emplace_back(Tr("角色升级"), onOff(v.msgLevel));
+			a_rows.emplace_back(Tr("电量提醒"), onOff(v.msgBattery));
+			a_rows.emplace_back(Tr("应用通知"), onOff(v.msgApps));
+			a_rows.emplace_back(Tr("消息横幅"), onOff(v.msgBanner));
+			char keep[32];
+			std::snprintf(keep, sizeof(keep), Tr("%d 条"), Svc::Settings::kMsgKeep[std::size_t(v.msgKeep)]);
+			a_rows.emplace_back(Tr("最多保留"), keep);
+		}
+
+		void ChangeOption(int a_row, int a_dir) override
+		{
+			auto v = Svc::Settings::Get();
+			switch (a_row) {
+			case 0: v.msgObjective = !v.msgObjective; break;
+			case 1: v.msgQuestDone = !v.msgQuestDone; break;
+			case 2: v.msgLevel = !v.msgLevel; break;
+			case 3: v.msgBattery = !v.msgBattery; break;
+			case 4: v.msgApps = !v.msgApps; break;
+			case 5: v.msgBanner = !v.msgBanner; break;
+			case 6: {
+				const int n = int(std::size(Svc::Settings::kMsgKeep));
+				v.msgKeep = (v.msgKeep + a_dir + n) % n;
+				break;
+			}
+			default: return;
+			}
+			Svc::Settings::Set(v);
+			Svc::Settings::Changed();
+			OS::Invalidate();
+		}
 
 		bool OnKey(OS::Key a_key) override
 		{

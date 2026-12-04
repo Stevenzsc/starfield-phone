@@ -1,5 +1,6 @@
 #include "os/svc/power.h"
 #include "os/svc/notify.h"
+#include "os/svc/settings.h"
 
 #include "lang.h"
 
@@ -23,7 +24,7 @@ namespace Svc::Power
 	{
 		a_percent = std::clamp(a_percent, 0, 100);
 		if (a_percent == g_percent && a_canCharge == g_canCharge) return kSame;
-		if (a_percent < g_percent) {
+		if (a_percent < g_percent && Settings::Get().msgBattery) {
 			if (g_percent > 20 && a_percent <= 20) Notify::Push(Tr("电量低"), Tr("剩余 20%。到哨站、家园飞船或房产用“充电”充满。"));
 			if (g_percent > 5 && a_percent <= 5) Notify::Push(Tr("电量低"), Tr("剩余 5%，手机即将关机。"));
 		}

@@ -1,4 +1,5 @@
 #include "os/svc/notify.h"
+#include "os/svc/settings.h"
 #include "os/svc/time.h"
 
 #include "lang.h"
@@ -9,7 +10,9 @@
 
 namespace
 {
-	constexpr std::size_t kMaxMessages = 100;
+	constexpr std::size_t kMaxMessages = 200;  // read from the file; Messages' option keeps 50 / 100 / 200
+
+	std::size_t Keep() { return std::size_t(Svc::Settings::kMsgKeep[std::size_t(Svc::Settings::Get().msgKeep)]); }
 
 	std::vector<Svc::Notify::Message> g_messages;  // newest first
 	std::string                       g_file;      // UTF-8; empty until a character is loaded
@@ -54,9 +57,9 @@ namespace Svc::Notify
 		char clock[16], stamp[48];
 		Time::Clock(clock);
 		std::snprintf(stamp, sizeof(stamp), "%s %s", Lang::MonthDay(Time::Get().month, Time::Get().day).c_str(), clock);
-		g_banner = { a_title, a_text, std::chrono::steady_clock::now() + kBannerTime };
+		if (Settings::Get().msgBanner) g_banner = { a_title, a_text, std::chrono::steady_clock::now() + kBannerTime };
 		g_messages.insert(g_messages.begin(), Message{ std::move(a_title), std::move(a_text), stamp });
-		if (g_messages.size() > kMaxMessages) g_messages.resize(kMaxMessages);
+		if (g_messages.size() > Keep()) g_messages.resize(Keep());
 		Save();
 		++g_seq;
 		if (!g_reading) ++g_unread;

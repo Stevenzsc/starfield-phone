@@ -168,6 +168,49 @@ namespace
 		REX::INFO("screen: rotate {} mirror {} aspect {:.3f}", rotate, mirror, aspect);
 	}
 
+	// the apps' own settings in PhoneTest.ini (Settings > App settings): key=<number>, booleans 0 / 1
+	struct IniInt
+	{
+		const char* key;
+		int Ui::Settings::*field;
+	};
+	struct IniBool
+	{
+		const char* key;
+		bool Ui::Settings::*field;
+	};
+	constexpr IniInt kIniInts[] = { { "shop_banner", &Ui::Settings::shopBanner }, { "shop_repeat", &Ui::Settings::shopRepeat },
+		{ "shop_lang", &Ui::Settings::shopLang }, { "shop_sort", &Ui::Settings::shopSort }, { "msg_keep", &Ui::Settings::msgKeep },
+		{ "scan_range", &Ui::Settings::scanRange } };
+	constexpr IniBool kIniBools[] = { { "shop_quest_reviews", &Ui::Settings::shopQuestReviews },
+		{ "msg_objective", &Ui::Settings::msgObjective }, { "msg_quest_done", &Ui::Settings::msgQuestDone },
+		{ "msg_level", &Ui::Settings::msgLevel }, { "msg_battery", &Ui::Settings::msgBattery }, { "msg_apps", &Ui::Settings::msgApps },
+		{ "msg_banner", &Ui::Settings::msgBanner }, { "scan_dead", &Ui::Settings::scanDead }, { "scan_others", &Ui::Settings::scanOthers } };
+
+	// "<key>=" at the start of a_line: the value after it
+	const char* IniValue(const std::string& a_line, const char* a_key)
+	{
+		const std::size_t n = std::strlen(a_key);
+		return a_line.size() > n && a_line.compare(0, n, a_key) == 0 && a_line[n] == '=' ? a_line.c_str() + n + 1 : nullptr;
+	}
+
+	bool AppIniLine(const std::string& a_line, Ui::Settings* a_into)
+	{
+		for (const auto& k : kIniInts) {
+			if (const char* v = IniValue(a_line, k.key)) {
+				if (a_into) a_into->*k.field = std::atoi(v);
+				return true;
+			}
+		}
+		for (const auto& k : kIniBools) {
+			if (const char* v = IniValue(a_line, k.key)) {
+				if (a_into) a_into->*k.field = std::atoi(v) != 0;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// brightness=<10..100> and open_key=<index into Ui's open-key choices> in PhoneTest.ini (Settings app)
 	void LoadSettings()
 	{
@@ -186,8 +229,7 @@ namespace
 				st.sound = std::atoi(line.c_str() + 6) != 0;
 			} else if (line.rfind("vibration=", 0) == 0) {
 				st.vibration = std::atoi(line.c_str() + 10) != 0;
-			} else if (line.rfind("shop_banner=", 0) == 0) {
-				st.shopBanner = std::atoi(line.c_str() + 12) != 0;
+			} else if (AppIniLine(line, &st)) {
 			} else if (line.rfind("music_volume=", 0) == 0) {
 				st.musicVolume = std::atoi(line.c_str() + 13);
 			} else if (line.rfind("music_shuffle=", 0) == 0) {
@@ -267,7 +309,7 @@ namespace
 				const bool ours = line.rfind("brightness=", 0) == 0 || line.rfind("open_key=", 0) == 0 || line.rfind("sound=", 0) == 0 ||
 				                  line.rfind("vibration=", 0) == 0 || line.rfind("music_volume=", 0) == 0 || line.rfind("language=", 0) == 0 ||
 				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0 || line.rfind("music_shuffle=", 0) == 0 ||
-				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0 || line.rfind("shop_banner=", 0) == 0;
+				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0 || AppIniLine(line, nullptr);
 				if (!ours) {
 					lines.push_back(line);
 				}
@@ -284,7 +326,8 @@ namespace
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
 		lines.push_back("battery=" + std::to_string(st.battery));
 		if (st.casino) lines.push_back("casino=1");
-		lines.push_back(std::string("shop_banner=") + (st.shopBanner ? "1" : "0"));
+		for (const auto& k : kIniInts) lines.push_back(std::string(k.key) + "=" + std::to_string(st.*k.field));
+		for (const auto& k : kIniBools) lines.push_back(std::string(k.key) + "=" + (st.*k.field ? "1" : "0"));
 		std::ofstream out(kIniPath, std::ios::trunc);
 		for (const auto& l : lines) {
 			out << l << '\n';
@@ -1664,6 +1707,8 @@ namespace
 				REX::INFO("message: {} | {}", ch.title, ch.text);
 				if (ch.kind) Stats::FeedEvent(ch.kind == 1 ? "quest_new" : ch.kind == 2 ? "quest_done" : "quest_fail", ch.quest.empty() ? ch.title : ch.quest, ch.goal);
 				ExtData::QuestChange(ch.kind, ch.quest.empty() ? ch.title : ch.quest, ch.goal);
+				const auto st = Ui::GetSettings();  // Messages' options: which changes become messages
+				if (ch.kind == 1 ? !st.msgObjective : !st.msgQuestDone) continue;
 				Ui::PushMessage(std::move(ch.title), std::move(ch.text));
 				buzz = true;
 			}
@@ -1671,10 +1716,12 @@ namespace
 			const int  level = Stats::PlayerLevel();
 			// a level reached again after loading an older save was announced already: once per level
 			if (!silent && lastLevel > 0 && level == lastLevel + 1 && !Net::HasMail("level", std::to_string(level))) {
-				Ui::PushMessage(Tr("角色"), Tr("升级到 ") + std::to_string(level) + Tr(" 级"));
 				Stats::FeedEvent("level", std::to_string(level), "");
 				ExtData::LevelUp(level);
-				buzz = true;
+				if (Ui::GetSettings().msgLevel) {
+					Ui::PushMessage(Tr("角色"), Tr("升级到 ") + std::to_string(level) + Tr(" 级"));
+					buzz = true;
+				}
 			}
 			if (buzz) {
 				Buzz(0.25f, 0.45f, 0.3f);  // new message (the game plays its own quest / level sounds)

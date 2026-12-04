@@ -124,9 +124,18 @@
 GPS 无信号	Нет сигнала GPS	GPS no signal
 查看	Смотреть	View
 滚动	Прокрутка	Scroll
+开	Вкл.	On
+关	Выкл.	Off
+新任务目标	Новые цели	New objectives
+目标完成或失败	Цели выполнены или провалены	Objectives done or failed
+角色升级	Новый уровень	Level ups
+电量提醒	Предупреждения о заряде	Battery warnings
+应用通知	Уведомления приложений	App notifications
+消息横幅	Баннер сообщений	Message banner
+%d 条	%d	%d
+最多保留	Хранить не более	Keep at most
 确认清除	Подтвердить	Confirm
 全部清除	Очистить всё	Clear all
-%d 条	%d	%d
 消息	Сообщения	Messages
 没有消息	Нет сообщений	No messages
 任务目标更新、升级会出现在这里	Здесь появятся обновления заданий и новые уровни	Quest updates and level-ups appear here
@@ -157,8 +166,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 随机播放	Перемешать	Shuffle
 系统媒体	Медиа Windows	System media
 本地音乐	Моя музыка	My music
-开	Вкл.	On
-关	Выкл.	Off
 详情	Подробнее	Details
 任务	Задания	Quests
 没有进行中的任务	Нет активных заданий	No active quests
@@ -169,6 +176,13 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 未追踪	Не отслеживается	Not tracked
 暂无点评	Отзывов пока нет	No reviews yet
 %.1f★ · %d 条点评	%.1f★ · отзывов: %d	%.1f★ · %d reviews
+到店提醒	Уведомление о заведении	Shop arrival note
+同一家店再次提醒	Повтор для того же заведения	Same shop again after
+随任务变化的点评	Отзывы по ходу заданий	Quest-progress reviews
+显示	Показывать	Show
+隐藏	Скрывать	Hide
+点评语言	Язык отзывов	Review language
+默认排序	Порядок по умолчанию	Default order
 排序	Сортировка	Sort
 星点评	StarSpot	StarSpot
 没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。	Данные отзывов не найдены. Проверьте папку Data\\SFSE\\Plugins\\PhoneTest\\reviews.	No review data found. Check the Data\\SFSE\\Plugins\\PhoneTest\\reviews folder.
@@ -198,6 +212,9 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 TA 的点评	Отзывы автора	Their reviews
 %d 条点评 · %d 家店	отзывов: %d · заведений: %d	%d reviews · %d shops
 这里还没有店铺。	Здесь пока нет заведений.	No shops here yet.
+扫描范围	Радиус сканирования	Scan range
+显示尸体	Показывать мёртвых	Show the dead
+显示其他人	Показывать остальных	Show everyone else
 范围 %.0f m	Радиус %.0f м	Range %.0f m
 敌对 %d	Враги: %d	Hostile %d
 扫描仪	Сканер	Scanner
@@ -215,7 +232,6 @@ TA 的点评	Отзывы автора	Their reviews
 手柄震动	Вибрация	Rumble
 手柄打开	Геймпад	Pad opens
 电池消耗	Расход батареи	Battery drain
-到店提醒	Уведомление о заведении	Shop arrival note
 应用设置	Настройки приложений	App settings
 关于手机	О телефоне	About phone
 设备	Устройство	Device
@@ -440,6 +456,16 @@ QQ音乐	QQ Music	QQ Music
 排序：最新	Сортировка: новые	Sort: newest
 排序：好评优先	Сортировка: сначала лучшие	Sort: best first
 排序：差评优先	Сортировка: сначала худшие	Sort: worst first
+仅手机拿出时	Только с телефоном в руке	Phone out only
+仅手机收起时	Только с убранным телефоном	Phone away only
+5 分钟	5 мин	5 min
+15 分钟	15 мин	15 min
+30 分钟	30 мин	30 min
+1 小时	1 час	1 hour
+跟随手机	Язык телефона	Phone language
+最新	Новые	Newest
+好评优先	Сначала лучшие	Best first
+差评优先	Сначала худшие	Worst first
 即将推出	Скоро	Coming soon
 暂无数据	Нет данных	No data
 自动	Авто	Auto

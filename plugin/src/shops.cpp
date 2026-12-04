@@ -208,10 +208,14 @@ namespace
 		reinterpret_cast<fn_t>(kNotification.address())(nullptr, 0, nullptr, &text);
 	}
 
+	// StarSpot's options: shopBanner 1 always, 2 only with the phone out (banner), 3 only with it away (HUD note)
 	void Arrive(int a_shop, bool a_phoneOut)
 	{
+		const auto st = Ui::GetSettings();
+		if (st.shopBanner == 0 || (st.shopBanner == 2 && !a_phoneOut) || (st.shopBanner == 3 && a_phoneOut)) return;
 		const auto now = std::chrono::steady_clock::now();
-		if (auto it = g_lastBanner.find(a_shop); it != g_lastBanner.end() && now - it->second < std::chrono::minutes(15)) return;
+		const auto again = std::chrono::minutes(Svc::Settings::kShopRepeatMinutes[std::size_t(st.shopRepeat)]);
+		if (auto it = g_lastBanner.find(a_shop); it != g_lastBanner.end() && now - it->second < again) return;
 		g_lastBanner[a_shop] = now;
 		const auto summary = Apps::ReviewsSummary(a_shop);
 		if (summary.empty()) return;
@@ -319,7 +323,7 @@ namespace Shops
 		g_here = here;
 		g_near = nearList;
 		Apps::ReviewsSetNear(here, std::move(nearList));
-		if (arrived && !a_silent && Ui::GetSettings().shopBanner) Arrive(here, a_phoneOut);
+		if (arrived && !a_silent) Arrive(here, a_phoneOut);
 	}
 
 	int              Here() { return g_here; }

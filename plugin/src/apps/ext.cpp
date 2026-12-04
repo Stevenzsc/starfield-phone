@@ -523,7 +523,7 @@ namespace Ui
 		{
 			std::lock_guard lk(OS::Lock());
 			const ExtApp* app = At(a_app);
-			if (!app) return;
+			if (!app || !Svc::Settings::Get().msgApps) return;  // Messages' option
 			if (a_title.empty()) a_title = app->Label();
 		}
 		PushMessage(std::move(a_title), std::move(a_text));
@@ -747,7 +747,7 @@ namespace Ui
 		if (a_action == "message") {
 			const auto title = str("title").empty() ? std::string(app->Label()) : str("title");
 			const auto text = str("text");
-			g_deferred.push_back([title, text]() { PushMessage(title, text); });
+			if (Svc::Settings::Get().msgApps) g_deferred.push_back([title, text]() { PushMessage(title, text); });
 			answer(true, "{}");
 			return 0;
 		}
