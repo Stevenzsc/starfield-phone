@@ -9,7 +9,6 @@
 
 #include "camera.h"
 #include "lang.h"
-#include "overlay.h"
 #include "gallery.h"
 #include "screen.h"
 #include "ui.h"
@@ -68,14 +67,11 @@ namespace
 	// IDXGISwapChain vtable slots (dxgi.h / dxgi1_2.h declaration order)
 	constexpr int kSlotPresent = 8;
 	constexpr int kSlotPresent1 = 22;
-	constexpr int kSlotSetColorSpace1 = 38;  // IDXGISwapChain3
 
 	using Present_t = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
 	using Present1_t = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
-	using SetColorSpace1_t = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain3*, DXGI_COLOR_SPACE_TYPE);
-	Present_t        g_present = nullptr;
-	Present1_t       g_present1 = nullptr;
-	SetColorSpace1_t g_setColorSpace1 = nullptr;
+	Present_t  g_present = nullptr;
+	Present1_t g_present1 = nullptr;
 
 	std::atomic_bool g_open{ false };
 	std::atomic_bool g_photoRequested{ false };
@@ -610,7 +606,6 @@ namespace
 	{
 		if (!(a_flags & DXGI_PRESENT_TEST)) {
 			OnPresent(a_this);
-			Overlay::Present(a_this);  // after the camera's copy: photos stay clean
 		}
 		return g_present(a_this, a_sync, a_flags);
 	}
@@ -619,18 +614,8 @@ namespace
 	{
 		if (!(a_flags & DXGI_PRESENT_TEST)) {
 			OnPresent(a_this);
-			Overlay::Present(a_this);
 		}
 		return g_present1(a_this, a_sync, a_flags, a_params);
-	}
-
-	HRESULT STDMETHODCALLTYPE SetColorSpace1_Hook(IDXGISwapChain3* a_this, DXGI_COLOR_SPACE_TYPE a_cs)
-	{
-		const HRESULT hr = g_setColorSpace1(a_this, a_cs);
-		if (SUCCEEDED(hr)) {
-			Overlay::SetColorSpace(int(a_cs));
-		}
-		return hr;
 	}
 
 	template <class T>
@@ -653,7 +638,6 @@ namespace Camera
 	bool Install(LogFn a_log)
 	{
 		g_log = a_log;
-		Overlay::SetLog(a_log);
 
 		const HINSTANCE inst = GetModuleHandleW(nullptr);
 		WNDCLASSEXW     wc{};
@@ -686,7 +670,6 @@ namespace Camera
 			auto** vt = *reinterpret_cast<void***>(sc);
 			Patch(vt, kSlotPresent, &Present_Hook, g_present, "IDXGISwapChain::Present");
 			Patch(vt, kSlotPresent1, &Present1_Hook, g_present1, "IDXGISwapChain1::Present1");
-			Patch(vt, kSlotSetColorSpace1, &SetColorSpace1_Hook, g_setColorSpace1, "IDXGISwapChain3::SetColorSpace1");
 			ok = g_present && g_present1;
 		} else {
 			Log("camera: dummy swap chain failed; camera viewfinder disabled");

@@ -824,13 +824,6 @@ int main(int argc, char** argv)
 	Ui::SetSignal(0, "");  // no signal: StarSpot shows only a notice
 	OS::Invalidate();
 	Sheet(out + "/sp8-starspot-offline.png", 12, 40);
-	for (const int screenH : { 1080, 2160 }) {  // the arrival card drawn on the game's picture (Overlay)
-		std::vector<std::uint8_t> card;
-		int                       w = 0, h = 0;
-		if (Apps::ReviewsCard(Reviews::FindShop("001440C4"), screenH, card, w, h)) {
-			stbi_write_png((out + "/sp9-starspot-card-" + std::to_string(screenH) + ".png").c_str(), w, h, 4, card.data(), w * 4);
-		}
-	}
 	Ui::SetSignal(3, "飞船中继");
 	{
 		auto v = Ui::GetSettings();

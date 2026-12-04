@@ -300,8 +300,6 @@ namespace
 			{ "星点评", "StarSpot" },
 			{ "暂无点评", "No reviews yet" },
 			{ "%.1f★ · %d 条点评", "%.1f★ · %d reviews" },
-			{ "%.1f · %d 条点评", "%.1f · %d reviews" },
-			{ "你已到达", "You're here" },
 			{ "排序", "Sort" },
 			{ "没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。", "No review data found. Check the Data\\SFSE\\Plugins\\PhoneTest\\reviews folder." },
 			{ "你在这里", "You are here" },
