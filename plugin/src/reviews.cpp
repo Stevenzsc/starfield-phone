@@ -1,0 +1,347 @@
+// StarSpot review data: the TSV files of Data\SFSE\Plugins\PhoneTest\reviews\ (defaults/reviews/README.txt).
+
+#include "reviews.h"
+
+#include "lang.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <set>
+#include <sstream>
+
+namespace
+{
+	std::vector<Reviews::Shop>   g_shops;
+	std::vector<Reviews::Review> g_reviews;
+	std::vector<Reviews::Author> g_authors;
+	std::vector<std::string>     g_atoms;
+	std::map<std::string, int, std::less<>> g_shopIndex, g_authorIndex;
+
+	std::vector<std::string> Split(const std::string& a_line, char a_sep)
+	{
+		std::vector<std::string> out;
+		std::size_t              at = 0;
+		for (;;) {
+			const auto next = a_line.find(a_sep, at);
+			out.push_back(a_line.substr(at, next == std::string::npos ? std::string::npos : next - at));
+			if (next == std::string::npos) break;
+			at = next + 1;
+		}
+		return out;
+	}
+
+	std::string Trim(std::string a_s)
+	{
+		while (!a_s.empty() && (a_s.back() == '\r' || a_s.back() == ' ')) a_s.pop_back();
+		std::size_t i = 0;
+		while (i < a_s.size() && a_s[i] == ' ') ++i;
+		return a_s.substr(i);
+	}
+
+	std::string Field(const std::vector<std::string>& a_p, std::size_t a_i)
+	{
+		if (a_i >= a_p.size()) return {};
+		auto s = Trim(a_p[a_i]);
+		return s == "-" ? std::string{} : s;
+	}
+
+	std::vector<std::string> List(const std::string& a_field)
+	{
+		std::vector<std::string> out;
+		if (a_field.empty()) return out;
+		for (auto& s : Split(a_field, ',')) {
+			s = Trim(s);
+			if (!s.empty() && s != "-") out.push_back(s);
+		}
+		return out;
+	}
+
+	bool ValidDate(const std::string& a_d)
+	{
+		if (a_d.size() != 10 || a_d[4] != '-' || a_d[7] != '-') return false;
+		for (std::size_t i : { 0u, 1u, 2u, 3u, 5u, 6u, 8u, 9u }) {
+			if (a_d[i] < '0' || a_d[i] > '9') return false;
+		}
+		const int m = std::atoi(a_d.c_str() + 5), d = std::atoi(a_d.c_str() + 8);
+		return m >= 1 && m <= 12 && d >= 1 && d <= 31;
+	}
+
+	bool ValidAtom(const std::string& a_atom)
+	{
+		const auto colon = a_atom.rfind(':');
+		if (colon == std::string::npos || colon + 1 >= a_atom.size()) return false;
+		for (std::size_t i = colon + 1; i < a_atom.size(); ++i) {
+			if (a_atom[i] < '0' || a_atom[i] > '9') return false;
+		}
+		std::string plugin;
+		unsigned    id = 0;
+		return Reviews::SplitId(std::string_view(a_atom).substr(0, colon), plugin, id);
+	}
+
+	int AuthorIndex(const std::string& a_en, const std::string& a_zh)
+	{
+		const auto key = a_en.empty() ? a_zh : a_en;
+		if (auto it = g_authorIndex.find(key); it != g_authorIndex.end()) return it->second;
+		Reviews::Author a;
+		a.en = key;
+		a.name = { a_zh.empty() ? key : a_zh, key, {} };
+		g_authors.push_back(std::move(a));
+		return g_authorIndex[key] = int(g_authors.size()) - 1;
+	}
+
+	struct Parser
+	{
+		void (*log)(const char*) = nullptr;
+		int  problems = 0;
+
+		void Warn(const std::string& a_file, int a_line, const char* a_what)
+		{
+			if (++problems > 40 || !log) return;
+			char buf[512];
+			std::snprintf(buf, sizeof(buf), "reviews: %s line %d: %s", a_file.c_str(), a_line, a_what);
+			log(buf);
+		}
+
+		void File(const std::string& a_name, const std::string& a_text)
+		{
+			std::istringstream in(a_text);
+			std::string        line;
+			int                n = 0;
+			while (std::getline(in, line)) {
+				++n;
+				if (n == 1 && line.size() >= 3 && static_cast<unsigned char>(line[0]) == 0xEF) line.erase(0, 3);  // BOM
+				while (!line.empty() && line.back() == '\r') line.pop_back();
+				if (line.empty() || line[0] == '#') continue;
+				const auto p = Split(line, '\t');
+				const auto kind = Trim(p[0]);
+				if (kind == "S") Shop(a_name, n, p);
+				else if (kind == "M") Where(a_name, n, p);
+				else if (kind == "R") Review(a_name, n, p);
+				else if (kind == "A") Profile(a_name, n, p);
+				else Warn(a_name, n, "unknown line kind");
+			}
+		}
+
+		Reviews::Shop& ShopFor(const std::string& a_key)
+		{
+			if (auto it = g_shopIndex.find(a_key); it != g_shopIndex.end()) return g_shops[std::size_t(it->second)];
+			Reviews::Shop s;
+			s.key = a_key;
+			g_shops.push_back(std::move(s));
+			g_shopIndex[a_key] = int(g_shops.size()) - 1;
+			return g_shops.back();
+		}
+
+		void Shop(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			const auto key = Field(p, 1);
+			if (p.size() < 10 || key.empty() || (Field(p, 4).empty() && Field(p, 5).empty())) return Warn(a_file, a_line, "S needs 10 fields");
+			auto& s = ShopFor(key);
+			s.hot = Field(p, 2) == "hot";
+			s.type = Field(p, 3);
+			s.name = { Field(p, 4), Field(p, 5), {} };
+			s.tags = { Field(p, 6), Field(p, 7), {} };
+			s.blurb = { Field(p, 8), Field(p, 9), {} };
+			named.insert(key);
+		}
+
+		void Where(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			const auto key = Field(p, 1);
+			if (p.size() < 6 || key.empty()) return Warn(a_file, a_line, "M needs 6 fields");
+			auto& s = ShopFor(key);
+			s.refs = List(Field(p, 2));
+			s.cells = List(Field(p, 3));
+			s.chest = Field(p, 4);
+			s.location = Field(p, 5);
+		}
+
+		void Review(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			if (p.size() < 8) return Warn(a_file, a_line, "R needs 8 fields");
+			const auto key = Field(p, 1);
+			const int  stars = std::atoi(Field(p, 2).c_str());
+			const auto date = Field(p, 3);
+			if (key.empty() || stars < 1 || stars > 5) return Warn(a_file, a_line, "R: bad shop or stars");
+			if (!ValidDate(date)) return Warn(a_file, a_line, "R: date must be YYYY-MM-DD");
+			Reviews::Review r;
+			ShopFor(key);
+			r.shop = g_shopIndex[key];
+			r.stars = stars;
+			r.date = date;
+			r.author = AuthorIndex(Field(p, 5), Field(p, 4));
+			r.text = { Field(p, 6), Field(p, 7), {} };
+			if (r.text.Empty()) return Warn(a_file, a_line, "R: no text");
+			for (auto& c : List(Field(p, 8))) {
+				Reviews::Cond cond;
+				cond.negate = c[0] == '!';
+				cond.atom = cond.negate ? c.substr(1) : c;
+				if (!ValidAtom(cond.atom)) return Warn(a_file, a_line, "R: bad condition (quest:stage)");
+				r.conds.push_back(std::move(cond));
+			}
+			g_reviews.push_back(std::move(r));
+		}
+
+		void Profile(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			if (p.size() < 7 || Field(p, 1).empty()) return Warn(a_file, a_line, "A needs 7 fields");
+			auto& a = g_authors[std::size_t(AuthorIndex(Field(p, 1), Field(p, 2)))];
+			if (!Field(p, 2).empty()) a.name = { Field(p, 2), a.en, {} };
+			a.title = { Field(p, 3), Field(p, 4), {} };
+			a.bio = { Field(p, 5), Field(p, 6), {} };
+			a.profile = true;
+		}
+
+		std::set<std::string> named;  // shops with an S line
+	};
+
+	void Finish(Parser& a_p)
+	{
+		// shops without an S line (reviews or M lines for a shop no file names) are dropped with their reviews
+		std::vector<int> remap(g_shops.size(), -1);
+		std::vector<Reviews::Shop> shops;
+		for (std::size_t i = 0; i < g_shops.size(); ++i) {
+			if (a_p.named.count(g_shops[i].key)) {
+				remap[i] = int(shops.size());
+				shops.push_back(std::move(g_shops[i]));
+			}
+		}
+		g_shops = std::move(shops);
+		g_shopIndex.clear();
+		for (std::size_t i = 0; i < g_shops.size(); ++i) g_shopIndex[g_shops[i].key] = int(i);
+		std::vector<Reviews::Review> reviews;
+		for (auto& r : g_reviews) {
+			if (r.shop >= 0 && remap[std::size_t(r.shop)] >= 0) {
+				r.shop = remap[std::size_t(r.shop)];
+				reviews.push_back(std::move(r));
+			}
+		}
+		g_reviews = std::move(reviews);
+		// newest first per shop and author
+		std::vector<int> order(g_reviews.size());
+		for (std::size_t i = 0; i < order.size(); ++i) order[i] = int(i);
+		std::stable_sort(order.begin(), order.end(), [](int a, int b) { return g_reviews[std::size_t(a)].date > g_reviews[std::size_t(b)].date; });
+		std::set<std::string> atoms;
+		std::vector<std::set<int>> authorShops(g_authors.size());
+		for (const int i : order) {
+			const auto& r = g_reviews[std::size_t(i)];
+			g_shops[std::size_t(r.shop)].reviews.push_back(i);
+			g_authors[std::size_t(r.author)].reviews.push_back(i);
+			authorShops[std::size_t(r.author)].insert(r.shop);
+			for (const auto& c : r.conds) atoms.insert(c.atom);
+		}
+		for (std::size_t i = 0; i < g_authors.size(); ++i) g_authors[i].shops = int(authorShops[i].size());
+		g_atoms.assign(atoms.begin(), atoms.end());
+		if (a_p.log) {
+			char buf[160];
+			std::snprintf(buf, sizeof(buf), "reviews: %zu shops, %zu reviews, %zu reviewers, %zu quest checks, %d problems", g_shops.size(), g_reviews.size(),
+				g_authors.size(), g_atoms.size(), a_p.problems);
+			a_p.log(buf);
+		}
+	}
+
+	void Clear()
+	{
+		g_shops.clear();
+		g_reviews.clear();
+		g_authors.clear();
+		g_atoms.clear();
+		g_shopIndex.clear();
+		g_authorIndex.clear();
+	}
+}
+
+namespace Reviews
+{
+	void Load(const std::string& a_folder, void (*a_log)(const char*))
+	{
+		namespace fs = std::filesystem;
+		std::vector<std::pair<std::string, std::string>> files;
+		std::error_code                                  ec;
+		const fs::path dir(std::u8string(a_folder.begin(), a_folder.end()));
+		std::vector<fs::path> paths;
+		for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+			const auto ext = it->path().extension().u8string();
+			if (it->is_regular_file(ec) && (ext == u8".tsv" || ext == u8".TSV")) paths.push_back(it->path());
+		}
+		std::sort(paths.begin(), paths.end());
+		for (const auto& p : paths) {
+			std::ifstream in(p, std::ios::binary);
+			if (!in) continue;
+			std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+			if (text.size() > 16 * 1024 * 1024) continue;  // not a review file
+			const auto name = p.filename().u8string();
+			files.emplace_back(std::string(name.begin(), name.end()), std::move(text));
+		}
+		LoadText(files, a_log);
+	}
+
+	void LoadText(const std::vector<std::pair<std::string, std::string>>& a_files, void (*a_log)(const char*))
+	{
+		Clear();
+		Parser p;
+		p.log = a_log;
+		for (const auto& [name, text] : a_files) p.File(name, text);
+		Finish(p);
+	}
+
+	const std::vector<Shop>&        Shops() { return g_shops; }
+	const std::vector<Review>&      All() { return g_reviews; }
+	const std::vector<Author>&      Authors() { return g_authors; }
+	const std::vector<std::string>& Atoms() { return g_atoms; }
+
+	int FindShop(std::string_view a_key)
+	{
+		const auto it = g_shopIndex.find(a_key);
+		return it == g_shopIndex.end() ? -1 : it->second;
+	}
+
+	bool SplitId(std::string_view a_text, std::string& a_plugin, unsigned& a_id)
+	{
+		const auto colon = a_text.find(':');
+		a_plugin = colon == std::string_view::npos ? std::string{} : std::string(a_text.substr(0, colon));
+		const auto hex = colon == std::string_view::npos ? a_text : a_text.substr(colon + 1);
+		if (hex.empty() || hex.size() > 8 || (colon != std::string_view::npos && a_plugin.empty())) return false;
+		unsigned v = 0;
+		for (const char ch : hex) {
+			const int d = ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1;
+			if (d < 0) return false;
+			v = v * 16 + unsigned(d);
+		}
+		a_id = v;
+		return true;
+	}
+
+	const char* TypeName(const std::string& a_type)
+	{
+		struct Name
+		{
+			const char *type, *zh, *en;
+		};
+		static constexpr Name kNames[] = {
+			{ "bar", "酒吧", "Bars" }, { "food", "餐饮", "Food" }, { "cafe", "咖啡茶饮", "Coffee & tea" }, { "club", "夜店", "Clubs" },
+			{ "general", "杂货", "General goods" }, { "weapons", "武器", "Weapons" }, { "armor", "护甲宇航服", "Armor & spacesuits" },
+			{ "clothing", "服饰", "Clothing" }, { "medical", "医疗", "Medical" }, { "ship", "造船厂", "Staryards" }, { "trade", "贸易", "Trade" },
+			{ "books", "书店", "Books" }, { "curios", "古玩", "Curios" }, { "minerals", "矿石", "Minerals" }, { "drugs", "药品", "Pharmacy" },
+			{ "hotel", "住宿", "Lodging" }, { "casino", "娱乐", "Entertainment" }, { "", "其他", "Other" },
+		};
+		for (const auto& n : kNames) {
+			if (a_type == n.type || !*n.type) return Lang::Pick(n.zh, n.en);
+		}
+		return "";
+	}
+
+	int TypeIcon(const std::string& a_type)
+	{
+		if (a_type == "bar" || a_type == "club" || a_type == "food" || a_type == "cafe" || a_type == "hotel" || a_type == "casino") return 0xE7FC;
+		if (a_type == "medical" || a_type == "drugs") return 0xE95E;
+		if (a_type == "ship") return 0xE709;
+		if (a_type == "weapons" || a_type == "armor") return 0xE7C1;
+		if (a_type == "books") return 0xE736;
+		return 0xE719;
+	}
+}

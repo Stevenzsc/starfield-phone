@@ -21,6 +21,7 @@ namespace Svc::Settings
 		int  padOpen = 1;        // Gamepad::Open: how the controller takes the phone out (0 off)
 		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
 		bool casino = false;     // the hidden dice app is installed (from its SolNet forum link)
+		bool shopBanner = true;  // StarSpot: a banner (phone out) or HUD note (phone away) when the player enters a shop
 	};
 
 	const Values& Get();

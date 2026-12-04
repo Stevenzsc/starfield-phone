@@ -1,0 +1,456 @@
+// StarSpot (星点评): shop reviews of the Settled Systems. Data: reviews.h (TSV files). The game side tells which shop the
+// player is in and which are near ("shops:near"), how many credits a merchant has left ("shops:credits:<shop>") and
+// which quest checks hold ("shops:conds"); reviews with quest conditions show only while theirs hold.
+//
+// Screens: 0 home (here, nearby, categories, top list, regulars), 1 shop, 2 reviewer, 3 shop list. Every screen is a
+// SolNet block page (os/blocks.h); links are "s:<shop>", "u:<author>", "l:<list>", "sort".
+
+#include "apps/apps.h"
+#include "lang.h"
+#include "os/app.h"
+#include "os/blocks.h"
+#include "os/kit.h"
+#include "os/os.h"
+#include "reviews.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <mutex>
+
+namespace
+{
+	using namespace Gfx;
+	using namespace Kit;
+
+	enum ScreenId : int
+	{
+		kHome = 0,
+		kShop = 1,
+		kAuthor = 2,
+		kList = 3,
+	};
+
+	// lists (kList param): -1 all shops, -2 top rated, -3 regular reviewers, -4 nearby, >= 0 a type index in g_types
+	constexpr int kAll = -1, kTop = -2, kRegulars = -3, kNear = -4;
+
+	// game side state (OS lock)
+	int                         g_here = -1;
+	std::vector<int>            g_near;
+	std::map<int, long long>    g_credits;  // shop -> credits left, -1 unknown
+	std::vector<signed char>    g_conds;    // per Reviews::Atoms(): 1 holds, 0 not; empty: not known yet
+	std::vector<std::string>    g_types;    // shop types in first-seen order
+
+	bool Holds(const Reviews::Review& a_r)
+	{
+		if (a_r.conds.empty()) return true;
+		const auto& atoms = Reviews::Atoms();
+		if (g_conds.size() != atoms.size()) return false;
+		for (const auto& c : a_r.conds) {
+			const auto it = std::lower_bound(atoms.begin(), atoms.end(), c.atom);
+			if (it == atoms.end() || *it != c.atom) return false;
+			const bool done = g_conds[std::size_t(it - atoms.begin())] > 0;
+			if (done == c.negate) return false;
+		}
+		return true;
+	}
+
+	struct Score
+	{
+		int    n = 0;
+		double avg = 0;
+	};
+	Score ScoreOf(const std::vector<int>& a_reviews)
+	{
+		Score s;
+		long  sum = 0;
+		for (const int i : a_reviews) {
+			const auto& r = Reviews::All()[std::size_t(i)];
+			if (!Holds(r)) continue;
+			++s.n;
+			sum += r.stars;
+		}
+		s.avg = s.n ? double(sum) / s.n : 0;
+		return s;
+	}
+
+	std::string Stars(int a_n)
+	{
+		std::string s;
+		for (int i = 0; i < 5; ++i) s += i < a_n ? "★" : "☆";
+		return s;
+	}
+
+	std::string ScoreText(const Score& a_s)
+	{
+		if (!a_s.n) return Tr("暂无点评");
+		char buf[96];
+		std::snprintf(buf, sizeof(buf), Tr("%.1f★ · %d 条点评"), a_s.avg, a_s.n);
+		return buf;
+	}
+
+	std::string Grouped(long long a_v)
+	{
+		std::string d = std::to_string(a_v < 0 ? -a_v : a_v);
+		for (int i = int(d.size()) - 3; i > 0; i -= 3) d.insert(std::size_t(i), ",");
+		return (a_v < 0 ? "-" : "") + d;
+	}
+
+	std::string Date(const std::string& a_iso)
+	{
+		const unsigned y = unsigned(std::atoi(a_iso.c_str())), m = unsigned(std::atoi(a_iso.c_str() + 5)), d = unsigned(std::atoi(a_iso.c_str() + 8));
+		return m >= 1 && m <= 12 ? Lang::Date(y, m - 1, d) : a_iso;
+	}
+
+	Web::Block ShopLink(int a_shop, const char* a_prefix = nullptr)
+	{
+		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
+		std::string sub = ScoreText(ScoreOf(s.reviews)) + " · " + (Reviews::TypeName(s.type));
+		auto        b = Web::Link((a_prefix ? std::string(a_prefix) : std::string{}) + s.name.Get(), "s:" + std::to_string(a_shop), sub);
+		b.icon = Reviews::TypeIcon(s.type);
+		return b;
+	}
+
+	// shops sorted best first (rating, then number of reviews)
+	std::vector<int> Ranked(std::vector<int> a_shops)
+	{
+		std::vector<Score> sc(Reviews::Shops().size());
+		for (const int i : a_shops) sc[std::size_t(i)] = ScoreOf(Reviews::Shops()[std::size_t(i)].reviews);
+		std::stable_sort(a_shops.begin(), a_shops.end(), [&](int a, int b) {
+			const auto &x = sc[std::size_t(a)], &y = sc[std::size_t(b)];
+			return x.avg != y.avg ? x.avg > y.avg : x.n > y.n;
+		});
+		return a_shops;
+	}
+
+	class ReviewsApp final : public OS::App
+	{
+	public:
+		ReviewsApp() : App({ "starspot", "星点评", "评", 0xE734, 0.12f }) {}  // FavoriteStar icon
+
+		void OnOpen() override
+		{
+			m_pages.assign(1, Page{});
+			// opened inside a shop: straight to it (Back goes to the home page)
+			if (g_here >= 0) Open(kShop, g_here, false);
+		}
+
+		void Wants(std::vector<std::string>& a_topics) const override
+		{
+			a_topics.emplace_back("shops:near");
+			a_topics.emplace_back("shops:conds");
+			const auto& p = Cur();
+			if (Screen() == kShop && p.param >= 0) a_topics.emplace_back("shops:credits:" + std::to_string(p.param));
+		}
+
+		bool OnKey(OS::Key a_key) override
+		{
+			auto&       p = Cur();
+			const auto  key = Key();
+			switch (a_key) {
+			case OS::Key::kUp:
+			case OS::Key::kDown: return BlockNav(m_layout, key, a_key, p.sel, p.scroll);
+			case OS::Key::kLeft:
+			case OS::Key::kRight:
+				if (Screen() != kShop) return false;
+				p.sort = (p.sort + (a_key == OS::Key::kRight ? 1 : 2)) % 3;
+				p.sel = -1, p.scroll = 0;
+				OS::Invalidate();
+				return true;
+			case OS::Key::kEnter: {
+				const auto* l = m_layout.Link(key, p.sel);
+				if (!l) return false;
+				const auto& t = l->target;
+				if (t == "sort") {
+					p.sort = (p.sort + 1) % 3;
+					OS::Invalidate();
+				} else if (t.rfind("s:", 0) == 0) {
+					Open(kShop, std::atoi(t.c_str() + 2));
+				} else if (t.rfind("u:", 0) == 0) {
+					Open(kAuthor, std::atoi(t.c_str() + 2));
+				} else if (t.rfind("l:", 0) == 0) {
+					Open(kList, std::atoi(t.c_str() + 2));
+				}
+				return true;
+			}
+			default: return false;
+			}
+		}
+
+		void Draw(Canvas& c, int a_y) override
+		{
+			const float H = float(c.h);
+			const int   pad = Pad(c);
+			auto&       p = Cur();
+			const bool  shop = Screen() == kShop;
+			const int   bottom = shop ? Prompts(c, { { "←→", Tr("排序") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
+			                            Prompts(c, { { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+			std::string title = Tr("星点评");
+			std::vector<Web::Block> blocks;
+			if (Reviews::Shops().empty()) {
+				blocks.push_back(Web::Paragraph(Tr("没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。")));
+			} else {
+				switch (Screen()) {
+				case kShop: ShopPage(p, title, blocks); break;
+				case kAuthor: AuthorPage(p, title, blocks); break;
+				case kList: ListPage(p, title, blocks); break;
+				default: HomePage(blocks); break;
+				}
+			}
+			const float tf = std::max(18.0f, H * 0.062f);
+			const int   top = Header(c, a_y, Fit(title, tf, c.w - 2 * pad).c_str());
+			DrawBlocks(c, top, bottom - int(H * 0.01f), blocks, {}, Key(), p.sel, p.scroll, SelId(), m_layout);
+		}
+
+		// ---- game side (OS lock held) ----
+		void Refresh() { OS::Invalidate(); }
+
+	private:
+		struct Page
+		{
+			int param = 0;
+			int sel = -1, scroll = 0;
+			int sort = 0;  // shop page: 0 newest, 1 best, 2 worst
+		};
+		std::vector<Page> m_pages;
+		BlockLayout       m_layout;
+
+		Page& Cur()
+		{
+			if (m_pages.size() < std::size_t(Depth())) m_pages.resize(std::size_t(Depth()));
+			return m_pages[std::size_t(Depth() - 1)];
+		}
+		const Page& Cur() const { return const_cast<ReviewsApp*>(this)->Cur(); }
+
+		std::string Key() const
+		{
+			const auto& p = Cur();
+			return "starspot:" + std::to_string(Screen()) + ":" + std::to_string(p.param) + ":" + std::to_string(p.sort);
+		}
+
+		void Open(int a_screen, int a_param, bool a_slide = true)
+		{
+			if (a_slide) {
+				Push(a_screen);
+			} else {
+				ResetNav();
+				if (a_screen != kHome) Push(a_screen);
+			}
+			auto& p = Cur();
+			p = Page{};
+			p.param = a_param;
+			OS::Invalidate();
+		}
+
+		void HomePage(std::vector<Web::Block>& b)
+		{
+			const auto& shops = Reviews::Shops();
+			if (g_here >= 0 && g_here < int(shops.size())) {
+				b.push_back(Web::Heading(Tr("你在这里")));
+				b.push_back(ShopLink(g_here));
+			}
+			b.push_back(Web::Heading(Tr("附近")));
+			int shown = 0;
+			for (const int i : Ranked(g_near)) {
+				if (i == g_here || i >= int(shops.size())) continue;
+				if (++shown > 8) break;
+				b.push_back(ShopLink(i));
+			}
+			if (!shown) b.push_back(Web::Note(Tr("附近没有收录的店铺。到城市或空间站里看看吧。")));
+			else if (int(g_near.size()) > 9) b.push_back(Web::Link(Tr("附近全部店铺"), "l:" + std::to_string(kNear)));
+			b.push_back(Web::Heading(Tr("榜单")));
+			b.push_back(Web::Link(Tr("好评榜"), "l:" + std::to_string(kTop), Tr("殖民星系评分最高的店")));
+			b.push_back(Web::Link(Tr("常驻点评人"), "l:" + std::to_string(kRegulars), Tr("跟着老饕和老兵逛遍星系")));
+			b.push_back(Web::Link(Tr("全部店铺"), "l:" + std::to_string(kAll)));
+			b.push_back(Web::Heading(Tr("分类")));
+			for (std::size_t t = 0; t < g_types.size(); ++t) {
+				int n = 0;
+				for (const auto& s : shops) n += s.type == g_types[t];
+				char sub[48];
+				std::snprintf(sub, sizeof(sub), Tr("%d 家店"), n);
+				auto link = Web::Link((Reviews::TypeName(g_types[t])), "l:" + std::to_string(t), sub);
+				link.icon = Reviews::TypeIcon(g_types[t]);
+				b.push_back(std::move(link));
+			}
+		}
+
+		void ShopPage(Page& p, std::string& a_title, std::vector<Web::Block>& b)
+		{
+			const auto& shops = Reviews::Shops();
+			if (p.param < 0 || p.param >= int(shops.size())) return;
+			const auto& s = shops[std::size_t(p.param)];
+			a_title = s.name.Get();
+			const auto sc = ScoreOf(s.reviews);
+			b.push_back(Web::Pair(Tr("评分"), sc.n ? Stars(int(sc.avg + 0.5)) + " " + ScoreText(sc) : ScoreText(sc), sc.n ? float(sc.avg / 5.0) : -1.0f));
+			b.push_back(Web::Pair(Tr("类型"), (Reviews::TypeName(s.type))));
+			if (!s.chest.empty()) {
+				const auto it = g_credits.find(p.param);
+				std::string v = Tr("查询中…");
+				if (it != g_credits.end()) v = it->second >= 0 ? Grouped(it->second) + " " + Tr("信用点") : Tr("到店后可查看");
+				b.push_back(Web::Pair(Tr("商人余额"), v));
+			}
+			if (p.param == g_here) b.push_back(Web::Note(Tr("你正在这家店里。")));
+			if (!s.tags.Empty()) b.push_back(Web::Note(s.tags.Get()));
+			if (!s.blurb.Empty()) b.push_back(Web::Paragraph(s.blurb.Get()));
+			static const char* kSort[] = { "排序：最新", "排序：好评优先", "排序：差评优先" };
+			b.push_back(Web::Link(Tr(kSort[p.sort]), "sort"));
+			std::vector<int> list;
+			for (const int i : s.reviews) {
+				if (Holds(Reviews::All()[std::size_t(i)])) list.push_back(i);
+			}
+			if (p.sort) {
+				std::stable_sort(list.begin(), list.end(), [&](int a, int c) {
+					const int x = Reviews::All()[std::size_t(a)].stars, y = Reviews::All()[std::size_t(c)].stars;
+					return p.sort == 1 ? x > y : x < y;
+				});
+			}
+			char head[64];
+			std::snprintf(head, sizeof(head), Tr("点评（%d）"), int(list.size()));
+			b.push_back(Web::Heading(head));
+			for (const int i : list) {
+				const auto& r = Reviews::All()[std::size_t(i)];
+				const auto& a = Reviews::Authors()[std::size_t(r.author)];
+				std::string sub = Date(r.date);
+				if (a.Regular()) sub += std::string(" · ") + Tr("常驻点评人");
+				b.push_back(Web::Link(Stars(r.stars) + "  " + a.name.Get(), "u:" + std::to_string(r.author), sub));
+				b.push_back(Web::Paragraph(r.text.Get()));
+			}
+		}
+
+		void AuthorPage(Page& p, std::string& a_title, std::vector<Web::Block>& b)
+		{
+			const auto& authors = Reviews::Authors();
+			if (p.param < 0 || p.param >= int(authors.size())) return;
+			const auto& a = authors[std::size_t(p.param)];
+			a_title = a.name.Get();
+			if (!a.title.Empty()) b.push_back(Web::Note(a.title.Get()));
+			if (!a.bio.Empty()) b.push_back(Web::Paragraph(a.bio.Get()));
+			const auto sc = ScoreOf(a.reviews);
+			char n[48];
+			std::snprintf(n, sizeof(n), "%d", sc.n);
+			b.push_back(Web::Pair(Tr("点评数"), n));
+			if (sc.n) {
+				char avg[16];
+				std::snprintf(avg, sizeof(avg), "%.1f★", sc.avg);
+				b.push_back(Web::Pair(Tr("平均打分"), avg));
+			}
+			if (a.Regular()) b.push_back(Web::Pair(Tr("身份"), Tr("常驻点评人")));
+			b.push_back(Web::Heading(Tr("TA 的点评")));
+			for (const int i : a.reviews) {
+				const auto& r = Reviews::All()[std::size_t(i)];
+				if (!Holds(r)) continue;
+				const auto& s = Reviews::Shops()[std::size_t(r.shop)];
+				b.push_back(Web::Link(Stars(r.stars) + "  " + s.name.Get(), "s:" + std::to_string(r.shop), Date(r.date)));
+				b.push_back(Web::Paragraph(r.text.Get()));
+			}
+		}
+
+		void ListPage(Page& p, std::string& a_title, std::vector<Web::Block>& b)
+		{
+			const auto&      shops = Reviews::Shops();
+			std::vector<int> list;
+			if (p.param == kRegulars) {
+				a_title = Tr("常驻点评人");
+				std::vector<int> regs;
+				for (std::size_t i = 0; i < Reviews::Authors().size(); ++i) {
+					if (Reviews::Authors()[i].Regular()) regs.push_back(int(i));
+				}
+				std::stable_sort(regs.begin(), regs.end(), [](int x, int y) {
+					const auto &a = Reviews::Authors()[std::size_t(x)], &c = Reviews::Authors()[std::size_t(y)];
+					return a.profile != c.profile ? a.profile : a.reviews.size() > c.reviews.size();
+				});
+				for (const int i : regs) {
+					const auto& a = Reviews::Authors()[std::size_t(i)];
+					char        sub[96];
+					std::snprintf(sub, sizeof(sub), Tr("%d 条点评 · %d 家店"), ScoreOf(a.reviews).n, a.shops);
+					std::string line = a.title.Empty() ? std::string(sub) : a.title.Get() + " · " + sub;
+					b.push_back(Web::Link(a.name.Get(), "u:" + std::to_string(i), line));
+				}
+				return;
+			}
+			if (p.param == kNear) {
+				a_title = Tr("附近");
+				list = g_near;
+			} else {
+				for (std::size_t i = 0; i < shops.size(); ++i) {
+					if (p.param == kAll || p.param == kTop || (p.param >= 0 && p.param < int(g_types.size()) && shops[i].type == g_types[std::size_t(p.param)])) {
+						list.push_back(int(i));
+					}
+				}
+				a_title = p.param == kAll ? Tr("全部店铺") : p.param == kTop ? Tr("好评榜") : p.param >= 0 && p.param < int(g_types.size()) ? (Reviews::TypeName(g_types[std::size_t(p.param)])) : Tr("星点评");
+			}
+			list = Ranked(list);
+			if (p.param == kTop) {
+				// at least 5 reviews, the best 20
+				std::erase_if(list, [](int i) { return ScoreOf(Reviews::Shops()[std::size_t(i)].reviews).n < 5; });
+				if (list.size() > 20) list.resize(20);
+			}
+			int rank = 0;
+			for (const int i : list) {
+				char pre[16];
+				std::snprintf(pre, sizeof(pre), "%d. ", ++rank);
+				b.push_back(ShopLink(i, p.param == kTop ? pre : nullptr));
+			}
+			if (list.empty()) b.push_back(Web::Note(Tr("这里还没有店铺。")));
+		}
+	};
+
+	ReviewsApp& TheApp()
+	{
+		static ReviewsApp app;
+		return app;
+	}
+}
+
+namespace Apps
+{
+	OS::App& ReviewsApp() { return TheApp(); }
+
+	void ReviewsLoaded()
+	{
+		std::lock_guard lk(OS::Lock());
+		g_types.clear();
+		for (const auto& s : Reviews::Shops()) {
+			if (std::find(g_types.begin(), g_types.end(), s.type) == g_types.end()) g_types.push_back(s.type);
+		}
+		g_conds.clear();
+		g_credits.clear();
+		g_here = -1;
+		g_near.clear();
+	}
+
+	void ReviewsSetNear(int a_here, std::vector<int> a_near)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (a_here == g_here && a_near == g_near) return;
+		g_here = a_here;
+		g_near = std::move(a_near);
+		TheApp().Refresh();
+	}
+
+	void ReviewsSetCredits(int a_shop, long long a_credits)
+	{
+		std::lock_guard lk(OS::Lock());
+		const auto it = g_credits.find(a_shop);
+		if (it != g_credits.end() && it->second == a_credits) return;
+		g_credits[a_shop] = a_credits;
+		TheApp().Refresh();
+	}
+
+	void ReviewsSetConds(std::vector<signed char> a_states)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (a_states == g_conds) return;
+		g_conds = std::move(a_states);
+		TheApp().Refresh();
+	}
+
+	std::string ReviewsSummary(int a_shop)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (a_shop < 0 || a_shop >= int(Reviews::Shops().size())) return {};
+		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
+		return s.name.Get() + "  " + ScoreText(ScoreOf(s.reviews));
+	}
+}

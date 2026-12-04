@@ -47,6 +47,7 @@ namespace
 		kLanguage,
 		kPadOpen,
 		kBatteryMode,
+		kShopBanner,
 		kAppsRow,   // opens App settings
 		kAboutRow,  // opens the About screen
 		kRowCount
@@ -167,6 +168,7 @@ namespace
 			case kLanguage: v.language = wrap(v.language, Lang::ModeCount()); break;  // auto / 中文 / English / files
 			case kPadOpen: v.padOpen = wrap(v.padOpen, int(Gamepad::Open::kCount)); break;
 			case kBatteryMode: v.battery = wrap(v.battery, 3); break;  // off / light / real
+			case kShopBanner: v.shopBanner = !v.shopBanner; break;
 			default: return;
 			}
 			Svc::Settings::Set(v);
@@ -181,16 +183,16 @@ namespace
 			if (onAbout) Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 			else Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("设置"));
-			const int   rowH = int(H * 0.084f);
+			const int   rowH = int(H * 0.077f);
 			const float f = std::max(13.0f, H * 0.042f);
 			const auto& v = Svc::Settings::Get();
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
 			const char* labels[kRowCount] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"),
-				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("应用设置"), Tr("关于手机") };
+				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("到店提醒"), Tr("应用设置"), Tr("关于手机") };
 			const char* values[kRowCount] = { bright, Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
-				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "", "" };
+				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), v.shopBanner ? Tr("开") : Tr("关"), "", "" };
 			const FRect box = SelBox(SelId(), { pad, y + m_sel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < kRowCount; ++i) {
 				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {

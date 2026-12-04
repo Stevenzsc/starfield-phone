@@ -5,12 +5,14 @@ on:
     paths:
       - "plugin/**"
       - "defaults/lang/**"
+      - "defaults/reviews/**"
       - "tools/lang_strings.py"
       - ".github/workflows/plugin.yml"
   pull_request:
     paths:
       - "plugin/**"
       - "defaults/lang/**"
+      - "defaults/reviews/**"
       - "tools/lang_strings.py"
       - ".github/workflows/plugin.yml"
   workflow_dispatch:
@@ -51,6 +53,13 @@ jobs:
           & $exe.FullName battery-scratch
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: reviews test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter ReviewsTest.exe | Select-Object -First 1
+          & $exe.FullName defaults/reviews
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: translation check
         shell: pwsh
         run: |
@@ -66,6 +75,8 @@ jobs:
           Get-ChildItem plugin/build -Recurse -Include PhoneTest.dll,PhoneTest.pdb | Copy-Item -Destination out
           Copy-Item defaults/PhoneTest_arm_pose.txt,defaults/PhoneTest_camera_offset.txt -Destination out
           Copy-Item -Recurse defaults/lang -Destination out/lang
+          New-Item -ItemType Directory -Force out/reviews | Out-Null
+          Copy-Item defaults/reviews/*.tsv,defaults/reviews/README.txt -Destination out/reviews
           Get-ChildItem out
           New-Item -ItemType Directory -Force out-hello | Out-Null
           Get-ChildItem plugin/build -Recurse -Include StarPhoneHello.dll | Copy-Item -Destination out-hello

@@ -62,6 +62,11 @@ namespace Svc::Notify
 		if (!g_reading) ++g_unread;
 	}
 
+	void Flash(std::string a_title, std::string a_text)
+	{
+		g_banner = { std::move(a_title), std::move(a_text), std::chrono::steady_clock::now() + kBannerTime };
+	}
+
 	const std::vector<Message>& Messages() { return g_messages; }
 	unsigned                    Seq() { return g_seq; }
 	int                         Unread() { return g_unread; }

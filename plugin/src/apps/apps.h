@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace OS
 {
@@ -21,6 +22,7 @@ namespace Apps
 	OS::App& MusicApp();
 	OS::App& ScannerApp();
 	OS::App& WebApp();
+	OS::App& ReviewsApp();
 	OS::App& SettingsApp();
 	OS::App& ChargeApp();
 	OS::App& DiceApp();  // hidden: not in RegisterAll, see InstallHidden
@@ -38,4 +40,12 @@ namespace Apps
 	void DiceRefused();
 	void DiceForceNext(int a_d1, int a_d2, int a_d3);  // UiPreview: the next throw lands on these (OS lock held)
 	void DiceSfxDump(const std::string& a_dir);        // UiPreview: every dice sound as sfx-*.wav in a_dir
+
+	// StarSpot reviews app (apps/reviews.cpp), game side (takes the OS lock): after Reviews::Load; the shop the player
+	// is in (-1 none) and the shops near; a merchant's credits (-1 unknown); per Reviews::Atoms() 1 = holds, 0 = not
+	void        ReviewsLoaded();
+	void        ReviewsSetNear(int a_here, std::vector<int> a_near);
+	void        ReviewsSetCredits(int a_shop, long long a_credits);
+	void        ReviewsSetConds(std::vector<signed char> a_states);
+	std::string ReviewsSummary(int a_shop);  // "<name>  4.1★ · 30 条点评" for the arrival banner
 }

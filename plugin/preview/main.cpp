@@ -5,6 +5,7 @@
 //
 // Each sheet is one transition: frames every 40 ms, left to right, top to bottom.
 
+#include "reviews.h"
 #include "ui.h"
 #include "apps/apps.h"
 #include "os/os.h"
@@ -373,6 +374,9 @@ int main(int argc, char** argv)
 	}
 	Lang::Init("defaults/lang");  // Russian and any other language file
 	Ui::LoadWeb("defaults/web");  // built-in sites; CI runs this from the repo root (the news banner is there)
+	Reviews::Load("defaults/reviews", [](const char* a_msg) { std::printf("%s
+", a_msg); });  // StarSpot
+	Apps::ReviewsLoaded();
 	Ui::SetGameTime(330, 10, 28, 14.5f);
 	Ui::SetSignal(4, "城市网络");
 	Ui::SetOrientation(0, false, 1332.0f / 756.0f);
@@ -754,6 +758,59 @@ int main(int argc, char** argv)
 	Settle();
 	Sheet(out + "/dd4-dice-home.png", 6, 40);
 	Apps::DiceSfxDump(out);  // the dice sounds, to listen to without the game
+
+	// StarSpot: opened inside Chunks (New Atlantis) it starts on that shop; Back goes to its home page (here, nearby,
+	// charts, categories); a reviewer's page; the same in Chinese
+	{
+		const int here = Reviews::FindShop("001440C4");
+		std::vector<int> nearList;
+		for (const char* k : { "0022ED89", "0022E558", "0022E53D", "0022E552", "0022E54F", "001C2BAC" }) nearList.push_back(Reviews::FindShop(k));
+		Apps::ReviewsSetNear(here, nearList);
+		Apps::ReviewsSetConds(std::vector<signed char>(Reviews::Atoms().size(), 0));
+		Apps::ReviewsSetCredits(here, 4321);
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("starspot")) OS::Launch(*app);
+		else std::printf("starspot: not registered
+");
+	}
+	OS::Pump(true);
+	Settle();
+	Sheet(out + "/sp1-starspot-here.png", 12, 40);
+	for (int i = 0; i < 4; ++i) Press(Ui::Key::kDown);  // down to the first reviewers
+	Settle();
+	Sheet(out + "/sp2-starspot-reviews.png", 6, 40);
+	Press(Ui::Key::kEnter);  // a reviewer
+	Settle();
+	Sheet(out + "/sp3-starspot-author.png", 12, 40);
+	Press(Ui::Key::kBack);
+	Press(Ui::Key::kBack);  // the home page
+	Settle();
+	Sheet(out + "/sp4-starspot-home.png", 12, 40);
+	for (int i = 0; i < 9; ++i) Press(Ui::Key::kDown);  // charts and categories
+	Settle();
+	Sheet(out + "/sp5-starspot-categories.png", 6, 40);
+	Press(Ui::Key::kEnter);
+	Settle();
+	Sheet(out + "/sp6-starspot-list.png", 12, 40);
+	{
+		auto v = Ui::GetSettings();
+		v.language = 1;  // 中文
+		Ui::SetSettings(v);
+	}
+	Press(Ui::Key::kBack);
+	for (int i = 0; i < 9; ++i) Press(Ui::Key::kUp);
+	Press(Ui::Key::kEnter);  // the shop the player is in
+	Settle();
+	Sheet(out + "/sp7-starspot-shop-zh.png", 12, 40);
+	{
+		auto v = Ui::GetSettings();
+		v.language = 2;
+		Ui::SetSettings(v);
+	}
+	Press(Ui::Key::kBack);
+	Press(Ui::Key::kBack);
+	OS::Pump(true);
+	Settle();
 
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
 	{

@@ -30,7 +30,9 @@
 #include "gallery.h"
 #include "media.h"
 #include "music.h"
+#include "reviews.h"
 #include "screen.h"
+#include "shops.h"
 #include "tuner.h"
 #include "ui.h"
 #include "apps/apps.h"
@@ -184,6 +186,8 @@ namespace
 				st.sound = std::atoi(line.c_str() + 6) != 0;
 			} else if (line.rfind("vibration=", 0) == 0) {
 				st.vibration = std::atoi(line.c_str() + 10) != 0;
+			} else if (line.rfind("shop_banner=", 0) == 0) {
+				st.shopBanner = std::atoi(line.c_str() + 12) != 0;
 			} else if (line.rfind("music_volume=", 0) == 0) {
 				st.musicVolume = std::atoi(line.c_str() + 13);
 			} else if (line.rfind("music_shuffle=", 0) == 0) {
@@ -263,7 +267,7 @@ namespace
 				const bool ours = line.rfind("brightness=", 0) == 0 || line.rfind("open_key=", 0) == 0 || line.rfind("sound=", 0) == 0 ||
 				                  line.rfind("vibration=", 0) == 0 || line.rfind("music_volume=", 0) == 0 || line.rfind("language=", 0) == 0 ||
 				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0 || line.rfind("music_shuffle=", 0) == 0 ||
-				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0;
+				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0 || line.rfind("shop_banner=", 0) == 0;
 				if (!ours) {
 					lines.push_back(line);
 				}
@@ -280,6 +284,7 @@ namespace
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
 		lines.push_back("battery=" + std::to_string(st.battery));
 		if (st.casino) lines.push_back("casino=1");
+		lines.push_back(std::string("shop_banner=") + (st.shopBanner ? "1" : "0"));
 		std::ofstream out(kIniPath, std::ios::trunc);
 		for (const auto& l : lines) {
 			out << l << '\n';
@@ -1158,6 +1163,7 @@ namespace
 					Camera::SetActive(false);
 					Tuner::ForgetForLoad();
 					Quests::Reset();
+					Shops::Forget();
 					g_loadBegun = true;
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -1171,6 +1177,7 @@ namespace
 				Camera::SetActive(false);
 				Tuner::ForgetForLoad();
 				Quests::Reset();
+				Shops::Forget();
 				g_loadBegun = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
 				g_noWorld = false;
@@ -1639,6 +1646,7 @@ namespace
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline
 			Stats::MarketTick();      // second-hand market sales
+			Shops::Tick(g_open, silent);  // StarSpot: the shop the player is in
 			if (g_acceptWatch) {
 				if (Quests::HasShownObjective(g_acceptWatch)) {
 					// the player confirmed: track it like the board does, so its target shows on the HUD and the map
@@ -1770,6 +1778,20 @@ namespace
 			}
 			Buzz(0.25f, 0.15f, 0.12f);  // the dice leave her hand
 		});
+		// StarSpot: the shop the player is in (also pushed by the once-a-second poll), a merchant's credits, quest checks
+		OS::Provide("shops:near", [](const std::string&) {
+			Apps::ReviewsSetNear(Shops::Here(), Shops::Near());
+			return 1000;
+		});
+		OS::Provide("shops:credits:", [](const std::string& a_topic) {
+			const int shop = std::atoi(a_topic.c_str() + 14);
+			Apps::ReviewsSetCredits(shop, Shops::Credits(shop));
+			return 2000;
+		});
+		OS::Provide("shops:conds", [](const std::string&) {
+			Apps::ReviewsSetConds(Shops::Conditions());
+			return 3000;
+		});
 		OS::Provide("quests", [](const std::string&) {
 			auto list = Quests::CollectActive(40);
 			REX::INFO("quests: {} active with displayed objectives", list.size());
@@ -1839,6 +1861,7 @@ namespace
 				LoadSettings();
 				LoadNavKeys();
 				InstallProviders();
+				Shops::Init();  // StarSpot: the shops' merchants, cells and chests (forms are loaded now)
 				UseDefaultModel();
 				tasks->AddPermanentTask([]() { Tick(); });
 				if (auto* src = RE::SaveLoadEvent::GetEventSource()) {
@@ -1870,6 +1893,8 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Lang::Init("Data\\SFSE\\Plugins\\PhoneTest\\lang");  // more UI languages (*.tsv); the folder is optional
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
+	Reviews::Load("Data\\SFSE\\Plugins\\PhoneTest\\reviews", [](const char* a_msg) { REX::INFO("{}", a_msg); });  // StarSpot
+	Apps::ReviewsLoaded();
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Tuner::Install();
 	Stats::InstallPhotoModeHook();

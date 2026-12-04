@@ -1,0 +1,22 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+// StarSpot game side: resolves the review data's form IDs (reviews.h) and tells the app where the player is.
+// Game thread only.
+namespace Shops
+{
+	// after the game's data is loaded (kPostDataLoad): resolve every shop's merchants, cells, chest and location
+	void Init();
+
+	// once a second while a game runs: the shop the player is in (-1 none) and the shops near; the arrival
+	// banner / HUD note when the player walks into a shop (a_phoneOut: banner on the phone, else a HUD note)
+	void Tick(bool a_phoneOut, bool a_silent);
+	void Forget();  // a load or save-and-quit: drop the current shop (no banner for the shop a load starts in)
+
+	int              Here();
+	std::vector<int> Near();
+	long long        Credits(int a_shop);       // the merchant's credits, -1 unknown
+	std::vector<signed char> Conditions();     // per Reviews::Atoms(): 1 holds, 0 not
+}

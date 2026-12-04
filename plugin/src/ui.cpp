@@ -1030,6 +1030,13 @@ namespace Ui
 		++g_version;
 	}
 
+	void FlashBanner(std::string a_title, std::string a_text)
+	{
+		std::lock_guard lk(g_lock);
+		Svc::Notify::Flash(std::move(a_title), std::move(a_text));
+		++g_version;
+	}
+
 	void SetMessageFile(const std::string& a_file)
 	{
 		std::lock_guard lk(g_lock);

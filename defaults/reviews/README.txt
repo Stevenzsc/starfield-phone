@@ -1,0 +1,44 @@
+StarSpot (星点评) review data
+=============================
+
+The phone's StarSpot app reads every *.tsv file in Data\SFSE\Plugins\PhoneTest\reviews\ at game start. Files are
+read in name order; later files add to earlier ones. Add your own shops and reviews with a new file (e.g.
+MyMod_reviews.tsv): never edit the built-in files, an update of the phone replaces them.
+
+Format: UTF-8, one record per line, fields separated by TAB, no tabs or line breaks inside a field. Lines starting
+with # are comments. Empty fields are allowed where noted ("-" also means empty).
+
+Shop key: any text without tabs. Built-in shops use the vendor faction's Starfield.esm form ID ("0022ED89"). Use your
+plugin's name in your own keys ("MyMod.esm:Bar01") so they never clash.
+
+Form IDs (merchants, cells, chest, location, quests) are written as:
+  0022ED89              a Starfield.esm form (8 hex digits)
+  MyMod.esm:000801      a form of another plugin: plugin file name, ':', the form ID inside the plugin (hex)
+Lists are comma separated.
+
+S  shop
+   S <key> <hot|normal> <type> <name zh> <name en> <tags zh> <tags en> <blurb zh> <blurb en>
+   type: bar food cafe club general weapons armor clothing medical ship trade books curios minerals drugs hotel casino
+   tags: a few short tags, comma separated. A second S line with the same key replaces the first (other files may
+   rename a built-in shop).
+
+M  where the shop is (optional; without it the shop is never recognised on arrival)
+   M <key> <merchant refs> <cells> <vendor chest ref> <location>
+   merchant refs: the placed references (ACHR) of the people who sell there; the shop is recognised when the player
+     stands within 12 m of one of them in the same cell.
+   cells: cells of the shop; a cell that belongs to only one shop recognises it anywhere inside (interiors).
+   vendor chest: the faction's vendor container reference: the app shows the credits the merchant has left.
+   location: the cell's location; "nearby" lists use it. "-" for any of them = none.
+
+R  review
+   R <key> <stars 1-5> <date YYYY-MM-DD> <author zh> <author en> <text zh> <text en> [<condition>]
+   condition (optional): the review shows only while it holds. Comma separated checks, all must hold:
+     <quest>:<stage>     the quest's stage is done (e.g. 000D249B:100)
+     !<quest>:<stage>    the quest's stage is not done
+   Authors are known by their English name: the same name on reviews of several shops is one person.
+
+A  reviewer profile (optional)
+   A <author en> <author zh> <title zh> <title en> <bio zh> <bio en>
+   A reviewer with a profile, or with reviews of 3 or more shops, is listed under Regular reviewers.
+
+Other languages: the app shows the zh text in Chinese and the en text in every other language.
