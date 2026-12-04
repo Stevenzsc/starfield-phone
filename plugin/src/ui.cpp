@@ -1259,9 +1259,16 @@ namespace OS
 
 	void Pump(bool a_phoneOut)
 	{
+		// This runs on the game thread every frame. While the phone is out the render worker holds the OS lock for a
+		// whole draw (milliseconds): don't wait for it, the work below comes again next frame.
 		App* tick = nullptr;
 		{
-			std::lock_guard lk(g_lock);
+			std::unique_lock lk(g_lock, std::defer_lock);
+			if (a_phoneOut) {
+				if (!lk.try_lock()) return;
+			} else {
+				lk.lock();
+			}
 			// the open app closes when the phone is put away (before Ui::ExtPump tells external apps it went away)
 			if (!a_phoneOut && g_openApp) {
 				SysUi::Close();
@@ -1278,7 +1285,11 @@ namespace OS
 		if (a_phoneOut) {
 			topics.reserve(8);
 			topics.emplace_back("signal");  // status bar: while the phone is out
-			std::lock_guard lk(g_lock);
+			std::unique_lock lk(g_lock, std::try_to_lock);
+			if (!lk.owns_lock()) {
+				RunCommands();
+				return;  // feeds next frame (Feed would forget the open app's topics)
+			}
 			if (g_openApp) g_openApp->Wants(topics);
 		}
 		Feed(topics);

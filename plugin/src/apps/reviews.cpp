@@ -16,6 +16,7 @@
 #include "reviews.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
@@ -44,6 +45,55 @@ namespace
 	std::map<int, long long>    g_credits;  // shop -> credits left, -1 unknown
 	std::vector<signed char>    g_conds;    // per Reviews::Atoms(): 1 holds, 0 not; empty: not known yet
 	std::vector<std::string>    g_types;    // shop types in first-seen order
+
+	// The game thread hands its data over here (its own small lock) instead of taking the OS lock, which the render
+	// worker holds for a whole draw; the app takes it in under the OS lock before it uses the data (TakeIncoming).
+	struct Incoming
+	{
+		bool                     near = false, conds = false;
+		int                      here = -1;
+		std::vector<int>         nearList;
+		std::map<int, long long> credits;
+		std::vector<signed char> condStates;
+	};
+	std::mutex       g_inLock;
+	Incoming         g_in;
+	Incoming         g_sent;  // everything handed over so far: unchanged data is dropped (the game polls every second)
+	std::atomic_bool g_appOpen{ false };  // StarSpot is on screen: new data redraws it
+
+	unsigned g_dataVer = 1;
+
+	// OS lock held
+	void TakeIncoming()
+	{
+		Incoming in;
+		{
+			std::lock_guard lk(g_inLock);
+			if (!g_in.near && !g_in.conds && g_in.credits.empty()) return;
+			in = std::move(g_in);
+			g_in = {};
+		}
+		bool changed = false;
+		if (in.near && (in.here != g_here || in.nearList != g_near)) {
+			g_here = in.here;
+			g_near = std::move(in.nearList);
+			changed = true;
+		}
+		for (const auto& [shop, credits] : in.credits) {
+			auto [it, added] = g_credits.try_emplace(shop, credits);
+			if (added || it->second != credits) it->second = credits, changed = true;
+		}
+		if (in.conds && in.condStates != g_conds) {
+			g_conds = std::move(in.condStates);
+			changed = true;
+		}
+		if (changed) ++g_dataVer;
+	}
+
+	void NewData()
+	{
+		if (g_appOpen.load()) OS::Invalidate();
+	}
 
 	bool Holds(const Reviews::Review& a_r)
 	{
@@ -82,9 +132,8 @@ namespace
 		return s;
 	}
 
-	// what the cached scores and pages were made from: the game side's data (bumped by every change), the options that
-	// filter reviews or pick their text, and the language
-	unsigned g_dataVer = 1;
+	// what the cached scores and pages were made from: the game side's data (g_dataVer, bumped by every change), the
+	// options that filter reviews or pick their text, and the language
 	std::string DataKey()
 	{
 		const auto& v = Svc::Settings::Get();
@@ -209,9 +258,22 @@ namespace
 
 		void OnOpen() override
 		{
+			g_appOpen = true;
+			TakeIncoming();
 			m_pages.assign(1, Page{});
 			// opened inside a shop: straight to it (Back goes to the home page)
 			if (g_here >= 0) Open(kShop, g_here, false);
+		}
+
+		// closed: give back what the pages took (the review data itself is loaded once at startup, about 1 MB)
+		void OnClose() override
+		{
+			g_appOpen = false;
+			m_pages.clear();
+			m_layout = {};
+			m_cacheKey.clear();
+			m_title.clear();
+			std::vector<Web::Block>().swap(m_blocks);
 		}
 
 		void Wants(std::vector<std::string>& a_topics) const override
@@ -225,6 +287,7 @@ namespace
 		bool OnKey(OS::Key a_key) override
 		{
 			if (Svc::Signal::Bars() <= 0) return a_key != OS::Key::kBack;  // offline: only Back (the system closes the app)
+			TakeIncoming();
 			auto&       p = Cur();
 			const auto  key = Key();
 			switch (a_key) {
@@ -281,6 +344,7 @@ namespace
 
 		void Draw(Canvas& c, int a_y) override
 		{
+			TakeIncoming();
 			if (Svc::Signal::Bars() <= 0) {
 				DrawOffline(c, a_y);
 				return;
@@ -301,13 +365,6 @@ namespace
 			const float tf = std::max(18.0f, H * 0.062f);
 			const int   top = Header(c, a_y, Fit(m_title, tf, c.w - 2 * pad).c_str());
 			DrawBlocks(c, top, bottom - int(H * 0.01f), m_blocks, {}, Key(), p.sel, p.scroll, SelId(), m_layout);
-		}
-
-		// ---- game side (OS lock held) ----
-		void Refresh()
-		{
-			++g_dataVer;
-			OS::Invalidate();
 		}
 
 	private:
@@ -542,37 +599,51 @@ namespace Apps
 		g_credits.clear();
 		g_here = -1;
 		g_near.clear();
+		std::lock_guard in(g_inLock);
+		g_in = {};
+		g_sent = {};
 	}
 
 	void ReviewsSetNear(int a_here, std::vector<int> a_near)
 	{
-		std::lock_guard lk(OS::Lock());
-		if (a_here == g_here && a_near == g_near) return;
-		g_here = a_here;
-		g_near = std::move(a_near);
-		TheApp().Refresh();
+		{
+			std::lock_guard lk(g_inLock);
+			if (g_sent.near && g_sent.here == a_here && g_sent.nearList == a_near) return;
+			g_sent.near = true, g_sent.here = a_here, g_sent.nearList = a_near;
+			g_in.near = true;
+			g_in.here = a_here;
+			g_in.nearList = std::move(a_near);
+		}
+		NewData();
 	}
 
 	void ReviewsSetCredits(int a_shop, long long a_credits)
 	{
-		std::lock_guard lk(OS::Lock());
-		const auto it = g_credits.find(a_shop);
-		if (it != g_credits.end() && it->second == a_credits) return;
-		g_credits[a_shop] = a_credits;
-		TheApp().Refresh();
+		{
+			std::lock_guard lk(g_inLock);
+			if (auto it = g_sent.credits.find(a_shop); it != g_sent.credits.end() && it->second == a_credits) return;
+			g_sent.credits[a_shop] = a_credits;
+			g_in.credits[a_shop] = a_credits;
+		}
+		NewData();
 	}
 
 	void ReviewsSetConds(std::vector<signed char> a_states)
 	{
-		std::lock_guard lk(OS::Lock());
-		if (a_states == g_conds) return;
-		g_conds = std::move(a_states);
-		TheApp().Refresh();
+		{
+			std::lock_guard lk(g_inLock);
+			if (g_sent.conds && g_sent.condStates == a_states) return;
+			g_sent.conds = true, g_sent.condStates = a_states;
+			g_in.conds = true;
+			g_in.condStates = std::move(a_states);
+		}
+		NewData();
 	}
 
 	std::string ReviewsSummary(int a_shop)
 	{
 		std::lock_guard lk(OS::Lock());
+		TakeIncoming();
 		if (a_shop < 0 || a_shop >= int(Reviews::Shops().size())) return {};
 		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
 		return s.name.Get() + "  " + ScoreText(ShopScore(a_shop));

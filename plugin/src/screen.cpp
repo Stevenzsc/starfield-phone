@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <thread>
 
 #pragma comment(lib, "d3d12.lib")
 
@@ -562,30 +563,66 @@ namespace
 		}
 	}
 
+	// The phone's picture is drawn by a worker thread straight into the next free upload buffer (Ui::Render takes a
+	// few to tens of milliseconds); the game's ExecuteCommandLists only submits the finished frame's copy. Drawing
+	// inside the hook held up the game's own render submission on every phone frame.
+	std::atomic_int  g_ready{ -1 };  // slot with a finished frame for the hook to send, -1 none
+	std::atomic_bool g_workerOn{ false };
+
+	void RenderWorker()
+	{
+		using Clock = std::chrono::steady_clock;
+		auto          last = Clock::now();
+		std::uint32_t frame = 0;
+		int           next = 0;
+		double        sumMs = 0, maxMs = 0;
+		unsigned      n = 0;
+		for (;;) {
+			if (!g_active.load()) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(30));
+				continue;
+			}
+			int camW = 0, camH = 0;
+			// transitions: 40 fps; viewfinder: 25 fps; otherwise 15 fps
+			const auto interval = std::chrono::milliseconds(Ui::Animating() ? 25 : Ui::CameraTarget(camW, camH) ? 40 : 66);
+			const auto now = Clock::now();
+			if (now - last < interval) {
+				std::this_thread::sleep_for(std::min<Clock::duration>(interval - (now - last), std::chrono::milliseconds(5)));
+				continue;
+			}
+			// the last frame not sent yet, or its buffer still read by the GPU
+			if (g_ready.load(std::memory_order_acquire) >= 0 || g_w.fence->GetCompletedValue() < g_w.fenceValue[next]) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(2));
+				continue;
+			}
+			last = now;
+			if (!Ui::Render(g_w.mapped[next], g_w.footprint.Footprint.RowPitch, g_width, g_height)) {
+				FillPattern(g_w.mapped[next], frame);  // no font: test pattern
+			}
+			++frame;
+			const double ms = std::chrono::duration<double, std::milli>(Clock::now() - now).count();
+			sumMs += ms, maxMs = std::max(maxMs, ms), ++n;
+			if (n == 300) {
+				Log("phone frames: 300 drawn, %.1f ms average, %.1f ms slowest", sumMs / n, maxMs);
+				sumMs = maxMs = 0, n = 0;
+			}
+			g_ready.store(next, std::memory_order_release);
+			next = (next + 1) % kSlots;
+		}
+	}
+
 	void STDMETHODCALLTYPE Execute_Hook(ID3D12CommandQueue* a_this, UINT a_count, ID3D12CommandList* const* a_lists)
 	{
-		static auto last = std::chrono::steady_clock::now();
-		static std::uint32_t frame = 0;
-
 		if (a_this->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT) {
 			CountQueue(a_this);
 		}
 
 		if (g_active.load() && a_this->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT) {
 			std::unique_lock lk(g_lock, std::try_to_lock);
-			const auto now = std::chrono::steady_clock::now();
-			int        camW = 0, camH = 0;
-			// transitions: 40 fps; viewfinder: 25 fps; otherwise 15 fps
-			const auto interval = std::chrono::milliseconds(Ui::Animating() ? 25 : Ui::CameraTarget(camW, camH) ? 40 : 66);
-			if (lk.owns_lock() && g_target && now - last >= interval && InitWriter(g_target)) {
-				const int s = g_w.slot;
-				if (g_w.fence->GetCompletedValue() >= g_w.fenceValue[s]) {
-					last = now;
-					if (!Ui::Render(g_w.mapped[s], g_w.footprint.Footprint.RowPitch, g_width, g_height)) {
-						FillPattern(g_w.mapped[s], frame);  // no font: test pattern
-					}
-					++frame;
-
+			if (lk.owns_lock() && g_target && InitWriter(g_target)) {
+				if (!g_workerOn.exchange(true)) std::thread(RenderWorker).detach();
+				const int s = g_ready.load(std::memory_order_acquire);
+				if (s >= 0) {
 					g_w.alloc[s]->Reset();
 					g_w.list->Reset(g_w.alloc[s], nullptr);
 					D3D12_TEXTURE_COPY_LOCATION dst{};
@@ -603,7 +640,7 @@ namespace
 					g_execute(a_this, 1, ours);
 					g_w.fenceValue[s] = g_w.nextFence++;
 					a_this->Signal(g_w.fence, g_w.fenceValue[s]);
-					g_w.slot = (s + 1) % kSlots;
+					g_ready.store(-1, std::memory_order_release);
 
 					const auto n = ++g_writes;
 					if (n == 1 || n % 300 == 0) {
