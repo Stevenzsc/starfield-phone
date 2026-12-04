@@ -18,7 +18,7 @@
 namespace OS
 {
 	inline constexpr const char* kName = "ConstellationOS";
-	inline constexpr const char* kVersion = "1.0";
+	inline constexpr const char* kVersion = "1.0.1";
 
 	std::mutex& Lock();  // the OS lock
 

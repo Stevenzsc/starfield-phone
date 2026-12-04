@@ -100,6 +100,34 @@ namespace
 		return reinterpret_cast<fn_t>(kIsDead.address())(nullptr, 0, a_actor);
 	}
 
+	// Form.HasKeyword (ID 117988): bool (vm, stack, form, keyword); the VM is only used to report a None keyword
+	bool HasKeyword(void* a_form, std::uint32_t a_keyword)
+	{
+		auto* kw = RE::TESForm::LookupByID(a_keyword);
+		if (!a_form || !kw) return false;
+		using fn_t = bool (*)(void*, std::uint32_t, void*, void*);
+		return reinterpret_cast<fn_t>(REL::ID(117988).address())(nullptr, 0, a_form, kw);
+	}
+
+	// a location that covers a whole planet, moon, orbit or star system (Starfield.esm LocType keywords: Planet 000014A0,
+	// Moon 00016010, StarSystem 0000149F, Orbit 00016504, Surface 00016503, MajorOrbital 00070A54): a shop's area stops
+	// below it, so the wilds of Jemison are not "near" New Atlantis
+	bool WideLocation(void* a_loc)
+	{
+		for (const std::uint32_t kw : { 0x000014A0u, 0x00016010u, 0x0000149Fu, 0x00016504u, 0x00016503u, 0x00070A54u }) {
+			if (HasKeyword(a_loc, kw)) return true;
+		}
+		return false;
+	}
+
+	// the shop's location and its parents up to (without) the first wide one
+	std::vector<std::uint32_t> ShopArea(void* a_loc)
+	{
+		std::vector<std::uint32_t> out;
+		for (int i = 0; a_loc && i < 12 && !WideLocation(a_loc); ++i, a_loc = At<void*>(a_loc, 0xC0)) out.push_back(FormID(a_loc));
+		return out;
+	}
+
 	// the reference's location and its parents (form IDs)
 	std::vector<std::uint32_t> LocationChain(void* a_loc)
 	{
@@ -188,7 +216,7 @@ namespace
 	{
 		std::vector<std::uint32_t> refs, cells;
 		std::uint32_t              chest = 0;
-		std::set<std::uint32_t>    area;  // the shop's location and its parents, without the outermost (star system)
+		std::set<std::uint32_t>    area;  // the shop's location and its parents below the planet / orbit (ShopArea)
 	};
 	std::vector<Place>                   g_places;  // by shop index
 	std::unordered_map<std::uint32_t, int> g_byRef;   // merchant reference -> shop
@@ -254,8 +282,7 @@ namespace Shops
 			}
 			p.chest = s.chest.empty() ? 0 : Resolve(s.chest);
 			if (!s.location.empty()) {
-				const auto chain = LocationChain(RE::TESForm::LookupByID(Resolve(s.location)));
-				for (std::size_t k = 0; k + 1 < chain.size(); ++k) p.area.insert(chain[k]);
+				for (const auto loc : ShopArea(RE::TESForm::LookupByID(Resolve(s.location)))) p.area.insert(loc);
 				located += !p.area.empty();
 			}
 		}
