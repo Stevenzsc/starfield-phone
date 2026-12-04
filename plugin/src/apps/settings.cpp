@@ -30,6 +30,14 @@ namespace
 		return label.c_str();
 	}
 
+	// row height for a_rows rows between a_top and the button prompts (a_bottom): the usual height when they fit,
+	// smaller on a short screen (the game's phone screen is shorter than the preview), so no row runs under the prompts
+	int RowHeight(float a_h, int a_top, int a_bottom, int a_rows)
+	{
+		const int space = a_bottom - a_top - int(a_h * 0.01f);
+		return std::max(1, std::min(int(a_h * 0.084f), space / std::max(1, a_rows)));
+	}
+
 	enum Screen
 	{
 		kList = 0,
@@ -223,11 +231,11 @@ namespace
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
 			const bool  onAbout = m_sel == kAboutRow || m_sel == kAppsRow;
-			if (onAbout) Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
-			else Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
+			const int   bottom = onAbout ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
+			                                   Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("设置"));
-			const int   rowH = int(H * 0.084f);
-			const float f = std::max(13.0f, H * 0.042f);
+			const int   rowH = RowHeight(H, y, bottom, kRowCount);
+			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
 			const auto& v = Svc::Settings::Get();
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
@@ -262,15 +270,15 @@ namespace
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
 			const auto  apps = Ui::ExtSettingsApps();
-			Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+			const int   bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("应用设置"));
-			const float f = std::max(13.0f, H * 0.042f);
 			std::vector<std::pair<int, std::string>> rowsList;
 			for (auto* app : OptionApps()) rowsList.emplace_back(-2, app->Label() ? app->Label() : Tr(app->info.nameZh));
 			for (const auto& a : apps) rowsList.emplace_back(a.first, a.second);
 			rowsList.emplace_back(-1, Tr("应用权限"));
 			m_appSel = std::clamp(m_appSel, 0, int(rowsList.size()) - 1);
-			const int   rowH = int(H * 0.084f);
+			const int   rowH = RowHeight(H, y, bottom, int(rowsList.size()));
+			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
 			const FRect box = SelBox(SelId(), { pad, y + m_appSel * rowH, c.w - 2 * pad, rowH - 2 });
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 			const int inner = int(W * 0.03f);
@@ -290,15 +298,15 @@ namespace
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
 			auto*       app = OS::Find(m_page.c_str());
-			Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
-			int y = Header(c, a_y, app ? (app->Label() ? app->Label() : Tr(app->info.nameZh)) : Tr("应用设置"));
+			const int bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
+			int       y = Header(c, a_y, app ? (app->Label() ? app->Label() : Tr(app->info.nameZh)) : Tr("应用设置"));
 			if (!app) return;
 			std::vector<std::pair<std::string, std::string>> rows;
 			app->Options(rows);
 			if (rows.empty()) return;
 			m_optSel = std::clamp(m_optSel, 0, int(rows.size()) - 1);
-			const int   rowH = int(H * 0.084f);
-			const float f = std::max(13.0f, H * 0.042f);
+			const int   rowH = RowHeight(H, y, bottom, int(rows.size()));
+			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
 			const int   inner = int(W * 0.03f);
 			const FRect box = SelBox(SelId(), { pad, y + m_optSel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < int(rows.size()); ++i) {
