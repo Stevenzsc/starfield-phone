@@ -127,7 +127,7 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 开	Вкл.	On
 关	Выкл.	Off
 新任务目标	Новые цели	New objectives
-目标完成或失败	Цели выполнены или провалены	Objectives done or failed
+目标完成或失败	Итоги целей	Objective results
 角色升级	Новый уровень	Level ups
 电量提醒	Предупреждения о заряде	Battery warnings
 应用通知	Уведомления приложений	App notifications
@@ -177,8 +177,8 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 暂无点评	Отзывов пока нет	No reviews yet
 %.1f★ · %d 条点评	%.1f★ · отзывов: %d	%.1f★ · %d reviews
 到店提醒	Уведомление о заведении	Shop arrival note
-同一家店再次提醒	Повтор для того же заведения	Same shop again after
-随任务变化的点评	Отзывы по ходу заданий	Quest-progress reviews
+同一家店再次提醒	Повтор через	Repeat after
+随任务变化的点评	Отзывы заданий	Quest reviews
 显示	Показывать	Show
 隐藏	Скрывать	Hide
 点评语言	Язык отзывов	Review language
@@ -462,7 +462,7 @@ QQ音乐	QQ Music	QQ Music
 15 分钟	15 мин	15 min
 30 分钟	30 мин	30 min
 1 小时	1 час	1 hour
-跟随手机	Язык телефона	Phone language
+跟随手机	Как в телефоне	Phone
 最新	Новые	Newest
 好评优先	Сначала лучшие	Best first
 差评优先	Сначала худшие	Worst first
