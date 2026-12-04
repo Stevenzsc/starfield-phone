@@ -15,6 +15,7 @@
 #include "shops.h"
 
 #include "apps/apps.h"
+#include "hudcard.h"
 #include "lang.h"
 #include "os/svc/settings.h"
 #include "reviews.h"
@@ -250,8 +251,29 @@ namespace
 		const auto summary = Apps::ReviewsSummary(a_shop);
 		if (summary.empty()) return;
 		REX::INFO("starspot: arrived at {} ({})", Reviews::Shops()[std::size_t(a_shop)].key, a_phoneOut ? "banner" : "HUD");
-		if (a_phoneOut) Ui::FlashBanner(Tr("星点评"), summary);
-		else Notify(std::string(Tr("星点评")) + ": " + summary);
+		if (a_phoneOut) {
+			Ui::FlashBanner(Tr("星点评"), summary);
+			return;
+		}
+		// phone away: a card on the HUD; the HUD note if there is no HUD to draw on
+		Apps::ShopCard info;
+		if (Apps::ReviewsShopCard(a_shop, info)) {
+			HudCard::Card card;
+			card.head = Tr("星点评");
+			card.tag = std::string(Tr("你已到达")) + " · " + info.type;
+			card.name = info.name;
+			if (info.count > 0) {
+				char buf[96];
+				std::snprintf(buf, sizeof(buf), Tr("%.1f · %d 条点评"), info.avg, info.count);
+				card.score = buf;
+				card.stars = float(info.avg);
+			} else {
+				card.score = Tr("暂无点评");
+			}
+			if (!info.quote.empty()) card.quote = "“" + info.quote + "”";
+			if (HudCard::Show(std::move(card), 6500)) return;
+		}
+		Notify(std::string(Tr("星点评")) + ": " + summary);
 	}
 }
 

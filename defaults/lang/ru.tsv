@@ -176,6 +176,8 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 未追踪	Не отслеживается	Not tracked
 暂无点评	Отзывов пока нет	No reviews yet
 %.1f★ · %d 条点评	%.1f★ · отзывов: %d	%.1f★ · %d reviews
+%.1f · %d 条点评	%.1f · отзывов: %d	%.1f · %d reviews
+你已到达	Вы на месте	You're here
 到店提醒	Уведомление о заведении	Shop arrival note
 同一家店再次提醒	Повтор через	Repeat after
 随任务变化的点评	Отзывы заданий	Quest reviews

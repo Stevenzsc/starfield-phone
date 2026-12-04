@@ -24,6 +24,7 @@
 #include "pch.h"
 #include "lang.h"
 #include "camera.h"
+#include "hudcard.h"
 #include "gamepad.h"
 #include "padhook.h"
 #include "scriptapps.h"
@@ -1943,6 +1944,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Reviews::Load("Data\\SFSE\\Plugins\\PhoneTest\\reviews", [](const char* a_msg) { REX::INFO("{}", a_msg); });  // StarSpot
 	Apps::ReviewsLoaded();
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	HudCard::Install();  // StarSpot's arrival card on the HUD
 	Tuner::Install();
 	Stats::InstallPhotoModeHook();
 	PadHook::Install();

@@ -48,4 +48,12 @@ namespace Apps
 	void        ReviewsSetCredits(int a_shop, long long a_credits);
 	void        ReviewsSetConds(std::vector<signed char> a_states);
 	std::string ReviewsSummary(int a_shop);  // "<name>  4.1★ · 30 条点评" for the arrival banner
+	// the arrival card on the HUD (HudCard) while the phone is away: false if there is no such shop
+	struct ShopCard
+	{
+		std::string name, type, quote;  // quote: the newest good review that holds now (may be empty)
+		double      avg = 0;
+		int         count = 0;
+	};
+	bool ReviewsShopCard(int a_shop, ShopCard& a_card);
 }

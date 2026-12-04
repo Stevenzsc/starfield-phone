@@ -640,6 +640,28 @@ namespace Apps
 		NewData();
 	}
 
+	bool ReviewsShopCard(int a_shop, ShopCard& a_card)
+	{
+		std::lock_guard lk(OS::Lock());
+		TakeIncoming();
+		if (a_shop < 0 || a_shop >= int(Reviews::Shops().size())) return false;
+		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
+		const auto& sc = ShopScore(a_shop);
+		a_card = {};
+		a_card.name = s.name.Get();
+		a_card.type = Reviews::TypeName(s.type);
+		a_card.avg = sc.avg;
+		a_card.count = sc.n;
+		for (const int i : s.reviews) {
+			const auto& r = Reviews::All()[std::size_t(i)];
+			if (r.stars >= 4 && Holds(r)) {
+				a_card.quote = ReviewText(r.text);
+				break;
+			}
+		}
+		return true;
+	}
+
 	std::string ReviewsSummary(int a_shop)
 	{
 		std::lock_guard lk(OS::Lock());
