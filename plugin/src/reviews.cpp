@@ -49,6 +49,18 @@ namespace
 		return s == "-" ? std::string{} : s;
 	}
 
+	// tags as shown: "a,b" -> "a, b", "甲,乙" -> "甲、乙"
+	std::string Tags(std::string a_s, bool a_zh)
+	{
+		std::string out;
+		for (std::size_t i = 0; i < a_s.size(); ++i) {
+			if (a_s[i] != ',') { out += a_s[i]; continue; }
+			out += a_zh ? "、" : ", ";
+			while (i + 1 < a_s.size() && a_s[i + 1] == ' ') ++i;
+		}
+		return out;
+	}
+
 	std::vector<std::string> List(const std::string& a_field)
 	{
 		std::vector<std::string> out;
@@ -144,7 +156,7 @@ namespace
 			s.hot = Field(p, 2) == "hot";
 			s.type = Field(p, 3);
 			s.name = { Field(p, 4), Field(p, 5), {} };
-			s.tags = { Field(p, 6), Field(p, 7), {} };
+			s.tags = { Tags(Field(p, 6), true), Tags(Field(p, 7), false), {} };
 			s.blurb = { Field(p, 8), Field(p, 9), {} };
 			named.insert(key);
 		}
