@@ -12,7 +12,8 @@ namespace Shops
 
 	// once a second while a game runs: the shop the player is in (-1 none) and the shops near; the arrival
 	// banner / HUD note when the player walks into a shop (a_phoneOut: banner on the phone, else a HUD note)
-	void Tick(bool a_phoneOut, bool a_silent);
+	// a_silent: the game clock jumped (no banner); a_afterLoadScreen: the first tick after a loading screen (a door or a load)
+	void Tick(bool a_phoneOut, bool a_silent, bool a_afterLoadScreen);
 	void Forget();  // a load or save-and-quit: drop the current shop (no banner for the shop a load starts in)
 
 	int              Here();

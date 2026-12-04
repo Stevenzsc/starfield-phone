@@ -324,16 +324,24 @@ namespace Shops
 
 	void Forget() { g_forget = true; }
 
-	void Tick(bool a_phoneOut, bool a_silent)
+	void Tick(bool a_phoneOut, bool a_silent, bool a_afterLoadScreen)
 	{
-		if (g_forget.exchange(false)) {
-			g_here = -1;
-			g_near.clear();
-			Apps::ReviewsSetNear(-1, {});
-			return;  // the first tick after a load records the shop without a banner (a_silent covers the rest)
-		}
 		auto* p = Player();
-		if (!p || !At<void*>(p, 0xB0) || g_places.empty()) return;
+		if (!p || !At<void*>(p, 0xB0) || g_places.empty()) {
+			if (g_forget) {
+				g_here = -1;
+				g_near.clear();
+				Apps::ReviewsSetNear(-1, {});
+			}
+			return;
+		}
+		if (g_forget) {
+			g_here = -1;
+			if (!a_afterLoadScreen) return;  // the save load has begun, its loading screen not shown yet: the old world
+			// the first tick in the world the save load made records the shop the game starts in, without a banner
+			g_forget = false;
+			a_silent = true;
+		}
 		const auto cell = FormID(At<void*>(p, 0xB0));
 		const auto me = PosOf(p);
 		int        best = -1;

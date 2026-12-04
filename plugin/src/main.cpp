@@ -1668,6 +1668,8 @@ namespace
 			}
 			// a save load (or fast travel, sleep) moves the game clock: record the new state without messages
 			const bool silent = gameHours < 0 || hours < gameHours || hours - gameHours > 2.0;
+			const bool clockJump = gameHours >= 0 && silent;  // not a loading screen alone (a door shows one too)
+			const double gameHoursWas = gameHours;
 			if (silent && gameHours >= 0 && g_open) {
 				// a save load (the clock jumped) drops the phone from the hands: drop our open state and give the
 				// controls back, else the blocked controls would outlive the phone
@@ -1690,7 +1692,9 @@ namespace
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline
 			Stats::MarketTick();      // second-hand market sales
-			Shops::Tick(g_open, silent);  // StarSpot: the shop the player is in
+			// StarSpot: the shop the player is in. Silent on a clock jump only: walking through a door into a shop's own
+			// cell shows a loading screen and is an arrival; a save load is Shops::Forget's
+			Shops::Tick(g_open, clockJump, gameHoursWas < 0);
 			if (g_acceptWatch) {
 				if (Quests::HasShownObjective(g_acceptWatch)) {
 					// the player confirmed: track it like the board does, so its target shows on the HUD and the map
