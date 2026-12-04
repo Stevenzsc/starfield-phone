@@ -1,6 +1,7 @@
 // ConstellationOS graphics (os/gfx.h): fonts through stb_truetype, text, shapes.
 
 #include "os/gfx.h"
+#include "lang.h"
 #include "os/log.h"
 
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -32,6 +33,7 @@ namespace Gfx
 		bool                       ok = false;
 	};
 	Face g_cjk, g_latin, g_icons, g_extra;
+	Face g_ja;  // Japanese UI: kana and kanji in Japanese forms (the Chinese font draws kanji the Chinese way)
 	bool g_fontOk = false;
 
 	bool LoadFace(Face& a_face, std::initializer_list<const char*> a_paths, const char* a_what)
@@ -60,6 +62,8 @@ namespace Gfx
 		LoadFace(g_icons, { "C:\\Windows\\Fonts\\SegoeIcons.ttf", "C:\\Windows\\Fonts\\segmdl2.ttf" }, "icon");
 		// last resort for letters the others lack (Cyrillic, Greek, accented Latin of the language files)
 		LoadFace(g_extra, { "C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf" }, "fallback");
+		LoadFace(g_ja, { "C:\\Windows\\Fonts\\YuGothM.ttc", "C:\\Windows\\Fonts\\meiryo.ttc", "C:\\Windows\\Fonts\\msgothic.ttc" },
+			"Japanese");
 		return LoadFace(g_cjk,
 			{ "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simhei.ttf", "C:\\Windows\\Fonts\\simsun.ttc",
 				"C:\\Windows\\Fonts\\segoeui.ttf" },
@@ -77,6 +81,11 @@ namespace Gfx
 		if (a_cp < 0x2000 && g_latin.ok) {
 			if ((a_glyph = stbtt_FindGlyphIndex(&g_latin.info, a_cp)) != 0) {
 				return g_latin;
+			}
+		}
+		if (a_cp >= 0x2000 && g_ja.ok && Lang::Code() == "ja") {
+			if ((a_glyph = stbtt_FindGlyphIndex(&g_ja.info, a_cp)) != 0) {
+				return g_ja;
 			}
 		}
 		a_glyph = g_cjk.ok ? stbtt_FindGlyphIndex(&g_cjk.info, a_cp) : 0;
@@ -274,7 +283,7 @@ namespace Gfx
 	{
 		thread_local std::unordered_map<std::uint64_t, Glyph> cache;
 		const std::uint64_t key = std::uint64_t(std::uint32_t(a_glyph)) | std::uint64_t(std::lround(a_px * 8.0f)) << 32 |
-		                          std::uint64_t(&a_face == &g_icons ? 1 : &a_face == &g_latin ? 2 : 0) << 60;
+		                          std::uint64_t(&a_face == &g_icons ? 1 : &a_face == &g_latin ? 2 : &a_face == &g_ja ? 3 : &a_face == &g_extra ? 4 : 0) << 60;
 		if (const auto it = cache.find(key); it != cache.end()) return it->second;
 		if (cache.size() >= 4096) cache.clear();  // many sizes (zoom animations): start over rather than grow
 		Glyph g;
@@ -347,17 +356,21 @@ namespace Gfx
 		{
 			std::string              text;
 			int                      px100 = 0, maxW = 0;
+			bool                     ja = false;
 			std::vector<std::string> lines;
 		};
 		static std::mutex                                       lock;
 		static std::unordered_multimap<std::size_t, Entry>      cache;
 		static std::size_t                                      bytes = 0;
 		const int                                               px100 = int(a_px * 100.0f);
+		const bool                                              ja = g_ja.ok && Lang::Code() == "ja";
 		const std::size_t hash = std::hash<std::string_view>{}(a_utf8) ^ (std::size_t(px100) * 0x9E3779B97F4A7C15ull) ^ std::size_t(a_maxW);
 		{
 			std::lock_guard lk(lock);
 			for (auto [it, end] = cache.equal_range(hash); it != end; ++it) {
-				if (it->second.px100 == px100 && it->second.maxW == a_maxW && it->second.text == a_utf8) return it->second.lines;
+				if (it->second.px100 == px100 && it->second.maxW == a_maxW && it->second.ja == ja && it->second.text == a_utf8) {
+					return it->second.lines;
+				}
 			}
 		}
 		auto lines = WrapUncached(a_utf8, a_px, a_maxW);
@@ -367,7 +380,7 @@ namespace Gfx
 			bytes = 0;
 		}
 		bytes += a_utf8.size() * 2;
-		cache.emplace(hash, Entry{ a_utf8, px100, a_maxW, lines });
+		cache.emplace(hash, Entry{ a_utf8, px100, a_maxW, ja, lines });
 		return lines;
 	}
 
