@@ -284,14 +284,6 @@ namespace
 		return out;
 	}
 
-	// the strings language for the game's text ("ru" etc. replace the English files)
-	std::string StringsLang()
-	{
-		const auto code = Lang::GameCode();
-		static const std::set<std::string> kGame = { "en", "de", "es", "fr", "it", "ja", "pl", "ptbr", "zhhans" };
-		return kGame.contains(code) ? code : std::string("en");
-	}
-
 	void BookWorker(std::string a_key, std::string a_plugin, std::uint32_t a_descId, std::string a_lang, std::uint32_t a_id, std::string a_name,
 		std::string a_player)
 	{
@@ -337,7 +329,7 @@ namespace
 			Reply(a_req, Ui::kExtFetch, false, "not a book");
 			return;
 		}
-		const auto lang = StringsLang();
+		const auto lang = Lang::StringsCode();
 		const auto key = lang + "|" + Hex8(id);
 		{
 			std::lock_guard lk(g_bookLock);

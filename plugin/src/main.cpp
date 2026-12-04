@@ -211,41 +211,64 @@ namespace
 		REX::INFO("settings: brightness {}% open key {}", now.brightness, Ui::OpenKeyName(now.openKey));
 	}
 
-	// "auto" language: the phone follows the language of the game's own text. The name of the Credits form (MISC
-	// 0000000F) read through GetFullName (ID 47496) tells it: the game's translations, or the script for community
-	// translations that replace the English text (Russian).
+	// the game's text language. The game's sLanguage:General setting names the strings files it loads ("en", "ja",
+	// "ptbr", ...): that is the language of the game's text, unless a community translation replaced those files'
+	// text. So the script of the Credits form's name (MISC 0000000F, read through GetFullName, ID 47496) wins when it
+	// is not Latin: Cyrillic -> "ru", kana -> "ja", CJK ideographs -> "zhhans". The script cannot tell Japanese from
+	// Chinese (a name may start with a kanji), so when the setting is "ja" or "zhhans" and the script is CJK, the
+	// setting wins. Without the setting, the Latin names of the Credits form tell the remaining languages apart (not
+	// German and Portuguese).
 	void DetectGameLanguage()
 	{
+		std::string setting;
+		if (auto* ini = RE::INISettingCollection::GetSingleton()) {
+			if (const auto* s = ini->GetSetting("sLanguage:General"); s && s->GetType() == RE::Setting::Type::kString) {
+				setting = std::string(s->GetString());
+				for (auto& ch : setting) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+			}
+		}
+		Lang::SetStringsLanguage(setting);
+
 		const char* name = nullptr;
 		if (auto* credits = RE::TESForm::LookupByID(0x0000000F)) {
 			using fn_t = const char* (*)(const RE::TESForm*);
 			name = reinterpret_cast<fn_t>(REL::ID(47496).address())(credits);
 		}
 		const std::string text = name ? name : "";
-		static const std::pair<const char*, const char*> kNames[] = { { "Crédits", "fr" }, { "Créditos", "es" }, { "Crediti", "it" },
-			{ "Kredyty", "pl" }, { "Credits", "en" } };
-		std::string code = "en";
-		for (const auto& [credits, lang] : kNames) {
-			if (text == credits) code = lang;
-		}
+		std::string       script;
 		for (std::size_t i = 0; i < text.size(); ++i) {
 			const auto b = static_cast<unsigned char>(text[i]);
 			// UTF-8 lead bytes: 0xD0 / 0xD1 Cyrillic (U+0400..U+047F), 0xE3 0x82 / 0x83 kana, 0xE4..0xE9 CJK ideographs
 			if (b == 0xD0 || b == 0xD1) {
-				code = "ru";
+				script = "ru";
 				break;
 			}
 			if (b == 0xE3 && i + 1 < text.size() && (static_cast<unsigned char>(text[i + 1]) == 0x82 || static_cast<unsigned char>(text[i + 1]) == 0x83)) {
-				code = "ja";
+				script = "ja";
 				break;
 			}
 			if (b >= 0xE4 && b <= 0xE9) {
-				code = "zhhans";
+				script = "zhhans";
 				break;
 			}
 		}
+		const auto  cjk = [](const std::string& a_code) { return a_code == "ja" || a_code == "zhhans"; };
+		std::string code;
+		if (!script.empty() && !(cjk(script) && cjk(setting))) {
+			code = script;
+		} else if (Lang::IsGameStringsCode(setting)) {
+			code = setting;
+		} else {
+			static const std::pair<const char*, const char*> kNames[] = { { "Crédits", "fr" }, { "Créditos", "es" }, { "Crediti", "it" },
+				{ "Kredyty", "pl" } };
+			code = "en";
+			for (const auto& [credits, lang] : kNames) {
+				if (text == credits) code = lang;
+			}
+		}
 		Lang::SetGameLanguage(code);
-		REX::INFO("language: game text '{}' -> {} (shown: {})", text, code, Lang::Code());
+		REX::INFO("language: sLanguage:General '{}', game text '{}' -> {} (strings: {}, shown: {})", setting, text, code, Lang::StringsCode(),
+			Lang::Code());
 	}
 
 	// rewrite the settings lines of the ini, keeping every other line

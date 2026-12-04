@@ -1,4 +1,4 @@
-// SSNN stories: table, unlock rules, text from the game's localization archive. See ssnn.h.
+// SSNN stories: table, unlock rules, text from the game's strings files (loose or in the localization archive). See ssnn.h.
 //
 // BA2 (GNRL): "BTDX", u32 version, "GNRL", u32 file count, u64 name table offset; version 2 adds 8 bytes, version 3
 // 12 (the last u32 = compression, 3 = LZ4). Entries of 36 bytes: u32 name hash, char[4] ext, u32 dir hash, u32 flags,
@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <set>
@@ -54,7 +55,7 @@ namespace
 
 	std::mutex                                       g_textLock;
 	std::unordered_map<std::uint32_t, std::string>   g_text;  // g_textLock
-	std::string                                      g_textLang;  // language g_text belongs to (g_textLock)
+	std::string                                      g_textLang;  // Key() of the languages g_text was loaded for (g_textLock)
 	std::string                                      g_failed;    // g_textLock
 	std::atomic_bool                                 g_loading{ false };
 
@@ -146,21 +147,50 @@ namespace
 		return a_err = a_name + " not found in the archive", false;
 	}
 
-	void LoadText(fs::path a_ba2, std::string a_lang, std::set<std::uint32_t> a_ids)
+	// strings/starfield_<lang>.ilstrings: loose in Data\Strings (next to the archive) first, then out of the archive
+	bool ReadStrings(const fs::path& a_ba2, const std::string& a_lang, std::vector<char>& a_out, std::string& a_from, std::string& a_err)
+	{
+		const std::string name = "starfield_" + a_lang + ".ilstrings";
+		std::ifstream     loose(a_ba2.parent_path() / "Strings" / name, std::ios::binary);
+		if (loose) {
+			a_out.assign(std::istreambuf_iterator<char>(loose), std::istreambuf_iterator<char>());
+			a_from = "Data\\Strings";
+			return true;
+		}
+		a_from = "archive";
+		return ReadFromBa2(a_ba2, "strings/" + name, a_out, a_err);
+	}
+
+	std::string Key(const std::vector<std::string>& a_langs)
+	{
+		std::string key;
+		for (const auto& l : a_langs) key += (key.empty() ? "" : ",") + l;
+		return key;
+	}
+
+	// the first of a_langs whose strings file can be read
+	void LoadText(fs::path a_ba2, std::vector<std::string> a_langs, std::set<std::uint32_t> a_ids)
 	{
 		std::vector<char> data;
 		std::string       err;
 		std::unordered_map<std::uint32_t, std::string> text;
 		// a worker thread: an exception leaving it (out of memory on a damaged file) would end the game
 		try {
-			if (ReadFromBa2(a_ba2, "strings/starfield_" + a_lang + ".ilstrings", data, err)) {
+			for (const auto& lang : a_langs) {
+				std::string from, e;
+				data.clear();
+				if (!ReadStrings(a_ba2, lang, data, from, e)) {
+					Log("ssnn: starfield_%s.ilstrings: %s", lang.c_str(), e.c_str());
+					err = e;
+					continue;
+				}
 				std::uint32_t count = 0;
 				if (data.size() >= 8) std::memcpy(&count, data.data(), 4);
 				const std::size_t base = 8 + std::size_t(count) * 8;
 				for (std::uint32_t i = 0; base <= data.size() && i < count; ++i) {
 					std::uint32_t id = 0, off = 0;
-					std::memcpy(&id, data.data() + 8 + i * 8, 4);
-					std::memcpy(&off, data.data() + 12 + i * 8, 4);
+					std::memcpy(&id, data.data() + 8 + std::size_t(i) * 8, 4);
+					std::memcpy(&off, data.data() + 12 + std::size_t(i) * 8, 4);
 					if (!a_ids.count(id) || base + off + 4 > data.size()) continue;
 					std::uint32_t len = 0;
 					std::memcpy(&len, data.data() + base + off, 4);
@@ -169,9 +199,12 @@ namespace
 					while (!s.empty() && s.back() == '\0') s.pop_back();
 					text[id] = std::move(s);
 				}
-				Log("ssnn: %zu of %zu lines read from starfield_%s.ilstrings", text.size(), a_ids.size(), a_lang.c_str());
-			} else {
-				Log("ssnn: %s", err.c_str());
+				Log("ssnn: %zu of %zu lines read from starfield_%s.ilstrings (%s)", text.size(), a_ids.size(), lang.c_str(), from.c_str());
+				if (!text.empty()) {
+					err.clear();
+					break;
+				}
+				err = "no news text in starfield_" + lang + ".ilstrings";
 			}
 		} catch (const std::exception& e) {
 			text.clear();
@@ -181,7 +214,7 @@ namespace
 		{
 			std::lock_guard lk(g_textLock);
 			g_text = std::move(text);
-			g_textLang = a_lang;
+			g_textLang = Key(a_langs);
 			g_failed = err;
 		}
 		g_loading = false;
@@ -256,22 +289,22 @@ namespace Ssnn
 		return { on.begin(), on.end() };
 	}
 
-	void RequestText(const fs::path& a_ba2, const std::string& a_lang)
+	void RequestText(const fs::path& a_ba2, const std::vector<std::string>& a_langs)
 	{
 		{
 			std::lock_guard lk(g_textLock);
-			if (g_textLang == a_lang) return;
+			if (g_textLang == Key(a_langs)) return;
 		}
 		if (g_loading.exchange(true)) return;
 		std::set<std::uint32_t> ids(g_intro.begin(), g_intro.end());
 		for (const auto& s : g_stories) ids.insert(s.lines.begin(), s.lines.end());
-		std::thread(LoadText, a_ba2, a_lang, std::move(ids)).detach();
+		std::thread(LoadText, a_ba2, a_langs, std::move(ids)).detach();
 	}
 
-	bool Ready(const std::string& a_lang)
+	bool Ready(const std::vector<std::string>& a_langs)
 	{
 		std::lock_guard lk(g_textLock);
-		return g_textLang == a_lang && !g_text.empty();
+		return g_textLang == Key(a_langs) && !g_text.empty();
 	}
 
 	std::string Failed()

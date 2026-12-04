@@ -829,6 +829,7 @@ namespace
 	std::map<std::string, std::unique_ptr<File>> g_files;
 	std::mutex                                   g_gameLock;
 	std::string                                  g_gameCode = "en";  // auto mode (g_gameLock)
+	std::string                                  g_stringsCode;      // sLanguage:General, "" if unknown (g_gameLock)
 	std::atomic_int                              g_shown{ 1 };       // index into g_langs of the language shown now
 	std::atomic<const File*>                     g_file{ nullptr };  // its file; nullptr for Chinese and English
 
@@ -1048,6 +1049,25 @@ namespace Lang
 	{
 		std::lock_guard lk(g_gameLock);
 		return g_gameCode;
+	}
+
+	bool IsGameStringsCode(std::string_view a_code)
+	{
+		static constexpr std::string_view kCodes[] = { "en", "de", "es", "fr", "it", "ja", "pl", "ptbr", "zhhans" };
+		return std::find(std::begin(kCodes), std::end(kCodes), a_code) != std::end(kCodes);
+	}
+
+	void SetStringsLanguage(const std::string& a_code)
+	{
+		std::lock_guard lk(g_gameLock);
+		g_stringsCode = Lower(a_code);
+	}
+
+	std::string StringsCode()
+	{
+		std::lock_guard lk(g_gameLock);
+		if (IsGameStringsCode(g_stringsCode)) return g_stringsCode;
+		return IsGameStringsCode(g_gameCode) ? g_gameCode : std::string("en");
 	}
 
 	const std::string& Code() { return g_langs[std::size_t(g_shown.load())].code; }

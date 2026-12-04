@@ -33,6 +33,14 @@ namespace Lang
 	void        SetGameLanguage(const std::string& a_code);
 	std::string GameCode();  // what SetGameLanguage got ("en" before it)
 
+	// the game's own strings files (strings/starfield_<code>.ilstrings) exist for these codes only
+	bool IsGameStringsCode(std::string_view a_code);
+	// the language of the strings files the game loads: the game's sLanguage:General setting (main.cpp)
+	void SetStringsLanguage(const std::string& a_code);
+	// the strings language of the game's text: what SetStringsLanguage got if it is one of those codes, else GameCode()
+	// if it is, else "en" (community translations such as Russian replace the English files)
+	std::string StringsCode();
+
 	const std::string& Code();  // the language shown now
 	bool               Chinese();
 
