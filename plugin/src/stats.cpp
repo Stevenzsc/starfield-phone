@@ -1074,7 +1074,19 @@ namespace
 	constexpr const char* kWebFolder = "Data\\SFSE\\Plugins\\PhoneTest\\web";
 	constexpr const char* kLocalization = "Data\\Starfield - Localization.ba2";
 
-	const char* NewsLang() { return Lang::Chinese() ? "zhhans" : "en"; }
+	// SSNN text languages to try, in order: the phone's language when the game has strings for it, then the game's
+	// text language, then English
+	std::vector<std::string> NewsLangs()
+	{
+		std::vector<std::string> langs;
+		auto add = [&](const std::string& a_code) {
+			if (std::find(langs.begin(), langs.end(), a_code) == langs.end()) langs.push_back(a_code);
+		};
+		if (Lang::IsGameStringsCode(Lang::Code())) add(Lang::Code());
+		add(Lang::StringsCode());
+		add("en");
+		return langs;
+	}
 
 	// stories seen unlocked, with the game date they were first seen (PhoneBank\<character>\ssnn.tsv)
 	struct Seen
@@ -1109,8 +1121,9 @@ namespace
 	bool TextReady()
 	{
 		if (!Ssnn::LoadTable(std::filesystem::path(kWebFolder) / "ssnn.tsv")) return false;
-		Ssnn::RequestText(kLocalization, NewsLang());
-		return Ssnn::Ready(NewsLang());
+		const auto langs = NewsLangs();
+		Ssnn::RequestText(kLocalization, langs);
+		return Ssnn::Ready(langs);
 	}
 }
 

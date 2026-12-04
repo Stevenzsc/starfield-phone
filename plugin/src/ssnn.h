@@ -7,8 +7,8 @@
 
 // SSNN (Settled Systems News Network) for the SolNet news site. The stories are the game's own: the table
 // (Data\SFSE\Plugins\PhoneTest\web\ssnn.tsv, made by tools/make_ssnn_table.py) lists each story's text as localized
-// string IDs and the quest stages that unlock it; the text itself is read from the player's
-// Starfield - Localization.ba2 (strings/starfield_<lang>.ilstrings), so the mod ships no game text.
+// string IDs and the quest stages that unlock it; the text itself is the player's strings/starfield_<lang>.ilstrings,
+// loose in Data\Strings or else out of Starfield - Localization.ba2, so the mod ships no game text.
 // This file does not use CommonLibSF; game state comes in through the StageDone callback.
 namespace Ssnn
 {
@@ -35,9 +35,11 @@ namespace Ssnn
 	using StageDoneFn = bool (*)(std::uint32_t a_quest, std::uint32_t a_stage);
 	std::vector<std::uint32_t> Unlocked(StageDoneFn a_stageDone);
 
-	// text: loaded on a worker thread on first use for a language ("en", "zhhans"); until then Ready() is false
-	void        RequestText(const std::filesystem::path& a_ba2, const std::string& a_lang);
-	bool        Ready(const std::string& a_lang);
+	// text: loaded on a worker thread on first use for a list of languages ("zhhans", "en"): the first whose strings
+	// file can be read (Data\Strings next to a_ba2, then a_ba2) and has news text; until then Ready() is false. A new
+	// list loads again.
+	void        RequestText(const std::filesystem::path& a_ba2, const std::vector<std::string>& a_langs);
+	bool        Ready(const std::vector<std::string>& a_langs);
 	std::string Failed();  // why loading failed ("" if it did not)
 	std::string Line(std::uint32_t a_id);  // "" if unknown or not loaded
 	std::string Intro(std::size_t a_index);

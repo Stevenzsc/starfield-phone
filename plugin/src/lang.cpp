@@ -1050,6 +1050,18 @@ namespace Lang
 		return g_gameCode;
 	}
 
+	bool IsGameStringsCode(std::string_view a_code)
+	{
+		static constexpr std::string_view kCodes[] = { "en", "de", "es", "fr", "it", "ja", "pl", "ptbr", "zhhans" };
+		return std::find(std::begin(kCodes), std::end(kCodes), a_code) != std::end(kCodes);
+	}
+
+	std::string StringsCode()
+	{
+		auto code = GameCode();
+		return IsGameStringsCode(code) ? code : std::string("en");
+	}
+
 	const std::string& Code() { return g_langs[std::size_t(g_shown.load())].code; }
 	bool               Chinese() { return g_shown.load() == 0; }
 
