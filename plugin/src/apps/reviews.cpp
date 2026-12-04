@@ -303,22 +303,6 @@ namespace
 			DrawBlocks(c, top, bottom - int(H * 0.01f), m_blocks, {}, Key(), p.sel, p.scroll, SelId(), m_layout);
 		}
 
-		void Build(Page& p, std::string& title, std::vector<Web::Block>& blocks)
-		{
-			title = Tr("星点评");
-			blocks.clear();
-			if (Reviews::Shops().empty()) {
-				blocks.push_back(Web::Paragraph(Tr("没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。")));
-			} else {
-				switch (Screen()) {
-				case kShop: ShopPage(p, title, blocks); break;
-				case kAuthor: AuthorPage(p, title, blocks); break;
-				case kList: ListPage(p, title, blocks); break;
-				default: HomePage(blocks); break;
-				}
-			}
-		}
-
 		// ---- game side (OS lock held) ----
 		void Refresh()
 		{
@@ -345,6 +329,22 @@ namespace
 			return m_pages[std::size_t(Depth() - 1)];
 		}
 		const Page& Cur() const { return const_cast<ReviewsApp*>(this)->Cur(); }
+
+		void Build(Page& p, std::string& title, std::vector<Web::Block>& blocks)
+		{
+			title = Tr("星点评");
+			blocks.clear();
+			if (Reviews::Shops().empty()) {
+				blocks.push_back(Web::Paragraph(Tr("没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。")));
+			} else {
+				switch (Screen()) {
+				case kShop: ShopPage(p, title, blocks); break;
+				case kAuthor: AuthorPage(p, title, blocks); break;
+				case kList: ListPage(p, title, blocks); break;
+				default: HomePage(blocks); break;
+				}
+			}
+		}
 
 		std::string Key() const
 		{
