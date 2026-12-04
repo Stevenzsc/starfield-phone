@@ -214,8 +214,10 @@ namespace
 	// the game's text language. The game's sLanguage:General setting names the strings files it loads ("en", "ja",
 	// "ptbr", ...): that is the language of the game's text, unless a community translation replaced those files'
 	// text. So the script of the Credits form's name (MISC 0000000F, read through GetFullName, ID 47496) wins when it
-	// is not Latin: Cyrillic -> "ru", kana -> "ja", CJK ideographs -> "zhhans". Without the setting, the Latin names of
-	// the Credits form tell the remaining languages apart (not German and Portuguese).
+	// is not Latin: Cyrillic -> "ru", kana -> "ja", CJK ideographs -> "zhhans". The script cannot tell Japanese from
+	// Chinese (a name may start with a kanji), so when the setting is "ja" or "zhhans" and the script is CJK, the
+	// setting wins. Without the setting, the Latin names of the Credits form tell the remaining languages apart (not
+	// German and Portuguese).
 	void DetectGameLanguage()
 	{
 		std::string setting;
@@ -250,8 +252,9 @@ namespace
 				break;
 			}
 		}
+		const auto  cjk = [](const std::string& a_code) { return a_code == "ja" || a_code == "zhhans"; };
 		std::string code;
-		if (!script.empty()) {
+		if (!script.empty() && !(cjk(script) && cjk(setting))) {
 			code = script;
 		} else if (Lang::IsGameStringsCode(setting)) {
 			code = setting;
