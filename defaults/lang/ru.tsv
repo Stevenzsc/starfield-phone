@@ -167,37 +167,37 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 追踪	Следить	Track
 ◆ 正在追踪	◆ Отслеживается	◆ Tracking
 未追踪	Не отслеживается	Not tracked
-暂无点评		No reviews yet
-%.1f★ · %d 条点评		%.1f★ · %d reviews
-排序		Sort
-星点评		StarSpot
-没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。		No review data found. Check the Data\\SFSE\\Plugins\\PhoneTest\\reviews folder.
-你在这里		You are here
-附近		Nearby
-附近没有收录的店铺。到城市或空间站里看看吧。		No listed shops nearby. Try a city or a station.
-附近全部店铺		All shops nearby
-榜单		Charts
-好评榜		Top rated
-殖民星系评分最高的店		The best-rated places in the Settled Systems
-常驻点评人		Regular reviewers
-跟着老饕和老兵逛遍星系		Follow the foodies and old hands around the stars
-全部店铺		All shops
-分类		Categories
-%d 家店		%d shops
-评分		Rating
+暂无点评	Отзывов пока нет	No reviews yet
+%.1f★ · %d 条点评	%.1f★ · отзывов: %d	%.1f★ · %d reviews
+排序	Сортировка	Sort
+星点评	StarSpot	StarSpot
+没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。	Данные отзывов не найдены. Проверьте папку Data\\SFSE\\Plugins\\PhoneTest\\reviews.	No review data found. Check the Data\\SFSE\\Plugins\\PhoneTest\\reviews folder.
+你在这里	Вы здесь	You are here
+附近	Рядом	Nearby
+附近没有收录的店铺。到城市或空间站里看看吧。	Поблизости нет известных заведений. Загляните в город или на станцию.	No listed shops nearby. Try a city or a station.
+附近全部店铺	Все заведения рядом	All shops nearby
+榜单	Рейтинги	Charts
+好评榜	Лучшие оценки	Top rated
+殖民星系评分最高的店	Самые высоко оценённые места Освоенных систем	The best-rated places in the Settled Systems
+常驻点评人	Постоянные авторы	Regular reviewers
+跟着老饕和老兵逛遍星系	Путешествуйте по звёздам с гурманами и бывалыми	Follow the foodies and old hands around the stars
+全部店铺	Все заведения	All shops
+分类	Категории	Categories
+%d 家店	заведений: %d	%d shops
+评分	Оценка	Rating
 类型	Тип	Type
-查询中…		Checking…
-信用点		credits
-到店后可查看		Visible once you're there
-商人余额		Merchant's credits
-你正在这家店里。		You are in this shop.
-点评（%d）		Reviews (%d)
-点评数		Reviews
-平均打分		Average rating
-身份		Status
-TA 的点评		Their reviews
-%d 条点评 · %d 家店		%d reviews · %d shops
-这里还没有店铺。		No shops here yet.
+查询中…	Проверка…	Checking…
+信用点	кредитов	credits
+到店后可查看	Видно, когда вы на месте	Visible once you're there
+商人余额	Кредиты торговца	Merchant's credits
+你正在这家店里。	Вы в этом заведении.	You are in this shop.
+点评（%d）	Отзывы (%d)	Reviews (%d)
+点评数	Отзывы	Reviews
+平均打分	Средняя оценка	Average rating
+身份	Кто это	Status
+TA 的点评	Отзывы автора	Their reviews
+%d 条点评 · %d 家店	отзывов: %d · заведений: %d	%d reviews · %d shops
+这里还没有店铺。	Здесь пока нет заведений.	No shops here yet.
 范围 %.0f m	Радиус %.0f м	Range %.0f m
 敌对 %d	Враги: %d	Hostile %d
 扫描仪	Сканер	Scanner
@@ -215,7 +215,7 @@ TA 的点评		Their reviews
 手柄震动	Вибрация	Rumble
 手柄打开	Геймпад	Pad opens
 电池消耗	Расход батареи	Battery drain
-到店提醒		Shop arrival note
+到店提醒	Уведомление о заведении	Shop arrival note
 应用设置	Настройки приложений	App settings
 关于手机	О телефоне	About phone
 设备	Устройство	Device
@@ -437,9 +437,9 @@ QQ音乐	QQ Music	QQ Music
 暖调	Тёплый	Warm
 胶片	Плёнка	Film
 星联	СолНет	SolNet
-排序：最新		Sort: newest
-排序：好评优先		Sort: best first
-排序：差评优先		Sort: worst first
+排序：最新	Сортировка: новые	Sort: newest
+排序：好评优先	Сортировка: сначала лучшие	Sort: best first
+排序：差评优先	Сортировка: сначала худшие	Sort: worst first
 即将推出	Скоро	Coming soon
 暂无数据	Нет данных	No data
 自动	Авто	Auto
