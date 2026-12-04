@@ -417,8 +417,12 @@ int main(int argc, char** argv)
 	Sheet(out + "/8-music.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);
 	Settle();
-	for (int i = 0; i < 4; ++i) Ui::Input(Ui::Key::kRight);  // Settings app (app 11)
-	Ui::Input(Ui::Key::kEnter);
+	for (int i = 0; i < 4; ++i) Ui::Input(Ui::Key::kRight);  // the home focus the later sheets start from
+	{
+		std::lock_guard lk(OS::Lock());  // Settings app (by id: the tile order changes as apps are added)
+		if (auto* app = OS::Find("settings")) OS::Launch(*app);
+	}
+	OS::Pump(true);
 	Settle();
 	Ui::Input(Ui::Key::kDown);
 	Ui::Input(Ui::Key::kDown);
