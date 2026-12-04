@@ -1,0 +1,137 @@
+# StarSpot replies: Sol / United Colonies. O owner, P reply (defaults/reviews/README.txt).
+O	00191D62	卢·萨维德拉	Lou Saavedra
+P	00191D62	ParadisoTourist_Mel	owner	-	这儿不是度假村的酒吧。想喝鸡尾酒，去新亚特兰蒂斯；想听故事，下次带个当过兵的来。	This isn't a resort bar. Want cocktails, try New Atlantis. Want stories, come back with someone who served.
+P	00191D62	RejectedTwice	owner	-	规矩不是冲你。有红魔老兵担保就给你倒，房东也算。先让他把押金还你，再带他来。	The rule isn't about you. A Red Devil vouches, you drink. Your landlord counts. Get your deposit back first, then bring him.
+P	00191D62	RejectedTwice	OldDevil_Platoon7	红魔老炮儿	周四晚上来，我给你担保。顺便把你房东的名字告诉我，押金的事我们排里帮你问问。	Come Thursday night, I'll vouch for you. And give me your landlord's name. Our platoon will ask him about that deposit.
+P	00191D62	FridaySoreSeat	owner	-	垫子订了，火卫二那边说下批到。之前先忍着，老兵坐过比这硬的。	Cushions are on order from Deimos. Till then, tough it out. Vets have sat on worse.
+P	00191D62	WipesEveryTable	owner	-	滤网换了新的。桌子我每晚都擦，可红土总比客人先到。	New scrubber filters went in. I wipe the tables every night. The dust just shows up before the customers do.
+P	00191D62	HisChairStillThere	owner	-	他的杯子还在架子上。你什么时候来，那杯都给你倒上。	His glass is still on the shelf. Whenever you come in, it gets poured.
+P	00191D62	MyBotWaitedOutside	owner	-	机器人在外头等是规矩。下次让它站门里边，别挡路就行。替我跟它说声抱歉。	Bots wait outside, that's the rule. Next time it can stand inside the door if it stays out of the way. Tell it I said sorry.
+P	00191D62	RyujinFieldAssociate	owner	-	在老兵酒吧谈生意，先想好你公司为联合殖民地做过什么。下次一个人来，喝酒就行。	Doing business in a vets' bar, know what your company did for the UC first. Next time come alone and just drink.
+O	002066E8	杰克	Jack
+P	002066E8	ChairCollapsed	owner	-	椅子是你坐坏的，当然你赔。新的已经换上了，钢腿，放心坐。	You broke it, you paid for it. New chair's in. Steel legs. Sit.
+P	002066E8	ChairCollapsed	TenYearsAtTheSpear	断矛十年会员	欢迎入会。我十年坐塌了三把，杰克每次都让我赔。习惯就好。	Welcome to the club. Three chairs in ten years for me, and Jack billed me every time. You get used to it.
+P	002066E8	WantedTheSchnapps	owner	-	不进，永远不进。那味儿散了好几个礼拜。点杯金酒吧，比传说靠谱。	Not stocking it. Ever. The smell took weeks to clear. Have the gin. It's more reliable than legends.
+P	002066E8	WantedTheSchnapps	SomethingSmellsNutty	闻到怪味的人	信我，闻过吧台后面残留的那股味儿，你就不想喝了。杰克的金酒更值。	Trust me, one whiff of what's left behind the bar and you won't want any. The gin is the better deal.
+P	002066E8	DisappointedPoet	owner	-	那天在后头清一笔十年的老账，让你等了，算我的。灵感我这儿没有，下杯半价。	I was settling a ten-year-old tab in the back. Sorry for the wait. No inspiration on the menu, but your next drink's half price.
+P	002066E8	CornerBoothWatcher	owner	-	角落那俩付现金，不惹事。你也一样：喝你的酒，别回头看。	Those two pay cash and cause no trouble. Same deal for you: drink, don't turn around.
+P	002066E8	LiveUpToTheName	owner	-	想看打架去别处。我这儿安静，是因为闹事的都被我扔出去了。	Want brawls, go elsewhere. It's quiet here because I threw the brawlers out.
+P	002066E8	OldHaulerMa	owner	-	零件到了，灯上礼拜修好了。三个月，火卫二的物流也就这水平。	Part finally came, light's been fixed since last week. Three months. That's Deimos logistics for you.
+P	002066E8	FirstRealDrink	owner	-	你爸第一杯也是坐那个位子，也呛得直咳。生日快乐，孩子，常来。	Your dad sat on that same stool for his first one and coughed too. Happy birthday, kid. Come back.
+O	00208EC2	尼考·亨德森	Nikau Henderson
+P	00208EC2	PricedOutPilot	owner	-	“买艘新船”是我们销售说错话了，我替他道歉。你再来一趟，我帮你找台装得上、价钱合理的二手护盾。	"Just buy a new ship" was a bad line from our salesman, and I apologize. Come back and I'll find you a used shield generator that fits, at a fair price.
+P	00208EC2	PricedOutPilot	SandwichEconomist	三明治经济学家	我算过了，一台护盾发生器大约是十二年的火腿三明治。肾就别卖了，少吃点三明治吧。	I ran the numbers: one shield generator is about twelve years of ham sandwiches. Keep the kidney, skip some sandwiches.
+P	00208EC2	FreezingInTheBay	owner	-	等候区的温度是按设备定的，这点我们没考虑周到。暖风和毯子已经加上，不用再穿宇航服坐着了。	The waiting area is set for the equipment, and we didn't think it through. Heaters and blankets are in now. No more sitting in your spacesuit.
+P	00208EC2	AestheticsVictim	owner	-	我们造船是为了把人带回家。曲线可以喷上去，装甲可装不出来。	We build ships to bring people home. Curves you can paint on. Armor you can't fake.
+P	00208EC2	AestheticsVictim	DeimosOrDie	火卫二粉丝十年	等第一次有人朝你开火，你就会爱上这块砖。	First time someone shoots at you, you'll fall in love with that brick.
+P	00208EC2	WaitingOnParts	owner	-	军方优先是合同写死的，但两个月确实太久。免一个月泊位费是该做的，驾驶舱好用就好。	Military priority is in the contract, but two months is too long. Waiving the berth fee was the least we could do. Glad the cockpit flies well.
+P	00208EC2	ThreeHoursInLine	owner	-	海军维护窗口现在会提前在星港频道通知。让你绕了三小时，抱歉。下次直接呼叫船厂，我给你安排。	We now post Navy maintenance windows on the port channel in advance. Sorry about the three hours. Next time hail the yard directly and I'll fit you in.
+P	00208EC2	RetiredCaptainVoss	owner	-	那个敬礼是您应得的，舰长。二十年海军，那艘小船跟着您是它的福气。有空回来聊聊。	That salute was earned, Captain. Twenty years in the Navy; that little ship is lucky to have you. Drop by and talk sometime.
+P	00208EC2	OldGirlFlyingAgain	owner	-	老船骨架好，只是没人肯爬进去看。十年是我往保守里说的。	Old frames are good; people just won't crawl in and look. Ten years was me being conservative.
+O	00208EC0	哈维肖	Havershaw
+P	00208EC0	PaintChipPanic	owner	-	设计咨询费已退回您的账户。最后选回原来的颜色，恰恰说明您一开始的眼光就是对的。	The consultation fee has been refunded to your account. Coming back to your original color only proves your taste was right from the start.
+P	00208EC0	RepairBillShock	owner	-	专属零件只能在船厂更换，购船时我们应该讲得更清楚。下次保养请直接联系我，我亲自为您安排报价。	Proprietary parts are a yard-only service, and we should have made that clearer at purchase. Contact me directly for your next service and I'll handle the quote myself.
+P	00208EC0	ShouldaGoneDeimos	owner	-	很遗憾听到海盗的事。我们的舱段为舒适而设计，跑偏远航线确实需要加强护盾。欢迎回来谈谈防护配置。	Very sorry to hear about the pirates. Our habs are designed for comfort, and remote routes do call for heavier shielding. Do come back and we'll discuss protection.
+P	00208EC0	ShouldaGoneDeimos	DeimosLoyalistGus	火卫二老用户	我早说过，敲敲舱壁就知道了。来火卫二吧，尼考会给你找块像样的装甲。	Told you, knock on the bulkhead and you know. Come to Deimos. Nikau will find you some real armor.
+P	00208EC0	WindowShopperZed	owner	-	前台的做法我已经纠正。在斯特劳，每一位来看船的客人拿到的都是厚册子。	I've had a word with reception. At Stroud, everyone who comes to look at ships gets the thick catalog.
+P	00208EC0	DeliverySlipped	owner	-	三次延期是我们的责任。请把租船收据寄给我，我们会承担其中一部分。	Three delays are our responsibility. Please send me the rental receipts and we'll cover part of them.
+P	00208EC0	WhereAreTheGuns	owner	-	同事那句话说得不妥。武器挂点可以加，只是会占舱位。下次来我亲自帮您算布局。	My colleague misspoke. Hardpoints can be added; they just cost hab space. Next visit I'll work out the layout with you personally.
+P	00208EC0	RetirementDreamShip	owner	-	把摇椅放进驾驶舱，是我职业生涯里最得意的一次改装。愿您星空常伴。	Fitting a rocking chair into a cockpit is the refit I'm proudest of. Clear skies to you.
+O	0009DBA6	马纳吉·埃尔蒙特	Manaaki Almonte
+P	0009DBA6	LowballVictim	owner	-	报价看行情，那周数据盘到货太多。别处多卖三成，恭喜。下次卖之前先来问我价。	Quotes follow the market, and data disks were flooding in that week. Thirty percent more elsewhere? Congratulations. Ask me first next time.
+P	0009DBA6	LowballVictim	PennyPickaxe	抠门矿工老蒋	跟埃尔蒙特砍价没用，但他秤上从不缺斤两。卖之前多问两家，这是规矩。	Haggling with Almonte gets you nowhere, but his scale is honest. Get two other quotes before you sell. That's the rule.
+P	0009DBA6	QueueAtThePawn	owner	-	人总得吃午饭。不过发薪日确实该多开一个窗口，下个月开始试。	Even a rep has to eat. But you're right, payday needs a second window. We start next month.
+P	0009DBA6	KioskOrOffice	owner	-	售货亭额度小，只收常见货。规矩是总部定的，我能做的就是让你这趟路不白走。	The kiosk has a small budget and only takes common goods. Head office rules. All I can do is make the walk worth it.
+P	0009DBA6	MiningCoAccountant	owner	-	三年零差错，是因为你们的单据也从来没错过。合作愉快。	Three years without an error, because your paperwork never had one either. A pleasure.
+O	002066E1	查理·弗林医生	Dr. Charlie Flynn
+P	002066E1	WaitingRoomRegular	owner	-	整个矿区就我一个医生，这是实话。换班后一小时人最多，不急就晚点来。咳嗽的请戴口罩。	One doctor for the whole mining district, that's the truth. The hour after shift change is the worst; come later if it can wait. If you're coughing, wear a mask.
+P	002066E1	ClinicNeedsAFacelift	owner	-	翻修申请我交了三次，总部回复“已收悉”。墙是黄了，消毒天天做。	I've filed for a renovation three times. Head office replied "received." The walls are yellow; the sterilizing is daily.
+P	002066E1	PricyPills	owner	-	药价是总部定的。我能做的，就是不让你多花一分冤枉钱。	Head office sets the prices. All I can do is make sure you never pay for something you don't need.
+P	002066E1	RedDustLungs	owner	-	面罩戴好，按时复查。你这肺再撑二十年没问题，前提是你听话。	Wear your respirator, keep your checkups. Those lungs have twenty more years in them, if you listen.
+P	002066E1	BigGuyHatesNeedles	NightShiftNurseCY	查理诊所的夜班护士	笑了五分钟的那个护士就是我，对不起！下次你来，我保证只笑三分钟。	I'm the nurse who laughed for five minutes. Sorry! Next time I promise to keep it to three.
+O	002066E4	丹尼斯·艾文林	Denis Averin
+P	002066E4	WaitingOnTheFreighter	owner	-	那艘货船找回来了，你的工具也在船上。订金我一直留着，随时来取货，或者我退给你。	The freighter was found, and your tools were aboard. I've held your deposit. Come pick them up, or I'll refund it.
+P	002066E4	TooManyShelves	owner	-	货架是按到货顺序摆的，我知道不好找。下个月重新分区，牙膏离弹匣远一点。	Shelves go up in order of arrival, I know it's a mess. Rearranging next month; toothpaste will be far away from rifle mags.
+P	002066E4	TooManyShelves	ChecklistCaptainNoor	补给清单达人	进门直接问丹尼斯，他闭着眼都知道东西在哪儿。别自己找。	Just ask Denis when you walk in. He knows where everything is with his eyes closed. Don't hunt.
+P	002066E4	WhereDidThisComeFrom	owner	-	翻新货都是正规回收来的，名字是前主人刻的，没磨掉是我们偷懒。拿回来，免费帮你磨平。	Refurbished stock comes from legitimate salvage. The engraving is the previous owner's; we were lazy not to buff it off. Bring it in and I'll do it free.
+P	002066E4	PennyPickaxe	owner	-	中央枢纽的房租真不是我编的。下回那套钻机密封件，按进价给你。	The Central Hub rent is real, I promise. Next drill seal kit, I'll sell it to you at cost.
+O	002066E9	简·韦勒	Jane Weller
+P	002066E9	NeedMoreVariety	owner	-	店小钱少，进不了太多样。想要什么写给我，我下次跟货一起订。	Small shop, small budget, so not much variety. Write down what you want and I'll order it with the next shipment.
+P	002066E9	NeedMoreVariety	ShopSmallMars	支持小店	少几样也值得。上楼去丹尼斯那儿，同样的东西贵两成，路还远。	Worth a few fewer choices. Up at Denis' the same things cost twenty percent more, and it's a longer walk.
+P	002066E9	HoursAreAVibe	owner	-	社区中心的孩子们需要人手。我在门上挂了牌子写去向，急的话过去喊我一声。	The kids at the community center need a hand. I've put a sign on the door saying where I am. If it's urgent, come shout for me.
+P	002066E9	TinyTillTinyStock	owner	-	抱歉只收了一件。等这个月账上宽裕点，你再拿来，我尽量多收。	Sorry I could only take one. Bring the rest back when my till's healthier this month and I'll take what I can.
+P	002066E9	BareShelvesJane	owner	-	谢谢你多买了些。货架会满起来的，价钱我不涨，大家都不容易。	Thank you for buying extra. The shelves will fill up again, and I won't raise prices. Everyone's having a hard time.
+P	002066E9	HerShipCameBack	owner	-	埃里克回来那天我哭了一下午。谢谢大家一直来，这店能撑住全靠街坊。	The day Erick came back I cried all afternoon. Thank you all for coming by. The neighbors kept this shop open.
+O	00098F90	瓜尔特·阿泽维多中尉	Lt. Gualter Azevedo
+P	00098F90	CiviliansNotWelcome	owner	-	这里是军事设施，不是商店。军用护甲只供应现役和执行任务人员，规定如此。	This is a military installation, not a store. Military armor is issued to active duty and personnel on assignment. Regulations.
+P	00098F90	CiviliansNotWelcome	VanguardVetOkafor	先锋老兵奥卡福	想买军用装备，先去报名先锋队。我就是这么进来的，那身护甲值得。	Want military kit? Sign up with the Vanguard. That's how I got in. The armor is worth it.
+P	00098F90	SomethingInTheCells	owner	-	收容区的事不归军需处管。你听到的属于正常现象，不必担心，也不必打听。	The containment wing is not supply's business. What you heard is normal. Don't worry, and don't ask.
+P	00098F90	CafeteriaOverSupply	owner	-	借别人的卡进食堂违反规定，下次请正规登记。土豆泥确实不错。	Using someone else's card for the cafeteria is a violation. Register properly next time. The mashed potatoes are good, though.
+P	00098F90	MarsHikeComplaint	owner	-	一公里半是基地选址决定的。抹布留着，红土不会放过你的面罩。	The kilometer and a half is where the base is. Keep the rag. The dust won't spare your visor.
+P	00098F90	AfterTheRenaming	owner	-	报销单请重新填写，旧抬头已作废。装备没变，人也没变。	Refile your expense claims; the old letterhead is void. The gear hasn't changed, and neither have the people.
+O	00208EC1	维罗妮卡·扬	Veronica Young
+P	00208EC1	TowerSecurityHell	owner	-	大厦安检归龙神管，我们自己也天天被查。下次提前预约，我帮你报备，能少查两回。	Tower security belongs to Ryujin, and they scan us too. Book ahead next time and I'll pre-register you; that saves two checks.
+P	00208EC1	TowerSecurityHell	ExpenseReportSato	报销达人佐藤	我就在这楼里上班，一天要被扫六次。四次算你运气好。	I work in this tower and get scanned six times a day. Four is lucky.
+P	00208EC1	BookedSolidAgain	owner	-	周末确实满。周三傍晚常有空档，提前一天给我发消息，我帮你留。	Weekends really are full. Wednesday evenings often have openings. Message me a day ahead and I'll hold one for you.
+P	00208EC1	SuitsAndSmiles	owner	-	条款是公司要求的，我知道很烦。下次我先把重点标出来，三页你只用看半页。	The terms are company policy, and I know they're tedious. Next time I'll highlight what matters; you'll only need to read half a page.
+P	00208EC1	RacerRinTaiyo	owner	-	恭喜拿到第二！下赛季推进器再调高一档，冠军就是你的。	Congrats on second place! Tune the thrusters up one more notch next season and first is yours.
+O	00146DC4	安雅·西雅图	Anja Seattle
+P	00146DC4	MenuTooShort	owner	-	菜单两百年没大改过，炖菜就是招牌。不过你说得对，下个月试试季节汤。	The menu hasn't really changed in two centuries; the stew is the point. But you're right. Seasonal soup, starting next month.
+P	00146DC4	MenuTooShort	TheGildedFork	镀金叉子	短菜单是老店的底气。炖菜做到这个份上，别的菜反倒多余。	A short menu is an old house's confidence. When the stew is this good, anything else is clutter.
+P	00146DC4	TourGroupTagalong	owner	-	二十个人一起进门，我一个人确实手忙脚乱。现在旅行团都提前打招呼，炖菜我先备好。	Twenty at once with just me, yes, I was swamped. Tour groups call ahead now, and I have the stew ready.
+P	00146DC4	MethanePlantShift	owner	-	那块石板是我丈夫写的，就是对面块餐店那位。他嘴上爱方块，心里爱炖菜。	That slate's from my husband, the one at the Chunks across the way. His mouth loves cubes; his heart loves stew.
+P	00146DC4	FlickeringLights	owner	-	灯会亮回来的，啤酒也会凉回来。几百年的停电都没让这店熄过火，喝吧。	The lights will come back, and so will cold beer. Centuries of brownouts never put this place out. Drink up.
+P	00146DC4	OneStarOswin	owner	-	欢迎下次接着找。面包我多烤五分钟，好让你有点东西可挑。	Come back and keep looking. I'll leave the bread in five extra minutes so you have something to find.
+O	00146DC3	卢瑟·亚特兰大	Luthor Atlanta
+P	00146DC3	IngredientsUnknown	owner	-	就是块餐！说真的，配方是公司机密，但我能保证一点：它非常方。	It's Chunks! Honestly, the recipe is a company secret, but I can guarantee one thing: it is very square.
+P	00146DC3	IngredientsUnknown	ChunkQuestKai	块餐打卡王小凯	我问了二十多家块餐，答案全是“就是块餐”。别问了，先咬角。	I've asked at twenty-plus Chunks. Every answer was "It's Chunks." Stop asking and bite the corner first.
+P	00146DC3	WhereIsTheSauce	owner	-	一整箱酱料在路上丢了，我比谁都心痛！一到货马上通知你，第一份我请。	A whole case went missing in transit, and nobody's sadder than me! I'll let you know the moment it lands. First serving's on me.
+P	00146DC3	AppleFlavoredAllegedly	owner	-	水果味就是水果味，是所有水果的精华！下次先咬角，味道会更明显。	Fruit flavor is fruit flavor: the essence of all fruit! Bite the corner first next time; it comes through better.
+P	00146DC3	SpaceNutritionist	owner	-	我天天吃，你看我多有精神！不过没错，下班我也会去对面喝碗老婆的炖菜。	I eat them every day, and look how much energy I have! But yes, after work I also have a bowl of my wife's stew across the way.
+P	00146DC3	TourBudgetLunch	owner	-	全星系一个味道，这就是块餐的承诺！不过新家园的店员是最热情的那个。	Same taste across the Settled Systems, that's the Chunks promise! But New Homestead has the most enthusiastic server.
+O	00146DC0	贾伊·蒙特利尔	Jae Montreal
+P	00146DC0	SlimPickingsShelf	owner	-	店确实小，能卖的不多。但书是免费的，下次来记得问我要一本。	It is a small shop, and there's not much to buy. But the book is free. Ask me for one next time.
+P	00146DC0	SlimPickingsShelf	BookBeatsTrinkets	书比纪念品好	纪念品可以不买，书一定要拿，比任何冰箱贴都值。	Skip the trinkets, take the book. Worth more than any magnet.
+P	00146DC0	WantedSomethingUnique	owner	-	甲烷冰样本真不能卖，带上飞船会出事。我在订一批老基地的复刻铭牌，下次就有。	Methane ice samples really can't be sold; they'd be trouble aboard a ship. I'm ordering replica plates from the old base. Next time.
+P	00146DC0	ClosedWhenIArrived	owner	-	说好十分钟拖成了二十分钟，是我的错。看完书还想要纪念品的话告诉我，我给你寄过去。	Ten minutes turned into twenty. My fault. If you still want a souvenir after the book, tell me and I'll send one.
+P	00146DC0	RushedByTheGuide	owner	-	钱收到了，替我谢谢你朋友。十分钟太短，我跟旅行社提过好几次了。	Got the money, thank your friend for me. Ten minutes is too short; I've told the tour companies many times.
+O	002DDCD1	朱莉安娜·拉科塔医生	Dr. Giuliana Lakota
+P	002DDCD1	ClosedDuringEmergency	owner	-	对不起，那晚我在甲烷厂处理事故。门口现在装了夜间呼叫器，一按就直接响到我这儿。	I'm so sorry. That night I was at the methane plant handling an accident. There's a night buzzer at the door now; it rings straight through to me.
+P	002DDCD1	ClosedDuringEmergency	ExpectingInTitan	孕期妈妈	我也抱着发烧的孩子敲过那扇门。后来拉科塔医生给了我她的直线号码，去问她要一个。	I knocked on that door with a feverish baby once too. Afterward Dr. Lakota gave me her direct line. Ask her for it.
+P	002DDCD1	TouristWithAFever	owner	-	药价对谁都一样，没有游客价。退烧了就好，下次出门带个旅行医疗包。	Prices are the same for everyone; there's no tourist price. Glad the fever broke. Pack a travel med kit next time.
+P	002DDCD1	WaitingRoomStandingOnly	owner	-	椅子加了四把。旅行团来的时候，有预约的本地人照样先看。	Four more chairs are in. When tour groups come, locals with appointments still go first.
+P	002DDCD1	ScaredIntoTheClinic	owner	-	你是第三个，我已经找导游公司谈过了。脚踝记得冰敷，两周别跑步。	You were the third; I've had a word with the tour company. Keep icing that ankle and no running for two weeks.
+O	0015CF3F	莉兹·阿赫尤	Lizzy Ajello
+P	0015CF3F	NewInTownCorporate	owner	-	精酿没有，西装也没人拦你。坐下喝本店的，别指望我笑。	No craft beer, and nobody's stopping your suit. Sit down, drink what we pour, and don't expect a smile.
+P	0015CF3F	NewInTownCorporate	CaughtInTheMiddle	两边都来的	把西装换了，点最便宜的那瓶，别提公司。我就是这么熬过来的。	Lose the suit, order the cheapest bottle, don't mention the company. That's how I survived.
+P	0015CF3F	GentrifierAndProud	owner	-	你交税，我知道。你们公司把房租抬上去，老街坊搬走了，这我也知道。酒照样给你倒。	You pay taxes, I know. Your company pushed the rents up and my neighbors moved out; I know that too. I still pour your drink.
+P	0015CF3F	GentrifierAndProud	ExMechWelderGus	机甲厂老焊工	交税的又不止你。机甲厂关门前我们也交，后来就没什么可交的了。	You're not the only one who paid taxes. We did too, until the mech plant closed and there was nothing left to tax.
+P	0015CF3F	NeedsAFreshMenu	owner	-	看吧，我说什么来着。老配方，十年没改，再过二十年也不改。	See? Told you. Old recipe. Unchanged in ten years, and it won't change in twenty.
+P	0015CF3F	LizzyHelpedMeOnce	owner	-	说了别谢我。周四过来帮我搬两箱酒，咱俩就两清了。	Told you not to thank me. Come Thursday and help me haul two crates. Then we're square.
+P	0015CF3F	TopShelfPromises	owner	-	好酒在路上，打捞这种活儿急不来。等不及就自己去那艘破船上搬。	The good stuff's on its way. Salvage doesn't hurry. Can't wait? Go haul it off that wreck yourself.
+O	0015CF40	克林特·德·黑文	Clint De Haven
+P	0015CF40	CollectiblesTax	owner	-	收藏品看心情定价。最后你朋友那个价我也给你了，这不就成了？	Collectibles are priced by mood. You got your friend's price in the end, didn't you?
+P	0015CF40	CollectiblesTax	HankAndMaeOnTour	汉克和梅环游记	汉克那块铭牌二十信用点就拿下了。诀窍是让本地人先开口。	Hank got his nameplate for twenty credits. The trick is letting a local do the asking.
+P	0015CF40	NoFreshFood	owner	-	加加林种不出菜。罐头我有十二种，挑一个吧。	Nothing grows in Gagarin. I've got twelve kinds of cans. Pick one.
+P	0015CF40	NarrowAisles	owner	-	手插口袋是明智的。上回有人碰倒了那个机甲模型，现在还在分期付款。	Hands in pockets is smart. Someone knocked over that mech model once. He's still paying it off.
+P	0015CF40	MechPartsCollector	owner	-	那块铭牌本来就该回到你家人手里。还有别的老零件，我帮你留意着。	That nameplate belonged back with your family. I'll keep an eye out for more pieces.
+O	0015CF3E	波丽娜·凯拉医生	Dr. Pauline Keala
+P	0015CF3E	StandingRoomOnly	owner	-	地方、人手、经费，三样我都在申请。在那之前，椅子先让给老人和孩子。	Space, staff, funding: I'm asking for all three. Until then, the chairs go to the elderly and the kids.
+P	0015CF3E	StandingRoomOnly	RetiredNurseAlma	退休护士	二十年了，这诊所一直这么挤。要抱怨就写信给安泰总部，别冲着凯拉医生。	Twenty years, and this clinic has always been this crowded. Write to Reliant headquarters, not at Dr. Keala.
+P	0015CF3E	PharmacyShelvesBare	owner	-	下一批药已经到了，你那份留在柜台。预算的事，我还在跟他们耗。	The next batch is in; yours is waiting at the counter. As for the budget, I'm still wearing them down.
+P	0015CF3E	EquipmentFromAnotherEra	owner	-	扫描仪是老，可它每一声响我都熟。真担心我，就按时来复查，这就是帮忙了。	The scanner is old, but I know every noise it makes. If you want to help, come to your follow-ups on time.
+P	0015CF3E	SheTookThemToCourt	owner	-	法庭上的事我不多说。我只管一件事：镇上的人生了病，有地方可去。	I won't say much about the courtroom. I care about one thing: people in this town have somewhere to go when they're sick.
+O	0011E3AB	奥瓦尔·罗马克	Orval Romack
+P	0011E3AB	FreestarNotWelcome	owner	-	那杯水是免费的，已经比你们那边当年给我们的多了。	The water was free. That's more than your side gave us back then.
+P	0011E3AB	AgreeToDisagree	owner	-	你家的事，我很遗憾。可我认识的那位指挥官，你没见过。咱们各喝各的。	I'm sorry about your family. But you never knew the commander I knew. We'll drink in separate places.
+P	0011E3AB	NoPoliticsPlease	owner	-	四十分钟已经是精简版了。你点头点得认真，那杯酒是你挣的。	Forty minutes was the short version. You nodded like you meant it, so you earned that drink.
+P	0011E3AB	OneWrongSentence	owner	-	海军炊事兵在炮火下给全舰做饭，你在吧台边挑刺。道歉我收下，酒照倒。	Navy cooks fed whole crews under fire, and you were picking at them from a barstool. Apology accepted, glass topped up.
+P	0011E3AB	ActiveNavyDeckhand	owner	-	穿制服进门的，在我这儿永远有一杯。照顾好你的舰，水兵。	Anyone who walks in wearing the uniform always has a drink here. Take care of your ship, sailor.
+P	0011E3AB	OneStarOswin	owner	-	记账也算上战场？那我的账本上，你名字下面写着：不供应。	Bookkeeping is a battlefield now? Then my ledger has a line under your name: not served.
+P	0011E3AB	PosterOverload	NoPoliticsPlease	不想听政治	坐角落也没用，他会端着酒过来接着讲。点头就完事，点头有酒喝。	The corner won't save you; he'll bring the bottle over and keep going. Just nod. Nodding gets you drinks.
+O	0011E3A8	马塞尔·杜里斯	Marcel Duris
+P	0011E3A8	RookieGotFleeced	owner	-	第一口价是开价，不是终价。我没骗你，是你自己点的头。下次先打听行情。	My first offer is an opening, not a final price. I didn't cheat you; you said yes. Next time, know the market.
+P	0011E3A8	RookieGotFleeced	DecadeInWolf	跑沃尔夫星系十年	新人都交过这笔学费。马塞尔不坑人，但他也不会替你砍价。	Every rookie pays that tuition. Marcel doesn't cheat you, but he won't haggle on your behalf either.
+P	0011E3A8	KnowsYouHaveNoChoice	owner	-	便利是有价的，这是你自己说的。我只保证一点：一次付清，从不拖欠。	Convenience costs, your words. I promise one thing: paid in full, never late.
+P	0011E3A8	JustSellingOre	owner	-	前面那位的事，我不谈。你的矿石三分钟办完，这就是我的服务。	The person ahead of you is not a topic. Your ore took three minutes. That's my service.
+P	0011E3A8	GhostStationVibes	owner	-	灯坏了一半是空间站的事，不归我管。交易五分钟，走廊里不必多待。	Half the lights are the station's problem, not mine. A five-minute deal. No need to linger in the corridors.

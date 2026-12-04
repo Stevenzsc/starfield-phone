@@ -79,6 +79,40 @@ int main(int argc, char** argv)
 	Check(Reviews::SplitId("MyMod.esm:000801", plugin, id) && plugin == "MyMod.esm" && id == 0x801, "plugin id");
 	Check(!Reviews::SplitId("XYZ", plugin, id) && !Reviews::SplitId(":12", plugin, id), "bad ids");
 
+	// owners, replies, templates, phrases; unlock order
+	g_problems = 0;
+	Reviews::LoadText({ { "c.tsv",
+		"S\tK2\tnormal\tbar\t丙\tC\tt\tt\tb\tb\n"
+		"O\tK2\t老板\tBoss\n"
+		"R\tK2\t2\t2330-01-01\t甲\tAnn\t旧\tOld\n"
+		"R\tK2\t4\t2330-02-01\t乙\tBob\t新\tNew\n"
+		"R\tK2\t3\t2330-03-01\t甲\tAnn\t条件\tCond\t000D249B:100\n"
+		"P\tK2\tAnn\towner\t-\t谢谢\tThanks\n"
+		"P\tK2\tBob\tAnn\t甲\t同意\tAgreed\n"
+		"P\tK2\tNobody\towner\t-\tx\tx\n"  // no such review
+		"T\tbuy\tbar,cafe\t4\t客\tGuest\t在{shop}买了\tBought at {shop}\n"
+		"T\tbuy\t*\t3\t客2\tGuest2\t{owner}笑了\t{owner} smiled\n"
+		"T\tsell\tfood\t3\t客3\tGuest3\tx\tx\n"
+		"T\tdance\t*\t3\t客\tGuest\tx\tx\n"  // unknown event
+		"T\towner\t*\t2\t-\t-\t抱歉\tSorry\n"
+		"W\t5\t很好\tGreat\n"
+		"W\t0\tx\tx\n" } },  // bad stars
+		Log);
+	const auto& k2 = Reviews::Shops()[0];
+	Check(k2.owner.en == "Boss" && k2.plain == 2, "owner, plain reviews");
+	const auto& olde = Reviews::All()[std::size_t(k2.reviews[2])];
+	const auto& newe = Reviews::All()[std::size_t(k2.reviews[1])];
+	Check(olde.seq == 0 && newe.seq == 1 && Reviews::All()[std::size_t(k2.reviews[0])].seq == -1, "unlock order oldest first");
+	Check(Reviews::Replies().size() == 2 && newe.replies.size() == 1 && Reviews::Replies()[std::size_t(newe.replies[0])].who >= 0, "reviewer reply");
+	// Ann has two reviews: the reply goes under the newest (the conditional one)
+	Check(Reviews::All()[std::size_t(k2.reviews[0])].replies.size() == 1 && Reviews::Replies()[0].who == -1, "owner reply under the newest");
+	Check(Reviews::Templates().size() == 4 && Reviews::Phrases().size() == 1, "templates, phrases");
+	Check(Reviews::TemplatesFor("buy", 0).size() == 2 && Reviews::TemplatesFor("sell", 0).empty(), "templates by shop type");
+	Check(Reviews::TemplatesFor("owner", 0, 2).size() == 1 && Reviews::TemplatesFor("owner", 0, 5).empty(), "templates by stars");
+	Check(Reviews::FindTemplate(Reviews::Templates()[1].id) == 1 && Reviews::Templates()[0].id != Reviews::Templates()[1].id, "template ids");
+	Check(Reviews::Fill("{owner} @ {shop}", 0, false) == "Boss @ C" && Reviews::Fill("{shop}", 0, true) == "丙", "fill names");
+	Check(g_problems == 3, "bad reply, event, phrase reported");
+
 	std::printf(g_fail ? "%d checks failed\n" : "all checks passed\n", g_fail);
 	return g_fail ? 1 : 0;
 }

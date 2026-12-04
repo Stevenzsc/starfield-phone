@@ -51,6 +51,7 @@
 取景中…	Кадрирование…	Framing…
 充电中…按任意键	Зарядка... нажмите любую клавишу	Charging... press any key
 收起	Убрать	Put away
+滚动	Прокрутка	Scroll
 连接充电器	Подключить зарядку	Connect charger
 充电	Зарядка	Charge
 电量耗尽	Батарея разряжена	Battery empty
@@ -123,7 +124,6 @@
 ，	, 	, 
 GPS 无信号	Нет сигнала GPS	GPS no signal
 查看	Смотреть	View
-滚动	Прокрутка	Scroll
 开	Вкл.	On
 关	Выкл.	Off
 新任务目标	Новые цели	New objectives
@@ -176,8 +176,12 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 未追踪	Не отслеживается	Not tracked
 暂无点评	Отзывов пока нет	No reviews yet
 %.1f★ · %d 条点评	%.1f★ · отзывов: %d	%.1f★ · %d reviews
-%.1f · %d 条点评	%.1f · отзывов: %d	%.1f · %d reviews
-你已到达	Вы на месте	You're here
+已歇业	Закрыто	Closed
+冷清	Пусто	Quiet
+客人不少	Довольно людно	Fairly busy
+高峰时段 · 可能要排队	Час пик · возможна очередь	Peak hours · expect a queue
+人不多	Народу немного	A few people
+店主回复	Ответ владельца	Owner's reply
 到店提醒	Уведомление о заведении	Shop arrival note
 同一家店再次提醒	Повтор через	Repeat after
 随任务变化的点评	Отзывы заданий	Quest reviews
@@ -209,8 +213,19 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 信用点	кредитов	credits
 到店后可查看	Видно, когда вы на месте	Visible once you're there
 商人余额	Кредиты торговца	Merchant's credits
+状态	Состояние	Status
+此刻	Сейчас	Right now
 你正在这家店里。	Вы в этом заведении.	You are in this shop.
+修改我的点评	Изменить мой отзыв	Edit my review
+写点评	Написать отзыв	Write a review
 点评（%d）	Отзывы (%d)	Reviews (%d)
+我	Я	Me
+我的点评	Мой отзыв	My review
+回复	ответил(а)	replied
+←→ 调整星级	←→ оценка	←→ change the rating
+←→ 换一句（%d/%d）	←→ другая фраза (%d/%d)	←→ another line (%d/%d)
+发布	Опубликовать	Post
+店家和其他顾客可能会回复	Владелец и другие посетители могут ответить	The owner and other customers may reply
 点评数	Отзывы	Reviews
 平均打分	Средняя оценка	Average rating
 身份	Кто это	Status
@@ -456,6 +471,10 @@ QQ音乐	QQ Music	QQ Music
 暖调	Тёплый	Warm
 胶片	Плёнка	Film
 星联	СолНет	SolNet
+%.1f · %d 条点评	%.1f · отзывов: %d	%.1f · %d reviews
+你已到达	Вы на месте	You're here
+有人在点评里提到了你	Вас упомянули в отзыве	Someone mentioned you in a review
+有新点评	Новый отзыв	New review
 排序：最新	Сортировка: новые	Sort: newest
 排序：好评优先	Сортировка: сначала лучшие	Sort: best first
 排序：差评优先	Сортировка: сначала худшие	Sort: worst first
@@ -492,7 +511,6 @@ QQ音乐	QQ Music	QQ Music
 姓名	Имя	Name
 等级	Уровень	Level
 经验	Опыт	XP
-状态	Состояние	Status
 生命	Здоровье	Health
 氧气	Кислород	Oxygen
 负重上限	Предел веса	Carry limit

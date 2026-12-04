@@ -42,4 +42,25 @@ A  reviewer profile (optional)
    A <author en> <author zh> <title zh> <title en> <bio zh> <bio en>
    A reviewer with a profile, or with reviews of 3 or more shops, is listed under Regular reviewers.
 
+O  the shop's owner (optional): who answers reviews for the shop
+   O <key> <name zh> <name en>          without one the app says "the owner"
+
+P  a reply under a review
+   P <key> <review author en> <who> <who zh> <text zh> <text en>
+   The reply goes under the newest review of that author for that shop and shows whenever that review shows.
+   who: "owner" (who zh "-"), or the en name of a reviewer (who zh: their zh name).
+
+T  a template: the app writes a review from it when something happens in the game (saved per character)
+   T <event> <shop types> <stars> <author zh> <author en> <text zh> <text en>
+   events: buy / sell (the player traded a lot there), crime (the player's bounty went up there), broke (the
+   merchant ran out of credits), closed (the shop's merchants are dead); owner / follow answer the player's own
+   review (stars = the rating they answer; owner: authors "-"). shop types: comma separated, or * for any.
+   {shop} and {owner} in a text become the shop's and the owner's name.
+
+W  a sentence the player can pick for their own review
+   W <stars> <text zh> <text en>
+
+Reviews without a condition unlock over play time, oldest first: 15% of each shop's (at least 2) at first, all
+after 12 hours played. Reviews with conditions show as soon as theirs hold.
+
 Other languages: the app shows the zh text in Chinese and the en text in every other language.

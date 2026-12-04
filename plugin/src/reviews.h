@@ -3,6 +3,7 @@
 #include "web.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -30,6 +31,8 @@ namespace Reviews
 		std::vector<std::string> refs, cells;      // merchants' placed references, the shop's cells
 		std::string              chest, location;  // vendor chest reference, the cells' location ("" none)
 		std::vector<int>         reviews;          // indices in Reviews(), newest first
+		Web::Text                owner;            // who answers for the shop (O line); empty: "the owner"
+		int                      plain = 0;        // reviews without conditions (they unlock over play time)
 	};
 
 	struct Review
@@ -40,6 +43,34 @@ namespace Reviews
 		std::string       date;  // YYYY-MM-DD
 		Web::Text         text;
 		std::vector<Cond> conds;
+		int               seq = -1;  // without conditions: its place among the shop's, oldest first (unlock order)
+		std::vector<int>  replies;   // indices in Replies(), in file order
+	};
+
+	// a reply under a review (P line): the shop's owner, or another reviewer
+	struct Reply
+	{
+		int       review = -1;
+		int       who = -1;  // index in Authors(); -1 the shop's owner
+		Web::Text text;
+	};
+
+	// a review the app writes when something happens in the game (T line): "buy", "sell", "crime", "broke",
+	// "closed"; "owner" / "follow" answer the player's own review (stars = the rating they answer)
+	struct Template
+	{
+		std::string              event;
+		std::vector<std::string> types;  // empty: any shop
+		int                      stars = 3;
+		Web::Text                author, text;  // {shop} / {owner} in the text: the shop's / owner's name
+		std::uint32_t            id = 0;        // stable over data updates (hash of event and text), for save files
+	};
+
+	// a sentence the player can pick for their own review (W line)
+	struct Phrase
+	{
+		int       stars = 3;
+		Web::Text text;
 	};
 
 	struct Author
@@ -60,7 +91,16 @@ namespace Reviews
 	const std::vector<Shop>&   Shops();
 	const std::vector<Review>& All();
 	const std::vector<Author>& Authors();
+	const std::vector<Reply>&    Replies();
+	const std::vector<Template>& Templates();
+	const std::vector<Phrase>&   Phrases();
 	int                        FindShop(std::string_view a_key);  // -1 none
+	int                        FindTemplate(std::uint32_t a_id);  // -1 none
+	// the templates of an event for a shop: those of its type first, else those for any shop; a_stars >= 1: only
+	// those for that rating (owner / follow), else any
+	std::vector<int> TemplatesFor(std::string_view a_event, int a_shop, int a_stars = 0);
+	// a template's text for a shop, {shop} and {owner} filled in with the names in Chinese (a_zh) or English
+	std::string Fill(const std::string& a_t, int a_shop, bool a_zh);
 
 	// every distinct condition atom of all reviews ("<quest>:<stage>"), for the game side to check
 	const std::vector<std::string>& Atoms();

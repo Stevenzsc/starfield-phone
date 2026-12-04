@@ -80,6 +80,8 @@ namespace Stats
 	// a_stake (refused, false, when the player has less) and a_payout back (0 = lost; main.cpp works it out from the
 	// bets and the dice, apps/dice_rules.h). Labelled in the bank ledger.
 	long long PlayerCredits();
+	int       TotalBounty();   // the player's crime gold with every law faction together
+	std::string PlayerName();  // "" before a game runs
 	bool      DiceBet(long long a_stake, long long a_payout);
 	std::uint32_t CurrentLocationId();                 // the player's location form ID (0 if none)
 

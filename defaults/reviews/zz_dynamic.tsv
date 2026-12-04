@@ -1,0 +1,201 @@
+# StarSpot dynamic reviews: T templates, W phrases for the player's own review (defaults/reviews/README.txt).
+T	buy	*	4	排队排到腿软	LegsGaveOutInLine	前面一位穿全套宇航服的大哥一口气买了半个货架，店员算账算了十分钟。我就想买一样东西，等得腿都软了。不过店员事后给我抹了零头，四星。	The guy ahead of me in a full spacesuit bought half a shelf in one go, and the clerk spent ten minutes ringing it up. I wanted one thing. My legs gave out. The clerk knocked a few credits off my bill for the wait, so four stars.
+T	buy	*	5	货架补货观察员	RestockWatcher	今天来了个船长模样的人，把{shop}的库存扫掉一大半，付钱眼都不眨。店里的人笑得合不拢嘴，说今晚要加班补货。东西好才有人这么买吧。	A captain type swept up most of {shop}'s stock today and paid without blinking. The staff couldn't stop grinning and said they'd be restocking all night. Good goods draw buyers like that.
+T	buy	*	3	晚来一步的货运员	OneStepLateHauler	我要的东西被一个别着星座徽章的家伙全包了。店员说下周才补货。服务没毛病，就是我运气差，三星。	Someone wearing a Constellation pin bought out the thing I came for. The clerk says restock is next week. Service was fine, my luck wasn't. Three stars.
+T	buy	*	4	闲逛的码头工	IdleDockhand	看见一位风尘仆仆的探险者买东西像搬家，背包塞满了还在往手里拿。店员全程面带微笑，帮忙打包也很利索。	Watched a dusty explorer shop like they were moving house: pack stuffed full and still grabbing more. The clerk smiled the whole time and packed everything up fast.
+T	buy	*	2	只想买一样的通勤族	JustOneThingCommuter	一位船长占着柜台二十分钟，挑挑拣拣还砍价。后面排了七个人，店里也不多开一个窗口。	A captain held the counter for twenty minutes, picking through everything and haggling. Seven of us lined up behind and the shop never opened a second register.
+T	buy	*	5	信用点会说话	CreditsDoTheTalking	刚才有人刷了一大笔信用点，店员直接把后屋珍藏的好货也搬了出来。原来{shop}还藏着这些，我下次也得多带点钱来。	Someone just dropped a pile of credits and the clerk brought out the good stuff from the back. Didn't know {shop} kept that around. Next time I'm bringing more money.
+T	buy	*	4	好奇的星图测绘员	CuriousChartmaker	一个穿着磨旧宇航服的人买了一大堆补给，看样子要去很远的星系。店员还提醒对方哪些东西耐放，这服务可以。	Someone in a scuffed spacesuit stocked up big, like they were heading somewhere far out. The clerk even pointed out what keeps longest. That's service.
+T	buy	*	3	旁观的退休教师	RetiredTeacherWatching	今天店里来了个大主顾，买到货架都空了。我这种零买的老人家只能干看着。东西还是那些东西，价格也没变，三星。	A big spender came in today and emptied the shelves. Old folks like me who buy one item at a time just watched. Same goods, same prices. Three stars.
+T	buy	*	4	殖民地新移民阿彩	NewSettlerCai	第一次来这家，正好撞见一个船长成箱成箱地买。我问店员这人是谁，店员只说“好客人”。挺有意思的地方。	First visit, and I walked in on a captain buying by the crate. Asked the clerk who that was; all I got was "a good customer." Interesting place.
+T	buy	*	1	买空了还买	SoldOutAgainSigh	又被人买空了！听说是个开着改装飞船来的人，一次扫完。这周第二次白跑，一星给补货速度。	Sold out again! Somebody who flew in on a heavily modded ship cleared it all in one go. Second wasted trip this week. One star for the restocking speed.
+T	buy	*	5	柜台边的老主顾	CounterSideOldTimer	看那位穿宇航服的客人一口气买了那么多，{owner}还送了个小东西当添头。这店对大客户小客户都一样客气，我来了十几年了。	Saw a spacesuited customer buy a mountain of stuff, and {owner} threw in a little extra. This place treats big and small buyers alike. I've been coming for over ten years.
+T	buy	*	3	等着结账的保安	OffShiftGuardWaiting	下班来买点东西，前面的人买得太多，店员的扫描枪都扫没电了。没开玩笑，真换了一次电池。	Came in off shift for a few things. The person ahead bought so much the clerk's scanner ran out of charge. Not joking, they had to swap the battery.
+T	buy	*	4	偷听八卦的跑腿	EavesdropErrandRunner	排队时听店员小声说，刚才那位买了一大单的是星座的人，最近到处跑。真的假的不知道，反正今天店里很热闹。	In line I heard the clerk whisper that the big spender was "Constellation, always running around lately." True or not, the shop was lively today.
+T	buy	*	2	找不到零件的维修工	NoPartsLeftMechanic	一个船长把我要的几样东西全买走了，还说“多备点总没错”。没错是没错，我手上的活可耽误了。	A captain bought every one of the items I needed and said "never hurts to stock up." Sure, but now my job's on hold.
+T	buy	*	5	店员的表妹	ClerksCousinMina	表姐在这儿站柜台，说今天来了个大客户，一单顶一周的营业额，晚上请我吃饭。替她打个五星。	My cousin works the counter here. She says a customer today spent a week's takings in one order, so dinner's on her tonight. Five stars on her behalf.
+T	buy	weapons	4	靶场常客老魏	RangeRegularWei	一个全副武装的人进门就扫走一排步枪和好几箱弹药，店员眼睛都亮了。我只想买盒子弹，等了半天，但看人家买枪也挺过瘾。	Someone kitted out head to toe walked in and cleared a rack of rifles plus several crates of ammo. The clerk lit up. I just wanted one box of rounds and waited forever, but watching that was a show.
+T	buy	weapons,armor	3	民兵后勤处小冯	MilitiaQuartermasterFeng	本来要替民兵队采购一批弹药，结果被一个船长抢先买光了。这位怕不是要去打一场仗。	Came to buy ammo for our militia and a captain got there first and bought it all. Whoever that is, they're going to war.
+T	buy	armor,clothing	4	试衣区排队的	FittingRoomQueue	有人把店里最重的那套太空服买走了，当场就换上，旧的直接留给店里回收。店员手脚麻利，试衣区也宽敞。	Somebody bought the heaviest spacesuit in the shop, put it on right there and left the old one for recycling. The staff were quick and the fitting area's roomy.
+T	buy	medical	4	急诊轮班护士	ERRotationNurse	一位探险者买空了医疗包和创伤包，药剂师边打包边嘱咐“省着点用”。我来给诊所补货，只好改天了。	An explorer bought out every med pack and trauma pack. The pharmacist packed them up saying "go easy with these." My clinic's restock will have to wait.
+T	buy	medical	2	常年吃药的老顾	ChronicPatientGu	我的常用药被一个满身尘土的人连箱买走。药店说马上补货，但“马上”是三天。先给两星。	A dust-covered stranger bought my regular meds by the case. The pharmacy says restock is "soon," which here means three days. Two stars for now.
+T	buy	bar,club	5	被请了一杯的	DrinkOnAStranger	一个刚下船的船长请全场喝了一轮，还买走好几瓶存货。整个酒吧都在欢呼，我也蹭了一杯，五星。	A captain fresh off the ship bought a round for the house and took several bottles to go. The whole bar cheered. I got a free drink. Five stars.
+T	buy	food,cafe	4	午休抢饭的白领	LunchRushClerk	午饭时间有人一口气点了二十份打包，说是给船员带的。后厨忙疯了，我的饭晚了十分钟，但味道没打折扣。	At lunch rush someone ordered twenty meals to go, "for the crew." The kitchen went wild and mine came ten minutes late, but it tasted as good as ever.
+T	buy	food,cafe	3	等咖啡的夜班保安	NightGuardAwaitingCoffee	前面那位买走了店里所有的咖啡豆，说飞船上没咖啡会出人命。我理解，但我今晚也要值夜班啊。	The person ahead bought every bag of beans, saying no coffee on a ship gets people killed. I get it, but I've got a night shift too.
+T	buy	ship	4	港口地勤小葛	SpaceportGroundCrewGe	有个船长一口气买了一堆舰船零件，还当场升级了好几个模块。技师忙得满头大汗，看得我都想换船了。	A captain bought a pile of ship parts and had several modules upgraded on the spot. The tech was drenched in sweat. Made me want a new ship.
+T	buy	trade	3	贸易局门口抽烟的	SmokingOutsideTradeAuth	一个船长在{shop}买了一大堆杂货，店员连问都不问这些东西要运去哪。这地方一向如此，三星。	A captain bought a heap of assorted goods at {shop} and the clerk didn't ask once where any of it was going. Same as always here. Three stars.
+T	buy	general	4	杂货店里的单亲妈妈	SingleMomOnErrands	一位像是星座成员的人买走了好多补给和工具，还顺手帮我把够不着的东西从顶层货架拿了下来。顺便给店也点个赞。	Someone who looked like Constellation bought a ton of supplies and tools, and reached something down from the top shelf for me on the way. Thumbs up for the shop too.
+T	buy	clothing	4	裁缝学徒阿柳	TailorApprenticeLiu	有位客人一次买了七八套衣服，从工装到礼服都有，说是“不知道下个星球该穿什么”。店员推荐得很到位。	A customer bought seven or eight outfits at once, workwear through formal, "since I never know what the next planet needs." The clerk's picks were spot on.
+T	buy	books,curios	5	古董收藏迷	RelicHoarderSu	一位探险者把店里的老地球物件挑走好几件，出价爽快。店主讲每件东西的来历讲得眉飞色舞，我在旁边听得入迷。	An explorer took several old-Earth pieces and paid without haggling. The owner told each item's story with real flair and I stood there hooked.
+T	buy	minerals	3	矿业合作社会计	MiningCoopBookkeeper	有个人把店里的高价矿样全买走了，听说是要去造前哨站。我们合作社想要的那批铝也一起没了。	Someone bought all the premium ore, reportedly to build outposts. The aluminum our co-op wanted went with it.
+T	buy	drugs	2	神秘常客K	ThatRegularCalledK	有人一次买了一堆“提神的东西”，店员连眼皮都没抬。我只说一句：这种地方，越热闹越危险。	Someone bought a heap of "pick-me-ups" and the clerk didn't even look up. I'll just say this: places like this get riskier the busier they are.
+T	sell	*	3	柜台后面的实习生	InternBehindTheCounter	一个穿宇航服的人把一整包东西倒在柜台上，从枪到杯子什么都有。老板挨个估价估到下班，我也跟着加班。	Someone in a spacesuit dumped a whole bag on the counter: guns, mugs, everything. The boss appraised it piece by piece till closing, and I worked late too.
+T	sell	*	4	好奇的货运调度	CuriousFreightDispatcher	有个船长卖了一大堆东西，还都是成色不错的武器。我问这些从哪来的，人家只笑笑说“捡的”。	A captain sold a huge pile, mostly weapons in good shape. I asked where they came from and just got a smile and "found them."
+T	sell	*	2	排在倒货客后面	BehindTheLootDumper	前面那位卖货卖了半小时，每样都要讨价还价。我只想买瓶水，最后只好走了。	The person ahead spent half an hour selling, haggling over every single item. I only wanted a bottle of water and gave up.
+T	sell	*	4	斜眼看热闹的	SideEyeSpectator	看着一位探险者一件件往外掏东西：头盔、手枪、一箱零件，还有几块不知道哪个星球的石头。店员居然全收了，这店是真不挑。	Watched an explorer pull things out one by one: helmets, pistols, a crate of parts, rocks from who knows what planet. The clerk took it all. This place isn't picky.
+T	sell	*	3	二手市场淘客	SecondhandHunter	听说昨天有人来卖了一大批货，今天货架上果然多了好些二手装备，有的还带着弹痕。价格还行，挑仔细点。	Heard someone sold a big haul yesterday, and sure enough the shelves are full of used gear today, some with bullet marks. Prices are fair; check things carefully.
+T	sell	*	5	捡漏成功的	ScoredABargain	有位船长清仓似的卖了一堆东西，第二天我就在货架上捡到一件几乎全新的装备，价钱不到外面一半。谢谢那位不知名的船长。	Some captain sold off a mountain of stuff, and the next day I picked up nearly new gear off the shelf for under half the usual price. Thanks, mystery captain.
+T	sell	*	2	闻到怪味的顾客	SmelledSomethingOff	有人卖了一箱从废弃前哨站搜来的东西，满屋子一股铁锈和机油味。店员说已经清理过了，我还是先走了。	Someone sold a crate of stuff scavenged from an abandoned outpost and the place reeked of rust and engine oil. The clerk swore it had been cleaned. I left anyway.
+T	sell	*	3	不信邪的老会计	SkepticalOldAccountant	一位船长卖完货拿到的信用点比我一年工资还多。我坐在角落算了算，这年头探险比记账赚钱。	A captain walked out of one sale with more credits than I make in a year. Sat in the corner doing the math. Exploring pays better than bookkeeping these days.
+T	sell	*	4	清点库存的店员小骆	StocktakingClerkLuo	今天一位客人卖进来的东西够我们清点到明天：头盔十二个，手枪二十把，还有一只不知道哪来的毛绒玩偶。	One customer sold us so much today we'll be counting till tomorrow: twelve helmets, twenty pistols, and one stuffed toy from who knows where.
+T	sell	*	1	被挤到门外的	PushedOutTheDoor	有人带着一摞箱子来卖货，箱子把门口都堵了，我在外面站了十分钟。店家也不管管。	Someone came to sell with a stack of crates that blocked the doorway. I stood outside for ten minutes. The staff did nothing about it.
+T	sell	*	3	看见了不该看的	SawTooMuch	有人卖的箱子上贴着别家公司的标签，店员看了一眼就撕掉了。我什么都没看见，三星。	The crates someone sold had another company's labels on them. The clerk took one look and peeled them off. I saw nothing. Three stars.
+T	sell	*	4	退休船员老蒋	RetiredSpacerJiang	一位年轻船长来卖勘测数据和一堆杂货，讲起刚去过的星球眉飞色舞。我年轻时也这样，坐着听了好久。	A young captain came in selling survey data and odds and ends, glowing about the planets they'd just visited. I used to be like that. Sat and listened a good while.
+T	sell	*	5	心软的常客	SoftHeartedRegular	有个船长卖完货，用零头请两个店员各喝了一杯咖啡。卖了多少我不关心，这位人不错，店也不错。	A captain finished selling and spent the spare credits buying both clerks a coffee. Don't care what they sold. Good person, good shop.
+T	sell	*	2	价格敏感的买家	PriceWatcherVeda	有人一次卖进来一大堆同类货，结果店里这类东西全降价了……可我昨天刚按原价买的。	Someone sold a mountain of the same kind of item, so now it's all marked down... and I paid full price yesterday.
+T	sell	*	3	好奇心太重	TooCuriousForMyOwnGood	有个穿宇航服的人卖了一大堆东西，其中几个箱子封得严严实实。店员和对方小声说了半天，然后去后屋谈了。	A spacesuited seller had a few tightly sealed crates in the pile. The clerk and the seller whispered for a while, then took it to the back room.
+T	sell	weapons	4	枪械发烧友帕维尔	GunNerdPavel	有人一口气卖了二十几把枪，各个厂牌都有，还有几把少见的老型号。店员说下周上架，我已经预订了。	Someone sold two dozen guns, every brand, plus a few rare old models. The clerk says they'll be on the rack next week. I've already called dibs.
+T	sell	weapons	2	隔壁靶场教练	NextDoorRangeCoach	那位卖枪的把店里堆满了，一半都是猩红舰队的涂装。这些枪原来是谁的，我不敢细想。	That seller filled the shop with guns, half of them in Crimson Fleet colors. I don't want to think about who owned them.
+T	sell	weapons,armor	4	护甲匠的学徒	ArmorsmithApprentice	今天收了一位客人卖的七八套太空服，好几套带着弹孔。师傅说补补还能卖，我补到手抽筋。	Took in seven or eight spacesuits from one customer today, several with bullet holes. The boss says patch them and they'll sell. I patched until my hand cramped.
+T	sell	armor	3	旧太空服回收员	SuitRecyclerTam	有人卖了一堆头盔和背包，有几件还是联合殖民地安全局的款式。店员说只要没有登记编号就收，我觉得这条线有点模糊。	Someone sold a stack of helmets and packs, a few in UC Security styling. The clerk says no registry number, no problem. Feels like a blurry line.
+T	sell	trade	3	贸易局的熟面孔	TradeAuthFamiliarFace	有个船长从飞船上搬下来几箱货，店员扫都不扫就收了。贸易管理局的规矩：不问来路。	A captain hauled a few crates off their ship and the clerk took them without scanning. Trade Authority rule: don't ask where it came from.
+T	sell	trade	4	走私犯的邻居	SmugglersNeighbor	看着一位船长从屏蔽箱里掏出一堆东西卖掉，店员连收据都没打。在{shop}，这叫“老规矩”。	Watched a captain sell a pile of stuff out of shielded cases, and no receipt was printed. At {shop} they call that "the usual."
+T	sell	medical	3	药房夜班	PharmacyNightShift	有人一次卖来一大批医疗包和药品，有的盒子上印着别家诊所的名字。药剂师说要查批号，卖家有点不耐烦。	Someone sold us a big lot of med packs and drugs, some boxes printed with another clinic's name. The pharmacist wanted to check lot numbers and the seller got twitchy.
+T	sell	minerals	4	矿石估价师老潘	OreAppraiserPan	一位探险者背来一大堆矿石样本，有几块成色相当好。估价花了一下午，老板心情大好，晚上请大家喝酒。	An explorer hauled in a pile of ore samples, a few of them really high grade. Appraisal took all afternoon, and the boss was so pleased that drinks were on the house that night.
+T	sell	books,curios	4	旧书店的常客	UsedBookstoreRegular	有人卖进来一大摞旧数据板和几件奇怪的古董，店主拿着放大镜看了一个钟头。下周书架上会有好东西。	Someone sold a stack of old slates and some strange antiques, and the owner studied them with a magnifier for an hour. Good finds on the shelves next week.
+T	sell	ship	3	船坞焊工阿强	DockWelderQiang	一位船长卖了一堆拆下来的舰船零件，有的还印着别的船的注册号。技师说“零件不认主”，就收了。	A captain sold a pile of stripped ship parts, some still stamped with another ship's registry. The tech said "parts don't have owners" and took them.
+T	sell	general	4	杂货铺里的退休矿工	RetiredMinerAtTheStore	有人把一整背包的杂物倒出来卖：胶带、电池、扳手……店员一样样收，连坏掉的计算器都要了。真是什么都收的老店。	Someone emptied a whole backpack to sell: tape, batteries, wrenches... The clerk took it all, even a broken calculator. A proper take-anything old store.
+T	sell	bar	3	吧台角落的赌鬼	BarCornerGambler	有个人卖了一整箱酒给酒保，看包装是从别的星球带来的。酒保转手就加价卖给我们，三星。	Someone sold the bartender a whole crate of liquor with off-world labels. The bartender turned around and sold it to us marked up. Three stars.
+T	sell	food,cafe	3	后厨帮工	KitchenHelperJun	一位探险者卖给老板一大堆外星食材，说是在野外采的。老板拿去试做了新菜，味道嘛……还在调整中。	An explorer sold the boss a heap of alien ingredients "foraged out in the wild." The boss tried a new dish with them. The flavor is... a work in progress.
+T	sell	drugs	2	后巷的熟客	BackAlleyRegular	有人一次卖进来好几箱药，老板直接关门清点了半小时。我在门外等着买，等得浑身发抖。	Someone sold several crates of chems and the dealer locked up for half an hour to count them. I waited outside, shaking.
+T	sell	clothing	4	二手衣铺淘宝人	ThriftRackDigger	有人卖了一大包衣服，有工装也有正装，还有几件龙神工业的员工制服。现在都挂在店里，挺好玩的。	Someone sold a big bag of clothes, workwear and suits, even a few Ryujin Industries staff uniforms. They're on the racks now, fun to browse.
+T	crime	*	1	被吓坏的顾客	ShakenShopper	正排着队，有人突然拔枪，整个店的人都趴在地上。安保来了之后店关了一下午。我现在一看到宇航服就发抖。	Mid-queue, someone drew a gun and the whole shop hit the floor. Security came and the place closed for the afternoon. Spacesuits make me jumpy now.
+T	crime	*	2	目击者小周	WitnessZhou	亲眼看见一个人顺走了柜台上的东西，动作快得吓人。店员追出去没追上，现在门口贴了张悬赏单。	Saw someone swipe stuff off the counter, scarily fast. The clerk chased and lost them. Now there's a bounty notice taped to the door.
+T	crime	*	1	被安检拦下的	FriskedAtTheDoor	出了偷窃案之后，进门要被搜身，买瓶水都要扫描。罪魁祸首早跑了，倒霉的是我们这些老实人。	Since the theft, everyone gets frisked at the door and scanned just to buy water. The culprit's long gone; honest folks pay for it.
+T	crime	*	3	看热闹不嫌事大	HereForTheDrama	今天店里打起来了，一个穿宇航服的家伙跟保安对射，货架倒了一排。说实话比我看过的任何节目都刺激。扣分是因为我的饮料洒了。	A spacesuited guy got into a shootout with security today and knocked over a row of shelves. Honestly better than any show I've seen. Points off for my spilled drink.
+T	crime	*	2	店员的同事	ClerksCoworkerJo	同事今天下午被吓得请了假。听说有人偷东西被发现，还不肯交罚款，直接动了手。这年头当店员真不容易。	My coworker went home shaken this afternoon. Someone got caught stealing, wouldn't pay the fine, and started a fight. Clerk life is rough these days.
+T	crime	*	1	柜台被砸了	SmashedCounterBlues	来的时候柜台玻璃碎了一地，店员说昨天有人闹事，现在挂着悬赏。今天只能隔着纸箱买东西。	Counter glass all over the floor when I got here. The clerk says someone started trouble yesterday and now has a bounty. Bought things across a cardboard box today.
+T	crime	*	3	安保巡逻员	PatrolOfficerNash	各位放心，昨天那位顺手牵羊的已经登记在案。悬赏一挂，在殖民星系里跑不了多远。店照常营业。	Rest easy, folks: yesterday's sticky fingers are on file. With a bounty posted, they won't get far in the Settled Systems. Shop's open as usual.
+T	crime	*	2	心有余悸的老太太	StillShakyGranny	我正在挑东西，旁边有人掏出枪来，店员手都在抖。后来好像没出人命，但我这把年纪受不了这个。	I was browsing when someone next to me pulled a gun, and the clerk's hands were shaking. Nobody died, I think, but at my age I can't take that.
+T	crime	*	3	黑色幽默爱好者	GallowsHumorFan	店主新挂了块牌子：“偷东西前请先付款”。起因是昨天那位手快的客人。牌子写得挺幽默，安保还没撤，三星。	The owner put up a new sign: "Please pay before stealing." Courtesy of yesterday's quick-handed customer. Funny sign, security still posted. Three stars.
+T	crime	*	2	路过的快递员	PassingCourier	送货到门口发现封锁了，保安说有人在里面犯事被抓。货没送出去，扣了我的绩效。	Showed up with a delivery and found the place locked down. The guard said someone got caught doing something inside. Couldn't deliver, and my rating took the hit.
+T	crime	*	1	再也不来了	NeverComingBackLou	安全感是零。昨天有人在店里动刀动枪，今天居然照常开门，连句道歉都没有。	Zero sense of safety. Someone pulled weapons in here yesterday and today it's business as usual, not even an apology.
+T	crime	*	3	八卦的邻铺老板	GossipyNeighborVendor	听说{shop}昨天被人顺了好几样贵货，监控只拍到一个宇航服的背影。现在大家都在猜是谁，我押星座那帮人。	Heard {shop} lost some pricey items yesterday; the camera only caught the back of a spacesuit. Everyone's guessing. My money's on that Constellation crowd.
+T	crime	*	2	被误认的倒霉蛋	MistakenForTheThief	因为我也穿着宇航服，进门就被保安按在地上，查清楚了才放我走。真正的贼早跑了，给两星是因为店员最后道了歉。	Because I was also in a spacesuit, security pinned me the moment I walked in and only let me go once they'd checked. The real thief was long gone. Two stars because the clerk apologized.
+T	crime	*	4	当过保镖的伊琳娜	FormerBodyguardIrina	昨天有人闹事，店员处理得很冷静，没人受伤，安保三分钟到场。冲这个应急速度，四星。	Someone caused trouble yesterday. The clerk stayed calm, nobody got hurt, and security arrived in three minutes. Four stars for that response time.
+T	crime	*	1	血压上来了	BloodPressureRising	刚进门就看见满地狼藉，有人跟保安干了一架。东西撒了一地，店员让我“明天再来”。	Walked in to wreckage: someone had brawled with security. Stuff everywhere, and the clerk told me to "come back tomorrow."
+T	crime	bar,club	2	常驻酒鬼大刘	HouseDrunkLiu	酒吧里有人打架，听说是个船长被认出身上背着悬赏，直接掀了桌子。我的酒杯碎了，酒保还不给我续。	A fight broke out in the bar. Word is some captain got recognized with a bounty on their head and flipped a table. My glass broke and the bartender wouldn't top me up.
+T	crime	bar,club	3	夜场驻唱	HouseSingerNoEncore	我唱到一半，台下有人拔枪了。保安冲进来，乐队躲在音箱后面。今晚的安可，算了吧。	Halfway through my set someone in the crowd drew a gun. Security rushed in and the band ducked behind the speakers. No encore tonight.
+T	crime	weapons	1	枪店学徒	GunShopApprentice	有人趁店员转身，从柜台上顺走了一把枪。现在悬赏挂出去了，老板气得一整天没说话，以后试枪都要押证件。	Someone pocketed a pistol off the counter while the clerk's back was turned. The bounty's up now. The boss hasn't said a word all day, and handling a gun now takes an ID deposit.
+T	crime	weapons,armor	2	保安队长的弟弟	GuardCaptainsBrother	在卖武器的店里动手，这人是真胆大。听说店主当场就掏枪顶了回去，然后安保才赶到。{shop}以后肯定更严了。	Starting a fight in a shop full of weapons takes nerve. Heard the owner drew right back on the spot before security arrived. {shop} will be stricter from now on.
+T	crime	medical	1	来换药的伤员	HereForBandages	医疗点里居然有人偷药，被抓时还推倒了医生。我等换药等了两个小时，真让人心寒。	Someone stole meds from a clinic and shoved the doctor over when caught. I waited two hours for my dressing change. Disheartening.
+T	crime	medical	2	前台护士	FrontDeskNurse	提醒各位：药品柜已经全部上锁，取药请出示处方。原因不说大家也知道。给我们几天时间恢复正常。	Notice: all drug cabinets are now locked; show a prescription to collect. You all know why. Give us a few days to get back to normal.
+T	crime	food,cafe	2	早餐店的老客	BreakfastRegularOmar	有人吃完不付钱，还跟服务员动了手，最后被保安带走。服务员手腕扭伤了，今天只能单手给我端盘子。	Someone ate, wouldn't pay, and got physical with the server before security took them away. The server sprained a wrist and served me one-handed today.
+T	crime	food,cafe	3	咖啡渣占卜师	CoffeeGroundsReader	昨天有人偷了店里的东西，今天我在咖啡渣里看见了悬赏单的形状。老板说我胡扯，但还是给我免费续了杯。	Someone stole from the place yesterday, and today I saw a bounty poster in my coffee grounds. The owner said I was talking nonsense but gave me a free refill anyway.
+T	crime	trade	3	贸易局门口的跑单人	TradeAuthRunner	在贸易管理局都敢偷东西，是真不怕。不过听说店员只是记了个名字，没叫安保，毕竟这里自己也不太干净。	Stealing at the Trade Authority, bold. Heard the clerk just took a name and didn't call security, since this place isn't exactly clean either.
+T	crime	general	2	杂货店收银员小卢	GroceryCashierLu	有人把东西塞进背包就往外走，以为我没看见。我看见了，保安也看见了。悬赏不高，但够你长记性。	Someone stuffed things in a pack and walked out, figuring I didn't notice. I did, and so did security. Small bounty, but enough to make you remember.
+T	crime	ship	2	机库调度员	HangarDispatcherBo	有人在{shop}跟技师起了冲突，听说当场拔了枪。今天所有维修都往后排，我的船在机库多停了一天。	Someone got into it with the tech at {shop}, and I heard a gun came out. All repairs got pushed back today and my ship sat in the hangar an extra day.
+T	crime	hotel	2	隔壁房的旅客	GuestNextDoor	半夜被吵醒，走廊里保安在抓人，说是有人顺了前台的东西还拒捕。退房时前台说“欢迎再来”，我不太想。	Woken at midnight by security chasing someone down the hall: they'd lifted something from the front desk and resisted arrest. At checkout the desk said "come again." Not sure I will.
+T	crime	casino	3	老虎机守夜人	SlotMachineVigil	赌场里有人输急了眼掏出枪，结果三秒就被保安放倒。全场安静了五秒，然后大家接着玩。这就是赌场。	Someone lost big and drew a gun; security dropped them in three seconds. Five seconds of silence, then everyone went back to playing. That's a casino for you.
+T	crime	clothing,books,curios	2	店里的老顾客	LongtimePatronEsme	店主说昨天有人偷走了店里最值钱的一件，监控拍到了，悬赏也挂了。店主心疼得眼圈都红了，我买了两样东西算是安慰。	The owner says someone stole the most valuable piece in the shop yesterday. It's on camera and a bounty's out. The owner's eyes were red; I bought two things as a small comfort.
+T	crime	drugs	3	地下诊所熟客	UndergroundClinicRegular	有人在这儿偷货，老板没叫保安，叫的是“朋友”。后来那位怎么样了，没人知道，也没人问。	Someone stole from this place. The owner didn't call security; they called "friends." Nobody knows what happened next, and nobody asks.
+T	broke	*	2	想卖点东西的矿工	MinerWithStuffToSell	带了一包东西来卖，店员说今天没钱了，全被一个船长卖货掏空了。只能明天再来，白跑一趟。	Brought a bag of stuff to sell and the clerk says the till's empty: a captain drained it selling their haul. Come back tomorrow, they said. Wasted trip.
+T	broke	*	1	又白跑一趟	AnotherWastedTrip	{shop}又没信用点了！听说昨天有人一口气卖了半艘船的东西。我们这些小卖家怎么活？	{shop}'s out of credits again! Somebody sold half a ship's worth of stuff yesterday. How are small sellers supposed to live?
+T	broke	*	3	店员本人	TheClerkSpeaksUp	对，今天收不了货。一位客人卖得太多，账上一个信用点都不剩了。买东西欢迎，卖东西请过几天再来。	Yes, we can't buy today. One customer sold us so much there isn't a credit left in the account. Buying's welcome; for selling, give it a few days.
+T	broke	*	2	拾荒者阿特	ScavengerArt	我拖着一箱废料过来，店员一脸苦笑：钱全给那个穿宇航服的了。现在箱子还在我脚边。	Dragged a crate of salvage over and the clerk gave me a sad smile: all the money went to that guy in the spacesuit. The crate's still at my feet.
+T	broke	*	3	理解万岁	CutThemSomeSlack	店里没钱收货了，大家别骂店员，人家也是被一位大卖家掏空的。东西照样能买，给个中评。	The shop can't buy anything right now. Don't yell at the clerk; a single big seller cleaned them out. You can still buy. Middle rating.
+T	broke	*	1	老船员的孙女	SpacersGranddaughter	想把爷爷留下的旧装备卖掉，结果店里没钱。店员说“刚才有人卖了一百多件东西”。一百多件！	Wanted to sell my grandpa's old gear and the shop had no money. The clerk said "someone just sold over a hundred items." A hundred!
+T	broke	*	2	算盘打得响	ShrewdHaggler	店里没钱收货，我的东西卖不出去，但我发现货架上多了很多便宜货。有失有得吧。	The shop's broke so I couldn't sell, but the shelves are full of cheap stuff now. Win some, lose some.
+T	broke	weapons	2	接单的赏金猎人	BountyHunterMako	刚做完一单想卖缴获的枪，店主一摊手：钱全给了一个一下午卖掉三十把枪的家伙。行吧，我先去喝一杯。	Finished a job and came to sell the guns I'd taken. The owner just shrugged: all the money went to someone who sold thirty guns in one afternoon. Fine, I'm getting a drink.
+T	broke	weapons,armor	3	拾荒队队长	SalvageCrewLead	我们队清了一个海盗据点，扛着装备来卖，结果店里没钱了。看来有人干了同样的活，而且比我们快。	My crew cleared a pirate hideout and hauled the gear here, but the shop's out of money. Someone else did the same job, and faster.
+T	broke	trade	2	小商贩老符	SmallTraderFu	贸易管理局居然也没钱了。店员悄悄说，昨天有位船长卖的货“来源丰富”，账户直接清零。	Even the Trade Authority's broke. The clerk whispered that a captain yesterday sold goods "of varied origin" and zeroed the account.
+T	broke	trade	3	等着回款的货主	WaitingOnPayment	在{shop}排队卖货，前面那位一卖完，店员直接挂了“今日停收”的牌子。我就差一个位置。	Queued at {shop} to sell. The person ahead finished and the clerk hung up a "Not Buying Today" sign. I was one spot away.
+T	broke	general	2	卖菜的老农	FarmerWithProduce	从农场带来一筐作物想换点钱，店里说没现钱了，被一位客人卖空了。我只好拿作物换了点东西。	Brought a basket of crops from the farm to sell, and the store said no cash: one customer sold them dry. I traded the crops for goods instead.
+T	broke	medical	2	采药的探险者	HerbForagerNia	采了一包外星草药想卖给药店，药剂师说今天一个子儿都没了，有人卖了一大批医疗包。我的草药都要蔫了。	Gathered a bag of alien herbs to sell to the pharmacy, and the pharmacist says not a credit left: someone sold a mountain of med packs. My herbs are wilting.
+T	broke	ship	2	二手飞船贩子	UsedShipFlipper	想卖掉旧船换钱，技师说今天账上没钱，一位船长刚卖了一大堆零件和一整艘船。我的船只能先停着。	Wanted to sell my old ship, but the tech says the account's empty: a captain just sold a pile of parts and a whole ship. Mine stays parked.
+T	broke	minerals	3	挖了一礼拜的矿工	WeekLongDigger	挖了一礼拜的矿想来换钱，结果店里的钱被别人掏空了。店主说有人卖了整整一船矿石，看来我得多挖点才有竞争力。	A week of mining, and the shop's already been drained by someone else. The owner says somebody sold a whole shipload of ore. Guess I need to dig more to compete.
+T	closed	*	5	常来的老邻居	LongtimeNeighborBea	{owner}走了，门上贴着“暂停营业”。这些年在这儿买过太多东西，每次都被叫得出名字。愿星光为你照路。	{owner} is gone, and there's a "Closed" notice on the door. I bought so much here over the years and was always greeted by name. May the stars light your way.
+T	closed	*	5	门口放了束花	LeftFlowersAtTheDoor	今天路过，门口已经摆满了花和小纸条。{shop}是这片区的老店，没想到会这样结束。给个五星，代表我们所有人。	Passed by today and the door's already covered in flowers and notes. {shop} was a fixture of this neighborhood. Never thought it would end like this. Five stars from all of us.
+T	closed	*	4	还欠着一笔账	StillOweThemCredits	上个月赊了点东西，说好这周来还。今天来了，店关着，人没了。钱我会转给家属。	Took some goods on credit last month and promised to pay this week. Came today: shop closed, owner gone. I'll send the money to the family.
+T	closed	*	4	不愿相信的熟客	CantBelieveItRegular	听说{shop}的店主出事了，店门上了锁，灯也没开。前天还跟我聊天来着，到现在还不敢相信。	Heard the owner of {shop} is gone. Door locked, lights off. We were chatting just two days ago. I still can't believe it.
+T	closed	*	3	附近的保安	LocalGuardQuietly	{shop}暂时关闭，等安保调查结束后再看由谁接手。请大家不要在门口聚集，悼念可以，别挡路。	{shop} is closed for now; we'll see who takes over once security finishes its investigation. Please don't crowd the entrance. Pay your respects, just keep the way clear.
+T	closed	*	5	住在拐角的老街坊	OldBlockResident	这条街少了一盏灯。店主人很好，常给穷孩子塞点东西。不管是谁干的，希望安保早日查清。	This street lost a light. The owner was kind, always slipping things to poor kids. Whoever did this, I hope security finds them soon.
+T	closed	*	4	刚搬来的达拉	JustMovedInDara	搬来还不到一个月，还没来得及好好认识这位店主。门上的纸条写着“暂停营业，另行通知”。可惜了。	I moved in less than a month ago and never got to really know the owner. The note on the door says "Closed until further notice." Such a shame.
+T	closed	bar,club	5	吧台老座位	MyOldBarStool	酒保不在了，吧台空着，杯子还摆在架子上。我们几个老酒友在门口喝了一杯，敬那个总给我们多倒一点的人。	The bartender's gone. The bar's empty, glasses still on the rack. A few of us old drinkers had one outside the door for the one who always poured a little extra.
+T	closed	bar,club	4	夜班散场人	LastCallWanderer	下了夜班习惯来坐坐，今天门锁着，门口有人点了蜡烛。最后一杯没喝上，四星留给回忆。	Came by after night shift like always. Locked, with candles by the door. Never got that last drink. Four stars for the memories.
+T	closed	food,cafe	5	吃了十年的老客	TenYearsOfLunches	在这儿吃了十年午饭，再也吃不到那个味道了。门口有人留言“谢谢你的饭”，我也想说同样的话。	Ten years of lunches here, and that taste is gone for good. Someone left a note at the door: "Thanks for the meals." Same from me.
+T	closed	weapons,armor	4	退伍老兵奥科罗	VeteranCustomerOkoro	这家店的老板懂枪也懂人，给我这个退伍兵打过不少折。门关了，我在门口站着敬了个礼。	The owner knew guns and knew people, and cut me plenty of breaks as a veteran. The door's closed now. I stood outside and saluted.
+T	closed	medical	5	被救过一命的	TheyPatchedMeUp	那年我在野外受了重伤，是这里的医生把我救回来的。今天诊所关了，我不知道还能去哪说声谢谢。	Years ago I came back from the field badly hurt and the doc here pulled me through. The clinic's closed today and I don't know where else to say thank you.
+T	closed	general,trade	4	每周进货的小店主	WeeklyRestockShopkeep	我的小铺每周都从这里进货。现在关了，不知道还能去哪找这么实在的供货商。愿你安息。	My little stall restocked here every week. Now it's closed and I don't know where to find a supplier this honest. Rest easy.
+T	closed	ship	4	机库里的老船长	OldCaptainInHangar	这位技师修过我的船不下二十次，从来没坑过我。今天机库一片安静，我在船上坐了一下午。	This tech fixed my ship more than twenty times and never once ripped me off. The hangar's dead quiet today. I sat in my ship all afternoon.
+T	closed	books,curios,clothing	5	常来翻书的学生	StudentWhoBrowsed	我没钱，常常只看不买，店主从来不赶我。今天门上贴着“暂停营业”，我在门口站了很久。	I was broke and mostly browsed without buying, and the owner never once chased me off. Today the door says "Closed," and I stood there a long time.
+T	owner	*	5	-	-	谢谢您的五星好评！您这样的客人就是我们开门营业的动力，下次停靠记得再来。	Thanks so much for the five stars! Customers like you are why we open the doors. Come back next time you dock.
+T	owner	*	5	-	-	感谢您的点评！我们会把这条评论贴在柜台后面，给店员们打打气。	Thanks for the review! We're pinning it up behind the counter to cheer the staff on.
+T	owner	*	5	-	-	谢谢您！殖民星系那么大，您能选我们家，我们很荣幸。一路顺风。	Thank you! Out of the whole Settled Systems you picked us, and we're honored. Safe travels.
+T	owner	*	5	-	-	收到您的五星，今晚店里所有人都多喝一杯庆祝。谢谢您，欢迎常来。	Five stars! Everyone here is having an extra drink tonight to celebrate. Thank you, and come by anytime.
+T	owner	*	5	-	-	谢谢您的认可。我们一直坚持实在的价格和诚实的服务，很高兴您感受到了。	Thank you for the kind words. Fair prices and honest service are what we stand for, and we're glad it showed.
+T	owner	*	5	-	-	谢谢您的点评！下次来时报上这条评论，我们给您留一份小惊喜。	Thanks for the review! Mention it next time you're in and we'll have a little something for you.
+T	owner	*	4	-	-	谢谢您的点评！差的那一颗星，我们争取在您下次来时补上。	Thanks for the review! We'll work on earning that last star by your next visit.
+T	owner	*	4	-	-	感谢您的四星！如果方便，请告诉我们哪里还能做得更好。	Thanks for the four stars! If you have a moment, tell us what we could do better.
+T	owner	*	4	-	-	谢谢您的光顾和点评。我们一直在改进，期待您再来看看。	Thanks for stopping by and for the review. We're always improving and hope to see you again.
+T	owner	*	4	-	-	四星我们收下了，您的意见也记住了。欢迎下次停靠时再来看看变化。	We'll take the four stars, and we've noted your comments. Come see what's changed next time you dock.
+T	owner	*	4	-	-	谢谢您！说实话，在这片星区拿到四星已经很难得了，我们会继续努力。	Thank you! Honestly, four stars out here is rare, and we'll keep at it.
+T	owner	*	4	-	-	感谢您的评价。店里人手紧，招待不周的地方还请多包涵。	Thanks for the review. We're short-handed, so please forgive anything we missed.
+T	owner	*	3	-	-	谢谢您的点评。三星说明我们还有不少要改的地方，欢迎再给我们一次机会。	Thanks for the review. Three stars means we've got work to do. We'd love another chance.
+T	owner	*	3	-	-	感谢您的反馈。能具体说说哪里不满意吗？我们会认真听。	Thanks for the feedback. Could you tell us what fell short? We're listening.
+T	owner	*	3	-	-	谢谢您。中规中矩不是我们的目标，下次一定让您刮目相看。	Thank you. "Average" isn't what we're aiming for. Next time we'll surprise you.
+T	owner	*	3	-	-	收到，您提的问题我会一条条转告店员。下次来请直接找我。	Noted. I'll pass your points on to the staff. Next time, ask for me directly.
+T	owner	*	3	-	-	谢谢您的诚实评价。我们是小本经营，会一点一点改进的。	Thanks for the honest review. We're a small operation and we'll improve bit by bit.
+T	owner	*	3	-	-	三星也是星，谢谢您。下次来之前打个招呼，我们好好准备。	Three stars is still stars, thank you. Give us a heads-up before your next visit and we'll be ready.
+T	owner	*	2	-	-	很抱歉没能让您满意。感谢您的点评，我们会认真反省。	Sorry we let you down. Thanks for the review; we'll take a hard look at ourselves.
+T	owner	*	2	-	-	谢谢您的反馈。不过那天店里实在太忙，希望您能理解。	Thanks for the feedback. That day was genuinely slammed, though. We hope you understand.
+T	owner	*	2	-	-	感谢您的点评。我们查了当天的记录，确实有疏忽，您下次来给您打折。	Thanks for the review. We checked that day's log and we did slip up. You'll get a discount on your next visit.
+T	owner	*	2	-	-	谢谢您的点评。两星我们接受，但价格是跟着整个星区的行情走的，不是我们乱定的。	Thanks for the review. We accept two stars, but our prices follow the market across the system; we didn't make them up.
+T	owner	*	2	-	-	感谢您花时间写评论。抱歉让您失望了，欢迎随时来当面聊聊。	Thanks for taking the time to write this. Sorry to disappoint; drop by anytime to talk it over.
+T	owner	*	2	-	-	谢谢您的点评。顺便一提，全副武装地走进店里，店员难免会紧张。	Thanks for the review. For the record, walking in armed to the teeth does make the staff a little nervous.
+T	owner	*	1	-	-	谢谢您的点评。一星我们收到了，也希望您收到了想要的东西。	Thanks for the review. We got the one star, and we hope you got what you came for.
+T	owner	*	1	-	-	感谢您的反馈。顺便说一下，您是我们这个月唯一给一星的客人，恭喜。	Thanks for the feedback. By the way, you're our only one-star this month. Congratulations.
+T	owner	*	1	-	-	很遗憾您这样认为。我们会改进，也欢迎您去别家比较一下。	Sorry you feel that way. We'll improve, and you're welcome to compare us with other places.
+T	owner	*	1	-	-	谢谢您的点评。如果真有问题，请带着收据来找我，我们当面解决。	Thanks for the review. If something really went wrong, bring the receipt and we'll sort it out face to face.
+T	owner	*	1	-	-	感谢您的一星。店员看完难过了一下午，现在好了，谢谢关心。	Thanks for the one star. The clerk was upset all afternoon after reading it. They're fine now, thanks for asking.
+T	owner	*	1	-	-	谢谢您。我们记住您了，下次来一定给您最“周到”的服务。	Thank you. We'll remember you, and next time you'll get our very "best" service.
+T	follow	*	5	赞同楼上的阿珂	SecondThatAko	同意！我上周也去了，店员记得我买过什么，还提醒我该补货了。确实值五星。	Agreed! Went last week too; the clerk remembered what I'd bought and reminded me to restock. Worth five stars.
+T	follow	*	5	杰米森通勤猫	JemisonCommuteCat	五星？是不是店家给你打折了。开玩笑的，这家确实不错，就是排队太久。	Five stars? Did they slip you a discount? Kidding. It's a good place, the lines are just long.
+T	follow	*	5	阿基拉牧场的小蒋	AkilaRanchKidJiang	看了这条评论专门跑了一趟，没失望。谢谢推荐，自由星团的朋友们都去试试。	Made the trip because of this review and wasn't disappointed. Thanks for the tip. Freestar folks, go try it.
+T	follow	*	5	挑剔的货船大副	PickyFreighterMate	五星有点夸张了吧，我去了三次只能给四星。不过你说的服务态度确实没话说。	Five's a stretch. Three visits and I'd say four. But you're right about the service.
+T	follow	*	4	杰米森夜班仓管	JemisonNightStockman	四星很公道。我也觉得差一点就完美了，主要是价格再降一点就好。	Four is fair. I also think it's close to perfect; it just needs slightly lower prices.
+T	follow	*	4	新家园走过来的	WalkedFromNewHomestead	同感，人很好，就是营业时间太短。老板要是看到了，考虑一下开个夜班吧。	Same here: great people, short hours. Owner, if you're reading this, think about a night shift.
+T	follow	*	4	太空港等船的	WaitingAtTheSpaceport	我觉得能给五星，你那天可能运气不好。下次试试早上去，人少。	I'd give five. Maybe you hit a bad day. Try mornings, there are fewer people.
+T	follow	*	4	加加林搬运工	GagarinLoader	你扣的那一星我猜是因为排队吧？我也是，每次都要排二十分钟。	Bet that missing star was the line? Same here, twenty minutes every time.
+T	follow	*	3	骑墙评论员	FenceSitterReviews	三星很中肯。这家不好不坏，路过可以进去看看，专程跑一趟就不必了。	Three is spot on. Not bad, not great. Worth a stop if you're passing, not worth a special trip.
+T	follow	*	3	想当游骑兵的达斯蒂	RangerWannabeDusty	我倒觉得你给低了，上次店员还帮我修了背包带。可能看人吧。	I think you lowballed it. Last time the clerk even fixed my pack strap. Maybe it depends who you are.
+T	follow	*	3	同一班船来的	SameShuttleAsYou	那天我也在！确实乱糟糟的，不过平时没这么糟。给三星可以理解。	I was there that day! It was chaos, but it's not usually that bad. Three is understandable.
+T	follow	*	3	只看差评的人	OnlyReadsBadReviews	三星就是“能用”的意思，我懂。在这片星区，能用就不错了。	Three stars means "it works," I get it. Out here, working is a win.
+T	follow	*	2	替店员说句话	DefendingTheClerk	两星有点狠了吧。店员一个人顾整个店，偶尔忙不过来也正常。	Two is harsh. One clerk runs the whole shop; getting swamped now and then is normal.
+T	follow	*	2	也被坑过的	GotBurnedThereToo	同意，我上次也是这样。价格比别家贵一截，态度还爱答不理。	Agreed, same thing happened to me. Pricier than elsewhere and the attitude's lukewarm at best.
+T	follow	*	2	红色尘土里来的	FromTheRedDust	哈，原来不止我一个。我还以为是因为我身上有矿灰才被冷落的。	Ha, so it's not just me. I figured they ignored me for the ore dust on my clothes.
+T	follow	*	2	以理服人	FactsOverFeelings	两星可以，但你说的那件事我当天在场，好像是你先插的队吧？	Two's fine, but I was there that day. Didn't you cut the line first?
+T	follow	*	1	吃瓜群众老鲍	PopcornBao	一星！这下有好戏看了，我已经搬好小板凳，坐等店主回复。	One star! Here comes the drama. I've pulled up a chair and I'm waiting for the owner's reply.
+T	follow	*	1	理性消费的小芮	RationalShopperRui	一星太极端了吧，我去过好几次都没问题。是不是那天出了什么事？	One star's a bit extreme. I've been plenty of times with no issues. Did something happen that day?
+T	follow	*	1	同病相怜	FellowSufferer	终于有人说实话了！我上次也想给一星，怕被店员认出来没敢写。	Finally someone says it! I wanted to give one star last time but was scared the clerk would recognize me.
+T	follow	*	1	店员的朋友皮娅	ClerksFriendPia	店员其实人挺好的，那天是家里出了事。一星有点伤人，希望你下次再给个机会。	The clerk's actually lovely; they had a family emergency that day. One star stings. Maybe give them another chance?
+W	5	柜台的人很专业，下次停靠还来。	The staff really know their stuff. I'll be back next time I dock.
+W	5	整个殖民星系里我最喜欢的一家店。	My favorite shop in the whole Settled Systems.
+W	5	东西齐全，价格公道，挑不出毛病。	Well stocked, fair prices, nothing to complain about.
+W	5	店员记得我的名字，这种感觉真好。	The staff remembered my name. Great feeling.
+W	5	值得专门为这家店跃迁一趟。	Worth a grav jump just to come here.
+W	5	服务一流，像回到了家一样。	First-rate service. Felt like coming home.
+W	4	总体不错，就是排队有点久。	Pretty good overall, the line's just a bit long.
+W	4	东西不错，价格稍微贵了点。	Good stuff, a little pricey.
+W	4	店员热情，店里还可以再整洁些。	Friendly staff; the place could be tidier.
+W	4	比我想象中好，会推荐给我的船员。	Better than I expected. I'll recommend it to my crew.
+W	4	停靠时顺路来的，没让我失望。	Stopped in while docked. Didn't disappoint.
+W	4	差一点就满分了，下次再看看。	Almost perfect. We'll see next time.
+W	3	中规中矩，没什么特别的。	Average. Nothing special.
+W	3	能买到需要的东西，仅此而已。	Got what I needed, that's all.
+W	3	价格一般，服务一般，地方好找。	Prices okay, service okay, easy to find.
+W	3	路过可以进来，不值得专程跑一趟。	Fine if you're passing, not worth a special trip.
+W	3	店员有点心不在焉，不过东西还行。	The staff seemed distracted, but the goods are fine.
+W	3	有好有坏，全看那天的运气。	Some good, some bad. Depends on your luck that day.
+W	2	等了很久都没人招呼我。	Waited ages and nobody came to help me.
+W	2	价格太贵了，别家便宜不少。	Way overpriced. Other places are much cheaper.
+W	2	店员态度冷淡，不太想再来了。	Cold staff. Not keen to come back.
+W	2	货不全，想要的都没有，白跑一趟。	Poorly stocked, none of what I wanted. Wasted trip.
+W	2	店里又乱又挤，转个身都难。	Messy and cramped, hard to even turn around.
+W	2	跟评分说的不一样，有点失望。	Not what the ratings promised. A bit disappointed.
+W	1	再也不来了，浪费我的信用点。	Never again. A waste of my credits.
+W	1	宁可待在飞船上也不想再来这里。	I'd rather stay on my ship than come back here.
+W	1	服务糟糕透顶，根本没人理我。	Terrible service. Nobody paid me any attention.
+W	1	整个星系最差的一次购物体验。	The worst shopping experience in the whole system.
+W	1	被狠狠宰了一刀，价格离谱。	Ripped off. Ridiculous prices.
+W	1	店员对我很不客气，建议绕道。	The staff were rude to me. Avoid.

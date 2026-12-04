@@ -176,6 +176,12 @@ GPS 无信号	GPS信号なし	GPS no signal
 未追踪	未追跡	Not tracked
 暂无点评	レビューはまだありません	No reviews yet
 %.1f★ · %d 条点评	%.1f★ · %d件のレビュー	%.1f★ · %d reviews
+已歇业	閉店	Closed
+冷清	閑散	Quiet
+客人不少	やや混雑	Fairly busy
+高峰时段 · 可能要排队	ピーク時 · 待つかも	Peak hours · expect a queue
+人不多	空いている	A few people
+店主回复	店主の返信	Owner's reply
 到店提醒	来店時の通知	Shop arrival note
 同一家店再次提醒	同じ店で再通知	Repeat after
 随任务变化的点评	ミッション連動レビュー	Quest reviews
@@ -207,8 +213,19 @@ GPS 无信号	GPS信号なし	GPS no signal
 信用点	クレジット	credits
 到店后可查看	来店すると確認できます	Visible once you're there
 商人余额	商人の所持金	Merchant's credits
+状态	状態	Status
+此刻	現在	Right now
 你正在这家店里。	現在この店にいます。	You are in this shop.
+修改我的点评	自分のレビューを編集	Edit my review
+写点评	レビューを書く	Write a review
 点评（%d）	レビュー（%d）	Reviews (%d)
+我	自分	Me
+我的点评	自分のレビュー	My review
+回复	の返信	replied
+←→ 调整星级	←→ 評価を変更	←→ change the rating
+←→ 换一句（%d/%d）	←→ 別の文（%d/%d）	←→ another line (%d/%d)
+发布	投稿	Post
+店家和其他顾客可能会回复	店主や他の客から返信が来るかもしれません	The owner and other customers may reply
 点评数	レビュー数	Reviews
 平均打分	平均評価	Average rating
 身份	肩書き	Status
@@ -456,6 +473,8 @@ QQ音乐	QQ Music	QQ Music
 星联	SolNet	SolNet
 %.1f · %d 条点评	%.1f · %d件のレビュー	%.1f · %d reviews
 你已到达	到着しました	You're here
+有人在点评里提到了你	レビューであなたのことが書かれています	Someone mentioned you in a review
+有新点评	新しいレビュー	New review
 排序：最新	並び順：新着	Sort: newest
 排序：好评优先	並び順：高評価順	Sort: best first
 排序：差评优先	並び順：低評価順	Sort: worst first
@@ -492,7 +511,6 @@ QQ音乐	QQ Music	QQ Music
 姓名	名前	Name
 等级	レベル	Level
 经验	経験値	XP
-状态	状態	Status
 生命	体力	Health
 氧气	酸素	Oxygen
 负重上限	最大積載量	Carry limit

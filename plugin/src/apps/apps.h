@@ -56,4 +56,33 @@ namespace Apps
 		int         count = 0;
 	};
 	bool ReviewsShopCard(int a_shop, ShopCard& a_card);
+
+	// StarSpot's own story for this character, kept and saved by the game side (shops.cpp): how much of the review
+	// data has unlocked with play time, reviews written from templates when things happened, the player's own
+	// reviews and the shops whose merchants are dead
+	struct StarSpotState
+	{
+		double unlock = 1.0;  // share of the reviews without conditions that show
+		struct Gen
+		{
+			int         shop = -1, tmpl = -1;  // Reviews::Templates() index
+			std::string date;                  // YYYY-MM-DD, game date
+		};
+		struct Mine
+		{
+			int         shop = -1, stars = 5, phrase = -1;  // Reviews::Phrases() index
+			std::string date;
+		};
+		std::vector<Gen>  gens;
+		std::vector<Mine> mine;  // one per shop at most
+		std::vector<int>  closed;
+		std::string       player;  // the player's name
+	};
+	void ReviewsSetState(StarSpotState a_state);  // game side, any thread
+	// the reviews the player posted in the app since the last call (the game side takes and saves them)
+	struct ReviewPost
+	{
+		int shop = -1, stars = 5, phrase = -1;
+	};
+	std::vector<ReviewPost> ReviewsTakePosts();
 }

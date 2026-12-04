@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -19,7 +20,16 @@ namespace
 	std::vector<Reviews::Review> g_reviews;
 	std::vector<Reviews::Author> g_authors;
 	std::vector<std::string>     g_atoms;
+	std::vector<Reviews::Reply>    g_replies;
+	std::vector<Reviews::Template> g_templates;
+	std::vector<Reviews::Phrase>   g_phrases;
 	std::map<std::string, int, std::less<>> g_shopIndex, g_authorIndex;
+
+	std::uint32_t Hash(std::string_view a_s, std::uint32_t a_h = 2166136261u)
+	{
+		for (const char c : a_s) a_h = (a_h ^ static_cast<unsigned char>(c)) * 16777619u;
+		return a_h;
+	}
 
 	std::vector<std::string> Split(const std::string& a_line, char a_sep)
 	{
@@ -134,6 +144,10 @@ namespace
 				else if (kind == "M") Where(a_name, n, p);
 				else if (kind == "R") Review(a_name, n, p);
 				else if (kind == "A") Profile(a_name, n, p);
+				else if (kind == "O") Owner(a_name, n, p);
+				else if (kind == "P") ReplyLine(a_name, n, p);
+				else if (kind == "T") TemplateLine(a_name, n, p);
+				else if (kind == "W") PhraseLine(a_name, n, p);
 				else Warn(a_name, n, "unknown line kind");
 			}
 		}
@@ -211,6 +225,59 @@ namespace
 			a.profile = true;
 		}
 
+		void Owner(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			if (p.size() < 4 || Field(p, 1).empty() || (Field(p, 2).empty() && Field(p, 3).empty())) return Warn(a_file, a_line, "O needs 4 fields");
+			ShopFor(Field(p, 1)).owner = { Field(p, 2), Field(p, 3), {} };
+		}
+
+		// replies are matched with their reviews once every file is read (Finish)
+		struct PendingReply
+		{
+			std::string file, shop, author, who, whoZh;
+			int         line = 0;
+			Web::Text   text;
+		};
+		std::vector<PendingReply> replies;
+
+		void ReplyLine(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			if (p.size() < 7 || Field(p, 1).empty() || Field(p, 2).empty() || Field(p, 3).empty()) return Warn(a_file, a_line, "P needs 7 fields");
+			PendingReply r{ a_file, Field(p, 1), Field(p, 2), Field(p, 3), Field(p, 4), a_line, { Field(p, 5), Field(p, 6), {} } };
+			if (r.text.Empty()) return Warn(a_file, a_line, "P: no text");
+			replies.push_back(std::move(r));
+		}
+
+		void TemplateLine(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			if (p.size() < 8) return Warn(a_file, a_line, "T needs 8 fields");
+			static const char* kEvents[] = { "buy", "sell", "crime", "broke", "closed", "owner", "follow" };
+			Reviews::Template t;
+			t.event = Field(p, 1);
+			if (std::find_if(std::begin(kEvents), std::end(kEvents), [&](const char* e) { return t.event == e; }) == std::end(kEvents)) {
+				return Warn(a_file, a_line, "T: unknown event");
+			}
+			if (Field(p, 2) != "*") t.types = List(Field(p, 2));
+			t.stars = std::atoi(Field(p, 3).c_str());
+			if (t.stars < 1 || t.stars > 5) return Warn(a_file, a_line, "T: bad stars");
+			const auto zh = Field(p, 4), en = Field(p, 5);
+			t.author = { zh.empty() ? en : zh, en.empty() ? zh : en, {} };
+			t.text = { Field(p, 6), Field(p, 7), {} };
+			if (t.text.Empty()) return Warn(a_file, a_line, "T: no text");
+			t.id = Hash(t.text.en.empty() ? t.text.zh : t.text.en, Hash(t.event));
+			g_templates.push_back(std::move(t));
+		}
+
+		void PhraseLine(const std::string& a_file, int a_line, const std::vector<std::string>& p)
+		{
+			if (p.size() < 4) return Warn(a_file, a_line, "W needs 4 fields");
+			Reviews::Phrase w;
+			w.stars = std::atoi(Field(p, 1).c_str());
+			w.text = { Field(p, 2), Field(p, 3), {} };
+			if (w.stars < 1 || w.stars > 5 || w.text.Empty()) return Warn(a_file, a_line, "W: bad stars or no text");
+			g_phrases.push_back(std::move(w));
+		}
+
 		std::set<std::string> named;  // shops with an S line
 	};
 
@@ -251,10 +318,43 @@ namespace
 		}
 		for (std::size_t i = 0; i < g_authors.size(); ++i) g_authors[i].shops = int(authorShops[i].size());
 		g_atoms.assign(atoms.begin(), atoms.end());
+		// unlock order: per shop, its reviews without conditions oldest first
+		for (auto& s : g_shops) {
+			for (auto it = s.reviews.rbegin(); it != s.reviews.rend(); ++it) {
+				auto& r = g_reviews[std::size_t(*it)];
+				if (r.conds.empty()) r.seq = s.plain++;
+			}
+		}
+		// replies: under the newest review of that author for that shop
+		for (const auto& pr : a_p.replies) {
+			const int shop = Reviews::FindShop(pr.shop);
+			int       review = -1;
+			if (shop >= 0) {
+				for (const int i : g_shops[std::size_t(shop)].reviews) {
+					if (g_authors[std::size_t(g_reviews[std::size_t(i)].author)].en == pr.author) {
+						review = i;
+						break;
+					}
+				}
+			}
+			if (review < 0) {
+				a_p.Warn(pr.file, pr.line, "P: no such review (shop key, author en)");
+				continue;
+			}
+			Reviews::Reply r;
+			r.review = review;
+			if (pr.who != "owner") {
+				const auto it = g_authorIndex.find(pr.who);
+				r.who = it != g_authorIndex.end() ? it->second : AuthorIndex(pr.who, pr.whoZh);
+			}
+			r.text = pr.text;
+			g_reviews[std::size_t(review)].replies.push_back(int(g_replies.size()));
+			g_replies.push_back(std::move(r));
+		}
 		if (a_p.log) {
-			char buf[160];
-			std::snprintf(buf, sizeof(buf), "reviews: %zu shops, %zu reviews, %zu reviewers, %zu quest checks, %d problems", g_shops.size(), g_reviews.size(),
-				g_authors.size(), g_atoms.size(), a_p.problems);
+			char buf[256];
+			std::snprintf(buf, sizeof(buf), "reviews: %zu shops, %zu reviews, %zu reviewers, %zu quest checks, %zu replies, %zu templates, %zu phrases, %d problems",
+				g_shops.size(), g_reviews.size(), g_authors.size(), g_atoms.size(), g_replies.size(), g_templates.size(), g_phrases.size(), a_p.problems);
 			a_p.log(buf);
 		}
 	}
@@ -265,6 +365,9 @@ namespace
 		g_reviews.clear();
 		g_authors.clear();
 		g_atoms.clear();
+		g_replies.clear();
+		g_templates.clear();
+		g_phrases.clear();
 		g_shopIndex.clear();
 		g_authorIndex.clear();
 	}
@@ -309,10 +412,51 @@ namespace Reviews
 	const std::vector<Author>&      Authors() { return g_authors; }
 	const std::vector<std::string>& Atoms() { return g_atoms; }
 
+	const std::vector<Reply>&    Replies() { return g_replies; }
+	const std::vector<Template>& Templates() { return g_templates; }
+	const std::vector<Phrase>&   Phrases() { return g_phrases; }
+
 	int FindShop(std::string_view a_key)
 	{
 		const auto it = g_shopIndex.find(a_key);
 		return it == g_shopIndex.end() ? -1 : it->second;
+	}
+
+	int FindTemplate(std::uint32_t a_id)
+	{
+		for (std::size_t i = 0; i < g_templates.size(); ++i) {
+			if (g_templates[i].id == a_id) return int(i);
+		}
+		return -1;
+	}
+
+	std::vector<int> TemplatesFor(std::string_view a_event, int a_shop, int a_stars)
+	{
+		const std::string type = a_shop >= 0 && a_shop < int(g_shops.size()) ? g_shops[std::size_t(a_shop)].type : std::string{};
+		std::vector<int>  own, any;
+		for (std::size_t i = 0; i < g_templates.size(); ++i) {
+			const auto& t = g_templates[i];
+			if (t.event != a_event || (a_stars >= 1 && t.stars != a_stars)) continue;
+			if (t.types.empty()) any.push_back(int(i));
+			else if (std::find(t.types.begin(), t.types.end(), type) != t.types.end()) own.push_back(int(i));
+		}
+		// the shop's own kind and the general ones together (own ones are the more fitting, but alone too few)
+		own.insert(own.end(), any.begin(), any.end());
+		return own;
+	}
+
+	std::string Fill(const std::string& a_t, int a_shop, bool a_zh)
+	{
+		std::string out = a_t;
+		if (a_shop < 0 || a_shop >= int(g_shops.size())) return out;
+		const auto& s = g_shops[std::size_t(a_shop)];
+		const auto  pick = [&](const Web::Text& a_x) { return a_zh ? (a_x.zh.empty() ? a_x.en : a_x.zh) : (a_x.en.empty() ? a_x.zh : a_x.en); };
+		const auto  replace = [&](const char* a_key, const std::string& a_with) {
+			for (std::size_t at; (at = out.find(a_key)) != std::string::npos;) out.replace(at, std::strlen(a_key), a_with);
+		};
+		replace("{shop}", pick(s.name));
+		replace("{owner}", !s.owner.Empty() ? pick(s.owner) : std::string(a_zh ? "店主" : "the owner"));
+		return out;
 	}
 
 	bool SplitId(std::string_view a_text, std::string& a_plugin, unsigned& a_id)
