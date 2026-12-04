@@ -7,6 +7,7 @@
 #include "os/app.h"
 #include "os/events.h"
 #include "os/kit.h"
+#include "os/os.h"
 #include "os/svc/power.h"
 
 #include <algorithm>
@@ -23,7 +24,11 @@ namespace
 	public:
 		Charge() : App({ "charge", "充电", "电", 0xE945, 0.05f }) {}  // LightningBolt icon
 
-		void OnOpen() override { m_charging = false; }
+		void OnOpen() override
+		{
+			m_charging = false;
+			m_scroll = 0;
+		}
 
 		bool FullScreen() const override { return m_charging || Svc::Power::Percent() <= 0; }
 
@@ -36,6 +41,13 @@ namespace
 				return true;
 			}
 			switch (a_key) {
+			case OS::Key::kUp:
+			case OS::Key::kDown: {  // the usage list, when it is longer than the page
+				const int s = std::clamp(m_scroll + (a_key == OS::Key::kDown ? 1 : -1), 0, m_maxScroll);
+				if (s == m_scroll) return false;
+				m_scroll = s;
+				return true;
+			}
 			case OS::Key::kEnter:
 				if (!Svc::Power::CanCharge()) return false;
 				m_charging = true;
@@ -62,7 +74,14 @@ namespace
 				}
 			}
 			const char* back = dark ? Tr("收起") : Tr("返回");
-			const int bottom = Svc::Power::CanCharge() ? Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } }) : Prompts(c, { { Tr("退格"), back } });
+			const bool more = !dark && m_maxScroll > 0;  // last frame's list did not fit: Up / Down scroll it
+			int        bottom;
+			if (Svc::Power::CanCharge()) {
+				bottom = more ? Prompts(c, { { "↑↓", Tr("滚动") }, { "Enter", Tr("连接充电器") }, { Tr("退格"), back } }) :
+				                Prompts(c, { { "Enter", Tr("连接充电器") }, { Tr("退格"), back } });
+			} else {
+				bottom = more ? Prompts(c, { { "↑↓", Tr("滚动") }, { Tr("退格"), back } }) : Prompts(c, { { Tr("退格"), back } });
+			}
 			int y = dark ? int(H * 0.2f) : Header(c, a_y, Tr("充电"));
 			// battery outline with the level (smaller when the usage list is shown)
 			const float scale = dark ? 1.0f : 0.72f;
@@ -122,14 +141,14 @@ namespace
 				return;
 			}
 			const int rowH = int(sf * 1.38f);
-			// more users than rows: the last row adds up the rest as "其他"
+			// every user on its own row; more than fit: Up / Down scroll (a scroll bar on the right)
 			const int rows = std::max(1, (limit - y - int(sf * 1.2f)) / rowH + 1);
-			if (int(uses.size()) > rows) {
-				double rest = 0;
-				for (std::size_t i = std::size_t(rows - 1); i < uses.size(); ++i) rest += uses[i].second;
-				uses.resize(std::size_t(rows - 1));
-				uses.emplace_back("其他", rest);
-			}
+			const int maxScroll = std::max(0, int(uses.size()) - rows);
+			if (maxScroll != m_maxScroll) OS::Invalidate();  // the prompts follow
+			m_maxScroll = maxScroll;
+			m_scroll = std::clamp(m_scroll, 0, m_maxScroll);
+			if (m_maxScroll > 0) ScrollBar(c, y, rows * rowH, int(uses.size()) * rowH, m_scroll * rowH);
+			uses.erase(uses.begin(), uses.begin() + m_scroll);
 			int nameW = 0;
 			for (const auto& u : uses) nameW = std::max(nameW, TextWidth(Tr(u.first.c_str()), sf));
 			const int pctW = TextWidth("100.0%", sf);
@@ -149,6 +168,8 @@ namespace
 
 	private:
 		bool m_charging = false;  // Enter pressed at a charger: the game is faded out
+		int  m_scroll = 0;        // first usage row shown
+		int  m_maxScroll = 0;     // from the last frame
 	};
 }
 

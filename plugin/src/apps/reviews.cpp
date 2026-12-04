@@ -82,6 +82,32 @@ namespace
 		return s;
 	}
 
+	// what the cached scores and pages were made from: the game side's data (bumped by every change), the options that
+	// filter reviews or pick their text, and the language
+	unsigned g_dataVer = 1;
+	std::string DataKey()
+	{
+		const auto& v = Svc::Settings::Get();
+		return std::to_string(g_dataVer) + ":" + (v.shopQuestReviews ? "1" : "0") + std::to_string(v.shopLang) + Lang::Code();
+	}
+
+	// every shop's score, made once per DataKey (lists show many shops, and pages are redrawn while the selection
+	// slides)
+	const Score& ShopScore(int a_shop)
+	{
+		static std::vector<Score> scores;
+		static std::string        key;
+		const auto                now = DataKey();
+		const auto&               shops = Reviews::Shops();
+		if (now != key || scores.size() != shops.size()) {
+			scores.assign(shops.size(), {});
+			for (std::size_t i = 0; i < shops.size(); ++i) scores[i] = ScoreOf(shops[i].reviews);
+			key = now;
+		}
+		static const Score none;
+		return a_shop >= 0 && a_shop < int(scores.size()) ? scores[std::size_t(a_shop)] : none;
+	}
+
 	std::string Stars(int a_n)
 	{
 		std::string s;
@@ -113,7 +139,7 @@ namespace
 	Web::Block ShopLink(int a_shop, const char* a_prefix = nullptr)
 	{
 		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
-		std::string sub = ScoreText(ScoreOf(s.reviews)) + " · " + (Reviews::TypeName(s.type));
+		std::string sub = ScoreText(ShopScore(a_shop)) + " · " + (Reviews::TypeName(s.type));
 		auto        b = Web::Link((a_prefix ? std::string(a_prefix) : std::string{}) + s.name.Get(), "s:" + std::to_string(a_shop), sub);
 		b.icon = Reviews::TypeIcon(s.type);
 		return b;
@@ -122,10 +148,8 @@ namespace
 	// shops sorted best first (rating, then number of reviews)
 	std::vector<int> Ranked(std::vector<int> a_shops)
 	{
-		std::vector<Score> sc(Reviews::Shops().size());
-		for (const int i : a_shops) sc[std::size_t(i)] = ScoreOf(Reviews::Shops()[std::size_t(i)].reviews);
 		std::stable_sort(a_shops.begin(), a_shops.end(), [&](int a, int b) {
-			const auto &x = sc[std::size_t(a)], &y = sc[std::size_t(b)];
+			const auto &x = ShopScore(a), &y = ShopScore(b);
 			return x.avg != y.avg ? x.avg > y.avg : x.n > y.n;
 		});
 		return a_shops;
@@ -267,8 +291,22 @@ namespace
 			const bool  shop = Screen() == kShop;
 			const int   bottom = shop ? Prompts(c, { { "←→", Tr("排序") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
 			                            Prompts(c, { { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
-			std::string title = Tr("星点评");
-			std::vector<Web::Block> blocks;
+			// the page's blocks are made again only when the page or what it shows changed (DataKey), not on every
+			// redraw (the selection box sliding redraws the page every frame)
+			const std::string cacheKey = Key() + "|" + DataKey();
+			if (cacheKey != m_cacheKey) {
+				m_cacheKey = cacheKey;
+				Build(p, m_title, m_blocks);
+			}
+			const float tf = std::max(18.0f, H * 0.062f);
+			const int   top = Header(c, a_y, Fit(m_title, tf, c.w - 2 * pad).c_str());
+			DrawBlocks(c, top, bottom - int(H * 0.01f), m_blocks, {}, Key(), p.sel, p.scroll, SelId(), m_layout);
+		}
+
+		void Build(Page& p, std::string& title, std::vector<Web::Block>& blocks)
+		{
+			title = Tr("星点评");
+			blocks.clear();
 			if (Reviews::Shops().empty()) {
 				blocks.push_back(Web::Paragraph(Tr("没有找到点评数据。请检查 Data\\SFSE\\Plugins\\PhoneTest\\reviews 文件夹。")));
 			} else {
@@ -279,13 +317,14 @@ namespace
 				default: HomePage(blocks); break;
 				}
 			}
-			const float tf = std::max(18.0f, H * 0.062f);
-			const int   top = Header(c, a_y, Fit(title, tf, c.w - 2 * pad).c_str());
-			DrawBlocks(c, top, bottom - int(H * 0.01f), blocks, {}, Key(), p.sel, p.scroll, SelId(), m_layout);
 		}
 
 		// ---- game side (OS lock held) ----
-		void Refresh() { OS::Invalidate(); }
+		void Refresh()
+		{
+			++g_dataVer;
+			OS::Invalidate();
+		}
 
 	private:
 		struct Page
@@ -296,6 +335,9 @@ namespace
 		};
 		std::vector<Page> m_pages;
 		BlockLayout       m_layout;
+		std::string             m_cacheKey;  // what m_title / m_blocks were built for (Draw)
+		std::string             m_title;
+		std::vector<Web::Block> m_blocks;
 
 		Page& Cur()
 		{
@@ -363,7 +405,7 @@ namespace
 			if (p.param < 0 || p.param >= int(shops.size())) return;
 			const auto& s = shops[std::size_t(p.param)];
 			a_title = s.name.Get();
-			const auto sc = ScoreOf(s.reviews);
+			const auto sc = ShopScore(p.param);
 			b.push_back(Web::Pair(Tr("评分"), sc.n ? Stars(int(sc.avg + 0.5)) + " " + ScoreText(sc) : ScoreText(sc), sc.n ? float(sc.avg / 5.0) : -1.0f));
 			b.push_back(Web::Pair(Tr("类型"), (Reviews::TypeName(s.type))));
 			if (!s.chest.empty()) {
@@ -465,7 +507,7 @@ namespace
 			list = Ranked(list);
 			if (p.param == kTop) {
 				// at least 5 reviews, the best 20
-				std::erase_if(list, [](int i) { return ScoreOf(Reviews::Shops()[std::size_t(i)].reviews).n < 5; });
+				std::erase_if(list, [](int i) { return ShopScore(i).n < 5; });
 				if (list.size() > 20) list.resize(20);
 			}
 			int rank = 0;
@@ -533,6 +575,6 @@ namespace Apps
 		std::lock_guard lk(OS::Lock());
 		if (a_shop < 0 || a_shop >= int(Reviews::Shops().size())) return {};
 		const auto& s = Reviews::Shops()[std::size_t(a_shop)];
-		return s.name.Get() + "  " + ScoreText(ScoreOf(s.reviews));
+		return s.name.Get() + "  " + ScoreText(ShopScore(a_shop));
 	}
 }
