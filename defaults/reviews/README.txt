@@ -63,11 +63,14 @@ T  a template: the app writes a review from it when something happens in the gam
 W  a sentence the player can pick for their own review
    W <stars> <text zh> <text en>
 
-Reviews without a condition come in over game days, oldest first: 15% of each shop's (at least 2) show at first,
-then one every 1-2 game days at a hot shop and every 3-5 at the others, each dated the game day it came in. The
-hours played cap them (all of them after 72 at the soonest), and a first visit to a shop finds it and brings 2-3 at
-once (the arrival note then says so). New ones are marked in the app (and listed on its home page) until
-the shop's page is opened; nothing is announced.
+Reviews without a condition come in over the game, oldest first: 15% of each shop's (at least 2) show at first. A
+first visit to a shop finds it and brings 2-3 at once (the arrival note then says so). After that they come in
+batches, when 3 game days and half an hour of play have passed since the last: each batch picks about a fifth of
+the shops found (2 to 6; hot ones and those visited in the last week more likely) and brings 1 review to each (a
+hot one sometimes 2), dated the day it came. Shops not found stay at their first ones. New ones are marked in the
+app (and listed on its home page) until the shop's page is opened; nothing is announced. The story is the
+character's, not a save's: after loading an earlier save, what came later is hidden, and dropped once the game goes
+on from there.
 Reviews with conditions show as soon as theirs hold.
 
 Other languages: the app shows the zh text in Chinese and the en text in every other language.

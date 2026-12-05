@@ -12,6 +12,7 @@
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #if __has_include(<stb_image.h>)
 #	include <stb_image.h>
 #else
@@ -186,7 +187,8 @@ namespace
 		do {
 			if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
 			const std::wstring name = fd.cFileName;
-			if (EndsWith(name, L"-thumbnail.png") || !EndsWith(name, L".png")) continue;
+			// the phone's photos are JPEG (PNG before), photo mode's PNG
+			if (EndsWith(name, L"-thumbnail.png") || !(EndsWith(name, L".png") || EndsWith(name, L".jpg"))) continue;
 			Gallery::Photo p;
 			p.path = a_dir + L"\\" + name;
 			p.display = p.path;
@@ -259,7 +261,7 @@ namespace Gallery
 	std::vector<Photo> List()
 	{
 		std::vector<Photo> out;
-		Scan(Dir(), L"*.png", Source::kPhone, out);
+		Scan(Dir(), L"*.*", Source::kPhone, out);
 		Scan(PhotoModeDir(), L"Photo_*.png", Source::kPhotoMode, out);
 		std::sort(out.begin(), out.end(), [](const Photo& a, const Photo& b) { return a.time > b.time; });
 		std::lock_guard lk(g_lock);

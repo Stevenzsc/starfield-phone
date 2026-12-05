@@ -3,7 +3,8 @@
 // At Present time (hooked through the vtable of a dummy DXGI swap chain, shared by every swap chain of the same
 // class) the centre of the back buffer is copied into a readback buffer on the swap chain's own command queue.
 // A few frames later the CPU converts it to RGBA8, scales it down to the viewfinder size and hands it to the UI.
-// A requested photo saves the full-size crop as a PNG from a worker thread.
+// A requested photo saves the full-size crop as a JPEG (quality 90: a few hundred KB, a PNG was several MB) from a
+// worker thread.
 //
 // This file does not use CommonLibSF so that <windows.h>, <d3d12.h> and <dxgi1_4.h> can be included normally.
 
@@ -285,13 +286,13 @@ namespace
 				const std::time_t t = std::time(nullptr);
 				std::tm           tm{};
 				localtime_s(&tm, &t);
-				std::strftime(name, sizeof(name), "Photo_%Y%m%d_%H%M%S.png", &tm);
+				std::strftime(name, sizeof(name), "Photo_%Y%m%d_%H%M%S.jpg", &tm);
 				std::wstring path = dir + L"\\";
 				for (const char* p = name; *p; ++p) {
 					path += wchar_t(*p);
 				}
 				if (FILE* f = _wfopen(path.c_str(), L"wb")) {
-					ok = stbi_write_png_to_func(&WriteToFile, f, int(a_w), int(a_h), 4, px.data(), int(a_w) * 4) != 0;
+					ok = stbi_write_jpg_to_func(&WriteToFile, f, int(a_w), int(a_h), 4, px.data(), 90) != 0;  // alpha ignored
 					std::fclose(f);
 				}
 			}
