@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-// Photos for the Camera and Gallery apps: the phone's own (PNG files in Documents\My Games\Starfield\PhoneCamera)
+// Photos for the Camera and Gallery apps: the phone's own (JPEG files, PNG before, in Documents\My Games\Starfield\PhoneCamera)
 // and the game's photo mode (Documents\My Games\Starfield\Data\Textures\Photos, Photo_YYYY-MM-DD-HHMMSS.png plus a
 // 960x540 -thumbnail.png). Every photo can carry a location tag ("GPS"), kept in PhoneCamera\locations.tsv.
 // This file does not use CommonLibSF. Thread-safe.

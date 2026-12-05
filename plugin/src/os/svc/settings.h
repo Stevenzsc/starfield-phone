@@ -21,7 +21,29 @@ namespace Svc::Settings
 		int  padOpen = 1;        // Gamepad::Open: how the controller takes the phone out (0 off)
 		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
 		bool casino = false;     // the hidden dice app is installed (from its SolNet forum link)
+		// StarSpot (its page in App settings)
+		int  shopBanner = 1;          // arrival note: 0 off, 1 always, 2 phone out only (banner), 3 phone away only (HUD)
+		int  shopRepeat = 1;          // the same shop again after: index into kShopRepeatMinutes
+		bool shopQuestReviews = true;  // reviews that change with quest progress
+		int  shopLang = 0;            // review text: 0 the phone's language, 1 Chinese, 2 English
+		int  shopSort = 0;            // a shop's reviews: 0 newest, 1 best first, 2 worst first
+		// Messages: what becomes a message, the banner, how many are kept
+		bool msgObjective = true;  // new objectives
+		bool msgQuestDone = true;  // objectives completed or failed
+		bool msgLevel = true;
+		bool msgBattery = true;
+		bool msgApps = true;    // external apps (StarPhoneAPI)
+		bool msgBanner = true;  // the banner that drops in with a new message
+		int  msgKeep = 1;       // index into kMsgKeep
+		// Scanner
+		int  scanRange = 1;  // index into kScanRanges
+		bool scanDead = true;
+		bool scanOthers = true;  // neither hostile nor crew
 	};
+
+	inline constexpr int   kShopRepeatMinutes[] = { 5, 15, 30, 60 };
+	inline constexpr int   kMsgKeep[] = { 50, 100, 200 };
+	inline constexpr float kScanRanges[] = { 25.0f, 50.0f, 100.0f, 200.0f };  // metres
 
 	const Values& Get();
 	void          Set(const Values& a_values);  // clamps each value, applies the language and the music volume

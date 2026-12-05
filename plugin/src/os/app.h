@@ -63,6 +63,10 @@ namespace OS
 		virtual int         Badge() const { return 0; }
 		// new-message banners may drop over the app (Messages: no, it shows the list)
 		virtual bool Banners() const { return true; }
+		// the app's own settings, a page in Settings > App settings: one (label, value) row each, both shown as given
+		// (translated); Left / Right (Enter: next) call ChangeOption, which saves (Svc::Settings::Changed). OS lock held.
+		virtual void Options(std::vector<std::pair<std::string, std::string>>&) const {}
+		virtual void ChangeOption(int /*a_row*/, int /*a_dir*/) {}
 
 		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
 		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system

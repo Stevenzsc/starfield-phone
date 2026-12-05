@@ -30,12 +30,21 @@ namespace
 		return label.c_str();
 	}
 
+	// row height for a_rows rows between a_top and the button prompts (a_bottom): the usual height when they fit,
+	// smaller on a short screen (the game's phone screen is shorter than the preview), so no row runs under the prompts
+	int RowHeight(float a_h, int a_top, int a_bottom, int a_rows)
+	{
+		const int space = a_bottom - a_top - int(a_h * 0.01f);
+		return std::max(1, std::min(int(a_h * 0.084f), space / std::max(1, a_rows)));
+	}
+
 	enum Screen
 	{
 		kList = 0,
 		kAbout,
-		kAppList,  // external apps with settings (StarPhoneAPI), then "App permissions"
+		kAppList,  // built-in apps with options, external apps with settings (StarPhoneAPI), then "App permissions"
 		kPerms,    // what the player allowed or denied external apps (StarPhoneAPI Action)
+		kAppPage,  // a built-in app's options (OS::App::Options)
 	};
 
 	enum Row
@@ -64,6 +73,7 @@ namespace
 			if (Screen() == kAbout) return false;  // Back pops (system)
 			if (Screen() == kAppList) return AppListKey(a_key);
 			if (Screen() == kPerms) return PermsKey(a_key);
+			if (Screen() == kAppPage) return AppPageKey(a_key);
 			switch (a_key) {
 			case OS::Key::kUp: m_sel = (m_sel + kRowCount - 1) % kRowCount; return true;
 			case OS::Key::kDown: m_sel = (m_sel + 1) % kRowCount; return true;
@@ -90,6 +100,7 @@ namespace
 			if (Screen() == kAbout) DrawAbout(c, a_y);
 			else if (Screen() == kAppList) DrawAppList(c, a_y);
 			else if (Screen() == kPerms) DrawPerms(c, a_y);
+			else if (Screen() == kAppPage) DrawAppPage(c, a_y);
 			else DrawList(c, a_y);
 		}
 
@@ -97,12 +108,28 @@ namespace
 		int m_sel = 0;
 		int m_appSel = 0;
 		int m_permSel = 0;
+		int m_optSel = 0;
+		std::string m_page;  // kAppPage: the app's id
 
-		// the app list has one more row at the end: App permissions
+		// built-in apps that have options, in tile order
+		static std::vector<OS::App*> OptionApps()
+		{
+			std::vector<OS::App*> out;
+			std::vector<std::pair<std::string, std::string>> rows;
+			for (auto* app : OS::Apps()) {
+				rows.clear();
+				app->Options(rows);
+				if (!rows.empty()) out.push_back(app);
+			}
+			return out;
+		}
+
+		// the app list: built-in apps with options, external apps with settings, then App permissions
 		bool AppListKey(OS::Key a_key)
 		{
+			const auto own = OptionApps();
 			const auto apps = Ui::ExtSettingsApps();
-			const int  n = int(apps.size()) + 1;
+			const int  n = int(own.size() + apps.size()) + 1;
 			switch (a_key) {
 			case OS::Key::kUp: m_appSel = (m_appSel + n - 1) % n; return true;
 			case OS::Key::kDown: m_appSel = (m_appSel + 1) % n; return true;
@@ -113,8 +140,34 @@ namespace
 					return true;
 				}
 				if (m_appSel < 0 || m_appSel >= n - 1) return false;
+				if (m_appSel < int(own.size())) {
+					m_page = own[std::size_t(m_appSel)]->info.id;
+					m_optSel = 0;
+					Push(kAppPage);
+					return true;
+				}
 				Pop();  // back on the list when the player comes back to Settings
-				Ui::ExtOpenSettings(apps[std::size_t(m_appSel)].first);
+				Ui::ExtOpenSettings(apps[std::size_t(m_appSel) - own.size()].first);
+				return true;
+			default: return false;
+			}
+		}
+
+		bool AppPageKey(OS::Key a_key)
+		{
+			auto* app = OS::Find(m_page.c_str());
+			if (!app) return false;
+			std::vector<std::pair<std::string, std::string>> rows;
+			app->Options(rows);
+			const int n = int(rows.size());
+			if (n == 0) return false;
+			switch (a_key) {
+			case OS::Key::kUp: m_optSel = (m_optSel + n - 1) % n; return true;
+			case OS::Key::kDown: m_optSel = (m_optSel + 1) % n; return true;
+			case OS::Key::kLeft:
+			case OS::Key::kRight:
+			case OS::Key::kEnter:
+				app->ChangeOption(std::clamp(m_optSel, 0, n - 1), a_key == OS::Key::kLeft ? -1 : 1);
 				return true;
 			default: return false;
 			}
@@ -178,11 +231,11 @@ namespace
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
 			const bool  onAbout = m_sel == kAboutRow || m_sel == kAppsRow;
-			if (onAbout) Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
-			else Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
+			const int   bottom = onAbout ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
+			                                   Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("设置"));
-			const int   rowH = int(H * 0.084f);
-			const float f = std::max(13.0f, H * 0.042f);
+			const int   rowH = RowHeight(H, y, bottom, kRowCount);
+			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
 			const auto& v = Svc::Settings::Get();
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
@@ -217,13 +270,15 @@ namespace
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
 			const auto  apps = Ui::ExtSettingsApps();
-			Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
+			const int   bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("应用设置"));
-			const float f = std::max(13.0f, H * 0.042f);
-			auto rowsList = apps;
+			std::vector<std::pair<int, std::string>> rowsList;
+			for (auto* app : OptionApps()) rowsList.emplace_back(-2, app->Label() ? app->Label() : Tr(app->info.nameZh));
+			for (const auto& a : apps) rowsList.emplace_back(a.first, a.second);
 			rowsList.emplace_back(-1, Tr("应用权限"));
 			m_appSel = std::clamp(m_appSel, 0, int(rowsList.size()) - 1);
-			const int   rowH = int(H * 0.084f);
+			const int   rowH = RowHeight(H, y, bottom, int(rowsList.size()));
+			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
 			const FRect box = SelBox(SelId(), { pad, y + m_appSel * rowH, c.w - 2 * pad, rowH - 2 });
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 			const int inner = int(W * 0.03f);
@@ -233,6 +288,38 @@ namespace
 				const int ty = y + rowH / 2 - int(f * 0.62f);
 				Text(c, pad + inner, ty, Fit(label, f, c.w - 2 * pad - 3 * inner).c_str(), f, sel ? kSelText : kText);
 				Text(c, c.w - pad - inner - TextWidth("›", f), ty, "›", f, sel ? kSelText : kDim);
+				y += rowH;
+			}
+		}
+
+		// a built-in app's options: label left, value right ("‹ value ›" on the selected row)
+		void DrawAppPage(Canvas& c, int a_y)
+		{
+			const float H = float(c.h), W = float(c.w);
+			const int   pad = Pad(c);
+			auto*       app = OS::Find(m_page.c_str());
+			const int bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
+			int       y = Header(c, a_y, app ? (app->Label() ? app->Label() : Tr(app->info.nameZh)) : Tr("应用设置"));
+			if (!app) return;
+			std::vector<std::pair<std::string, std::string>> rows;
+			app->Options(rows);
+			if (rows.empty()) return;
+			m_optSel = std::clamp(m_optSel, 0, int(rows.size()) - 1);
+			const int   rowH = RowHeight(H, y, bottom, int(rows.size()));
+			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
+			const int   inner = int(W * 0.03f);
+			const FRect box = SelBox(SelId(), { pad, y + m_optSel * rowH, c.w - 2 * pad, rowH - 2 });
+			for (int i = 0; i < int(rows.size()); ++i) {
+				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) Rect(c, pad, y + i * rowH + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
+			}
+			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+			for (const auto& [label, value] : rows) {
+				const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
+				const int  ty = y + rowH / 2 - int(f * 0.62f);
+				Text(c, pad + inner, ty, label.c_str(), f, sel ? kSelText : kText);
+				const int   free = c.w - 2 * pad - 2 * inner - TextWidth(label.c_str(), f) - int(f);
+				std::string val = sel ? std::string("‹ ") + Fit(value.c_str(), f, free - TextWidth("‹  ›", f)) + " ›" : Fit(value.c_str(), f, free);
+				Text(c, c.w - pad - inner - TextWidth(val.c_str(), f), ty, val.c_str(), f, sel ? kSelText : kDim);
 				y += rowH;
 			}
 		}

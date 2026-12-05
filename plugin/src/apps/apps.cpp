@@ -16,6 +16,7 @@ namespace Apps
 		OS::Register(ContactsApp());
 		OS::Register(ScannerApp());
 		OS::Register(WebApp());
+		OS::Register(ReviewsApp());
 		OS::Register(SettingsApp());
 		OS::Register(ChargeApp());
 	}

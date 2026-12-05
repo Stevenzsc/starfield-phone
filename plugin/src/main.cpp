@@ -24,13 +24,16 @@
 #include "pch.h"
 #include "lang.h"
 #include "camera.h"
+#include "hudcard.h"
 #include "gamepad.h"
 #include "padhook.h"
 #include "scriptapps.h"
 #include "gallery.h"
 #include "media.h"
 #include "music.h"
+#include "reviews.h"
 #include "screen.h"
+#include "shops.h"
 #include "tuner.h"
 #include "ui.h"
 #include "apps/apps.h"
@@ -166,6 +169,49 @@ namespace
 		REX::INFO("screen: rotate {} mirror {} aspect {:.3f}", rotate, mirror, aspect);
 	}
 
+	// the apps' own settings in PhoneTest.ini (Settings > App settings): key=<number>, booleans 0 / 1
+	struct IniInt
+	{
+		const char* key;
+		int Ui::Settings::*field;
+	};
+	struct IniBool
+	{
+		const char* key;
+		bool Ui::Settings::*field;
+	};
+	constexpr IniInt kIniInts[] = { { "shop_banner", &Ui::Settings::shopBanner }, { "shop_repeat", &Ui::Settings::shopRepeat },
+		{ "shop_lang", &Ui::Settings::shopLang }, { "shop_sort", &Ui::Settings::shopSort }, { "msg_keep", &Ui::Settings::msgKeep },
+		{ "scan_range", &Ui::Settings::scanRange } };
+	constexpr IniBool kIniBools[] = { { "shop_quest_reviews", &Ui::Settings::shopQuestReviews },
+		{ "msg_objective", &Ui::Settings::msgObjective }, { "msg_quest_done", &Ui::Settings::msgQuestDone },
+		{ "msg_level", &Ui::Settings::msgLevel }, { "msg_battery", &Ui::Settings::msgBattery }, { "msg_apps", &Ui::Settings::msgApps },
+		{ "msg_banner", &Ui::Settings::msgBanner }, { "scan_dead", &Ui::Settings::scanDead }, { "scan_others", &Ui::Settings::scanOthers } };
+
+	// "<key>=" at the start of a_line: the value after it
+	const char* IniValue(const std::string& a_line, const char* a_key)
+	{
+		const std::size_t n = std::strlen(a_key);
+		return a_line.size() > n && a_line.compare(0, n, a_key) == 0 && a_line[n] == '=' ? a_line.c_str() + n + 1 : nullptr;
+	}
+
+	bool AppIniLine(const std::string& a_line, Ui::Settings* a_into)
+	{
+		for (const auto& k : kIniInts) {
+			if (const char* v = IniValue(a_line, k.key)) {
+				if (a_into) a_into->*k.field = std::atoi(v);
+				return true;
+			}
+		}
+		for (const auto& k : kIniBools) {
+			if (const char* v = IniValue(a_line, k.key)) {
+				if (a_into) a_into->*k.field = std::atoi(v) != 0;
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// brightness=<10..100> and open_key=<index into Ui's open-key choices> in PhoneTest.ini (Settings app)
 	void LoadSettings()
 	{
@@ -184,6 +230,7 @@ namespace
 				st.sound = std::atoi(line.c_str() + 6) != 0;
 			} else if (line.rfind("vibration=", 0) == 0) {
 				st.vibration = std::atoi(line.c_str() + 10) != 0;
+			} else if (AppIniLine(line, &st)) {
 			} else if (line.rfind("music_volume=", 0) == 0) {
 				st.musicVolume = std::atoi(line.c_str() + 13);
 			} else if (line.rfind("music_shuffle=", 0) == 0) {
@@ -286,7 +333,7 @@ namespace
 				const bool ours = line.rfind("brightness=", 0) == 0 || line.rfind("open_key=", 0) == 0 || line.rfind("sound=", 0) == 0 ||
 				                  line.rfind("vibration=", 0) == 0 || line.rfind("music_volume=", 0) == 0 || line.rfind("language=", 0) == 0 ||
 				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0 || line.rfind("music_shuffle=", 0) == 0 ||
-				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0;
+				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0 || AppIniLine(line, nullptr);
 				if (!ours) {
 					lines.push_back(line);
 				}
@@ -303,6 +350,8 @@ namespace
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
 		lines.push_back("battery=" + std::to_string(st.battery));
 		if (st.casino) lines.push_back("casino=1");
+		for (const auto& k : kIniInts) lines.push_back(std::string(k.key) + "=" + std::to_string(st.*k.field));
+		for (const auto& k : kIniBools) lines.push_back(std::string(k.key) + "=" + (st.*k.field ? "1" : "0"));
 		std::ofstream out(kIniPath, std::ios::trunc);
 		for (const auto& l : lines) {
 			out << l << '\n';
@@ -1153,6 +1202,7 @@ namespace
 	// "save and quit to main menu" with the phone out (2026-12-03, Starfield.exe+B225E5, ~5 s after the save) had the
 	// phone's data feeds (signal: nearby actors by handle, looked up and released) still running through the teardown.
 	std::atomic_bool g_noWorld{ false };
+	std::atomic_bool g_loadQuiet{ false };  // a save load began: quest changes stay silent a while once the game runs
 	bool             g_recoverAfterLoad = false;  // the phone was out when the load began
 
 	class SaveLoadSink : public RE::BSTEventSink<RE::SaveLoadEvent>
@@ -1181,6 +1231,7 @@ namespace
 					Camera::SetActive(false);
 					Tuner::ForgetForLoad();
 					Quests::Reset();
+					Shops::Forget();
 					g_loadBegun = true;
 				}
 				return RE::BSEventNotifyControl::kContinue;
@@ -1194,7 +1245,9 @@ namespace
 				Camera::SetActive(false);
 				Tuner::ForgetForLoad();
 				Quests::Reset();
+				Shops::Forget();
 				g_loadBegun = true;
+				g_loadQuiet = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
 				g_noWorld = false;
 				g_loadDone = true;
@@ -1640,6 +1693,8 @@ namespace
 			}
 			// a save load (or fast travel, sleep) moves the game clock: record the new state without messages
 			const bool silent = gameHours < 0 || hours < gameHours || hours - gameHours > 2.0;
+			const bool clockJump = gameHours >= 0 && silent;  // not a loading screen alone (a door shows one too)
+			const double gameHoursWas = gameHours;
 			if (silent && gameHours >= 0 && g_open) {
 				// a save load (the clock jumped) drops the phone from the hands: drop our open state and give the
 				// controls back, else the blocked controls would outlive the phone
@@ -1662,6 +1717,9 @@ namespace
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline
 			Stats::MarketTick();      // second-hand market sales
+			// StarSpot: the shop the player is in. Silent on a clock jump only: walking through a door into a shop's own
+			// cell shows a loading screen and is an arrival; a save load is Shops::Forget's
+			Shops::Tick(g_open, clockJump, gameHoursWas < 0);
 			if (g_acceptWatch) {
 				if (Quests::HasShownObjective(g_acceptWatch)) {
 					// the player confirmed: track it like the board does, so its target shows on the HUD and the map
@@ -1674,11 +1732,18 @@ namespace
 					g_acceptWatch = 0;
 				}
 			}
-			bool buzz = false;
-			for (auto& ch : Quests::PollChanges(silent)) {
+			// a loaded game sets some objectives a few seconds after it runs (radiant quests such as the Terran
+			// incursions pick a new target on every load): those are not news either
+			static auto loadQuietUntil = std::chrono::steady_clock::time_point{};
+			if (g_loadQuiet.exchange(false)) loadQuietUntil = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+			const bool questQuiet = silent || std::chrono::steady_clock::now() < loadQuietUntil;
+			bool       buzz = false;
+			for (auto& ch : Quests::PollChanges(questQuiet)) {
 				REX::INFO("message: {} | {}", ch.title, ch.text);
 				if (ch.kind) Stats::FeedEvent(ch.kind == 1 ? "quest_new" : ch.kind == 2 ? "quest_done" : "quest_fail", ch.quest.empty() ? ch.title : ch.quest, ch.goal);
 				ExtData::QuestChange(ch.kind, ch.quest.empty() ? ch.title : ch.quest, ch.goal);
+				const auto st = Ui::GetSettings();  // Messages' options: which changes become messages
+				if (ch.kind == 1 ? !st.msgObjective : !st.msgQuestDone) continue;
 				Ui::PushMessage(std::move(ch.title), std::move(ch.text));
 				buzz = true;
 			}
@@ -1686,10 +1751,12 @@ namespace
 			const int  level = Stats::PlayerLevel();
 			// a level reached again after loading an older save was announced already: once per level
 			if (!silent && lastLevel > 0 && level == lastLevel + 1 && !Net::HasMail("level", std::to_string(level))) {
-				Ui::PushMessage(Tr("角色"), Tr("升级到 ") + std::to_string(level) + Tr(" 级"));
 				Stats::FeedEvent("level", std::to_string(level), "");
 				ExtData::LevelUp(level);
-				buzz = true;
+				if (Ui::GetSettings().msgLevel) {
+					Ui::PushMessage(Tr("角色"), Tr("升级到 ") + std::to_string(level) + Tr(" 级"));
+					buzz = true;
+				}
 			}
 			if (buzz) {
 				Buzz(0.25f, 0.45f, 0.3f);  // new message (the game plays its own quest / level sounds)
@@ -1702,6 +1769,8 @@ namespace
 	// screen; the return value is the delay until the next refresh (ms)
 	void InstallProviders()
 	{
+		// StarSpot: the player's review, the new reviews seen (apps/reviews.cpp)
+		OS::Handle("starspot:", [](const std::string& a_cmd) { Shops::Command(a_cmd); });
 		// Charge app: fade the whole game to black; the next key fills the battery and puts the phone away
 		OS::Handle("charge:start", [](const std::string&) {
 			g_charging = true;
@@ -1793,6 +1862,20 @@ namespace
 			}
 			Buzz(0.25f, 0.15f, 0.12f);  // the dice leave her hand
 		});
+		// StarSpot: the shop the player is in (also pushed by the once-a-second poll), a merchant's credits, quest checks
+		OS::Provide("shops:near", [](const std::string&) {
+			Apps::ReviewsSetNear(Shops::Here(), Shops::Near());
+			return 1000;
+		});
+		OS::Provide("shops:credits:", [](const std::string& a_topic) {
+			const int shop = std::atoi(a_topic.c_str() + 14);
+			Apps::ReviewsSetCredits(shop, Shops::Credits(shop));
+			return 2000;
+		});
+		OS::Provide("shops:conds", [](const std::string&) {
+			Apps::ReviewsSetConds(Shops::Conditions());
+			return 3000;
+		});
 		OS::Provide("quests", [](const std::string&) {
 			auto list = Quests::CollectActive(40);
 			REX::INFO("quests: {} active with displayed objectives", list.size());
@@ -1862,6 +1945,7 @@ namespace
 				LoadSettings();
 				LoadNavKeys();
 				InstallProviders();
+				Shops::Init();  // StarSpot: the shops' merchants, cells and chests (forms are loaded now)
 				UseDefaultModel();
 				tasks->AddPermanentTask([]() { Tick(); });
 				if (auto* src = RE::SaveLoadEvent::GetEventSource()) {
@@ -1893,7 +1977,10 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Lang::Init("Data\\SFSE\\Plugins\\PhoneTest\\lang");  // more UI languages (*.tsv); the folder is optional
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
+	Reviews::Load("Data\\SFSE\\Plugins\\PhoneTest\\reviews", [](const char* a_msg) { REX::INFO("{}", a_msg); });  // StarSpot
+	Apps::ReviewsLoaded();
 	Camera::Install([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	HudCard::Install();  // StarSpot's arrival card on the HUD
 	Tuner::Install();
 	Stats::InstallPhotoModeHook();
 	PadHook::Install();

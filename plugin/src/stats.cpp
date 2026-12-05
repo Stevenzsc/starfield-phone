@@ -3068,6 +3068,19 @@ namespace Stats
 {
 	long long PlayerCredits() { return LedgerCredits(Player()); }
 
+	int TotalBounty()
+	{
+		int sum = 0;
+		for (const auto& f : kCrimeFactions) sum += std::max(0, CrimeGold(f.id));
+		return sum;
+	}
+
+	std::string PlayerName()
+	{
+		auto* p = Player();
+		return p ? Name(p) : std::string{};
+	}
+
 	bool DiceBet(long long a_stake, long long a_payout)
 	{
 		auto* p = Player();

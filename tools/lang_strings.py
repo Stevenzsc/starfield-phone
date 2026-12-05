@@ -22,6 +22,7 @@ import re
 import sys
 
 HAN = re.compile(r"[\u3400-\u9fff\uff00-\uffef\u3000-\u303f]")
+KANA_HAN = re.compile(r"[　-ヿ㐀-鿿＀-￯]")  # kana, CJK and their punctuation
 C_STR = r'"((?:[^"\\\n]|\\.)*)"'
 PAIR = re.compile(C_STR + r"\s*,\s*" + C_STR)
 JSON_PAIR = re.compile(r'"zh"\s*:\s*' + C_STR + r'\s*,\s*"en"\s*:\s*' + C_STR)
@@ -150,8 +151,15 @@ def main():
     # placeholders ({name}, %d, %.1f, %%) must match the English
     ph = re.compile(r"\{[a-z]+\}|%[-.0-9]*[a-z%]+")
     bad = [z for z in order if old.get(z) and sorted(ph.findall(old[z])) != sorted(ph.findall(pairs[z]))]
-    # so do leading / trailing spaces (the strings are joined with game text)
-    bad += [z for z in order if old.get(z) and pairs[z] and (pairs[z][:1] == " ", pairs[z][-1:] == " ") != (old[z][:1] == " ", old[z][-1:] == " ")]
+    # so do leading / trailing spaces (the strings are joined with game text); a language written without spaces
+    # (Japanese) follows the Chinese source there, not the English
+    def edges(s):
+        return s[:1] == " ", s[-1:] == " "
+
+    def spaced(z):
+        return z if KANA_HAN.search(old[z]) else pairs[z]
+
+    bad += [z for z in order if old.get(z) and pairs[z] and edges(spaced(z)) != edges(old[z])]
     for z in bad:
         print("placeholders or edge spaces differ:", repr(pairs[z]), "|", repr(old[z]))
     stale = [z for z in old if not z.startswith("@") and z not in pairs]

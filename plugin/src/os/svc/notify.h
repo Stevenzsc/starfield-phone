@@ -17,6 +17,8 @@ namespace Svc::Notify
 
 	// a new message (stamped with the game time), newest first; shows the banner; unread unless someone is reading
 	void Push(std::string a_title, std::string a_text);
+	// only the banner, not kept as a message (StarSpot's arrival note)
+	void Flash(std::string a_title, std::string a_text);
 
 	const std::vector<Message>& Messages();  // newest first
 	unsigned                    Seq();       // changes with every new message (a reader jumps back to the top)

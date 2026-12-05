@@ -5,6 +5,7 @@
 #include "os/app.h"
 #include "os/kit.h"
 #include "os/os.h"
+#include "os/svc/settings.h"
 #include "ui.h"
 
 #include <algorithm>
@@ -17,7 +18,7 @@ namespace
 	using namespace Gfx;
 	using namespace Kit;
 
-	constexpr float kRanges[] = { 25.0f, 50.0f, 100.0f, 200.0f };  // metres, Left / Right
+	constexpr const auto& kRanges = Svc::Settings::kScanRanges;  // metres, Left / Right (remembered: the app's option)
 
 	const char* Direction(float a_right, float a_forward)
 	{
@@ -32,7 +33,37 @@ namespace
 	public:
 		Scanner() : App({ "scanner", "扫描仪", "扫", 0xE721, 0.50f }) {}  // Search icon
 
-		void OnOpen() override { m_loaded = false; }
+		void OnOpen() override
+		{
+			m_loaded = false;
+			m_range = Svc::Settings::Get().scanRange;
+		}
+
+		void Options(std::vector<std::pair<std::string, std::string>>& a_rows) const override
+		{
+			const auto& v = Svc::Settings::Get();
+			char        range[16];
+			std::snprintf(range, sizeof(range), "%.0f m", kRanges[std::size_t(v.scanRange)]);
+			a_rows.emplace_back(Tr("扫描范围"), range);
+			a_rows.emplace_back(Tr("显示尸体"), v.scanDead ? Tr("开") : Tr("关"));
+			a_rows.emplace_back(Tr("显示其他人"), v.scanOthers ? Tr("开") : Tr("关"));
+		}
+
+		void ChangeOption(int a_row, int a_dir) override
+		{
+			auto v = Svc::Settings::Get();
+			const int n = int(std::size(kRanges));
+			switch (a_row) {
+			case 0: v.scanRange = (v.scanRange + a_dir + n) % n; break;
+			case 1: v.scanDead = !v.scanDead; break;
+			case 2: v.scanOthers = !v.scanOthers; break;
+			default: return;
+			}
+			Svc::Settings::Set(v);
+			Svc::Settings::Changed();
+			m_range = v.scanRange;
+			OS::Invalidate();
+		}
 
 		void Wants(std::vector<std::string>& a_topics) const override
 		{
@@ -42,8 +73,17 @@ namespace
 		bool OnKey(OS::Key a_key) override
 		{
 			switch (a_key) {
-			case OS::Key::kLeft: m_range = std::max(0, m_range - 1); return true;
-			case OS::Key::kRight: m_range = std::min(int(std::size(kRanges)) - 1, m_range + 1); return true;
+			case OS::Key::kLeft:
+			case OS::Key::kRight: {
+				const int r = std::clamp(m_range + (a_key == OS::Key::kRight ? 1 : -1), 0, int(std::size(kRanges)) - 1);
+				if (r == m_range) return true;
+				m_range = r;
+				auto v = Svc::Settings::Get();  // remembered for the next time
+				v.scanRange = r;
+				Svc::Settings::Set(v);
+				Svc::Settings::Changed();
+				return true;
+			}
 			default: return false;
 			}
 		}
@@ -108,8 +148,11 @@ namespace
 			}
 		}
 
+		// kind: 1 hostile, 2 crew, 3 dead, 0 others; the options hide the dead and the others
 		void Set(std::vector<Ui::Blip> a_blips)
 		{
+			const auto& v = Svc::Settings::Get();
+			std::erase_if(a_blips, [&](const Ui::Blip& b) { return (b.kind == 3 && !v.scanDead) || (b.kind == 0 && !v.scanOthers); });
 			m_blips = std::move(a_blips);
 			m_loaded = true;
 		}
