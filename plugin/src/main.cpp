@@ -1179,6 +1179,7 @@ namespace
 	// "save and quit to main menu" with the phone out (2026-12-03, Starfield.exe+B225E5, ~5 s after the save) had the
 	// phone's data feeds (signal: nearby actors by handle, looked up and released) still running through the teardown.
 	std::atomic_bool g_noWorld{ false };
+	std::atomic_bool g_loadQuiet{ false };  // a save load began: quest changes stay silent a while once the game runs
 	bool             g_recoverAfterLoad = false;  // the phone was out when the load began
 
 	class SaveLoadSink : public RE::BSTEventSink<RE::SaveLoadEvent>
@@ -1223,6 +1224,7 @@ namespace
 				Quests::Reset();
 				Shops::Forget();
 				g_loadBegun = true;
+				g_loadQuiet = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
 				g_noWorld = false;
 				g_loadDone = true;
@@ -1707,8 +1709,13 @@ namespace
 					g_acceptWatch = 0;
 				}
 			}
-			bool buzz = false;
-			for (auto& ch : Quests::PollChanges(silent)) {
+			// a loaded game sets some objectives a few seconds after it runs (radiant quests such as the Terran
+			// incursions pick a new target on every load): those are not news either
+			static auto loadQuietUntil = std::chrono::steady_clock::time_point{};
+			if (g_loadQuiet.exchange(false)) loadQuietUntil = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+			const bool questQuiet = silent || std::chrono::steady_clock::now() < loadQuietUntil;
+			bool       buzz = false;
+			for (auto& ch : Quests::PollChanges(questQuiet)) {
 				REX::INFO("message: {} | {}", ch.title, ch.text);
 				if (ch.kind) Stats::FeedEvent(ch.kind == 1 ? "quest_new" : ch.kind == 2 ? "quest_done" : "quest_fail", ch.quest.empty() ? ch.title : ch.quest, ch.goal);
 				ExtData::QuestChange(ch.kind, ch.quest.empty() ? ch.title : ch.quest, ch.goal);

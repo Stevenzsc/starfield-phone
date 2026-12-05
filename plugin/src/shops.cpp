@@ -333,7 +333,9 @@ namespace
 	{
 		auto* cal = RE::Calendar::GetSingleton();
 		if (!cal) return 0.0;
-		return double(Reviews::DayNumber(int(cal->GetYear()), unsigned(cal->GetMonth()) + 1, unsigned(cal->GetDay()))) * 24.0 + cal->GetHour();
+		// the GameYear global holds 330 for the year the game shows as 2330 (as Svc::Time)
+		const auto year = cal->GetYear() < 1000 ? cal->GetYear() + 2000 : cal->GetYear();
+		return double(Reviews::DayNumber(int(year), unsigned(cal->GetMonth()) + 1, unsigned(cal->GetDay()))) * 24.0 + cal->GetHour();
 	}
 
 	std::string DateAt(double a_hours) { return Reviews::DateOf((long long)std::floor(a_hours / 24.0)); }
@@ -461,6 +463,42 @@ namespace
 			} else if (p[0] == "N" && p.size() >= 3) g_story.shops[p[1]].got.push_back({ p[2], hoursOr(3, p[2]) });
 			else if (p[0] == "D" && p.size() >= 2) g_story.dead.insert(std::uint32_t(std::strtoul(p[1].c_str(), nullptr, 16)));
 			else if (p[0] == "L" && p.size() >= 3) g_story.last[p[1]] = std::atof(p[2].c_str());
+		}
+		// written while the game hours missed the year's 2000 (cb7bb35..15b5028: dates "0331-..", hours below zero): moved
+		// 2000 years on (730485 days, five 400-year cycles); a shop then found again every second keeps only its first 3
+		{
+			constexpr double kShift = 730485.0 * 24.0;
+			bool             broken = false;
+			const auto       date = [&](std::string& a_d) {
+				if (a_d.size() == 10 && a_d[0] == '0') a_d[0] = '2', broken = true;
+			};
+			const auto hours = [&](double& a_h) {
+				if (a_h < -1000.0) a_h += kShift, broken = true;
+			};
+			for (auto& g : g_story.gens) date(g.date), hours(g.hours);
+			for (auto& m : g_story.mine) date(m.date), hours(m.at);
+			for (auto& [key, s] : g_story.shops) {
+				for (auto& a : s.got) date(a.date), hours(a.hours);
+				hours(s.found), hours(s.last);
+			}
+			for (auto& [key, h] : g_story.last) hours(h);
+			hours(g_story.batchAt);
+			if (broken) {
+				for (auto& [key, s] : g_story.shops) {
+					if (s.got.size() > 3) s.got.resize(3);
+					s.seen = std::min(s.seen, int(s.got.size()));
+				}
+				REX::INFO("starspot: story times repaired (written with the year 2000 short)");
+				g_story.dirty = true;
+			}
+		}
+		// no shop keeps more than it has
+		for (auto& [key, s] : g_story.shops) {
+			if (const int shop = Reviews::FindShop(key); shop >= 0) {
+				const int plain = Reviews::Shops()[std::size_t(shop)].plain;
+				const auto room = std::size_t(std::max(0, plain - Reviews::ShownAt(plain, Reviews::kFirstShare)));
+				if (s.got.size() > room) s.got.resize(room);
+			}
 		}
 		// shops the player traded or did something at, or reviewed, were visited (files from before visits were kept)
 		const auto visited = [&](const std::string& a_key, double a_hours) {
