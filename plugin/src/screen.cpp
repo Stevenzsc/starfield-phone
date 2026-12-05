@@ -795,5 +795,17 @@ namespace Screen
 		g_active = a_active;
 		Log("screen writer %s (texture %s, matches %u, writes %u)", a_active ? "ON" : "OFF",
 			g_target ? "captured" : "NOT captured", g_matches.load(), g_writes.load());
+		if (!a_active) {
+			// The game makes a new screen texture on every open and frees the old one once the phone is away. Our
+			// reference keeps the resource object, not its place in the game's texture heap: that memory goes to other
+			// textures. Writing there on the next open (before the new texture is caught) painted the world (yellow
+			// fog, black ground) until a restart. So forget the texture here; the next open writes only once its own
+			// texture is caught.
+			std::lock_guard lk(g_lock);
+			if (g_target) {
+				g_target->Release();
+				g_target = nullptr;
+			}
+		}
 	}
 }
