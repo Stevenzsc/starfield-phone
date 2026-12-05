@@ -157,15 +157,10 @@ namespace
 		std::snprintf(buf, sizeof(buf), "%04u-%02u-%02u", n.year, n.month + 1, n.day);
 		return buf;
 	}
-	int DayNum(const std::string& a_iso)
+	double NowHours()
 	{
-		return int(Reviews::DayNumber(a_iso));
-	}
-
-	std::uint32_t Mix(std::string_view a_s, std::uint32_t a_h = 2166136261u)
-	{
-		for (const char c : a_s) a_h = (a_h ^ static_cast<unsigned char>(c)) * 16777619u;
-		return a_h;
+		const auto& n = Svc::Time::Get();
+		return double(Reviews::DayNumber(int(n.year), n.month + 1, n.day)) * 24.0 + n.hour;
 	}
 
 	bool Holds(const Reviews::Review& a_r)
@@ -329,7 +324,7 @@ namespace
 		}
 	}
 
-	// the answers to the player's own review: the owner the next day, another customer (most times) two days on
+	// the answers to the player's own review that came by now (Reviews::Answers: they take some game hours)
 	struct Answer
 	{
 		bool        owner = false;
@@ -338,23 +333,11 @@ namespace
 	std::vector<Answer> Answers(const Apps::StarSpotState::Mine& a_m)
 	{
 		std::vector<Answer> out;
-		const auto&         shops = Reviews::Shops();
-		if (a_m.shop < 0 || a_m.shop >= int(shops.size())) return out;
-		const int  age = DayNum(Today()) - DayNum(a_m.date);
-		const auto seed = Mix(shops[std::size_t(a_m.shop)].key + a_m.date + std::to_string(a_m.stars) + std::to_string(a_m.phrase));
-		if (age >= 1 && !Closed(a_m.shop)) {
-			const auto list = Reviews::TemplatesFor("owner", a_m.shop, a_m.stars);
-			if (!list.empty()) {
-				const auto& t = Reviews::Templates()[std::size_t(list[seed % list.size()])];
-				out.push_back({ true, {}, TemplateText(t, a_m.shop) });
-			}
-		}
-		if (age >= 2 && seed % 10 < 6) {
-			const auto list = Reviews::TemplatesFor("follow", a_m.shop, a_m.stars);
-			if (!list.empty()) {
-				const auto& t = Reviews::Templates()[std::size_t(list[(seed / 7) % list.size()])];
-				out.push_back({ false, t.author.Get(), TemplateText(t, a_m.shop) });
-			}
+		const double        now = NowHours();
+		for (const auto& a : Reviews::Answers(a_m.shop, a_m.stars, a_m.phrase, a_m.date, a_m.at)) {
+			if (now < a.at || (a.owner && Closed(a_m.shop))) continue;
+			const auto& t = Reviews::Templates()[std::size_t(a.tmpl)];
+			out.push_back({ a.owner, a.owner ? std::string{} : t.author.Get(), TemplateText(t, a_m.shop) });
 		}
 		return out;
 	}
@@ -581,7 +564,7 @@ namespace
 		{
 			const auto list = PhrasesFor(p.stars);
 			if (list.empty()) return;
-			const Apps::StarSpotState::Mine post{ p.param, p.stars, list[std::size_t(p.phrase) % list.size()], Today() };
+			const Apps::StarSpotState::Mine post{ p.param, p.stars, list[std::size_t(p.phrase) % list.size()], Today(), NowHours() };
 			OS::Send("starspot:post:" + std::to_string(post.shop) + ":" + std::to_string(post.stars) + ":" + std::to_string(post.phrase));
 			// shown at once; the game side saves it and sends it back with the date
 			std::erase_if(g_local, [&](const auto& m) { return m.shop == post.shop; });

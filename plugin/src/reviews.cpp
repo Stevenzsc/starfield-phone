@@ -252,7 +252,7 @@ namespace
 		void TemplateLine(const std::string& a_file, int a_line, const std::vector<std::string>& p)
 		{
 			if (p.size() < 8) return Warn(a_file, a_line, "T needs 8 fields");
-			static const char* kEvents[] = { "buy", "sell", "crime", "broke", "closed", "owner", "follow" };
+			static const char* kEvents[] = { "buy", "sell", "theft", "assault", "murder", "crime", "broke", "closed", "owner", "follow" };
 			Reviews::Template t;
 			t.event = Field(p, 1);
 			if (std::find_if(std::begin(kEvents), std::end(kEvents), [&](const char* e) { return t.event == e; }) == std::end(kEvents)) {
@@ -265,7 +265,9 @@ namespace
 			t.author = { zh.empty() ? en : zh, en.empty() ? zh : en, {} };
 			t.text = { Field(p, 6), Field(p, 7), {} };
 			if (t.text.Empty()) return Warn(a_file, a_line, "T: no text");
-			t.id = Hash(t.text.en.empty() ? t.text.zh : t.text.en, Hash(t.event));
+			// (the kinds of crime were one event "crime" before: their IDs stay as they were, for the saved reviews)
+			const bool crime = t.event == "theft" || t.event == "assault" || t.event == "murder";
+			t.id = Hash(t.text.en.empty() ? t.text.zh : t.text.en, Hash(crime ? std::string("crime") : t.event));
 			g_templates.push_back(std::move(t));
 		}
 
@@ -457,6 +459,21 @@ namespace Reviews
 		};
 		replace("{shop}", pick(s.name));
 		replace("{owner}", !s.owner.Empty() ? pick(s.owner) : std::string(a_zh ? "店主" : "the owner"));
+		return out;
+	}
+
+	std::vector<Answer> Answers(int a_shop, int a_stars, int a_phrase, const std::string& a_date, double a_hours)
+	{
+		std::vector<Answer> out;
+		if (a_shop < 0 || a_shop >= int(g_shops.size())) return out;
+		const double  at = a_hours >= 0 ? a_hours : double(DayNumber(a_date)) * 24.0 + 12.0;
+		const auto    seed = Hash(g_shops[std::size_t(a_shop)].key + a_date + std::to_string(a_stars) + std::to_string(a_phrase));
+		if (const auto list = TemplatesFor("owner", a_shop, a_stars); !list.empty()) {
+			out.push_back({ true, list[seed % list.size()], at + 6.0 + double(seed % 19) });
+		}
+		if (const auto list = TemplatesFor("follow", a_shop, a_stars); !list.empty() && seed % 10 < 6) {
+			out.push_back({ false, list[(seed / 7) % list.size()], at + 24.0 + double((seed / 11) % 37) });
+		}
 		return out;
 	}
 

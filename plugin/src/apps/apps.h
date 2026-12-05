@@ -80,6 +80,7 @@ namespace Apps
 		{
 			int         shop = -1, stars = 5, phrase = -1;  // Reviews::Phrases() index
 			std::string date;
+			double      at = -1;  // game hours it was posted (Reviews::Answers)
 		};
 		std::vector<Gen>  gens;
 		std::vector<Mine> mine;  // one per shop at most

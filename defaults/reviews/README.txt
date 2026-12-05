@@ -52,9 +52,12 @@ P  a reply under a review
 
 T  a template: the app writes a review from it when something happens in the game (saved per character)
    T <event> <shop types> <stars> <author zh> <author en> <text zh> <text en>
-   events: buy / sell (the player traded a lot there), crime (the player's bounty went up there), broke (the
-   merchant ran out of credits), closed (the shop's merchants are dead); owner / follow answer the player's own
-   review (stars = the rating they answer; owner: authors "-"). shop types: comma separated, or * for any.
+   events: buy / sell (the player traded a lot there); theft / assault / murder (the player's bounty went up there:
+   someone near found dead is murder, someone near turned hostile assault, else theft), crime (another crime, and
+   the kinds above when they have no templates); broke (the merchant ran out of credits), closed (the shop's
+   merchants are dead); owner / follow answer the player's own review, the owner 6-24 game hours after it is posted
+   and another customer (6 times in 10) 24-60 hours after (stars = the rating they answer; owner: authors "-").
+   shop types: comma separated, or * for any.
    {shop} and {owner} in a text become the shop's and the owner's name.
 
 W  a sentence the player can pick for their own review
@@ -62,8 +65,9 @@ W  a sentence the player can pick for their own review
 
 Reviews without a condition come in over game days, oldest first: 15% of each shop's (at least 2) show at first,
 then one every 1-2 game days at a hot shop and every 3-5 at the others, each dated the game day it came in. The
-hours played cap them (all of them after 72 at the soonest), and a first visit to a shop brings 2 at once. New ones
-are marked in the app (and listed on its home page) until the shop's page is opened; nothing is announced.
+hours played cap them (all of them after 72 at the soonest), and a first visit to a shop finds it and brings 2-3 at
+once (the arrival note then says so). New ones are marked in the app (and listed on its home page) until
+the shop's page is opened; nothing is announced.
 Reviews with conditions show as soon as theirs hold.
 
 Other languages: the app shows the zh text in Chinese and the en text in every other language.

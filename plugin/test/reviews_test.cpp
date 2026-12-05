@@ -120,6 +120,36 @@ int main(int argc, char** argv)
 	Check(Reviews::DayNumber("2330-03-01") - Reviews::DayNumber("2330-02-28") == 1 && Reviews::DayNumber("bad") == 0, "no 31-day months");
 	Check(Reviews::DateOf(Reviews::DayNumber("2330-12-31") + 1) == "2331-01-01" && Reviews::DateOf(Reviews::DayNumber("2332-02-29")) == "2332-02-29", "dates back");
 
+	// kinds of crime: their own events, IDs as when they were all "crime"; answers to the player's review come later
+	Reviews::LoadText({ { "d.tsv",
+		"S\tK3\tnormal\tbar\t丁\tD\tt\tt\tb\tb\n"
+		"T\ttheft\t*\t2\t甲\tA\t偷\tStole\n"
+		"T\towner\t*\t4\t-\t-\t谢\tThanks\n"
+		"T\tfollow\t*\t4\t乙\tB\t同感\tSame\n" } },
+		Log);
+	Check(Reviews::Templates().size() == 3 && Reviews::Templates()[0].event == "theft", "theft event");
+	const auto theftId = Reviews::Templates()[0].id;
+	Reviews::LoadText({ { "e.tsv", "S\tK3\tnormal\tbar\t丁\tD\tt\tt\tb\tb\nT\tcrime\t*\t2\t甲\tA\t偷\tStole\n" } }, Log);
+	Check(Reviews::Templates()[0].id == theftId, "a kind of crime keeps the crime ID");
+	Reviews::LoadText({ { "d.tsv",
+		"S\tK3\tnormal\tbar\t丁\tD\tt\tt\tb\tb\n"
+		"T\towner\t*\t4\t-\t-\t谢\tThanks\n"
+		"T\tfollow\t*\t4\t乙\tB\t同感\tSame\n" } },
+		Log);
+	bool ownerOk = true, followOk = true;
+	int  follows = 0;
+	for (int ph = 0; ph < 40; ++ph) {
+		const auto ans = Reviews::Answers(0, 4, ph, "2330-05-01", 1000.0);
+		const auto again = Reviews::Answers(0, 4, ph, "2330-05-01", 1000.0);
+		ownerOk = ownerOk && !ans.empty() && ans[0].owner && ans[0].at >= 1006.0 && ans[0].at <= 1024.0 && again[0].at == ans[0].at;
+		for (const auto& a : ans) {
+			if (!a.owner) ++follows, followOk = followOk && a.at >= 1024.0 && a.at <= 1060.0;
+		}
+	}
+	Check(ownerOk && followOk && follows > 5 && follows < 40, "answers come hours later, the same each time");
+	Check(Reviews::Answers(0, 3, 0, "2330-05-01", 1000.0).empty() && Reviews::Answers(5, 4, 0, "2330-05-01", 1000.0).empty(), "no answer");
+	Check(Reviews::Answers(0, 4, 0, "2330-05-01", -1)[0].at >= double(Reviews::DayNumber("2330-05-01")) * 24 + 18, "no time: noon");
+
 	std::printf(g_fail ? "%d checks failed\n" : "all checks passed\n", g_fail);
 	return g_fail ? 1 : 0;
 }

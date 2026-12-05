@@ -4,6 +4,7 @@
 //   ProcessLists       ID 937584 (pointer): +0x60 u32 count, +0x68 u32* high-process actor handles
 //   handle -> ref      ID 35638 (ref** out, const u32*), released with ID 38742
 //   Actor.IsDead       ID 116726 bool (vm, stack, actor)
+//   Actor.IsHostileToActor ID 116842 bool (vm, stack, actor, target)
 //   GetCurrentLocation ID 63412  BGSLocation* (ref)
 //   Actor.GetGoldAmount ID 116821 int (vm, stack, ref): adds the ref's credit stacks (any reference with an inventory)
 //   Quest stage done   ID 68530  bool (quest, u16)
@@ -41,6 +42,7 @@ namespace
 	constexpr REL::ID kLookupHandle{ 35638 };
 	constexpr REL::ID kReleaseRef{ 38742 };
 	constexpr REL::ID kIsDead{ 116726 };
+	constexpr REL::ID kIsHostile{ 116842 };
 	constexpr REL::ID kGetCurrentLocation{ 63412 };
 	constexpr REL::ID kGetGoldAmount{ 116821 };
 	constexpr REL::ID kIsStageDone{ 68530 };
@@ -51,6 +53,7 @@ namespace
 	constexpr float        kInShop = 12.0f;     // metres from a merchant in the same cell
 	constexpr float        kStayInShop = 20.0f;  // ... to stay recognised once in
 	constexpr float        kNear = 250.0f;      // a loaded merchant this close: the shop is "near"
+	constexpr float        kCrimeRange = 30.0f;  // the people around the player a crime is told from
 
 	template <class T>
 	T At(const void* a_base, std::ptrdiff_t a_off)
@@ -105,6 +108,12 @@ namespace
 	{
 		using fn_t = bool (*)(void*, std::uint32_t, void*);
 		return reinterpret_cast<fn_t>(kIsDead.address())(nullptr, 0, a_actor);
+	}
+
+	bool IsHostile(void* a_actor, void* a_target)
+	{
+		using fn_t = bool (*)(void*, std::uint32_t, void*, void*);
+		return reinterpret_cast<fn_t>(kIsHostile.address())(nullptr, 0, a_actor, a_target);
 	}
 
 	// Form.HasKeyword (ID 117988): bool (vm, stack, form, keyword); the VM is only used to report a None keyword
@@ -246,7 +255,8 @@ namespace
 	// ---- StarSpot's story for this character (Apps::StarSpotState): <character dir>\starspot.tsv ----
 	//   min <minutes played>
 	//   G <shop key> <template id, hex> <date>        a review written from a template when something happened
-	//   W <shop key> <stars> <phrase index> <date>    the player's own review
+	//   W <shop key> <stars> <phrase index> <date> <game hours> <told>
+	//                                                 the player's own review; told: its answers announced (1 owner, 2 other)
 	//   X <shop key>                                  the shop's merchants are dead
 	//   D <merchant reference, hex>                   a merchant found dead
 	//   L <event>:<shop key> <game hours>             when that event last wrote a review there
@@ -269,6 +279,8 @@ namespace
 			std::string shop;
 			int         stars = 5, phrase = -1;
 			std::string date;
+			double      at = -1;  // game hours it was posted
+			int         told = 0;
 		};
 		struct Shop
 		{
@@ -296,15 +308,20 @@ namespace
 	// others every 3-5), oldest first, dated the day they come; the hours played cap them (all after 72 at the
 	// soonest); a first visit brings a few at once
 	constexpr double kUnlockHours = 72.0;
-	constexpr int    kVisitReviews = 2;
+	constexpr int    kVisitReviews = 2;  // 2 or 3
 	double           Cap() { return std::min(1.0, Reviews::kFirstShare + (1.0 - Reviews::kFirstShare) * g_story.minutes / (kUnlockHours * 60.0)); }
+
+	std::uint32_t Fnv(std::string_view a_s)
+	{
+		std::uint32_t h = 2166136261u;
+		for (const char c : a_s) h = (h ^ static_cast<unsigned char>(c)) * 16777619u;
+		return h;
+	}
 
 	double Interval(int a_shop, std::size_t a_n)
 	{
-		const auto&   s = Reviews::Shops()[std::size_t(a_shop)];
-		std::uint32_t h = 2166136261u;
-		for (const char c : s.key + "#" + std::to_string(a_n)) h = (h ^ static_cast<unsigned char>(c)) * 16777619u;
-		const double r = double(h % 1000) / 1000.0;
+		const auto&  s = Reviews::Shops()[std::size_t(a_shop)];
+		const double r = double(Fnv(s.key + "#" + std::to_string(a_n)) % 1000) / 1000.0;
 		return s.hot ? 24.0 + 24.0 * r : 72.0 + 48.0 * r;
 	}
 
@@ -333,7 +350,10 @@ namespace
 			std::snprintf(num, sizeof(num), "%08X", g.tmpl);
 			out << "G\t" << g.shop << "\t" << num << "\t" << g.date << "\n";
 		}
-		for (const auto& m : g_story.mine) out << "W\t" << m.shop << "\t" << m.stars << "\t" << m.phrase << "\t" << m.date << "\n";
+		for (const auto& m : g_story.mine) {
+			std::snprintf(num, sizeof(num), "%.2f", m.at);
+			out << "W\t" << m.shop << "\t" << m.stars << "\t" << m.phrase << "\t" << m.date << "\t" << num << "\t" << m.told << "\n";
+		}
 		for (const auto& c : g_story.closed) out << "X\t" << c << "\n";
 		for (const auto& [key, s] : g_story.shops) {
 			std::snprintf(num, sizeof(num), "%.2f", s.next);
@@ -370,7 +390,11 @@ namespace
 			}
 			if (p[0] == "min" && p.size() >= 2) g_story.minutes = std::atof(p[1].c_str());
 			else if (p[0] == "G" && p.size() >= 4) g_story.gens.push_back({ p[1], std::uint32_t(std::strtoul(p[2].c_str(), nullptr, 16)), p[3] });
-			else if (p[0] == "W" && p.size() >= 5) g_story.mine.push_back({ p[1], std::atoi(p[2].c_str()), std::atoi(p[3].c_str()), p[4] });
+			else if (p[0] == "W" && p.size() >= 5) {
+				// (an older file: no time; its answers are not announced)
+				g_story.mine.push_back({ p[1], std::atoi(p[2].c_str()), std::atoi(p[3].c_str()), p[4], p.size() >= 7 ? std::atof(p[5].c_str()) : -1.0,
+					p.size() >= 7 ? std::atoi(p[6].c_str()) : 3 });
+			}
 			else if (p[0] == "X" && p.size() >= 2) g_story.closed.insert(p[1]);
 			else if (p[0] == "S" && p.size() >= 5) {
 				auto& s = g_story.shops[p[1]];
@@ -409,7 +433,7 @@ namespace
 		}
 		for (const auto& m : g_story.mine) {
 			const int shop = Reviews::FindShop(m.shop);
-			if (shop >= 0 && m.phrase >= 0 && m.phrase < int(Reviews::Phrases().size())) st.mine.push_back({ shop, m.stars, m.phrase, m.date });
+			if (shop >= 0 && m.phrase >= 0 && m.phrase < int(Reviews::Phrases().size())) st.mine.push_back({ shop, m.stars, m.phrase, m.date, m.at });
 		}
 		for (const auto& c : g_story.closed) {
 			if (const int shop = Reviews::FindShop(c); shop >= 0) st.closed.push_back(shop);
@@ -441,12 +465,18 @@ namespace
 		Notify(std::string(Tr("星点评")) + ": " + s.name.Get() + " · " + a_tag);
 	}
 
+	std::string TemplateLine(const Reviews::Template& a_t, int a_shop)
+	{
+		const auto& t = a_t.text;
+		return Reviews::Fill(Lang::Chinese() ? (t.zh.empty() ? t.en : t.zh) : (t.en.empty() ? t.zh : t.en), a_shop, Lang::Chinese());
+	}
+
 	// something happened at a shop: write a_count reviews from its templates, once every a_every game hours (0: once
-	// ever); the text of the first one ("" none)
-	std::string StoryEvent(int a_shop, const char* a_event, double a_every, int a_count = 1)
+	// ever; a_group: events that share the wait, else the event's own); the text of the first one ("" none)
+	std::string StoryEvent(int a_shop, const char* a_event, double a_every, int a_count = 1, const char* a_group = nullptr)
 	{
 		if (a_shop < 0 || g_story.dir.empty()) return {};
-		const auto key = std::string(a_event) + ":" + KeyOf(a_shop);
+		const auto key = std::string(a_group ? a_group : a_event) + ":" + KeyOf(a_shop);
 		const auto now = GameHours();
 		// (a time more than 30 days ahead is from an earlier save, or an older file: it does not count)
 		if (const auto it = g_story.last.find(key); it != g_story.last.end() && it->second <= now + 24.0 * 30 && (a_every <= 0 || now - it->second < a_every)) {
@@ -467,7 +497,7 @@ namespace
 			const std::size_t pick = seed % list.size();
 			const auto&       t = Reviews::Templates()[std::size_t(list[pick])];
 			g_story.gens.push_back({ KeyOf(a_shop), t.id, date });
-			if (first.empty()) first = Reviews::Fill(Lang::Chinese() ? (t.text.zh.empty() ? t.text.en : t.text.zh) : (t.text.en.empty() ? t.text.zh : t.text.en), a_shop, Lang::Chinese());
+			if (first.empty()) first = TemplateLine(t, a_shop);
 			list.erase(list.begin() + std::ptrdiff_t(pick));
 			++written;
 			seed = seed * 1103515245u + 12345u;
@@ -518,6 +548,12 @@ namespace
 		std::chrono::steady_clock::time_point recentAt{};
 		std::vector<signed char>              holds;  // per review with conditions, as last seen; empty: take as it is
 		int                                   tick = 0;
+		// a crime: the bounty went up at crimeShop (-1 none) at crimeAt; told apart over the next seconds
+		std::set<std::uint32_t>               around;  // the people alive within kCrimeRange at the last look
+		std::chrono::steady_clock::time_point deathAt{};  // one of them found dead
+		int                                   crimeShop = -1, crimeGold = 0;
+		bool                                  crimeHostile = false;
+		std::chrono::steady_clock::time_point crimeAt{};
 	};
 	Watch g_watch;
 
@@ -530,25 +566,55 @@ namespace
 		}
 	}
 
-	// the reviews that came in by a_hours (see kUnlockHours); a first visit to a_here brings some at once
-	void Arrivals(double a_hours, int a_here)
+	// the people around the player (within kCrimeRange): deathAt when one alive at the last look is dead; true when
+	// one is hostile to the player
+	bool LookAround(std::chrono::steady_clock::time_point a_now)
+	{
+		auto* p = Player();
+		if (!p) return false;
+		const auto              me = PosOf(p);
+		std::set<std::uint32_t> alive;
+		bool                    hostile = false;
+		for (const auto h : HighActors()) {
+			RefPtr a(h);
+			if (!a.ref || a.ref == p || At<std::uint8_t>(a.ref, 0x2E) != kTypeACHR || !(Distance(PosOf(a.ref), me) <= kCrimeRange)) continue;
+			const auto id = FormID(a.ref);
+			if (IsDead(a.ref)) {
+				if (g_watch.around.count(id)) g_watch.deathAt = a_now;
+				continue;
+			}
+			alive.insert(id);
+			hostile = hostile || IsHostile(a.ref, p);
+		}
+		g_watch.around = std::move(alive);
+		return hostile;
+	}
+
+	// the reviews that came in by a_hours (see kUnlockHours). A first visit to a_here finds the shop and brings 2-3
+	// at once: their count, -1 when a_here was found before (or is none)
+	int Arrivals(double a_hours, int a_here)
 	{
 		const auto&  shops = Reviews::Shops();
 		const double cap = Cap();
+		int          found = -1;
 		for (std::size_t i = 0; i < shops.size(); ++i) {
 			const int plain = shops[i].plain, first = Reviews::ShownAt(plain, Reviews::kFirstShare);
-			if (plain <= first || g_story.closed.count(shops[i].key)) continue;
+			if (g_story.closed.count(shops[i].key)) continue;
+			if (int(i) == a_here && !g_story.shops[shops[i].key].visited) {
+				auto& st = g_story.shops[shops[i].key];
+				st.visited = true;
+				const int room = std::max(0, plain - first - int(st.dates.size()));
+				found = std::min(room, kVisitReviews + int(Fnv(shops[i].key) % 2));
+				for (int n = 0; n < found; ++n) st.dates.push_back(DateAt(a_hours));
+				REX::INFO("starspot: {} found (first visit): {} review(s)", shops[i].key, found);
+				g_story.dirty = g_story.publish = true;
+			}
+			if (plain <= first) continue;
 			auto& st = g_story.shops[shops[i].key];
 			int   shown = std::min(plain, first + int(st.dates.size()));
 			if (st.next < 0 || st.next > a_hours + 24.0 * 10) {  // new, or an earlier save: count from now
 				st.next = a_hours + Interval(int(i), st.dates.size());
 				g_story.dirty = true;
-			}
-			if (int(i) == a_here && !st.visited) {
-				st.visited = true;
-				for (int n = 0; n < kVisitReviews && shown < plain; ++n, ++shown) st.dates.push_back(DateAt(a_hours));
-				REX::INFO("starspot: first visit to {}", shops[i].key);
-				g_story.dirty = g_story.publish = true;
 			}
 			const int most = std::max(first, Reviews::ShownAt(plain, cap));
 			while (shown < plain && a_hours >= st.next) {
@@ -562,12 +628,15 @@ namespace
 				g_story.dirty = g_story.publish = true;
 			}
 		}
+		return found;
 	}
 
-	void StoryTick(int a_here, bool a_phoneOut, bool a_silent)
+	// the story's tick: the reviews that came in, the app's commands, trading, crime, answers, quest reviews. The
+	// number of reviews a_here brought when it was found just now (Arrivals), else -1. Silent: nothing is found
+	int StoryTick(int a_here, bool a_phoneOut, bool a_silent)
 	{
 		const auto now = std::chrono::steady_clock::now();
-		if (g_story.dir.empty()) return;
+		if (g_story.dir.empty()) return -1;
 		// play time: only while the game clock runs (not paused, not in the menus that stop it); a jump counts nothing
 		const double secs = std::chrono::duration<double>(now - g_story.tickAt).count();
 		g_story.tickAt = now;
@@ -575,7 +644,7 @@ namespace
 		const bool   running = g_story.clock >= 0 && hours > g_story.clock && hours - g_story.clock < 0.05;
 		g_story.clock = hours;
 		if (running && secs > 0 && secs < 5) g_story.minutes += secs / 60.0;
-		Arrivals(hours, a_here);
+		const int found = Arrivals(hours, a_silent ? -1 : a_here);
 		if (a_here >= 0) g_watch.recentShop = a_here, g_watch.recentAt = now;
 		const int recent = a_here >= 0 ? a_here : now - g_watch.recentAt < std::chrono::seconds(30) ? g_watch.recentShop : -1;
 
@@ -590,7 +659,7 @@ namespace
 			int shop = -1, a = 0, b = -1;
 			if (std::sscanf(c.c_str(), "starspot:post:%d:%d:%d", &shop, &a, &b) == 3 && shop >= 0 && shop < count && a >= 1 && a <= 5) {
 				std::erase_if(g_story.mine, [&](const Story::Mine& m) { return m.shop == KeyOf(shop); });
-				g_story.mine.push_back({ KeyOf(shop), a, b, GameDate() });
+				g_story.mine.push_back({ KeyOf(shop), a, b, GameDate(), hours, 0 });
 				REX::INFO("starspot: the player reviewed {} ({} stars)", KeyOf(shop), a);
 				g_story.dirty = g_story.publish = true;
 			} else if (std::sscanf(c.c_str(), "starspot:seen:%d:%d", &shop, &a) == 2 && shop >= 0 && shop < count) {
@@ -621,13 +690,47 @@ namespace
 		}
 		g_watch.barter = barter;
 
-		// crime: the bounty went up in or just outside a shop
+		// crime: the bounty went up in or just outside a shop. What it was shows over the next 3 seconds: someone around
+		// found dead (murder), someone around hostile (assault), else theft (10 credits of bounty or more) or another
+		const bool hostile = recent >= 0 && LookAround(now);
+		if (recent < 0) g_watch.around.clear();
 		const int bounty = Stats::TotalBounty();
 		if (g_watch.bounty >= 0 && bounty > g_watch.bounty && recent >= 0 && !a_silent) {
-			const auto text = StoryEvent(recent, "crime", 72.0);
-			if (!text.empty()) Mention(recent, Tr("有人在点评里提到了你"), text, a_phoneOut);
+			if (g_watch.crimeShop < 0) g_watch.crimeShop = recent, g_watch.crimeAt = now, g_watch.crimeGold = 0, g_watch.crimeHostile = false;
+			g_watch.crimeGold += bounty - g_watch.bounty;
 		}
 		g_watch.bounty = bounty;
+		if (g_watch.crimeShop >= 0) {
+			g_watch.crimeHostile = g_watch.crimeHostile || hostile;
+			if (now - g_watch.crimeAt >= std::chrono::seconds(3)) {
+				const int   shop = g_watch.crimeShop;
+				const char* kind = g_watch.deathAt + std::chrono::seconds(5) >= g_watch.crimeAt ? "murder" :
+				                   g_watch.crimeHostile                                         ? "assault" :
+				                   g_watch.crimeGold >= 10                                      ? "theft" :
+				                                                                                  "crime";
+				REX::INFO("starspot: crime at {}: {} (bounty +{})", KeyOf(shop), kind, g_watch.crimeGold);
+				g_watch.crimeShop = -1;
+				auto text = StoryEvent(shop, kind, 72.0, 1, "crime");
+				if (text.empty() && Reviews::TemplatesFor(kind, shop).empty()) text = StoryEvent(shop, "crime", 72.0);  // none for that kind
+				if (!text.empty()) Mention(shop, Tr("有人在点评里提到了你"), text, a_phoneOut);
+			}
+		}
+
+		// answers to the player's reviews: a note when one comes (not for one long due: an earlier save, an older file)
+		for (auto& m : g_story.mine) {
+			const int shop = Reviews::FindShop(m.shop);
+			if (shop < 0) continue;
+			for (const auto& ans : Reviews::Answers(shop, m.stars, m.phrase, m.date, m.at)) {
+				const int bit = ans.owner ? 1 : 2;
+				if ((m.told & bit) || hours < ans.at || (ans.owner && Closed(shop))) continue;
+				m.told |= bit;
+				g_story.dirty = true;
+				if (a_silent || hours - ans.at > 24.0) continue;
+				REX::INFO("starspot: {} answered the player's review of {}", ans.owner ? "the owner" : "a customer", m.shop);
+				Mention(shop, Tr(ans.owner ? "店主回复了你的点评" : "有人回复了你的点评"), TemplateLine(Reviews::Templates()[std::size_t(ans.tmpl)], shop),
+					a_phoneOut);
+			}
+		}
 
 		// reviews that came up with quest progress, every 5 seconds
 		if (++g_watch.tick % 5 == 0) {
@@ -665,10 +768,12 @@ namespace
 
 		if (g_story.publish) StoryPublish();
 		if (g_story.dirty || now - g_story.savedAt > std::chrono::minutes(1)) StorySave();
+		return found;
 	}
 
-	// StarSpot's options: shopBanner 1 always, 2 only with the phone out (banner), 3 only with it away (HUD note)
-	void Arrive(int a_shop, bool a_phoneOut)
+	// StarSpot's options: shopBanner 1 always, 2 only with the phone out (banner), 3 only with it away (HUD note).
+	// a_found: the shop was just found (its first visit), with the reviews that brought (after StoryTick: they count)
+	void Arrive(int a_shop, bool a_phoneOut, bool a_found)
 	{
 		if (Closed(a_shop)) return;  // nobody behind the counter any more
 		const auto st = Ui::GetSettings();
@@ -676,13 +781,13 @@ namespace
 		if (Stats::NetSignal().bars <= 0) return;  // a SolNet service: no signal, no note (it comes again next time)
 		const auto now = std::chrono::steady_clock::now();
 		const auto again = std::chrono::minutes(Svc::Settings::kShopRepeatMinutes[std::size_t(st.shopRepeat)]);
-		if (auto it = g_lastBanner.find(a_shop); it != g_lastBanner.end() && now - it->second < again) return;
+		if (auto it = g_lastBanner.find(a_shop); !a_found && it != g_lastBanner.end() && now - it->second < again) return;
 		g_lastBanner[a_shop] = now;
 		const auto summary = Apps::ReviewsSummary(a_shop);
 		if (summary.empty()) return;
-		REX::INFO("starspot: arrived at {} ({})", Reviews::Shops()[std::size_t(a_shop)].key, a_phoneOut ? "banner" : "HUD");
+		REX::INFO("starspot: arrived at {}{} ({})", Reviews::Shops()[std::size_t(a_shop)].key, a_found ? ", found" : "", a_phoneOut ? "banner" : "HUD");
 		if (a_phoneOut) {
-			Ui::FlashBanner(Tr("星点评"), summary);
+			Ui::FlashBanner(Tr("星点评"), a_found ? std::string(Tr("发现新店")) + " · " + summary : summary);
 			return;
 		}
 		// phone away: a card on the HUD; the HUD note if there is no HUD to draw on
@@ -690,7 +795,7 @@ namespace
 		if (Apps::ReviewsShopCard(a_shop, info)) {
 			HudCard::Card card;
 			card.head = Tr("星点评");
-			card.tag = std::string(Tr("你已到达")) + " · " + info.type;
+			card.tag = std::string(Tr(a_found ? "发现新店" : "你已到达")) + " · " + info.type;
 			card.name = info.name;
 			if (info.count > 0) {
 				char buf[96];
@@ -787,7 +892,7 @@ namespace Shops
 			g_forget = false;
 			a_silent = true;
 			g_story.publish = true;  // Forget cleared the app's copy
-			g_watch.bounty = -1, g_watch.barter = false, g_watch.holds.clear();
+			g_watch.bounty = -1, g_watch.barter = false, g_watch.holds.clear(), g_watch.crimeShop = -1, g_watch.around.clear();
 		}
 		StoryCharacter();
 		const auto cell = FormID(At<void*>(p, 0xB0));
@@ -835,8 +940,9 @@ namespace Shops
 		g_here = here;
 		g_near = nearList;
 		Apps::ReviewsSetNear(here, std::move(nearList));
-		if (arrived && !a_silent) Arrive(here, a_phoneOut);
-		StoryTick(here, a_phoneOut, a_silent);
+		// the story first: a shop found now brings its reviews, then the note counts them
+		const int found = StoryTick(here, a_phoneOut, a_silent);
+		if ((arrived || found >= 0) && !a_silent) Arrive(here, a_phoneOut, found >= 0);
 	}
 
 	int              Here() { return g_here; }

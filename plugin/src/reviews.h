@@ -55,8 +55,9 @@ namespace Reviews
 		Web::Text text;
 	};
 
-	// a review the app writes when something happens in the game (T line): "buy", "sell", "crime", "broke",
-	// "closed"; "owner" / "follow" answer the player's own review (stars = the rating they answer)
+	// a review the app writes when something happens in the game (T line): "buy", "sell", "theft", "assault",
+	// "murder", "crime" (another crime, or one of those without templates), "broke", "closed"; "owner" / "follow"
+	// answer the player's own review (stars = the rating they answer)
 	struct Template
 	{
 		std::string              event;
@@ -101,6 +102,17 @@ namespace Reviews
 	std::vector<int> TemplatesFor(std::string_view a_event, int a_shop, int a_stars = 0);
 	// a template's text for a shop, {shop} and {owner} filled in with the names in Chinese (a_zh) or English
 	std::string Fill(const std::string& a_t, int a_shop, bool a_zh);
+
+	// the answers to the player's own review of a shop (posted a_date, at a_hours game hours; < 0 unknown: noon that
+	// day): the owner 6-24 game hours on, another customer (6 times in 10) 24-60 hours on. Game hours: DayNumber * 24
+	// + the hour. The same for the same review, so the app shows what the game side announced
+	struct Answer
+	{
+		bool   owner = false;
+		int    tmpl = -1;  // Templates() index
+		double at = 0;     // game hours it comes
+	};
+	std::vector<Answer> Answers(int a_shop, int a_stars, int a_phrase, const std::string& a_date, double a_hours);
 
 	// reviews without conditions show oldest first: at first 15% of a shop's (at least 2); with a_share of them
 	constexpr double kFirstShare = 0.15;
