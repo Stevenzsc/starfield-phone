@@ -1,0 +1,74 @@
+# StarSpot: inns and hotels with rooms to rent (SQ_HoteliersFaction 0032AF8D in Starfield.esm) that have no vendor
+# faction of their own; keys are the hotelier's NPC base, M lines written by hand (make_review_shops.py only finds
+# vendor factions). The Crucible inn is a vendor faction (Vendor_CrucibleInnFaction).
+S	0026FDF0	normal	hotel	沃利酒店	Hotel Volii	住宿,电梯客房,霓虹城核心区	lodging,lift rooms,Neon Core	霓虹城核心区的酒店，老板米涅瓦·克莱门特亲自站前台。口号：“沃利酒店——与我们共眠。”	A hotel in Neon Core with owner Minerva Clement at the desk herself. Slogan: "The Hotel Volii -- sleep with us."
+M	0026FDF0	0022F279	002BF4E6	-	0022F27A
+O	0026FDF0	米涅瓦·克莱门特	Minerva Clement
+R	0026FDF0	5	2328-08-14	下船第一晚	FirstNightOffShip	跑完一趟长途货运，只想找张干净的床。米涅瓦亲自给我登记，说“坐电梯上去就是你的房间”。房间不大，但安静，窗外就是霓虹灯海。睡得像块石头。	After a long haul I just wanted a clean bed. Minerva checked me in herself: "take the lift up to your room." Small room, but quiet, with a sea of neon outside the window. Slept like a rock.
+R	0026FDF0	4	2328-10-02	精打细算的商人	PennyWiseTrader	在霓虹城谈生意，住沃利比住俱乐部楼上便宜多了。退房时间是从付款起整整一个周期，不按钟点卡人，这点很厚道。	In Neon for business. Volii costs a lot less than the rooms above the clubs. Checkout is one full cycle from when you pay, no clock games. Fair of them.
+R	0026FDF0	2	2328-11-19	怕吵的作家	LightSleeperWriter	房间干净，但隔壁就是核心区，凌晨三点还有人在街上喊。前台说“这是霓虹城的催眠曲”。我不觉得好笑。	Clean room, but it's right on the Core and someone was yelling in the street at 3 a.m. The desk called it "Neon's lullaby." I didn't laugh.
+R	0026FDF0	5	2329-01-07	常住的鱼市采购	FishMarketBuyerIo	每季来霓虹城采购都住这里。米涅瓦记得我的名字，也记得我不吃早饭。她说这家店“完全不受行政官管”，在霓虹城，这句话值钱。	I stay here every season I come to buy at the fish market. Minerva remembers my name and that I skip breakfast. She says the place is "completely free from administrative influence." In Neon, that's worth something.
+R	0026FDF0	3	2329-02-23	看广告来的	CameForTheAd	广告说“欢迎你，外星访客，这是你在霓虹城的家外之家”。家外之家有点夸张，但床确实比我船上的好。三星。	The ad says "Welcome, offworlder, to your home away from home here on Neon." Home is a stretch, but the bed beats my ship bunk. Three stars.
+R	0026FDF0	1	2329-04-11	口号受害者	SloganVictim	“与我们共眠”？谁想出来的口号？我把截图发给朋友，他们笑了一整周。房间还行，口号扣两星，我自己的尊严再扣一星。	"Sleep with us"? Who wrote that slogan? I sent a screenshot to my friends and they laughed for a week. Room's fine; two stars off for the slogan, one more for my dignity.
+R	0026FDF0	4	2329-05-30	夜班调酒师	OffShiftMixologist	在核心区上夜班，下班回不了家时就住沃利。前台永远有人，电梯永远能用，在霓虹城这已经算奢侈。	I work nights in the Core and stay at Volii when I can't get home. Someone's always at the desk and the lift always works. In Neon, that's luxury.
+R	0026FDF0	4	2329-07-16	谨慎的旅客	CarefulTravelerSun	这里的人不爱打听客人的事。我问米涅瓦为什么，她只说“在霓虹城，知道得太多的人睡不好”。我睡得很好。	Nobody here pries into guests' business. I asked Minerva why and she said "in Neon, people who know too much don't sleep well." I slept fine.
+R	0026FDF0	3	2329-09-03	想看海的游客	WantedOceanView	订房时问能不能看到海，前台笑了。窗外只有灯牌和另一栋楼。不过价格公道，下次不问了。	I asked for an ocean view when I booked and the desk laughed. The window shows signs and another building. Fair price though; I won't ask next time.
+R	0026FDF0	5	2329-10-21	离家出走的少年之母	RunawaysMom	儿子跑到霓虹城不肯回家，最后是在沃利酒店找到的。米涅瓦一直帮我留意他，没赶他走，也没让他出事。谢谢你。	My son ran off to Neon and wouldn't come home. I finally found him at the Hotel Volii. Minerva kept an eye on him the whole time, didn't throw him out and didn't let him come to harm. Thank you.
+R	0026FDF0	2	2330-01-12	挑剔的度假者	PickyVacationer	毛巾太薄，热水要等五分钟，房间里有一股淡淡的鱼腥味。也许整座城都有。两星。	Towels too thin, hot water takes five minutes, and the room smells faintly of fish. Maybe the whole city does. Two stars.
+R	0026FDF0	4	2330-03-05	回头客	ReturningGuestNoor	第三次住了。房间布置没变过，床单永远是干净的，前台永远是那张冷静的脸。在一座天天变样的城市里，这种不变让人安心。	Third stay. The rooms never change, the sheets are always clean, the desk always has the same calm face. In a city that changes daily, that sameness is reassuring.
+R	0026FDF0	5	2330-05-18	结束合同的雇佣兵	ContractDoneMerc	合同结束，在沃利睡了整整两个周期。没人敲门，没人问我是谁。走的时候米涅瓦只说了句“欢迎再来”。会的。	Contract done, I slept two full cycles at Volii. No knocks, no questions. When I left Minerva just said "come again." I will.
+P	0026FDF0	SloganVictim	owner	-	口号是我写的，我很满意。——米涅瓦	I wrote the slogan, and I'm proud of it. -- Minerva
+P	0026FDF0	PickyVacationer	owner	-	毛巾已经换了厚的。鱼腥味我们无能为力，这里是霓虹城。	The towels are thicker now. The fish smell we can't help; this is Neon.
+
+S	00263104	normal	hotel	天堂乐园酒店	Hotel Paradiso	度假酒店,私人海滩,天堂乐园	resort,private beach,Paradiso	波里玛二号上的度假酒店，天堂乐园集团拥有整颗星球的土地。迪尔克·哈德尔斯顿在前台接待。	The resort hotel on Porrima II, where the Paradiso Group owns all the land on the planet. Dirk Huddleston works the front desk.
+M	00263104	001D042A	00244CA8	-	0015F5AD
+O	00263104	奥利弗·坎贝尔	Oliver Campbell
+R	00263104	5	2328-06-20	蜜月旅行	HoneymoonPair	蜜月选了天堂乐园，一点没后悔。海水清得能看见脚趾，日落像画一样。房间宽敞，服务员随叫随到。	Chose Paradiso for our honeymoon, no regrets. Water clear enough to see your toes, sunsets like paintings. Big room, staff on call.
+R	00263104	2	2328-07-28	想散个步	JustWantedAWalk	我只是想在海边走走，结果被拦下来说海滩只对酒店住客开放。我问哪片海滩可以去，回答是：整颗星球的海滩都是。	I only wanted to walk by the sea and got stopped: the beach is for hotel guests only. I asked which beach I could use. Answer: that goes for the entire planet's beaches.
+R	00263104	4	2328-09-15	退休的舰长	RetiredCaptainAdeyemi	在舰上待了四十年，退休后来这里住了一个月。没有警报，没有值班，只有浪声。贵，但我挣的就是为了这个。	Forty years aboard ships, then a month here after retiring. No alarms, no watches, only the waves. Expensive, but this is what I earned it for.
+R	00263104	1	2328-11-02	不想被搭讪	NotInterestedDirk	前台那位迪尔克，每次我经过都要过来搭话，问我晚上有没有安排。我是来度假的，不是来被骚扰的。投诉了，不知道有没有用。	Dirk at the front desk came over every time I passed, asking if I had plans tonight. I came to relax, not to be hit on. I complained; no idea if it helped.
+R	00263104	3	2329-01-19	精算师	ResortActuary	服务五星，价格也五星。一杯果汁的钱够我在新亚特兰蒂斯吃顿饭。景色没得挑，账单让我睡不着。	Five-star service, five-star prices. One juice costs a dinner in New Atlantis. The view is perfect; the bill kept me awake.
+R	00263104	5	2329-03-08	拍婚纱照的	WeddingPhotographerLu	给客人拍婚纱照来过三次。光线、沙滩、海，每张都好看。酒店的人也很配合，帮我们清了半小时的场。	Shot weddings here three times. The light, the sand, the sea: every frame is beautiful. The staff even cleared the area for half an hour for us.
+R	00263104	2	2329-04-26	丢了行李的	LostLuggageGuest	住了三天，行李箱不见了。前台说会找，第二天说找到了，可里面少了两样东西。他们说是“失物招领的流程”。好吧。	Three days in, my suitcase vanished. The desk said they'd look; the next day they "found" it, missing two things. They called it "the lost-and-found process." Sure.
+R	00263104	4	2329-06-12	来谈生意的	DealmakerOkafor	和天堂乐园集团谈合作，他们直接把房费免了。会议在海边开，合同在泳池边签。我从没这么愉快地让过步。	Came to negotiate with the Paradiso Group; they comped the room outright. Meetings by the sea, contract signed poolside. Never conceded so happily.
+R	00263104	1	2329-08-01	隔壁的客人	NeighborFromHell	隔壁住了个客人，每晚喝醉了在走廊上大吵大闹，还跟服务员动手。酒店拖了三天才处理。度假被毁了一半。	The guest next door got drunk every night, raised hell in the hallway and shoved the staff. The hotel took three days to deal with him. Half my vacation, ruined.
+R	00263104	5	2329-10-17	第一次度假的矿工	MinersFirstHoliday	挖了十年矿，第一次休假。躺在沙滩椅上什么都不做，服务员还会问我要不要再来一杯。我差点哭了。	Ten years of mining, my first holiday. Lying on a beach chair doing nothing while staff asked if I wanted another. I nearly cried.
+R	00263104	3	2330-01-04	理性的游客	LevelHeadedTourist	美是真的美，但每一寸沙都有主人，每一样东西都要付钱。度假很舒服，就是让人时刻记得这里不属于你。	It's truly beautiful, but every grain of sand has an owner and everything costs extra. Relaxing, yet you never forget none of it is yours.
+R	00263104	4	2330-02-27	潜水爱好者	ReefDiverKai	酒店帮忙安排的潜水很专业，教练说这片海的鱼都是“集团的员工”。笑话不怎么样，海底很好看。	The dive the hotel set up was professional. The instructor called the fish "Group employees." Bad joke, lovely reef.
+R	00263104	5	2330-05-09	带父母来的	BroughtMyParents	带爸妈来住了一周，他们这辈子没见过这样的海。妈妈每天早上都去海边看日出。花再多钱也值。	Brought my parents for a week. They'd never seen a sea like this. Mom watched the sunrise on the beach every morning. Worth every credit.
+P	00263104	NotInterestedDirk	owner	-	非常抱歉。我们已经和相关员工谈过，这种事不会再发生。——奥利弗·坎贝尔	Our sincere apologies. We have spoken with the staff member involved; it will not happen again. -- Oliver Campbell
+P	00263104	JustWantedAWalk	owner	-	海滩是住客体验的一部分。欢迎您下次入住，整片海滩都是您的。	The beach is part of our guest experience. Stay with us next time and the whole shore is yours.
+
+S	002387AF	normal	hotel	霓虹城睡眠舱	Neon Sleepcrates	廉价住宿,睡眠舱,底城	budget lodging,sleepcrates,Underbelly	霓虹城底城的睡眠舱出租，伊兹娜·孙达拉拉曼管着。“挤是挤了点，但这就是家。”	Sleepcrates for rent in Neon's Underbelly, run by Izna Sundararaman. "It's tight, but it's home."
+M	002387AF	002387AE	-	-	00015FFE
+O	002387AF	伊兹娜·孙达拉拉曼	Izna Sundararaman
+R	002387AF	3	2328-07-09	穷学生	BrokeStudentPia	霓虹城最便宜的床就在这里。舱里只够躺平，翻身会撞到头。但便宜就是硬道理。	The cheapest bed in Neon is here. The crate fits you lying flat; roll over and you hit your head. But cheap is cheap.
+R	002387AF	1	2328-08-30	鼻子受了罪	SufferingNose	伊兹娜说这里的味道“需要慢慢习惯”。我住了三晚，还没习惯。我的衣服到现在还没习惯。	Izna says the smell is "an acquired taste." Three nights in, I haven't acquired it. My clothes still haven't either.
+R	002387AF	4	2328-10-15	夜班码头工	NightDockerRafe	在码头上夜班，白天回来倒头就睡。睡眠舱黑、窄、安静（除了隔壁），正适合。伊兹娜从不多问。	I work nights at the docks and sleep through the day. The crate is dark, narrow and quiet (apart from the neighbors). Just right. Izna never asks questions.
+R	002387AF	2	2328-12-21	忘带耳塞	ForgotEarplugs	隔壁舱的人打呼像引擎启动。找伊兹娜要耳塞，她说“耳塞另外收费”。原来她是认真的。	The guy in the next crate snored like an engine warming up. Asked Izna for earplugs: "Ear plugs are extra." She wasn't joking.
+R	002387AF	3	2329-02-06	被劝退的船长	TalkedOutOfItCaptain	我要租一个舱，伊兹娜上下打量我，说“像你这样的人，相信我，你能找到更好的”。我还是租了。她说得对。	I asked for a crate and Izna looked me over: "someone like you, trust me, you can do better." I rented one anyway. She was right.
+R	002387AF	1	2329-03-24	丢了东西	MissingStuffMoe	醒来发现靴子不见了。伊兹娜说“不是每个住这儿的人都那么……正派”。这句话应该写在门口。	Woke up and my boots were gone. Izna said "not everyone that stays in our Sleepcrates are... reputable." That belongs on a sign at the door.
+R	002387AF	5	2329-05-11	刚到霓虹城的	JustArrivedNeon	刚到霓虹城，口袋里只有几个信用点。睡眠舱给了我第一个落脚的地方。现在我在核心区有了工作，但我不会忘了 C 区那个小舱。	Arrived in Neon with a few credits to my name. The Sleepcrates gave me my first place to land. I have a job in the Core now, but I won't forget that little crate in row C.
+R	002387AF	2	2329-07-02	幽闭恐惧	ClaustrophobicKip	舱门一关，我的心就跳到嗓子眼。坚持了一晚，第二天去睡了长椅。不是店的错，是我的错，但两星。	The moment the hatch shut my heart was in my throat. Lasted one night, slept on a bench the next. Not their fault, it's mine, but two stars.
+R	002387AF	4	2329-08-19	长住的老鲁	LongtimeCrateRu	在 A 区住了两年。伊兹娜知道我什么时候交租，我知道她什么时候心情不好。这里不是家，但比外面强。	Two years in row A. Izna knows when I pay rent; I know when she's in a mood. It's not home, but it beats outside.
+R	002387AF	3	2329-10-08	来找人的	LookingForSomeone	来找一个失联的朋友，听说他住在这里。伊兹娜带我去了他的舱，里面空了，只剩几本旧书。睡眠舱就是这样，人来人往。	Came looking for a friend who'd gone quiet; heard he lived here. Izna took me to his crate. Empty, a few old books left. That's the Sleepcrates, people come and go.
+R	002387AF	1	2330-01-20	洁癖	NeatFreakNell	床垫上有不明污渍，墙上有不明划痕，空气里有不明气味。我不想知道它们是什么。	Unknown stains on the mattress, unknown scratches on the wall, unknown smell in the air. I don't want to know.
+R	002387AF	4	2330-04-02	务实的工程师	PracticalEngineerVos	论每信用点的睡眠时长，霓虹城没有比这更划算的。带上耳塞（自己带），别带值钱的东西，就没问题。	By hours of sleep per credit, nothing in Neon beats it. Bring earplugs (your own), leave the valuables, and you'll be fine.
+P	002387AF	SufferingNose	owner	-	你会习惯的。或者不会。房租照收。	You'll get used to it. Or you won't. Rent's due either way.
+P	002387AF	MissingStuffMoe	owner	-	我提醒过。贵重物品放船上。	I did warn you. Keep valuables on your ship.
+
+S	0024377F	normal	hotel	坩埚地旅店	The Crucible Inn	客房,坩埚地,安静	rooms,Crucible,quiet	坩埚地有几间空房出租，主人自称怀亚特·厄普。“不算宽敞，但干净又安静。”	Spare rooms for rent in the Crucible, kept by a man who calls himself Wyatt Earp. "It's on the cozy side, but it's clean and quiet."
+M	0024377F	00299F63	-	00243780	00299F69
+O	0024377F	怀亚特·厄普	Wyatt Earp
+R	0024377F	4	2329-02-14	迷路的勘探员	LostSurveyorAmos	在卡律布狄斯三号迷了路，找到坩埚地已经天黑。那位自称怀亚特·厄普的先生给了我一间房，确实干净又安静。他说“这里很少有访客”。	Got lost on Charybdis III and reached the Crucible after dark. The gentleman calling himself Wyatt Earp gave me a room, clean and quiet as promised. "Never really had visitors," he said.
+R	0024377F	2	2329-04-03	想赊账的	TriedToRunATab	钱不够，问能不能先住后付。他笑得很客气，说“这可不是慈善机构，没钱就没房”。笑容里有点什么，让我后背发凉。	Short on credits, I asked to pay later. He smiled very politely: "This ain't no charity. No funds, no room." Something in that smile chilled my spine.
+R	0024377F	5	2329-05-29	怀旧的历史迷	HistoryBuffWes	一个叫怀亚特·厄普的人开旅店，我当然要住。他讲起旧地球的西部故事绘声绘色，跟真的经历过一样。最好的一晚。	A man named Wyatt Earp running an inn? Of course I stayed. He tells Old Earth frontier stories so vividly you'd think he lived them. Best night of my trip.
+R	0024377F	3	2329-07-17	睡不着的旅人	CouldntSleepHere	房间没问题，就是太安静了，安静得不正常。半夜总觉得门外有人站着。可能是我想多了。三星。	Nothing wrong with the room, but it's too quiet, unnaturally quiet. All night I felt someone standing outside the door. Probably my imagination. Three stars.
+R	0024377F	4	2329-09-05	坩埚地居民	CrucibleLocalTess	在坩埚地，有个能住的地方本身就是奇迹。厄普先生对客人很客气，房间也打理得整齐。只是我们本地人都不太去他那儿串门。	In the Crucible, a place to stay is a small miracle. Mr. Earp is courteous to guests and keeps the rooms tidy. We locals just don't drop by his place much.
+R	0024377F	1	2329-10-30	提前退房	CheckedOutEarly	住了一晚就走了。他太热情了，一直问我从哪儿来、有没有家人在等我。正常的店主不会问这些。	Left after one night. He was too friendly, kept asking where I came from and whether family was waiting for me. Normal innkeepers don't ask that.
+R	0024377F	5	2330-01-08	疲惫的货运员	WornOutHaulerJen	开了二十个小时的船，只想要一张床。房间小但床很软，热水也有。厄普先生说话像旧电影里的人，挺有意思。	Twenty hours at the helm, all I wanted was a bed. Small room, soft bed, hot water too. Mr. Earp talks like someone out of an old movie. Charming.
+R	0024377F	2	2330-02-21	多疑的赏金猎人	SuspiciousHunterDax	干我这行的，看人很准。那位“怀亚特·厄普”绝对不是他说的那个人。房间不错，但我睡觉时手一直放在枪上。	In my line of work you learn to read people. That "Wyatt Earp" is not who he says he is. Room was fine, but I slept with my hand on my gun.
+R	0024377F	3	2330-03-30	问路的学者	QuestioningScholar	我问他：“怀亚特·厄普也会开旅店？”他眨眨眼说名字只是名字。茶不错，房间朴素，谈话比房间更有意思。	I asked him, "I didn't figure Wyatt Earp would run a hotel." He winked and said a name's just a name. Good tea, plain room, and the talk was better than the room.
+R	0024377F	4	2330-05-14	回头客	CameBackAnywayRoz	朋友都说那地方怪，但我第二次又来了。房间确实干净又安静，价格也公道。怪不怪的，我只管睡觉。	Friends say the place is strange, but I came back a second time. The room really is clean and quiet, and the price is fair. Strange or not, I'm just here to sleep.
+P	0024377F	CheckedOutEarly	owner	-	只是想让客人宾至如归。下次来，我一定少问几句。	I only wish my guests to feel at home. Next time I shall ask fewer questions.
+P	0024377F	HistoryBuffWes	owner	-	过奖了。有些故事，听得多了，就像自己经历过一样。	Too kind. Some stories, once you've heard them enough, feel like your own.
