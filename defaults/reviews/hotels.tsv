@@ -1,6 +1,6 @@
 # StarSpot: inns and hotels with rooms to rent (SQ_HoteliersFaction 0032AF8D in Starfield.esm) that have no vendor
 # faction of their own; keys are the hotelier's NPC base, M lines written by hand (make_review_shops.py only finds
-# vendor factions). The Crucible inn is a vendor faction (Vendor_CrucibleInnFaction).
+# vendor factions). The Crucible inn is left out: cut off from the Settled Systems.
 S	0026FDF0	normal	hotel	沃利酒店	Hotel Volii	住宿,电梯客房,霓虹城核心区	lodging,lift rooms,Neon Core	霓虹城核心区的酒店，老板米涅瓦·克莱门特亲自站前台。口号：“沃利酒店——与我们共眠。”	A hotel in Neon Core with owner Minerva Clement at the desk herself. Slogan: "The Hotel Volii -- sleep with us."
 M	0026FDF0	0022F279	002BF4E6	-	0022F27A
 O	0026FDF0	米涅瓦·克莱门特	Minerva Clement
@@ -56,19 +56,3 @@ R	002387AF	1	2330-01-20	洁癖	NeatFreakNell	床垫上有不明污渍，墙上�
 R	002387AF	4	2330-04-02	务实的工程师	PracticalEngineerVos	论每信用点的睡眠时长，霓虹城没有比这更划算的。带上耳塞（自己带），别带值钱的东西，就没问题。	By hours of sleep per credit, nothing in Neon beats it. Bring earplugs (your own), leave the valuables, and you'll be fine.
 P	002387AF	SufferingNose	owner	-	你会习惯的。或者不会。房租照收。	You'll get used to it. Or you won't. Rent's due either way.
 P	002387AF	MissingStuffMoe	owner	-	我提醒过。贵重物品放船上。	I did warn you. Keep valuables on your ship.
-
-S	0024377F	normal	hotel	坩埚地旅店	The Crucible Inn	客房,坩埚地,安静	rooms,Crucible,quiet	坩埚地有几间空房出租，主人自称怀亚特·厄普。“不算宽敞，但干净又安静。”	Spare rooms for rent in the Crucible, kept by a man who calls himself Wyatt Earp. "It's on the cozy side, but it's clean and quiet."
-M	0024377F	00299F63	-	00243780	00299F69
-O	0024377F	怀亚特·厄普	Wyatt Earp
-R	0024377F	4	2329-02-14	迷路的勘探员	LostSurveyorAmos	在卡律布狄斯三号迷了路，找到坩埚地已经天黑。那位自称怀亚特·厄普的先生给了我一间房，确实干净又安静。他说“这里很少有访客”。	Got lost on Charybdis III and reached the Crucible after dark. The gentleman calling himself Wyatt Earp gave me a room, clean and quiet as promised. "Never really had visitors," he said.
-R	0024377F	2	2329-04-03	想赊账的	TriedToRunATab	钱不够，问能不能先住后付。他笑得很客气，说“这可不是慈善机构，没钱就没房”。笑容里有点什么，让我后背发凉。	Short on credits, I asked to pay later. He smiled very politely: "This ain't no charity. No funds, no room." Something in that smile chilled my spine.
-R	0024377F	5	2329-05-29	怀旧的历史迷	HistoryBuffWes	一个叫怀亚特·厄普的人开旅店，我当然要住。他讲起旧地球的西部故事绘声绘色，跟真的经历过一样。最好的一晚。	A man named Wyatt Earp running an inn? Of course I stayed. He tells Old Earth frontier stories so vividly you'd think he lived them. Best night of my trip.
-R	0024377F	3	2329-07-17	睡不着的旅人	CouldntSleepHere	房间没问题，就是太安静了，安静得不正常。半夜总觉得门外有人站着。可能是我想多了。三星。	Nothing wrong with the room, but it's too quiet, unnaturally quiet. All night I felt someone standing outside the door. Probably my imagination. Three stars.
-R	0024377F	4	2329-09-05	坩埚地居民	CrucibleLocalTess	在坩埚地，有个能住的地方本身就是奇迹。厄普先生对客人很客气，房间也打理得整齐。只是我们本地人都不太去他那儿串门。	In the Crucible, a place to stay is a small miracle. Mr. Earp is courteous to guests and keeps the rooms tidy. We locals just don't drop by his place much.
-R	0024377F	1	2329-10-30	提前退房	CheckedOutEarly	住了一晚就走了。他太热情了，一直问我从哪儿来、有没有家人在等我。正常的店主不会问这些。	Left after one night. He was too friendly, kept asking where I came from and whether family was waiting for me. Normal innkeepers don't ask that.
-R	0024377F	5	2330-01-08	疲惫的货运员	WornOutHaulerJen	开了二十个小时的船，只想要一张床。房间小但床很软，热水也有。厄普先生说话像旧电影里的人，挺有意思。	Twenty hours at the helm, all I wanted was a bed. Small room, soft bed, hot water too. Mr. Earp talks like someone out of an old movie. Charming.
-R	0024377F	2	2330-02-21	多疑的赏金猎人	SuspiciousHunterDax	干我这行的，看人很准。那位“怀亚特·厄普”绝对不是他说的那个人。房间不错，但我睡觉时手一直放在枪上。	In my line of work you learn to read people. That "Wyatt Earp" is not who he says he is. Room was fine, but I slept with my hand on my gun.
-R	0024377F	3	2330-03-30	问路的学者	QuestioningScholar	我问他：“怀亚特·厄普也会开旅店？”他眨眨眼说名字只是名字。茶不错，房间朴素，谈话比房间更有意思。	I asked him, "I didn't figure Wyatt Earp would run a hotel." He winked and said a name's just a name. Good tea, plain room, and the talk was better than the room.
-R	0024377F	4	2330-05-14	回头客	CameBackAnywayRoz	朋友都说那地方怪，但我第二次又来了。房间确实干净又安静，价格也公道。怪不怪的，我只管睡觉。	Friends say the place is strange, but I came back a second time. The room really is clean and quiet, and the price is fair. Strange or not, I'm just here to sleep.
-P	0024377F	CheckedOutEarly	owner	-	只是想让客人宾至如归。下次来，我一定少问几句。	I only wish my guests to feel at home. Next time I shall ask fewer questions.
-P	0024377F	HistoryBuffWes	owner	-	过奖了。有些故事，听得多了，就像自己经历过一样。	Too kind. Some stories, once you've heard them enough, feel like your own.
