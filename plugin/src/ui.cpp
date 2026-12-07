@@ -786,6 +786,8 @@ namespace Kit
 	// first wrapped line, with "…" when the text is longer
 	std::string Fit(const std::string& a_text, float a_px, int a_maxW)
 	{
+		// the whole text when it fits: room for "…" is kept only when something is cut
+		if (a_text.find('\n') == std::string::npos && TextWidth(a_text.c_str(), a_px) <= a_maxW) return a_text;
 		const auto lines = Wrap(a_text, a_px, a_maxW - TextWidth("…", a_px));
 		if (lines.empty()) return {};
 		return lines.size() > 1 ? lines[0] + "…" : lines[0];

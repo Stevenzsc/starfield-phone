@@ -633,10 +633,13 @@ namespace Kit
 				const int bw = (avail - gap * (n - 1)) / n, bh = int(f * 1.9f);
 				// one size for every button, small enough for the longest label ("Activities" in five tabs)
 				float lf = f * 0.85f;
+				// (text width is not quite proportional to the size: step down until every label fits)
+				const int room = bw - int(f * 0.4f);
 				for (const auto& o : b.options) {
-					const int w = TextWidth(o.Get().c_str(), lf), room = bw - int(f * 0.4f);
-					if (w > room && w > 0) lf = std::max(f * 0.55f, lf * float(room) / float(w));
+					const auto t = o.Get();
+					for (int k = 0; k < 24 && lf > f * 0.45f && TextWidth(t.c_str(), lf) > room; ++k) lf *= 0.95f;
 				}
+				lf = std::max(lf, f * 0.45f);
 				for (int i = 0; i < n && i < int(b.options.size()); ++i) {
 					const int  bx = pad + inner + i * (bw + gap);
 					const bool picked = i == l.value;
