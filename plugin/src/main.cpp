@@ -34,6 +34,7 @@
 #include "reviews.h"
 #include "screen.h"
 #include "shops.h"
+#include "textin.h"
 #include "tuner.h"
 #include "ui.h"
 #include "apps/apps.h"
@@ -51,6 +52,7 @@
 #include "viewprobe.h"
 #include "battery.h"
 
+#include <cmath>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -1305,6 +1307,15 @@ namespace
 		if (Ui::ExtCount() > 0) ExtData::Tick();
 		// a game menu has the controls: keys and buttons are its own (edges are still consumed)
 		const bool menu = GameMenuOpen();
+		// typing for an external app (StarPhoneAPI TextCapture): the real keyboard and the IME go to the app (textin.cpp)
+		{
+			for (auto& e : TextIn::Take()) {
+				const int type = e.kind == TextIn::Event::kText ? Ui::kExtChar : e.kind == TextIn::Event::kKey ? Ui::kExtEditKey : Ui::kExtCompose;
+				Ui::ExtTyped(type, std::move(e.text), e.vk, e.mods);
+			}
+			const bool want = g_open && g_steps.empty() && !menu && !g_noWorld.load() && Ui::ExtCaptureWanted();
+			if (want != TextIn::Active()) Ui::ExtCaptureChanged(TextIn::Enable(want));
+		}
 		// open key (Settings app; default F7) toggles the phone; F8 also puts it away
 		if (KeyEdge(Ui::OpenKeyVk(Ui::GetSettings().openKey), g_openKeyDown) && g_steps.empty() && !menu) {
 			TogglePhone();
@@ -1363,7 +1374,7 @@ namespace
 		if (g_open && g_steps.empty()) {
 			constexpr Ui::Key keys[] = { Ui::Key::kUp, Ui::Key::kDown, Ui::Key::kLeft, Ui::Key::kRight, Ui::Key::kEnter, Ui::Key::kBack };
 			for (std::size_t i = 0; i < std::size(keys); ++i) {
-				if (KeyEdge(g_navVk[i], g_navDown[i]) && !menu) {
+				if (KeyEdge(g_navVk[i], g_navDown[i]) && !menu && !TextIn::Active()) {  // typing: the keys are the app's
 					Ui::SetPadPrompts(false);
 					Navigate(keys[i]);
 				}
@@ -1372,7 +1383,7 @@ namespace
 			{
 				static std::chrono::steady_clock::time_point since{};
 				static bool                                  done = false;
-				if (!(GetAsyncKeyState(g_navVk[5]) & 0x8000) || menu) {
+				if (!(GetAsyncKeyState(g_navVk[5]) & 0x8000) || menu || TextIn::Active()) {
 					since = {};
 					done = menu;  // held through the menu: not a new press
 				} else if (since == std::chrono::steady_clock::time_point{}) {
@@ -1625,6 +1636,24 @@ namespace
 				data["location_id"] = buf;
 				data["sneaking"] = Stats::IsSneaking() ? "1" : "0";
 				data["weapon_drawn"] = Stats::WeaponState() == 3 ? "1" : "0";
+				{
+					const auto music = Music::Get();
+					data["music_title"] = music.index >= 0 && music.index < int(music.titles.size()) ? music.titles[std::size_t(music.index)] : "";
+					data["music_playing"] = music.playing ? "1" : "0";
+				}
+				const float alt = Stats::PlayerAltitude();
+				std::snprintf(buf, sizeof(buf), "%.0f", alt);
+				data["altitude"] = std::isfinite(alt) ? buf : "";
+				float celsius = NAN, atm = NAN, g = NAN;
+				const bool onPlanet = Stats::PlanetWeather(celsius, atm, g);
+				auto       num = [&](float a_v, const char* a_fmt) {
+                    if (!onPlanet || !std::isfinite(a_v)) return std::string{};
+                    std::snprintf(buf, sizeof(buf), a_fmt, a_v);
+                    return std::string(buf);
+				};
+				data["temperature"] = num(celsius, "%.0f");
+				data["pressure"] = num(atm, "%.2f");
+				data["gravity"] = num(g, "%.2f");
 				Ui::ExtSetGameData(std::move(data));
 				const auto chr = Stats::CharacterDir();
 				Ui::ExtSetDataDirs(std::filesystem::path("Data\\SFSE\\Plugins\\PhoneTest\\appdata").wstring(),
@@ -1974,6 +2003,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Net::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Music::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	TextIn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Lang::Init("Data\\SFSE\\Plugins\\PhoneTest\\lang");  // more UI languages (*.tsv); the folder is optional
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional

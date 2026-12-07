@@ -2912,6 +2912,25 @@ namespace Stats
 		return out;
 	}
 
+	bool PlanetWeather(float& a_celsius, float& a_atm, float& a_g)
+	{
+		auto* p = Player();
+		void* planet = p && At<void*>(p, 0xB0) ? PlanetOf(p) : nullptr;
+		if (!planet) return false;
+		const float raw = PlanetFloat(kPlanetTemperature, planet);
+		a_celsius = std::isfinite(raw) ? (raw > 150.0f ? raw - 273.15f : raw) : NAN;  // kelvin assumed above 150, as Planet()
+		a_atm = PlanetFloat(kPlanetPressure, planet);
+		a_g = PlanetFloat(kPlanetGravity, planet);
+		return true;
+	}
+
+	float PlayerAltitude()
+	{
+		auto* p = Player();
+		if (!p || !CurrentGeo().gps) return NAN;
+		return PosOf(p).z;
+	}
+
 	std::vector<Web::Block> Planet()
 	{
 		std::vector<Web::Block> out;

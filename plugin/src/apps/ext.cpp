@@ -45,6 +45,8 @@ namespace
 	int                       g_openTarget = -1;   // slot that opens with g_openPath next (settings page, deep link)
 	std::string               g_openPath;          // its kExtOpen target
 	std::vector<std::function<void()>> g_deferred;  // work for ExtPump outside the OS lock (messages)
+	int                       g_captureWant = -1;  // slot that asked for typing (TextCapture)
+	int                       g_captureOn = -1;    // slot typing goes to now (-1 off)
 
 	class ExtApp final : public OS::App
 	{
@@ -134,6 +136,7 @@ namespace
 		void OnClose() override
 		{
 			g_shown = -1;
+			if (g_captureWant == m_slot) g_captureWant = -1;  // typing ends with the page
 			g_queue.push_back({ Ui::kExtClose, m_slot });
 		}
 
@@ -222,7 +225,23 @@ namespace
 			}
 			const BlockLink* l = m_layout.Link(key, m_sel);
 			int              bottom = 0;
-			if (l && (l->slider || l->kind == Web::Kind::kChoice)) {
+			if (hasPage && !extra.prompts.empty()) {
+				// the app's own hints (an editor: "Esc Done")
+				std::vector<std::string> labels;
+				for (const auto& p : extra.prompts) labels.push_back(p.second.Get());
+				switch (extra.prompts.size()) {
+				case 1: bottom = Prompts(c, { { extra.prompts[0].first.c_str(), labels[0].c_str() } }); break;
+				case 2: bottom = Prompts(c, { { extra.prompts[0].first.c_str(), labels[0].c_str() }, { extra.prompts[1].first.c_str(), labels[1].c_str() } }); break;
+				case 3:
+					bottom = Prompts(c, { { extra.prompts[0].first.c_str(), labels[0].c_str() }, { extra.prompts[1].first.c_str(), labels[1].c_str() },
+						{ extra.prompts[2].first.c_str(), labels[2].c_str() } });
+					break;
+				default:
+					bottom = Prompts(c, { { extra.prompts[0].first.c_str(), labels[0].c_str() }, { extra.prompts[1].first.c_str(), labels[1].c_str() },
+						{ extra.prompts[2].first.c_str(), labels[2].c_str() }, { extra.prompts[3].first.c_str(), labels[3].c_str() } });
+					break;
+				}
+			} else if (l && (l->slider || l->kind == Web::Kind::kChoice)) {
 				bottom = Prompts(c, { { "←→", Tr(l->slider ? "调整数量" : "选择") }, { "Enter", Tr("确认") }, { Tr("退格"), backLabel } });
 			} else if (l && l->kind == Web::Kind::kToggle) {
 				bottom = Prompts(c, { { "Enter", Tr("切换") }, { Tr("退格"), backLabel } });
@@ -934,6 +953,48 @@ namespace Ui
 		g_perms.clear();
 		SavePerms();
 		OS::Log("app api: every app permission forgotten");
+	}
+
+	int ExtTextCapture(int a_app, bool a_on)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (!At(a_app)) return -1;
+		if (a_on) {
+			if (a_app != g_shown) return -1;
+			g_captureWant = a_app;
+		} else if (g_captureWant == a_app) {
+			g_captureWant = -1;
+		}
+		return 0;
+	}
+
+	bool ExtCaptureWanted()
+	{
+		std::lock_guard lk(OS::Lock());
+		return g_captureWant >= 0 && g_captureWant == g_shown && g_phoneOut && !SysUi::Open() && Svc::Power::Percent() > 0;
+	}
+
+	void ExtCaptureChanged(bool a_on)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (a_on) {
+			g_captureOn = g_captureWant;
+			if (g_captureOn >= 0) g_queue.push_back({ kExtCapture, g_captureOn, {}, 0, 1 });
+		} else {
+			if (g_captureOn >= 0) g_queue.push_back({ kExtCapture, g_captureOn, {}, 0, 0 });
+			else if (g_captureWant >= 0) g_queue.push_back({ kExtCapture, g_captureWant, {}, 0, 0 });  // could not start
+			g_captureWant = -1;
+			g_captureOn = -1;
+		}
+	}
+
+	void ExtTyped(int a_type, std::string a_text, int a_key, int a_value)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (g_captureOn < 0) return;
+		ExtEvent ev{ a_type, g_captureOn, {}, a_key, a_value };
+		ev.text = std::move(a_text);
+		g_queue.push_back(std::move(ev));
 	}
 
 	void ExtPump(bool a_phoneOut)

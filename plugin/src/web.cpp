@@ -79,6 +79,10 @@ namespace
 			b.kind = Web::Kind::kParagraph;
 			b.text = TextOf(*it2);
 			b.scale = SizeOf(a_j);
+		} else if (auto itr = a_j.find("rich"); itr != a_j.end()) {
+			b.kind = Web::Kind::kRich;
+			b.text = TextOf(*itr);
+			b.scale = SizeOf(a_j);
 		} else if (auto it3 = a_j.find("kv"); it3 != a_j.end() && it3->is_array() && it3->size() >= 2) {
 			b.kind = Web::Kind::kPair;
 			b.text = TextOf((*it3)[0]);
@@ -682,6 +686,11 @@ namespace Web
 			if (auto it = j.find("id"); it != j.end() && it->is_string()) extra.id = it->get<std::string>();
 			if (auto it = j.find("back"); it != j.end() && it->is_string()) extra.back = it->get<std::string>();
 			if (auto it = j.find("canvas"); it != j.end() && it->is_string()) extra.canvas = it->get<std::string>();
+			if (auto it = j.find("prompts"); it != j.end() && it->is_array()) {
+				for (const auto& p : *it) {
+					if (extra.prompts.size() < 4 && p.is_array() && p.size() >= 2 && p[0].is_string()) extra.prompts.push_back({ p[0].get<std::string>(), TextOf(p[1]) });
+				}
+			}
 			if (auto it = j.find("anim"); it != j.end() && it->is_string()) {
 				const auto a = it->get<std::string>();
 				extra.anim = a == "push" ? 1 : a == "pop" ? -1 : 0;

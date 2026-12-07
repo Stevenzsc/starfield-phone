@@ -150,7 +150,8 @@ namespace Ui
 	// tiles after the built-in apps; their pages are SolNet blocks (Web::ParsePage). Any thread unless noted.
 	// event types and keys, same values as STARPHONE_EVENT_* / STARPHONE_KEY_*
 	constexpr int kExtOpen = 1, kExtClose = 2, kExtLink = 3, kExtKey = 4, kExtLanguage = 5, kExtPhone = 6, kExtText = 7,
-	              kExtDialog = 8, kExtTimer = 9, kExtFetch = 10, kExtAction = 11, kExtTopic = 12, kExtMessage = 13;
+	              kExtDialog = 8, kExtTimer = 9, kExtFetch = 10, kExtAction = 11, kExtTopic = 12, kExtMessage = 13,
+	              kExtChar = 14, kExtEditKey = 15, kExtCompose = 16, kExtCapture = 17;
 	struct ExtEvent
 	{
 		int         type = 0;
@@ -251,6 +252,12 @@ namespace Ui
 	std::string ExtWidget();  // OS lock held (the home screen draws it)
 	// play a .wav of the app (relative to its dir), if the player has key sounds on; -1 not found
 	int ExtPlayFile(int a_app, const std::string& a_path);
+	// typing with the real keyboard (StarPhoneAPI TextCapture): the app asks, the game side (main.cpp) turns textin.cpp
+	// on while ExtCaptureWanted, tells the result with ExtCaptureChanged and passes what was typed with ExtTyped
+	int  ExtTextCapture(int a_app, bool a_on);  // -1: start refused (page not shown)
+	bool ExtCaptureWanted();                    // an app on screen wants typing (and the phone is out, no system UI)
+	void ExtCaptureChanged(bool a_on);          // kExtCapture to the app; off also forgets the request
+	void ExtTyped(int a_type, std::string a_text, int a_key, int a_value);  // kExtChar / kExtEditKey / kExtCompose
 	// Settings > App permissions: (app label, action, allowed) and forgetting every answer
 	std::vector<std::tuple<std::string, std::string, bool>> ExtPermissions();
 	void                                                    ExtResetPermissions();

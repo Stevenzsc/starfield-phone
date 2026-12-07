@@ -77,7 +77,10 @@
  *     comes as STARPHONE_EVENT_TEXT / STARPHONE_EVENT_DIALOG with your tag as target.
  *   - SetTimer: STARPHONE_EVENT_TIMER with your tag as target, once or repeated, also while the phone is put away.
  *   - Query: game data ("name", "level", "credits", "system", "planet", "place", "date", "game_hours", "gps", "lat",
- *     "lon", "location_id", "sneaking", "weapon_drawn"), refreshed about once a second.
+ *     "lon", "location_id", "sneaking", "weapon_drawn"), refreshed about once a second. Added later in version 1:
+ *     "music_title" (the phone's Music app track, "" none), "music_playing" ("1" / "0"), "altitude" (metres, height
+ *     on the planet's local map, only with gps; not above sea level: planets have none), "temperature" (degrees
+ *     Celsius), "pressure" (atm), "gravity" (g) of the planet the player is on ("" in space).
  *   - StoreSet / StoreGet: small saved values (text) per app, for every character or for the current one.
  *   - Sound / Vibrate: only if the player has the phone's sound / vibration on.
  *   - Fetch (STARPHONE_EVENT_FETCH answers, JSON; built only when asked, cached about a second, so ask when you
@@ -98,6 +101,26 @@
  *     (relative to dir), with the player's key sound setting.
  *   - flags STARPHONE_APP_HAS_SETTINGS: your app is listed in Settings > App settings; picking it opens your app
  *     with STARPHONE_EVENT_OPEN target "settings" (show your settings page).
+ *
+ * Typing (added later in version 1: TextCapture)
+ *   TextCapture(app, 1) lets the player type into your page with the real keyboard, IME included (Chinese, Japanese,
+ *   ...). Only while your page is on screen and the phone is out; it ends by itself when your page leaves the screen
+ *   (STARPHONE_EVENT_CAPTURE value 0 then). While it is on the game gets no keyboard input (no walking, no menus) and
+ *   the phone's own navigation keys are yours:
+ *     STARPHONE_EVENT_CHAR     text = typed text (UTF-8): one character, or a whole IME result
+ *     STARPHONE_EVENT_EDITKEY  key = Windows virtual-key code (STARPHONE_VK_*: Backspace, Delete, Enter, Escape, Tab,
+ *                              arrows, Home, End, PageUp, PageDown, or any key with Ctrl / Alt), value = modifiers
+ *                              (STARPHONE_MOD_*)
+ *     STARPHONE_EVENT_COMPOSE  the IME's unfinished text: text = JSON { "text", "cursor", "cand": [...], "sel" }
+ *                              ("text" "" = composition ended; cand = candidate list when the IME gives one)
+ *   The controller still comes as STARPHONE_EVENT_KEY. Turn typing off (TextCapture(app, 0)) when the player is done,
+ *   e.g. on Escape.
+ *
+ * Rich text (added later in version 1)
+ *   { "rich": T, "size": "m" } is a paragraph with simple markup. Per line: "# " / "## " heading, "- " bullet,
+ *   "> " quote, "[ ] " / "[x] " check box. Inline: **bold**, __underline__, ~~strike~~, ==highlight==,
+ *   {#RRGGBB}colour{/}, \ escapes the next character, {|} the caret (a bar; the page scrolls to keep it in view).
+ *   Page option "prompts": [["Esc", "Done"], ["Enter", T]] replaces the key hints at the bottom.
  *
  * Papyrus (no SFSE plugin needed)
  *   Script mods can add an app through Debug.ExecuteConsole("starphone ...") and get events in a global function.
@@ -139,6 +162,28 @@ extern "C" {
 #define STARPHONE_EVENT_ACTION  11 /* answer to Action: target = your tag, value = 1 done (text = JSON) / 0 not (text = why) */
 #define STARPHONE_EVENT_TOPIC   12 /* a topic you subscribed to: target = the topic, text = its data (JSON) */
 #define STARPHONE_EVENT_MESSAGE 13 /* another app's Send: target = its id, text = what it sent */
+/* added later in version 1 (TextCapture) */
+#define STARPHONE_EVENT_CHAR    14 /* typed text: text = UTF-8 (a character or an IME result) */
+#define STARPHONE_EVENT_EDITKEY 15 /* an editing key: key = STARPHONE_VK_* (a Windows virtual-key code), value = STARPHONE_MOD_* */
+#define STARPHONE_EVENT_COMPOSE 16 /* IME composition: text = JSON { "text", "cursor", "cand", "sel" } */
+#define STARPHONE_EVENT_CAPTURE 17 /* typing turned on (value 1) or off (value 0, also when the phone ended it) */
+/* STARPHONE_EVENT_EDITKEY keys (Windows virtual-key codes; letters are 'A'..'Z' with Ctrl) and modifiers */
+#define STARPHONE_VK_BACK   0x08
+#define STARPHONE_VK_TAB    0x09
+#define STARPHONE_VK_RETURN 0x0D
+#define STARPHONE_VK_ESCAPE 0x1B
+#define STARPHONE_VK_PRIOR  0x21 /* Page Up */
+#define STARPHONE_VK_NEXT   0x22 /* Page Down */
+#define STARPHONE_VK_END    0x23
+#define STARPHONE_VK_HOME   0x24
+#define STARPHONE_VK_LEFT   0x25
+#define STARPHONE_VK_UP     0x26
+#define STARPHONE_VK_RIGHT  0x27
+#define STARPHONE_VK_DOWN   0x28
+#define STARPHONE_VK_DELETE 0x2E
+#define STARPHONE_MOD_SHIFT 1
+#define STARPHONE_MOD_CTRL  2
+#define STARPHONE_MOD_ALT   4
 
 /* StarPhoneAppDesc.flags */
 #define STARPHONE_APP_HAS_SETTINGS 1 /* listed in Settings > App settings (opens with STARPHONE_EVENT_OPEN target "settings") */
@@ -290,6 +335,9 @@ typedef struct StarPhoneAPI
 	/* Play a .wav file (absolute, or relative to your dir; not a network path); one at a time. Returns 0, or -1 if the
 	   file is missing or the path is refused. */
 	int32_t (*PlayFile)(int32_t app, const char* path);
+	/* Typing with the real keyboard and IME (see "Typing"): on = 1 start, 0 stop. Returns 0, or -1 if your page is not
+	   on screen (start only). STARPHONE_EVENT_CAPTURE says when it really is on or off. */
+	int32_t (*TextCapture)(int32_t app, int32_t on);
 } StarPhoneAPI;
 
 /* exported by PhoneTest.dll; returns NULL if a_version is newer than the phone */

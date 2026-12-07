@@ -6,6 +6,7 @@
 #include "os/kit.h"
 #include "os/log.h"
 #include "os/os.h"
+#include "os/rich.h"
 
 #include <algorithm>
 #include <cctype>
@@ -14,6 +15,7 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <set>
 #include <thread>
 
@@ -160,6 +162,7 @@ namespace
 		const Picture*           image = nullptr;
 		int                      link = -1;
 		float                    series = 0.0f;  // slider: the knob position 0..1
+		std::shared_ptr<RichLayout> rich;        // kRich
 	};
 
 	// a picture scaled to fit a_w x a_h (aspect kept, centred), inside the clip rows; opaque pixels are copied, the
@@ -314,6 +317,10 @@ namespace Kit
 				it.h = rowH + int(f * 0.3f);
 				break;
 			}
+			case Web::Kind::kRich:
+				it.rich = std::make_shared<RichLayout>(LayoutRich(text, f * b.scale, avail));
+				it.h = it.rich->h + int(f * 0.45f);
+				break;
 			case Web::Kind::kRule: it.h = int(f * 0.9f); break;
 			case Web::Kind::kChart:
 				if (!text.empty()) it.lines = Wrap(text, noteF, avail);
@@ -353,6 +360,14 @@ namespace Kit
 			items.push_back(std::move(it));
 		}
 		L.contentH = cy;
+		// a rich block with a caret (an app's editor): keep the caret in view
+		for (const auto& it : items) {
+			if (!it.rich || it.rich->caretY < 0) continue;
+			const int cTop = it.y + it.rich->caretY, cBot = cTop + it.rich->caretH, margin = int(f * 1.5f);
+			if (cTop - margin < a_scroll) a_scroll = cTop - margin;
+			if (cBot + margin > a_scroll + L.viewH) a_scroll = cBot + margin - L.viewH;
+			break;
+		}
 		const int maxScroll = std::max(0, cy - L.viewH);
 		a_scroll = std::clamp(a_scroll, 0, maxScroll);
 		if (a_sel >= int(L.links.size())) a_sel = -1;
@@ -401,6 +416,9 @@ namespace Kit
 				}
 				break;
 			}
+			case Web::Kind::kRich:
+				if (it.rich) DrawRich(c, *it.rich, pad + inner, iy);
+				break;
 			case Web::Kind::kRing: {
 				const int   d = int(f * 3.2f);
 				const float cx = float(pad + inner) + d / 2.0f, cyy = float(iy) + d / 2.0f, r = d / 2.0f - 1.0f, t = std::max(3.0f, f * 0.32f);

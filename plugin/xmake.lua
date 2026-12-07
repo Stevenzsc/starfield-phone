@@ -22,7 +22,7 @@ target("PhoneTest")
     add_files("src/**.cpp")
     add_includedirs("src", "include")
     -- no precompiled header: screen.cpp includes <windows.h>/<d3d12.h> without CommonLibSF
-    add_syslinks("d3d12", "winmm")
+    add_syslinks("d3d12", "winmm", "imm32", "user32")
     add_packages("stb", "nlohmann_json", "zlib")
     add_cxflags("/utf-8")  -- UTF-8 source (Chinese UI strings)
 

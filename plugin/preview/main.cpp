@@ -231,7 +231,13 @@ namespace
 	void CtlShow(bool a_settings = false)
 	{
 		const std::string page = a_settings ?
-			R"({ "id": "settings", "title": "控件设置", "blocks": [ { "p": "从 设置 > 应用设置 打开。" }, { "toggle": "夜间模式", "to": "night:{on}" } ] })" :
+			R"({ "id": "settings", "title": "控件设置", "prompts": [ [ "Esc", "完成" ], [ "Ctrl+B", "粗体" ] ], "blocks": [ { "p": "从 设置 > 应用设置 打开。" }, { "toggle": "夜间模式", "to": "night:{on}" },
+				{ "rich": "# 新亚特兰蒂斯
+今天在 **MAST 区** 喝了咖啡，__天气__很好，~~没有~~ ==遇到== {#E8892C}海盗{/}。
+- 买了补给
+> 星空很安静
+[x] 交任务
+[ ] 修飞船{|}" } ] })" :
 			R"({ "id": "home", "blocks": [
 				{ "choice": [ "日", "周", "月" ], "to": "tab:{i}", "selected": )" + std::to_string(g_ctlTab) + R"(, "tabs": true, "label": "标签页" },
 				{ "toggle": "闹钟", "to": "alarm:{on}", "on": )" + std::string(g_ctlOn ? "true" : "false") + R"(, "sub": "Enter 切换" },

@@ -24,6 +24,10 @@ namespace Stats
 
 	// where the player is: star system, planet, location, and planet lat / lon on a surface ("GPS")
 	Gallery::Geo CurrentGeo();
+	// the planet the player is on: temperature (deg C), pressure (atm), gravity (g); false in space or before a planet
+	// is known. Height of the player on the planet's local map (metres, NAN without gps). Game thread.
+	bool  PlanetWeather(float& a_celsius, float& a_atm, float& a_g);
+	float PlayerAltitude();
 
 	std::vector<Ui::Contact> Contacts();             // home ship crew
 	bool                     Summon(std::uint32_t a_formID);  // console "<id>.moveto player"

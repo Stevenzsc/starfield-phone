@@ -188,6 +188,8 @@ namespace
 
 	int32_t __cdecl ApiPlayFile(int32_t a_app, const char* a_path) { return Ui::ExtPlayFile(a_app, Str(a_path)); }
 
+	int32_t __cdecl ApiTextCapture(int32_t a_app, int32_t a_on) { return Ui::ExtTextCapture(a_app, a_on != 0); }
+
 	const StarPhoneAPI kApi{
 		STARPHONE_API_VERSION,
 		sizeof(StarPhoneAPI),
@@ -215,6 +217,7 @@ namespace
 		ApiSetName,
 		ApiSetWidget,
 		ApiPlayFile,
+		ApiTextCapture,
 	};
 }
 

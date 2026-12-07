@@ -44,6 +44,7 @@ namespace Web
 		kRing,    // progress ring: fraction 0..1, text = title, value = line under the title
 		kMap,     // points on a panel: series = x, y pairs (0..1), options = their labels, text = caption,
 		          // target = background picture ("" = a plain panel)
+		kRich,    // paragraph with markup (os/rich.h): text; scale = size
 	};
 
 	struct Block
@@ -104,6 +105,7 @@ namespace Web
 		int         anim = 0;  // "anim": 1 "push", -1 "pop", 0 none
 		std::string canvas;    // "canvas": "mem:<name>": the whole page is that picture (the app draws it); blocks
 		                       // are not needed then
+		std::vector<std::pair<std::string, Text>> prompts;  // "prompts": [[key, label], ...] replace the key hints
 	};
 	bool ParsePage(const std::string& a_json, Page& a_page, PageExtra& a_extra, std::string& a_error);
 
