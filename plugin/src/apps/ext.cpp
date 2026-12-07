@@ -8,6 +8,7 @@
 #include "lang.h"
 #include "os/app.h"
 #include "os/blocks.h"
+#include "os/images.h"
 #include "os/kit.h"
 #include "os/log.h"
 #include "os/os.h"
@@ -132,6 +133,7 @@ namespace
 			return Lang::Pick(desc.nameZh, desc.nameEn).c_str();
 		}
 		int         Badge() const override { return badge; }
+		unsigned    Seq() const override { return Images::Seq(); }  // a picture of the page finished decoding
 
 		void OnOpen() override
 		{

@@ -1640,7 +1640,11 @@ namespace
 				data["location_id"] = buf;
 				data["sneaking"] = Stats::IsSneaking() ? "1" : "0";
 				data["weapon_drawn"] = Stats::WeaponState() == 3 ? "1" : "0";
-				{
+				if (Ui::GetSettings().musicSource == 1) {  // the Music app plays the system's media (Spotify, ...)
+					const auto m = Media::Get();
+					data["music_title"] = m.title.empty() ? "" : m.artist.empty() ? m.title : m.title + " - " + m.artist;
+					data["music_playing"] = m.playing ? "1" : "0";
+				} else {
 					const auto music = Music::Get();
 					data["music_title"] = music.index >= 0 && music.index < int(music.titles.size()) ? music.titles[std::size_t(music.index)] : "";
 					data["music_playing"] = music.playing ? "1" : "0";

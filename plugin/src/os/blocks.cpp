@@ -6,6 +6,7 @@
 #include "os/kit.h"
 #include "os/log.h"
 #include "os/os.h"
+#include "os/images.h"
 #include "os/rich.h"
 
 #include <algorithm>
@@ -15,25 +16,25 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <set>
 #include <thread>
+#include <tuple>
 
 namespace
 {
 	using namespace Gfx;
 	using namespace Kit;
 
-	// ---- pictures: decoded on worker threads, the newest kImageCache kept (OS lock) ----
-	struct Picture
-	{
-		std::vector<std::uint8_t> px;  // RGBA8; empty = could not be decoded
-		int                       w = 0, h = 0;
-	};
-	std::map<std::wstring, Picture> g_images;
-	std::deque<std::wstring>        g_imageOrder;  // g_images paths, least recently used first
-	constexpr std::size_t           kImageCache = 32;
-	std::set<std::wstring>          g_imagePending;
+	// ---- pictures: files go through the OS picture cache (os/images.h: one worker thread, decoded at the size asked
+	// for, kept within a memory budget). Each file used to get its own decode thread and a 32-picture cache: a photo
+	// picker with 40 thumbnails started 40 full-size decodes at once and evicted and reloaded them (the game stuttered).
+	using Picture = Images::Image;
+	// the pictures handed out recently, so a pointer stays valid for the frame that asked (OS lock)
+	std::map<std::tuple<std::wstring, int, int>, std::shared_ptr<const Picture>> g_held;
+	std::deque<std::tuple<std::wstring, int, int>>                                g_heldOrder;
+	constexpr std::size_t                                                         kHeld = 160;
 
 	std::map<std::string, Picture> g_memImages;  // Kit::PutImage, by key
 
@@ -59,37 +60,21 @@ namespace
 		const bool         absolute = a_file.size() > 2 && a_file[1] == ':';
 		const std::string  u8 = !a_dir || a_dir->empty() || absolute ? a_file : *a_dir + "\\" + a_file;
 		const std::wstring path = std::filesystem::path(std::u8string(u8.begin(), u8.end())).wstring();
-		const auto         it = g_images.find(path);
-		if (it != g_images.end() && (it->second.px.empty() || it->second.w <= a_maxW)) {
-			// used now: to the back of the eviction order
-			if (g_imageOrder.empty() || g_imageOrder.back() != path) {
-				std::erase(g_imageOrder, path);
-				g_imageOrder.push_back(path);
-			}
-			return &it->second;
+		auto pic = Images::Get(path, a_maxW, a_maxH);
+		if (!pic) return nullptr;  // decoding: "loading" (ExtApp::Seq follows Images::Seq for the redraw)
+		const auto key = std::make_tuple(path, a_maxW, a_maxH);
+		auto&      slot = g_held[key];
+		if (!slot) {
+			g_heldOrder.push_back(key);
+			if (pic->px.empty()) OS::Log("web: image '%s' could not be loaded", u8.c_str());
 		}
-		if (g_imagePending.insert(path).second) {
-			std::thread([path, u8, a_maxW, a_maxH]() {
-				Picture    t;
-				const bool ok = Gallery::Load(path, a_maxW, a_maxH, t.px, t.w, t.h);
-				std::lock_guard lk(OS::Lock());
-				if (!ok) {
-					t = {};
-					OS::Log("web: image '%s' could not be loaded", u8.c_str());
-				}
-				g_images.insert_or_assign(path, std::move(t));
-				g_imagePending.erase(path);
-				// keep the newest kImageCache pictures (apps write a changed picture under a new name)
-				std::erase(g_imageOrder, path);
-				g_imageOrder.push_back(path);
-				while (g_imageOrder.size() > kImageCache) {
-					g_images.erase(g_imageOrder.front());
-					g_imageOrder.pop_front();
-				}
-				OS::Invalidate();
-			}).detach();
+		slot = std::move(pic);
+		const Picture* out = slot.get();
+		while (g_heldOrder.size() > kHeld) {
+			g_held.erase(g_heldOrder.front());
+			g_heldOrder.pop_front();
 		}
-		return nullptr;
+		return out;
 	}
 
 	// slider values by "page key#link index"; a slider not in here shows its start value
@@ -211,6 +196,7 @@ namespace Kit
 		const float H = float(c.h), W = float(c.w);
 		const int   pad = Pad(c);
 		const float f = std::max(13.0f, H * 0.04f);
+		const bool samePage = L.key == key;
 		L.key = key;
 		L.links.clear();
 		L.viewH = std::max(1, limit - top);
@@ -360,12 +346,16 @@ namespace Kit
 			items.push_back(std::move(it));
 		}
 		L.contentH = cy;
-		// a rich block with a caret (an app's editor): keep the caret in view
+		// a rich block with a caret (an app's editor): bring the caret into view when it moved (typing, arrow keys);
+		// while it stays put the page may be scrolled away from it (Up / Down on the controller)
 		for (const auto& it : items) {
 			if (!it.rich || it.rich->caretY < 0) continue;
 			const int cTop = it.y + it.rich->caretY, cBot = cTop + it.rich->caretH, margin = int(f * 1.5f);
-			if (cTop - margin < a_scroll) a_scroll = cTop - margin;
-			if (cBot + margin > a_scroll + L.viewH) a_scroll = cBot + margin - L.viewH;
+			if (!samePage || cTop != L.caretTop || cBot != L.caretBot) {
+				if (cTop - margin < a_scroll) a_scroll = cTop - margin;
+				if (cBot + margin > a_scroll + L.viewH) a_scroll = cBot + margin - L.viewH;
+			}
+			L.caretTop = cTop, L.caretBot = cBot;
 			break;
 		}
 		const int maxScroll = std::max(0, cy - L.viewH);

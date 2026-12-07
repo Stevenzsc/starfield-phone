@@ -41,7 +41,8 @@ namespace
 	RAWINPUTDEVICE             g_kbd{};
 	HIMC                       g_ownImc = nullptr;  // our IME context while the window had none
 	HIMC                       g_prevImc = nullptr;
-	wchar_t                    g_high = 0;  // UTF-16 high surrogate waiting for its low half
+	wchar_t                    g_high = 0;
+	bool                       g_held[256]{};  // keys down when typing began (the key that opened the page): ignored until let go  // UTF-16 high surrogate waiting for its low half
 	std::atomic_bool           g_translateChecked{ false };
 	std::atomic_bool           g_gameTranslates{ false };
 
@@ -173,6 +174,7 @@ namespace
 		}
 		case WM_KEYDOWN: {
 			if (a_w == VK_PROCESSKEY) return DefWindowProcW(a_hwnd, a_msg, a_w, a_l);  // the IME took it
+			if (a_w < 256 && g_held[a_w]) return 0;  // still held from before typing began (its repeats too)
 			const int mods = Mods();
 			if (EditKey(a_w) || (mods & 6)) Push({ TextIn::Event::kKey, {}, int(a_w), mods });
 			// no WM_CHAR from the game's loop: translate here (checked on the first letter, digit or space: other keys
@@ -189,7 +191,9 @@ namespace
 			}
 			return 0;
 		}
-		case WM_KEYUP: return 0;
+		case WM_KEYUP:
+			if (a_w < 256) g_held[a_w] = false;
+			return 0;
 		case WM_CHAR: {
 			const auto ch = wchar_t(a_w);
 			if (ch >= 0xD800 && ch <= 0xDBFF) {
@@ -338,6 +342,10 @@ namespace
 			KeyboardLegacy(true);
 			Ime(true);
 			g_high = 0;
+			// The key press that opened the typing page (Enter on a link) is still queued as WM_KEYDOWN / WM_CHAR, or
+			// held: without this it reached the new page at once (seen: a one-line field finished empty on Enter).
+			for (int vk = 1; vk < 256; ++vk) g_held[vk] = (GetAsyncKeyState(vk) & 0x8000) != 0;
+			for (MSG m; PeekMessageW(&m, g_hwnd, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE);) {}
 			g_on = true;
 			Log("textin: typing on");
 		} else {

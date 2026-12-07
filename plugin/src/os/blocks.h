@@ -31,6 +31,7 @@ namespace Kit
 		std::string            key;  // the page drawn (empty: none yet)
 		std::vector<BlockLink> links;
 		int                    contentH = 0, viewH = 1;
+		int                    caretTop = -1, caretBot = -1;  // the caret of a rich block when last drawn (content pixels)
 
 		bool Laid(const std::string& a_key) const { return !key.empty() && key == a_key; }
 		// the selected link of this page's layout, or nullptr

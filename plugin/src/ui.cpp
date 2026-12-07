@@ -1012,7 +1012,7 @@ namespace Ui
 			a_key = Key::kEnter;
 		}
 		if (st.page == kHome) {
-			// Left / Right along a screen row; past its end the same row of the next page (the first after the last),
+			// Left / Right along a screen row; past its end the same row of the next page (none after the last),
 			// before its start the previous page's. Up / Down stay on the page; on the first page Up from the top
 			// tiles goes to the widget cards.
 			const auto     widgets = HomeWidgets();
@@ -1049,7 +1049,7 @@ namespace Ui
 			case Key::kRight:
 				if (onCard && wc < g.wCols - 1 && st.widgetSel + 1 < g.nW) ++st.widgetSel;
 				else if (!onCard && col < cols - 1 && in + 1 < g.Count(pageBefore)) ++st.homeSel;
-				else place((pageBefore + 1) % pages, row, false);
+				else if (pageBefore + 1 < pages) place(pageBefore + 1, row, false);  // the last page: Right stays
 				break;
 			case Key::kUp:
 				if (onCard) {
