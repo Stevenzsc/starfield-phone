@@ -171,6 +171,7 @@ namespace
 			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
 			const auto on = a_j.find("on");
 			b.fraction = on != a_j.end() && ((on->is_boolean() && on->get<bool>()) || (on->is_number() && on->get<double>() != 0)) ? 1.0f : 0.0f;
+			if (auto cols = a_j.find("cols"); cols != a_j.end() && cols->is_number()) b.series = { float(std::clamp(int(cols->get<double>()), 1, 4)) };
 		} else if (auto it14 = a_j.find("map"); it14 != a_j.end() && it14->is_array()) {
 			// points: { "map": [[x, y, T], ...], "title": T, "img": "background.png" }, x / y 0..1 from the top left
 			b.kind = Web::Kind::kMap;

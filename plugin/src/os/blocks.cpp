@@ -213,9 +213,8 @@ namespace Kit
 		items.reserve(blocks.size());
 		int cy = 0;
 		// tiles: blocks in a row share a masonry grid (2 columns upright, 3 wide), each picture in the shorter column
-		const int        tileCols = W > H ? 3 : 2;
 		const int        tileGap = std::max(4, int(W * 0.02f));
-		const int        tileW = (c.w - 2 * pad - (tileCols - 1) * tileGap) / tileCols;
+		int              tileW = 0;
 		std::vector<int> colY;  // empty: not in a grid
 		for (const auto& b : blocks) {
 			if (b.kind != Web::Kind::kTile && !colY.empty()) {  // the grid ends below its longest column
@@ -228,7 +227,11 @@ namespace Kit
 			const auto text = ex(b.text.Get());
 			switch (b.kind) {
 			case Web::Kind::kTile: {
-				if (colY.empty()) colY.assign(std::size_t(tileCols), cy);
+				if (colY.empty()) {  // a new grid: its columns from the first tile ("cols")
+					const int cols = !b.series.empty() ? std::clamp(int(b.series[0]), 1, 4) : W > H ? 3 : 2;
+					tileW = (c.w - 2 * pad - (cols - 1) * tileGap) / cols;
+					colY.assign(std::size_t(cols), cy);
+				}
 				it.link = b.target.empty() ? -1 : int(L.links.size());  // no link: a picture only
 				it.image = Image(a_src, b.thumb, tileW, tileW * 2);
 				const float aspect = it.image && !it.image->px.empty() ? float(it.image->h) / float(std::max(1, it.image->w)) : 0.75f;
@@ -391,6 +394,8 @@ namespace Kit
 				// on the text's last line: show what follows it too (an editor's key hints), as far as the caret stays
 				// in view
 				if (cBot + it.rich->caretH > it.y + it.rich->h) a_scroll = std::max(a_scroll, std::min(cy - L.viewH, cTop - margin));
+				// on its first line: show what comes before it (pictures above the text), as far as the caret stays in view
+				if (it.rich->caretY < it.rich->caretH) a_scroll = std::min(a_scroll, std::max(0, cBot + margin - L.viewH));
 			}
 			L.caretTop = cTop, L.caretBot = cBot;
 			break;

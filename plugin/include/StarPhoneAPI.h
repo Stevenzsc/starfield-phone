@@ -69,7 +69,7 @@
  *     { "map": [[0.2, 0.3, "You"], [0.7, 0.6, "Outpost"]], "title": "Area", "img": "map.png" }   x, y 0..1
  *     { "tile": "photo.jpg", "to": "pick:3", "on": true, "sub": "Akila" }   tiles in a row form a masonry grid like
  *     the Gallery's (each picture at its own shape; arrows move across it); "on" puts a check badge on it, "sub" is a
- *     caption; without "to" it is a picture only (not selectable)
+ *     caption; without "to" it is a picture only (not selectable); "cols": 1..4 on the first tile sets the columns
  *     Page { "canvas": "mem:screen" }: the whole page is your picture (SetImage); no blocks needed. Every key comes
  *     to you as STARPHONE_EVENT_KEY; Back without a used key leaves the app (or sends "back"). Redraw it with
  *     SetImage under the same name: small pictures, and only when something changed, keep the game smooth.

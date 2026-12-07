@@ -46,7 +46,8 @@ namespace Web
 		          // target = background picture ("" = a plain panel)
 		kRich,    // paragraph with markup (os/rich.h): text; scale = size
 		kTile,    // picture in a masonry grid (like the Gallery's): target = link ("" a picture only), thumb = picture, value = caption,
-		          // fraction = 1 marked (a check badge); blocks in a row of tiles share one grid, Left / Right move across it
+		          // fraction = 1 marked (a check badge), series = { columns } (the grid's first tile; default 2 upright, 3 wide);
+		          // blocks in a row of tiles share one grid, Left / Right move across it
 	};
 
 	struct Block
