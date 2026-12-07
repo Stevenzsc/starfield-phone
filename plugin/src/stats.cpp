@@ -2921,6 +2921,13 @@ namespace Stats
 		a_celsius = std::isfinite(raw) ? (raw > 150.0f ? raw - 273.15f : raw) : NAN;  // kelvin assumed above 150, as Planet()
 		a_atm = PlanetFloat(kPlanetPressure, planet);
 		a_g = PlanetFloat(kPlanetGravity, planet);
+		static std::uint32_t logged = 0;
+		if (logged != FormID(planet)) {
+			logged = FormID(planet);
+			REX::INFO("weather: planet {:08X} '{}' raw temperature {} pressure {} gravity {}", logged, Name(planet), raw, a_atm, a_g);
+		}
+		// GetPressure reads a planet component and gives 0 when the planet has none: 0 is "not known", not "no air"
+		if (!(a_atm > 0.0f)) a_atm = NAN;
 		return true;
 	}
 
@@ -2957,10 +2964,12 @@ namespace Stats
 		if (std::isfinite(survey) && survey <= 1.0f) survey *= 100.0f;
 		out.push_back(Web::Heading(Name(planet)));
 		if (!geo.system.empty()) out.push_back(Web::Note(geo.system + (geo.place.empty() ? "" : " · " + geo.place)));
-		const bool air = std::isfinite(pressure) && pressure > 0.01f;
+		// GetPressure gives 0 when the planet has no pressure component (Jemison did): then the air is not known
+		const bool known = std::isfinite(pressure) && pressure > 0.0f;
+		const bool air = !known || pressure > 0.01f;
 		if (std::isfinite(temp)) out.push_back(Web::Pair(Tr("气温"), Fmt("%.0f °C", temp)));
 		if (std::isfinite(gravity)) out.push_back(Web::Pair(Tr("重力"), Fmt("%.2f g", gravity)));
-		if (std::isfinite(pressure)) out.push_back(Web::Pair(Tr("气压"), air ? Fmt("%.2f atm", pressure) : std::string(Tr("无大气"))));
+		if (known) out.push_back(Web::Pair(Tr("气压"), air ? Fmt("%.2f atm", pressure) : std::string(Tr("无大气"))));
 		const double hours = GameHours();
 		if (std::isfinite(day) && day > 0) {
 			out.push_back(Web::Pair(Tr("一天长度"), Fmt(Tr("%.1f 小时"), day)));

@@ -32,7 +32,9 @@ namespace
 
 	std::mutex                 g_lock;
 	std::vector<TextIn::Event> g_events;
-	std::atomic_bool           g_on{ false };
+	std::atomic_bool           g_on{ false };    // applied on the window's thread
+	std::atomic_bool           g_want{ false };  // asked for by the game tick (Enable)
+	UINT                       g_applyMsg = 0;   // posted to the window: apply g_want on its own thread
 	HWND                       g_hwnd = nullptr;
 	WNDPROC                    g_prev = nullptr;
 	bool                       g_haveKbd = false;  // the game had a raw keyboard registration (restored on Enable(false))
@@ -149,8 +151,14 @@ namespace
 		Push({ TextIn::Event::kCompose, std::move(json) });
 	}
 
+	void Apply();
+
 	LRESULT CALLBACK Proc(HWND a_hwnd, UINT a_msg, WPARAM a_w, LPARAM a_l)
 	{
+		if (g_applyMsg && a_msg == g_applyMsg) {
+			Apply();
+			return 0;
+		}
 		if (!g_on.load()) return CallWindowProcW(g_prev, a_hwnd, a_msg, a_w, a_l);
 		switch (a_msg) {
 		case WM_INPUT: {
@@ -255,6 +263,7 @@ namespace
 			return false;
 		}
 		g_hwnd = best.first;
+		if (!g_applyMsg) g_applyMsg = RegisterWindowMessageW(L"StarPhoneTextInApply");
 		g_prev = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(g_hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(Proc)));
 		if (!g_prev) {
 			Log("textin: could not subclass the game window (%lu)", GetLastError());
@@ -320,15 +329,12 @@ namespace
 			g_prevImc = nullptr;
 		}
 	}
-}
 
-namespace TextIn
-{
-	bool Enable(bool a_on)
+	void Apply()
 	{
-		if (a_on == g_on.load()) return a_on;
-		if (a_on) {
-			if (!Hook()) return false;
+		const bool on = g_want.load();
+		if (on == g_on.load()) return;
+		if (on) {
 			KeyboardLegacy(true);
 			Ime(true);
 			g_high = 0;
@@ -339,13 +345,26 @@ namespace TextIn
 			Ime(false);
 			KeyboardLegacy(false);
 			std::lock_guard lk(g_lock);
-			g_events.push_back({ Event::kCompose, "{\"text\":\"\",\"cursor\":0,\"cand\":[],\"sel\":-1}" });
+			g_events.push_back({ TextIn::Event::kCompose, "{\"text\":\"\",\"cursor\":0,\"cand\":[],\"sel\":-1}" });
 			Log("textin: typing off");
 		}
-		return g_on.load();
+	}
+}
+
+namespace TextIn
+{
+	// The game tick runs on worker threads. IMM and raw input calls made there send messages to the window's thread
+	// and can deadlock while that thread waits for the tick, so the change is posted and made by the window itself.
+	bool Enable(bool a_on)
+	{
+		if (a_on == g_want.load()) return a_on;
+		if (a_on && !Hook()) return false;
+		g_want = a_on;
+		if (g_hwnd) PostMessageW(g_hwnd, g_applyMsg, 0, 0);
+		return a_on;
 	}
 
-	bool Active() { return g_on.load(); }
+	bool Active() { return g_want.load(); }
 
 	std::vector<Event> Take()
 	{

@@ -36,7 +36,7 @@ namespace
 	using namespace Kit;
 	using clock = std::chrono::steady_clock;
 
-	constexpr int kMaxApps = 8;  // 21 tiles at most: five rows in portrait
+	constexpr int kMaxApps = 64;  // the home screen holds 96 tiles (six pages)
 
 	std::vector<Ui::ExtEvent> g_queue;            // events for the game thread (OS lock), sent by Ui::ExtPump
 	int                       g_shown = -1;       // slot on screen

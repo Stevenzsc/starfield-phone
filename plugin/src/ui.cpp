@@ -74,9 +74,9 @@ namespace
 	bool g_fontOk = false;
 
 	// ---- home screen: one tile per registered app (OS::Apps: the built-in apps, then external ones) ----
-	constexpr int kMaxTiles = 32;
+	constexpr int kMaxTiles = 96;  // six home pages of 16
 	int           g_homeCols = 4;  // tile columns of the last drawn home screen (g_lock)
-	int           g_homeRows = 3;  // tile rows of one home page (g_lock); more apps go on further pages
+	int           g_homeRows = 4;  // tile rows of one home page (g_lock); more apps go on further pages
 
 	struct State
 	{
@@ -594,7 +594,7 @@ namespace
 		char clock[16];
 		Svc::Time::Clock(clock);
 		const int   nApps = std::min(int(OS::Apps().size()), kMaxTiles);
-		const float clockF = std::min(H * 0.17f, W * 0.24f);
+		const float clockF = std::min(H * 0.13f, W * 0.24f);
 		const int   cy = a_y + int(H * 0.02f);
 		Text(c, pad, cy, clock, clockF, kText);
 		const int bw = std::max(4, int(H * 0.014f)), gap = std::max(2, bw / 2);
@@ -613,11 +613,11 @@ namespace
 		const int rule = dy + int(dateF * 1.6f);
 		Rect(c, pad, rule, c.w - 2 * pad, 1, kLine);
 
-		// app tiles, sharp corners; the selection is filled white with dark content. Pages of 4 x 3 (portrait) or
-		// 8 x 2 (landscape) tiles: the page of the selected tile is shown, dots under the grid tell the pages
+		// app tiles, sharp corners; the selection is filled white with dark content. Pages of 4 x 4 (portrait) or
+		// 8 x 2 (landscape) tiles, six pages at most: the page of the selected tile is shown, dots under the grid tell the pages
 		const bool  landscape = W > H * 1.3f;
 		const int   cols = landscape ? 8 : 4;
-		const int   rows = landscape ? 2 : 3;
+		const int   rows = landscape ? 2 : 4;
 		g_homeCols = cols;  // Input moves Up / Down by a row of this grid
 		g_homeRows = rows;
 		const int   perPage = cols * rows;
@@ -915,24 +915,38 @@ namespace Ui
 		}
 		if (st.page == kHome) {
 			const int pageBefore = st.homeSel / per;
+			// Left / Right along a row; past a row's end the same row of the next page (the first page after the
+			// last), before its start the previous page's. Up / Down stay on the page.
+			const int pages = std::max(1, (n + per - 1) / per);
+			const int in = st.homeSel % per, row = in / cols, col = in % cols;
 			switch (a_key) {
-			case Key::kLeft: st.homeSel = (st.homeSel + n - 1) % n; break;
-			case Key::kRight: st.homeSel = (st.homeSel + 1) % n; break;
-			case Key::kUp: {
-				// the row above; from a page's top row, the bottom row of the page before
-				const int in = st.homeSel % per;
+			case Key::kLeft:
+				if (col > 0) {
+					--st.homeSel;
+				} else {
+					const int p = (pageBefore + pages - 1) % pages;
+					st.homeSel = std::min(n - 1, p * per + row * cols + cols - 1);
+				}
+				break;
+			case Key::kRight:
+				if (col < cols - 1 && st.homeSel + 1 < n) {
+					++st.homeSel;
+				} else {
+					const int p = (pageBefore + 1) % pages;
+					int       t = p * per + row * cols;
+					if (t > n - 1) t = (n - 1) - (n - 1 - p * per) % cols;  // that page is shorter: its last row
+					st.homeSel = t;
+				}
+				break;
+			case Key::kUp:
 				if (in >= cols) st.homeSel -= cols;
-				else if (st.homeSel >= per) st.homeSel = std::min(n - 1, st.homeSel - per + (g_homeRows - 1) * cols);
 				break;
-			}
-			case Key::kDown: {
-				// the row below; from a page's bottom row, the top row of the next page
-				const int in = st.homeSel % per;
-				if (in + cols < per && st.homeSel + cols < n) st.homeSel += cols;
-				else if (in + cols < per && in / cols < (std::min(n - 1, st.homeSel - in + per - 1) - (st.homeSel - in)) / cols) st.homeSel = n - 1;  // short last row
-				else if (st.homeSel - in + per < n) st.homeSel = std::min(n - 1, st.homeSel - in + per + in % cols);
+			case Key::kDown:
+				if (in + cols < per) {
+					if (st.homeSel + cols < n) st.homeSel += cols;
+					else if ((n - 1) / cols > st.homeSel / cols && (n - 1) / per == pageBefore) st.homeSel = n - 1;  // short last row
+				}
 				break;
-			}
 			case Key::kEnter:
 				st.openedApp = std::clamp(st.homeSel, 0, n - 1);
 				st.page = kAppPage;
