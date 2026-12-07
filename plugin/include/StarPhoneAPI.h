@@ -132,7 +132,8 @@
  * Rich text (added later in version 1)
  *   { "rich": T, "size": "m" } is a paragraph with simple markup. Per line: "# " / "## " heading, "- " bullet,
  *   "> " quote, "[ ] " / "[x] " check box. Inline: **bold**, __underline__, ~~strike~~, ==highlight==,
- *   {#RRGGBB}colour{/}, \ escapes the next character, {|} the caret (a bar; the page scrolls to keep it in view).
+ *   {#RRGGBB}colour{/}, \ escapes the next character, {|} the caret (a bar; the page scrolls to keep it in view),
+ *   {[} .. {]} selected text (a blue background; may span lines).
  *   Page option "prompts": [["Esc", "Done"], ["Enter", T]] replaces the key hints at the bottom.
  *
  * Papyrus (no SFSE plugin needed)

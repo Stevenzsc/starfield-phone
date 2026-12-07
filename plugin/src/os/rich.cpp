@@ -12,9 +12,11 @@ namespace
 {
 	using namespace Gfx;
 
+	constexpr Rgb kSelect{ 0x2F, 0x6F, 0xC8 };  // the background of selected text ({[} .. {]})
+
 	struct Style
 	{
-		bool bold = false, underline = false, strike = false, highlight = false;
+		bool bold = false, underline = false, strike = false, highlight = false, select = false;
 		Rgb  color = kText;
 	};
 
@@ -39,12 +41,14 @@ namespace
 	}
 
 	// inline markup of one line -> runs
-	std::vector<Run> Runs(const std::string& a_s, Rgb a_base, bool a_bold)
+	// a_sel: a selection ({[} .. {]}) open at the line's start; on return, open at its end
+	std::vector<Run> Runs(const std::string& a_s, Rgb a_base, bool a_bold, bool& a_sel)
 	{
 		std::vector<Run> out;
 		Style            st;
 		st.color = a_base;
 		st.bold = a_bold;
+		st.select = a_sel;
 		std::vector<Rgb> colors;
 		std::string      cur;
 		auto             flush = [&] {
@@ -78,6 +82,10 @@ namespace
 				flush();
 				out.push_back({ {}, st, true });
 				i += 3;
+			} else if (a_s.compare(i, 3, "{[}") == 0 || a_s.compare(i, 3, "{]}") == 0) {
+				flush();
+				st.select = a_s[i + 1] == '[';
+				i += 3;
 			} else if (a_s.compare(i, 3, "{/}") == 0) {
 				flush();
 				if (!colors.empty()) {
@@ -97,7 +105,13 @@ namespace
 			}
 		}
 		flush();
+		a_sel = st.select;
 		return out;
+	}
+
+	bool IsLead(const std::string& a_s, std::size_t a_at)  // the caret and selection marks (may stand before a line marker)
+	{
+		return a_s.compare(a_at, 3, "{|}") == 0 || a_s.compare(a_at, 3, "{[}") == 0 || a_s.compare(a_at, 3, "{]}") == 0;
 	}
 
 	bool Wide(const std::string& a_ch)  // CJK and other scripts without spaces: every character may end a line
@@ -142,6 +156,7 @@ namespace Kit
 	{
 		RichLayout out;
 		int        y = 0;
+		bool       sel = false;  // inside {[} .. {]}
 		std::size_t start = 0;
 		while (start <= a_src.size()) {
 			std::size_t end = a_src.find('\n', start);
@@ -149,10 +164,10 @@ namespace Kit
 			std::string line = a_src.substr(start, end - start);
 			start = end + 1;
 			if (!line.empty() && line.back() == '\r') line.pop_back();
-			// a caret before the line's marker stays at the start of its text
+			// a caret or selection mark before the line's marker stays at the start of its text
 			std::string lead;
-			while (line.compare(0, 3, "{|}") == 0) {
-				lead += "{|}";
+			while (IsLead(line, 0)) {
+				lead += line.substr(0, 3);
 				line.erase(0, 3);
 			}
 			float px = a_px;
@@ -183,7 +198,7 @@ namespace Kit
 				cur.deco = deco == 0 || deco == 1 || deco >= 3 ? 0 : deco;  // a quote bar runs on; bullets only once
 				x = indent;
 			};
-			for (const auto& run : Runs(lead + line, base, bold)) {
+			for (const auto& run : Runs(lead + line, base, bold, sel)) {
 				if (run.caret) {
 					out.caretX = x;
 					out.caretY = y;
@@ -211,17 +226,18 @@ namespace Kit
 							cut += std::size_t(n);
 							cw = nw;
 						}
-						cur.pieces.push_back({ x, atom.substr(0, cut), px, run.style.color, run.style.bold, run.style.underline, run.style.strike, run.style.highlight });
+						cur.pieces.push_back({ x, atom.substr(0, cut), px, run.style.color, run.style.bold, run.style.underline, run.style.strike, run.style.highlight, run.style.select });
 						atom.erase(0, cut);
 						x += cw;
 						newLine();
 						w = Width(atom, px, run.style.bold);
 					}
 					if (atom.empty()) continue;
-					cur.pieces.push_back({ x, atom, px, run.style.color, run.style.bold, run.style.underline, run.style.strike, run.style.highlight });
+					cur.pieces.push_back({ x, atom, px, run.style.color, run.style.bold, run.style.underline, run.style.strike, run.style.highlight, run.style.select });
 					x += w;
 				}
 			}
+			if (sel && end < a_src.size()) cur.selNl = x;  // the selection goes on past the line break: a mark for it
 			out.lines.push_back(std::move(cur));
 			y += lineH;
 			if (end >= a_src.size()) break;
@@ -232,7 +248,7 @@ namespace Kit
 			for (auto& p : l.pieces) {
 				if (!merged.empty()) {
 					auto& m = merged.back();
-					if (m.bold == p.bold && m.underline == p.underline && m.strike == p.strike && m.highlight == p.highlight &&
+					if (m.bold == p.bold && m.underline == p.underline && m.strike == p.strike && m.highlight == p.highlight && m.select == p.select &&
 						m.color.r == p.color.r && m.color.g == p.color.g && m.color.b == p.color.b && m.px == p.px) {
 						m.text += p.text;
 						continue;
@@ -265,9 +281,11 @@ namespace Kit
 			}
 			default: break;
 			}
+			if (l.selNl >= 0) Rect(c, a_x + l.selNl, ly + int(px * 0.06f), std::max(4, int(px * 0.35f)), int(px * 1.34f), kSelect, 0.55f);
 			for (const auto& p : l.pieces) {
 				const int w = TextWidth(p.text.c_str(), p.px);
 				const int x = a_x + p.x;
+				if (p.select) Rect(c, x, ly + int(px * 0.06f), w, int(px * 1.34f), kSelect, 0.55f);
 				if (p.highlight) Rect(c, x, ly + int(px * 0.12f), w, int(px * 1.22f), kGold, 0.35f);
 				Text(c, x, ly, p.text.c_str(), p.px, p.color);
 				if (p.bold) Text(c, x + std::max(1, int(p.px / 18.0f)), ly, p.text.c_str(), p.px, p.color);
@@ -293,7 +311,7 @@ namespace Kit
 				i += 2;
 				continue;
 			}
-			if (a_src.compare(i, 3, "{|}") == 0 || a_src.compare(i, 3, "{/}") == 0) {
+			if (IsLead(a_src, i) || a_src.compare(i, 3, "{/}") == 0) {
 				i += 3;
 				continue;
 			}

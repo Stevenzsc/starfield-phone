@@ -7,7 +7,8 @@
 
 // Rich text blocks ({ "rich": T }, StarPhoneAPI.h "Rich text"): a small markup laid out into lines and drawn.
 // Per line: "# " / "## " heading, "- " bullet, "> " quote, "[ ] " / "[x] " check box. Inline: **bold**,
-// __underline__, ~~strike~~, ==highlight==, {#RRGGBB}colour{/}, \x escapes x, {|} caret.
+// __underline__, ~~strike~~, ==highlight==, {#RRGGBB}colour{/}, \x escapes x, {|} caret, {[} .. {]}
+// selection (may span lines).
 // This file does not use CommonLibSF.
 namespace Kit
 {
@@ -17,7 +18,7 @@ namespace Kit
 		std::string text;
 		float       px = 0;
 		Gfx::Rgb    color{};
-		bool        bold = false, underline = false, strike = false, highlight = false;
+		bool        bold = false, underline = false, strike = false, highlight = false, select = false;
 	};
 
 	struct RichLine
@@ -26,6 +27,7 @@ namespace Kit
 		float                  px = 0;        // text size of the line
 		int                    deco = 0;      // 0 none, 1 bullet, 2 quote, 3 empty box, 4 checked box
 		int                    decoX = 0;     // where the bullet / box is drawn
+		int                    selNl = -1;    // the selection runs on past the line's end: its mark from here (-1 none)
 		std::vector<RichPiece> pieces;
 	};
 
