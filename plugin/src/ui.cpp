@@ -76,6 +76,7 @@ namespace
 	// ---- home screen: one tile per registered app (OS::Apps: the built-in apps, then external ones) ----
 	constexpr int kMaxTiles = 32;
 	int           g_homeCols = 4;  // tile columns of the last drawn home screen (g_lock)
+	int           g_homeRows = 3;  // tile rows of one home page (g_lock); more apps go on further pages
 
 	struct State
 	{
@@ -592,10 +593,8 @@ namespace
 		// big clock, date, stripe badge
 		char clock[16];
 		Svc::Time::Clock(clock);
-		// four rows of apps (portrait, 13 apps): a smaller clock leaves the tiles room
 		const int   nApps = std::min(int(OS::Apps().size()), kMaxTiles);
-		const bool  fourRows = !(W > H * 1.3f) && nApps > 12;
-		const float clockF = std::min(H * (fourRows ? 0.13f : 0.17f), W * 0.24f);
+		const float clockF = std::min(H * 0.17f, W * 0.24f);
 		const int   cy = a_y + int(H * 0.02f);
 		Text(c, pad, cy, clock, clockF, kText);
 		const int bw = std::max(4, int(H * 0.014f)), gap = std::max(2, bw / 2);
@@ -614,23 +613,31 @@ namespace
 		const int rule = dy + int(dateF * 1.6f);
 		Rect(c, pad, rule, c.w - 2 * pad, 1, kLine);
 
-		// app tiles: 4 x 2, sharp corners; the selection is filled white with dark content
-		const int   cols = W > H * 1.3f ? 8 : 4;
+		// app tiles, sharp corners; the selection is filled white with dark content. Pages of 4 x 3 (portrait) or
+		// 8 x 2 (landscape) tiles: the page of the selected tile is shown, dots under the grid tell the pages
+		const bool  landscape = W > H * 1.3f;
+		const int   cols = landscape ? 8 : 4;
+		const int   rows = landscape ? 2 : 3;
 		g_homeCols = cols;  // Input moves Up / Down by a row of this grid
-		const int   rows = (nApps + cols - 1) / cols;
+		g_homeRows = rows;
+		const int   perPage = cols * rows;
+		const int   pages = std::max(1, (nApps + perPage - 1) / perPage);
+		const int   pageNo = std::clamp(s.homeSel / perPage, 0, pages - 1);
+		const int   first = pageNo * perPage, last = std::min(nApps, first + perPage);
+		const int   dotsH = pages > 1 ? int(H * 0.035f) : 0;
 		const float labelF = std::max(11.0f, H * 0.034f);
 		const int   labelH = int(labelF * 1.7f);
 		const int   gapX = int(W * 0.025f), gapY = int(H * 0.02f);
 		const int   gridTop = rule + int(H * 0.03f);
 		const int   byWidth = (c.w - 2 * pad - (cols - 1) * gapX) / cols;
-		const int   byHeight = (bottom - gridTop - int(H * 0.02f) - rows * labelH - (rows - 1) * gapY) / rows;
+		const int   byHeight = (bottom - dotsH - gridTop - int(H * 0.02f) - rows * labelH - (rows - 1) * gapY) / rows;
 		const int   tile = std::max(16, std::min(byWidth, byHeight));
 		// columns spread over the width, so labels have room when the tiles are height-limited
 		const int   pitch = (c.w - 2 * pad + gapX) / cols;
 		const int   gx = pad + (pitch - gapX - tile) / 2;
 		// tiles first, then the (moving) selection box over them, then icons and labels
-		for (int i = 0; i < nApps; ++i) {
-			const int col = i % cols, row = i / cols;
+		for (int i = first; i < last; ++i) {
+			const int col = (i - first) % cols, row = (i - first) / cols;
 			const int x = gx + col * pitch;
 			const int y = gridTop + row * (tile + labelH + gapY);
 			g_tiles[i] = { x, y, tile, tile };
@@ -639,7 +646,13 @@ namespace
 		}
 		const FRect box = SelBox(kHome, g_tiles[std::clamp(s.homeSel, 0, nApps - 1)]);
 		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-		for (int i = 0; i < nApps; ++i) {
+		// page dots
+		if (pages > 1) {
+			const float r = std::max(2.0f, H * 0.0055f), gap = r * 3.2f;
+			const float cx0 = W / 2.0f - gap * float(pages - 1) / 2.0f, cy = float(bottom) - float(dotsH) * 0.55f;
+			for (int p = 0; p < pages; ++p) Disc(c, cx0 + gap * float(p), cy, r, p == pageNo ? kText : kLine);
+		}
+		for (int i = first; i < last; ++i) {
 			const OS::App& a = AppOf(i);
 			const char*    label = a.Label() ? a.Label() : Tr(a.info.nameZh);
 			const int   x = g_tiles[i].x, y = g_tiles[i].y;
@@ -890,6 +903,7 @@ namespace Ui
 		const int       before = st.page;
 		const int       n = std::min(int(OS::Apps().size()), kMaxTiles);
 		const int       cols = g_homeCols;  // as last drawn (8 in landscape)
+		const int       per = std::max(1, cols * g_homeRows);  // tiles on one home page
 		bool            launched = false;   // an app opened from the home screen by this key
 		g_navDir = 0;
 		if (Svc::Power::Percent() <= 0 && !(st.page == kAppPage && st.openedApp == g_charge)) ShowApp(g_charge);  // empty: only Charge
@@ -900,22 +914,35 @@ namespace Ui
 			a_key = Key::kEnter;
 		}
 		if (st.page == kHome) {
+			const int pageBefore = st.homeSel / per;
 			switch (a_key) {
 			case Key::kLeft: st.homeSel = (st.homeSel + n - 1) % n; break;
 			case Key::kRight: st.homeSel = (st.homeSel + 1) % n; break;
-			case Key::kUp:
-				if (st.homeSel >= cols) st.homeSel -= cols;
+			case Key::kUp: {
+				// the row above; from a page's top row, the bottom row of the page before
+				const int in = st.homeSel % per;
+				if (in >= cols) st.homeSel -= cols;
+				else if (st.homeSel >= per) st.homeSel = std::min(n - 1, st.homeSel - per + (g_homeRows - 1) * cols);
 				break;
-			case Key::kDown:
-				if (st.homeSel + cols < n) st.homeSel += cols;
-				else if (st.homeSel / cols < (n - 1) / cols) st.homeSel = n - 1;  // short last row
+			}
+			case Key::kDown: {
+				// the row below; from a page's bottom row, the top row of the next page
+				const int in = st.homeSel % per;
+				if (in + cols < per && st.homeSel + cols < n) st.homeSel += cols;
+				else if (in + cols < per && in / cols < (std::min(n - 1, st.homeSel - in + per - 1) - (st.homeSel - in)) / cols) st.homeSel = n - 1;  // short last row
+				else if (st.homeSel - in + per < n) st.homeSel = std::min(n - 1, st.homeSel - in + per + in % cols);
 				break;
+			}
 			case Key::kEnter:
 				st.openedApp = std::clamp(st.homeSel, 0, n - 1);
 				st.page = kAppPage;
 				launched = true;
 				break;
 			default: return;
+			}
+			if (st.page == kHome && st.homeSel / per != pageBefore) {  // another home page slides in
+				SelReset();
+				g_pending = st.homeSel / per > pageBefore ? Anim::kPush : Anim::kPop;
 			}
 		} else if (SysUi::Open()) {  // the keyboard or a dialog over the app takes every key
 			if (!SysUi::Key(a_key)) return;
