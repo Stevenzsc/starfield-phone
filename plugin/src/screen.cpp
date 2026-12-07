@@ -13,6 +13,8 @@
 #define NOMINMAX
 #include <windows.h>
 #include <d3d12.h>
+#include <knownfolders.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <atomic>
@@ -22,9 +24,13 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
 
 #pragma comment(lib, "d3d12.lib")
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "ole32.lib")
 
 namespace
 {
@@ -667,6 +673,76 @@ namespace
 	}
 }
 
+namespace
+{
+	// ---- install checks for a black screen (Screen::MissingFiles, Screen::GraphicsMods) ----
+
+	bool FileExists(const std::wstring& a_path)
+	{
+		const DWORD a = GetFileAttributesW(a_path.c_str());
+		return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+	}
+
+	bool AnyFile(const std::wstring& a_pattern)
+	{
+		WIN32_FIND_DATAW fd{};
+		const HANDLE     h = FindFirstFileW(a_pattern.c_str(), &fd);
+		if (h == INVALID_HANDLE_VALUE) {
+			return false;
+		}
+		FindClose(h);
+		return true;
+	}
+
+	// the folder Starfield.exe is in
+	std::wstring GameDir()
+	{
+		wchar_t     buf[MAX_PATH];
+		const DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);
+		if (!n || n >= MAX_PATH) {
+			return {};
+		}
+		std::wstring s(buf, n);
+		const auto   slash = s.find_last_of(L"\\/");
+		return slash == std::wstring::npos ? std::wstring{} : s.substr(0, slash);
+	}
+
+	std::wstring DocsData()
+	{
+		PWSTR docs = nullptr;
+		if (FAILED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &docs))) {
+			return {};
+		}
+		std::wstring dir = docs;
+		CoTaskMemFree(docs);
+		return dir + L"\\My Games\\Starfield\\Data";
+	}
+
+	std::wstring Widen(const char* a_utf8)
+	{
+		const int n = MultiByteToWideChar(CP_UTF8, 0, a_utf8, -1, nullptr, 0);
+		if (n <= 1) {
+			return {};
+		}
+		std::wstring w(std::size_t(n - 1), L'\0');
+		MultiByteToWideChar(CP_UTF8, 0, a_utf8, -1, w.data(), n);
+		return w;
+	}
+
+	// a module of this name loaded from inside the game folder (a proxy DLL put there by a mod), not from System32
+	bool ProxyLoaded(const wchar_t* a_name, const std::wstring& a_game)
+	{
+		const HMODULE m = GetModuleHandleW(a_name);
+		if (!m || a_game.empty()) {
+			return false;
+		}
+		wchar_t     buf[MAX_PATH];
+		const DWORD n = GetModuleFileNameW(m, buf, MAX_PATH);
+		return n && n < MAX_PATH && n > a_game.size() && _wcsnicmp(buf, a_game.c_str(), a_game.size()) == 0 &&
+		       (buf[a_game.size()] == L'\\' || buf[a_game.size()] == L'/');
+	}
+}
+
 namespace Screen
 {
 	bool Install(std::uint32_t a_width, std::uint32_t a_height, LogFn a_log)
@@ -783,6 +859,64 @@ namespace Screen
 		d.height = g_nearH;
 		d.format = g_nearFmt;
 		return d;
+	}
+
+	std::string MissingFiles(const char* a_mesh)
+	{
+		const auto game = GameDir();
+		if (game.empty()) {
+			return {};
+		}
+		const auto data = game + L"\\Data";
+		if (AnyFile(data + L"\\StarPhoneProMax - *.ba2")) {
+			return {};  // packed: the archive's contents are not checked
+		}
+		const auto docs = DocsData();
+		std::vector<std::wstring> files{ L"Textures\\PhoneTest\\PhoneScreenTest.dds" };
+		if (a_mesh && *a_mesh) {
+			files.push_back(L"Meshes\\" + Widen(a_mesh));
+		}
+		std::string missing;
+		for (const auto& f : files) {
+			if (FileExists(data + L"\\" + f) || (!docs.empty() && FileExists(docs + L"\\" + f))) {
+				continue;
+			}
+			const auto slash = f.find_last_of(L"\\/");
+			const auto name = f.substr(slash == std::wstring::npos ? 0 : slash + 1);
+			if (!missing.empty()) missing += ", ";
+			for (const wchar_t c : name) missing += c < 0x80 ? char(c) : '?';  // our file names are ASCII
+			Log("black screen check: %ls is in neither %ls nor %ls", f.c_str(), data.c_str(), docs.c_str());
+		}
+		return missing;
+	}
+
+	std::string GraphicsMods()
+	{
+		const auto game = GameDir();
+		if (game.empty()) {
+			return {};
+		}
+		std::string found;
+		auto add = [&](const char* a_name) {
+			if (found.find(a_name) != std::string::npos) return;
+			if (!found.empty()) found += ", ";
+			found += a_name;
+		};
+		if (AnyFile(game + L"\\OptiScaler.ini") || GetModuleHandleW(L"OptiScaler.dll") || GetModuleHandleW(L"OptiScaler.asi")) add("OptiScaler");
+		if (AnyFile(game + L"\\ReShade.ini") || AnyFile(game + L"\\*.addon64") || GetModuleHandleW(L"ReShade64.dll")) add("ReShade");
+		if (AnyFile(game + L"\\dlssg_to_fsr3*.dll")) add("DLSS-to-FSR3 frame generation");
+		// any other D3D12 / DXGI proxy in the game folder (Starfield's own D3D12 runtime is D3D12\D3D12Core.dll)
+		for (const wchar_t* dll : { L"dxgi.dll", L"d3d12.dll", L"d3d11.dll" }) {
+			if (ProxyLoaded(dll, game)) {
+				char name[32];
+				std::snprintf(name, sizeof(name), "%ls", dll);
+				add(name);
+			}
+		}
+		if (!found.empty()) {
+			Log("black screen check: graphics mods in the game folder: %s", found.c_str());
+		}
+		return found;
 	}
 
 	void SetMarker(std::uint32_t a_count)

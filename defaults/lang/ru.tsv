@@ -653,6 +653,12 @@ QQ音乐	QQ Music	QQ Music
 详情见 PhoneTest.log	Подробности в PhoneTest.log	Details in PhoneTest.log
 手机黑屏：游戏没有加载手机屏幕贴图	Чёрный экран телефона: игра не загрузила текстуру экрана	Phone screen is black: the game never loaded the phone's screen texture
 可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装	Возможен конфликт с графическим модом (OptiScaler, генерация кадров, ReShade) или файл текстуры не установлен	Possibly a conflict with a graphics mod (OptiScaler, frame generation, ReShade), or the texture file is not installed
+手机黑屏：StarPhoneProMax.esm 没有启用	Чёрный экран телефона: StarPhoneProMax.esm не включён	Phone screen is black: StarPhoneProMax.esm is not enabled
+在加载顺序（创作 > 加载顺序，或 mod 管理器）里启用它，再读档	Включите его в порядке загрузки (Творения > Порядок загрузки или менеджер модов) и загрузите сохранение снова	Enable it in your load order (Creations > Load Order, or your mod manager), then load the save again
+手机黑屏：找不到 %s	Чёрный экран телефона: не найден %s	Phone screen is black: %s not found
+重新安装 StarPhone，Data 里的 Textures 和 Meshes 文件夹都要装上	Переустановите StarPhone вместе с папками Textures и Meshes в Data	Reinstall StarPhone, including its Textures and Meshes folders in Data
+手机黑屏：图形 mod 可能挡住了屏幕贴图（%s）	Чёрный экран телефона: графический мод мог скрыть текстуру экрана (%s)	Phone screen is black: a graphics mod may be hiding its texture (%s)
+暂时移除它再试；仍然黑屏请提供 PhoneTest.log	Временно уберите его и попробуйте снова; если экран останется чёрным, пришлите PhoneTest.log	Remove it for a test; if the screen stays black, please send PhoneTest.log
 电量低	Батарея садится	Low battery
 剩余 20%。到哨站、家园飞船或房产用“充电”充满。	Осталось 20%. Зарядите телефон на аванпосте, на своём корабле или в доме.	20% left. Use Charge at an outpost, your home ship or a house.
 剩余 5%，手机即将关机。	Осталось 5%. Телефон скоро выключится.	5% left. The phone will shut down soon.

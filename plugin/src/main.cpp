@@ -654,7 +654,8 @@ namespace
 
 	// black screen check: a few seconds after an open the screen texture must be ours, else tell the player why
 	std::chrono::steady_clock::time_point g_screenCheckAt{};
-	bool                                  g_blackWarned = false;  // once per game session
+	int                                   g_blackWarnings = 0;  // told the player this session (HUD notices pass quickly)
+	constexpr int                         kMaxBlackWarnings = 3;
 
 	// Returns true when the engine performed the action.
 	bool Perform(const Binding& a_b)
@@ -1148,11 +1149,12 @@ namespace
 	}
 
 	// The phone is out but its screen texture was never caught: the screen is black. The phone's own dialogs are drawn
-	// on that screen, so the reason goes to the game's HUD (two notifications: what happened, what to do), once.
+	// on that screen, so the reason goes to the game's HUD (two notifications: what happened, what to do). The notices
+	// pass quickly: told again on the next black opens, up to kMaxBlackWarnings times a session.
 	void CheckBlackScreen()
 	{
 		using tp = std::chrono::steady_clock::time_point;
-		if (g_blackWarned || !g_open || g_screenCheckAt == tp{} || std::chrono::steady_clock::now() < g_screenCheckAt) {
+		if (g_blackWarnings >= kMaxBlackWarnings || !g_open || g_screenCheckAt == tp{} || std::chrono::steady_clock::now() < g_screenCheckAt) {
 			return;
 		}
 		g_screenCheckAt = tp{};
@@ -1168,7 +1170,6 @@ namespace
 			REX::INFO("black screen check: no screen texture yet, looking again in 6 s");
 			return;
 		}
-		g_blackWarned = true;
 		char        what[256];
 		const char* fix = "";
 		switch (d.cause) {
@@ -1184,11 +1185,35 @@ namespace
 			std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：屏幕组件无法启动（D3D12）"));
 			fix = Tr("详情见 PhoneTest.log");
 			break;
-		default:
-			std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：游戏没有加载手机屏幕贴图"));
-			fix = Tr("可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装");
+		default: {
+			// nothing like the texture was made: find out why where it can be checked (load order, files, graphics mods)
+			auto*             anio = PhoneANIO();
+			const std::string mesh = anio && anio->model.c_str() ? anio->model.c_str() : "";
+			std::string       lower = mesh;
+			std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+			if (anio && lower.find("phonetest") == std::string::npos) {
+				// the vanilla data slate (F11 model cycling): it has its own screen, nothing to tell
+				REX::INFO("black screen check: the phone model is '{}', not a StarPhone model; no notice", mesh);
+				return;
+			}
+			std::string files, mods;
+			if (!anio) {
+				std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：StarPhoneProMax.esm 没有启用"));
+				fix = Tr("在加载顺序（创作 > 加载顺序，或 mod 管理器）里启用它，再读档");
+			} else if (files = Screen::MissingFiles(mesh.c_str()); !files.empty()) {
+				std::snprintf(what, sizeof(what), Tr("手机黑屏：找不到 %s"), files.c_str());
+				fix = Tr("重新安装 StarPhone，Data 里的 Textures 和 Meshes 文件夹都要装上");
+			} else if (mods = Screen::GraphicsMods(); !mods.empty()) {
+				std::snprintf(what, sizeof(what), Tr("手机黑屏：图形 mod 可能挡住了屏幕贴图（%s）"), mods.c_str());
+				fix = Tr("暂时移除它再试；仍然黑屏请提供 PhoneTest.log");
+			} else {
+				std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：游戏没有加载手机屏幕贴图"));
+				fix = Tr("可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装");
+			}
 			break;
 		}
+		}
+		++g_blackWarnings;
 		static constexpr const char* kCauses[] = { "captured", "no hooks", "downscaled", "converted", "not seen" };
 		REX::WARN("black screen: {} (look-alike {}x{} format {}); told the player: {} / {}", kCauses[int(d.cause)], d.width, d.height,
 			d.format, what, fix);

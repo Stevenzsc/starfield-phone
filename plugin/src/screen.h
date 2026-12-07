@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 struct ID3D12CommandQueue;
 struct ID3D12Resource;
@@ -30,6 +31,14 @@ namespace Screen
 		int           format = 0;             // its DXGI_FORMAT
 	};
 	Diagnosis Diagnose();
+
+	// For a kNotSeen diagnosis, what can be checked from here (both only look at files and loaded modules):
+	// the phone files the screen needs (a_mesh: the phone model's path under Meshes) that are neither in the game's
+	// Data nor in Documents\My Games\Starfield\Data, as "PhoneScreenTest.dds, ..." ("" when all are there, or when a
+	// "StarPhoneProMax - *.ba2" archive holds them)
+	std::string MissingFiles(const char* a_mesh);
+	// graphics mods that sit between the game and D3D12, found in the game folder: "OptiScaler, ReShade" ("" if none)
+	std::string GraphicsMods();
 
 	// The direct queue the game submits most command lists to (AddRef'd; nullptr if none seen yet).
 	ID3D12CommandQueue* MainQueue();
