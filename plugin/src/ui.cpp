@@ -728,7 +728,7 @@ namespace
 			OS::Card       card;
 			const bool     have = a.GetCard(card);
 			const int      ip = std::max(4, int(r.h * 0.09f));
-			const float    tf = std::max(9.0f, r.h * 0.15f), mf = std::max(11.0f, r.h * 0.21f), sf = std::max(9.0f, r.h * 0.155f);
+			const float    tf = std::max(9.0f, r.h * 0.17f), mf = std::max(11.0f, r.h * 0.25f), sf = std::max(9.0f, r.h * 0.17f);
 			const int      inner = r.w - 2 * ip;
 			const int      icon = card.icon ? card.icon : a.info.icon;
 			int            tx = r.x + ip;

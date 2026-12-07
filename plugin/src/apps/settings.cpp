@@ -196,7 +196,7 @@ namespace
 			const auto  apps = CardApps();
 			const auto  picked = Picked();
 			const float nf = std::max(11.0f, H * 0.032f);
-			TextCentered(c, c.w / 2, y, m_full ? Tr("最多显示 4 个，先隐藏一个") : Tr("显示在第一页的应用上方，按选择的顺序排列"), nf, m_full ? kWarn : kDim);
+			Text(c, pad, y, Fit(m_full ? Tr("最多显示 4 个，先隐藏一个") : Tr("显示在第一页的应用上方，按选择的顺序排列"), nf, c.w - 2 * pad).c_str(), nf, m_full ? kWarn : kDim);
 			y += int(nf * 1.8f);
 			if (apps.empty()) return;
 			m_widgetSel = std::clamp(m_widgetSel, 0, int(apps.size()) - 1);
