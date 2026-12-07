@@ -17,6 +17,7 @@
 #include "web.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -195,6 +196,43 @@ namespace
 			m_back.clear();
 			m_row = 0;
 			m_col = 0;
+		}
+
+		// home widget: the newest SolNet mail and the unread count; Enter on it opens the inbox
+		bool HasCard() const override { return true; }
+		void CardWants(std::vector<std::string>& a_topics) const override { a_topics.emplace_back("info:mail"); }
+		bool GetCard(OS::Card& a_card) const override
+		{
+			bool        fresh = false;
+			const auto& rows = Ui::InfoRows(Ui::Info::kMail, &fresh);
+			if (!fresh || rows.empty()) return false;
+			auto get = [&](const char* a_key) {
+				for (const auto& r : rows) {
+					if (r.label == a_key) return r.value;
+				}
+				return std::string{};
+			};
+			a_card.icon = 0xE715;  // Mail
+			if (const int unread = std::atoi(get("unread").c_str()); unread > 0) {
+				std::string n = Tr("{n} 封未读");
+				if (const auto at = n.find("{n}"); at != std::string::npos) n.replace(at, 3, std::to_string(unread));
+				a_card.title = std::string(Label() ? Label() : Tr(info.nameZh)) + " · " + n;
+			}
+			const auto subject = get("subject");
+			if (subject.empty()) {
+				a_card.text = Tr("没有未读邮件");
+				return true;
+			}
+			a_card.text = (get("read") == "1" ? "" : "● ") + subject;
+			const auto from = get("from"), date = get("date");
+			a_card.sub = from + (date.empty() ? "" : " · " + date);
+			return true;
+		}
+		void OnCardOpen() override
+		{
+			if (!Online()) return;  // offline: the start page says so
+			WebLoc to;
+			if (WebResolve(m_cur, "mail:", to)) Go(std::move(to), false);
 		}
 
 		void Wants(std::vector<std::string>& a_topics) const override

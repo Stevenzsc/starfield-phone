@@ -1917,6 +1917,13 @@ namespace
 		});
 		OS::Provide("info:", [](const std::string& a_topic) {
 			const auto page = a_topic.substr(5);
+			if (page == "mail") {  // SolNet's home widget: unread mails and the newest one
+				const double hours = Stats::NetHours();
+				const auto   m = Net::LatestMail(hours);
+				Ui::SetInfo(Ui::Info::kMail, { { "unread", std::to_string(Net::UnreadMail(hours)) }, { "subject", m.subject }, { "from", m.from },
+					{ "date", m.date }, { "read", m.read ? "1" : "0" } });
+				return 2000;
+			}
 			if (page == "card") {  // Profile's home widget: where, the planet's temperature and gravity, credits
 				const auto geo = Stats::CurrentGeo();
 				float      celsius = NAN, atm = NAN, g = NAN;

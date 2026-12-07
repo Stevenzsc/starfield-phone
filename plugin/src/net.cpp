@@ -722,6 +722,19 @@ namespace Net
 		return out;
 	}
 
+	MailHead LatestMail(double a_maxHours)
+	{
+		auto head = [&](std::uint64_t a_n, const MailDef& a_def, const std::string& a_a, const std::string& a_b, const std::string& a_date) {
+			const std::initializer_list<std::pair<const char*, std::string>> vars = { { "a", a_a }, { "b", a_b } };
+			return MailHead{ Fill(L(a_def.subject), vars), Fill(L(a_def.from), vars), a_date, g_read.count(a_n) != 0 };
+		};
+		for (auto it = g_mails.rbegin(); it != g_mails.rend(); ++it) {
+			if (it->kind == "daily" || !Visible(*it, a_maxHours)) continue;
+			if (const auto* d = MailDefOf(it->kind)) return head(it->n, *d, it->a, it->b, it->date);
+		}
+		return head(0, *MailDefOf("welcome"), "", "", "");
+	}
+
 	std::vector<Web::Block> Inbox(double a_maxHours)
 	{
 		std::vector<Web::Block> out;

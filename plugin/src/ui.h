@@ -94,8 +94,11 @@ namespace Ui
 		kMap,
 		kOutposts,
 		kCard,  // Profile's home widget ("info:card"): rows place, where, weather, credits (label = key)
+		kMail,  // SolNet's home widget ("info:mail"): rows unread, subject, from, date, read (label = key)
 	};
 	void SetInfo(Info a_page, std::vector<InfoRow> a_rows);  // empty = not available
+	// the rows of a page and whether they came since it was last asked for (OS lock held)
+	const std::vector<InfoRow>& InfoRows(Info a_page, bool* a_fresh = nullptr);
 
 	// ---- Contacts app (crew of the home ship) ----
 	struct Contact

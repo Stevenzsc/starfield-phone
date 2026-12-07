@@ -36,6 +36,13 @@ namespace Net
 	void Daily(const Ctx& a_ctx);
 
 	int UnreadMail(double a_maxHours);
+	// the newest mail shown in the inbox (the welcome mail when there is no other): subject, sender, date
+	struct MailHead
+	{
+		std::string subject, from, date;
+		bool        read = false;
+	};
+	MailHead LatestMail(double a_maxHours);
 
 	std::vector<Web::Block> Forum(double a_maxHours);                             // "@forum"
 	std::vector<Web::Block> Board(const std::string& a_id, double a_maxHours);    // "@board:<id>"

@@ -100,6 +100,7 @@ namespace
 	};
 
 	OS::App* g_openApp = nullptr;  // the app on screen (OnOpen sent, OnClose not yet), g_lock
+	bool     g_fromCard = false;   // the app being launched was opened from its home widget card
 	int      g_charge = 0;         // tile of the Charge app (an empty battery shows only it)
 
 	OS::App& AppOf(int a_tile) { return *OS::Apps()[std::size_t(a_tile)]; }
@@ -1079,6 +1080,7 @@ namespace Ui
 					if (it == apps.end()) return;
 					st.openedApp = int(it - apps.begin());
 					if (st.openedApp < kMaxTiles) g_tiles[st.openedApp] = g_cards[st.widgetSel];
+					g_fromCard = true;
 				} else {
 					st.openedApp = std::clamp(st.homeSel, 0, n - 1);
 				}
@@ -1118,9 +1120,15 @@ namespace Ui
 			if (shown) {
 				shown->ResetNav();
 				shown->OnOpen();
+				if (g_fromCard) {
+					const auto pending = g_pending;  // the launch zoom, not the app's own page slide
+					shown->OnCardOpen();
+					g_pending = pending;
+				}
 			}
 			g_openApp = shown;
 		}
+		g_fromCard = false;
 		++g_version;
 	}
 

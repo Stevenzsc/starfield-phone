@@ -33,8 +33,8 @@ namespace
 	constexpr Tab kMapTabs[] = { { Info::kMap, "info:map", "星图", "暂无数据" } };
 
 	// the last rows of each page (OS lock); a page shows "loading" until its rows arrive after it was opened
-	std::vector<Ui::InfoRow> g_rows[6];
-	bool                     g_fresh[6]{};
+	std::vector<Ui::InfoRow> g_rows[7];
+	bool                     g_fresh[7]{};
 
 	class InfoApp final : public OS::App
 	{
@@ -189,6 +189,15 @@ namespace Apps
 
 namespace Ui
 {
+	const std::vector<InfoRow>& InfoRows(Info a_page, bool* a_fresh)
+	{
+		static const std::vector<InfoRow> kNone;
+		const int i = int(a_page);
+		if (i <= 0 || i >= int(std::size(g_rows))) return kNone;
+		if (a_fresh) *a_fresh = g_fresh[i];
+		return g_rows[i];
+	}
+
 	void SetInfo(Info a_page, std::vector<InfoRow> a_rows)
 	{
 		std::lock_guard lk(OS::Lock());

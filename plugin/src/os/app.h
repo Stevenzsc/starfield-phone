@@ -84,6 +84,8 @@ namespace OS
 		virtual bool HasCard() const { return false; }
 		virtual bool GetCard(Card&) const { return false; }
 		virtual void CardWants(std::vector<std::string>&) const {}
+		// opened by Enter on its card, right after OnOpen: may go straight to the card's page (Push is fine here)
+		virtual void OnCardOpen() {}
 
 		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
 		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system
