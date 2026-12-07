@@ -124,6 +124,10 @@
 ，	、	, 
 GPS 无信号	GPS信号なし	GPS no signal
 查看	表示	View
+档案	プロフィール	Profile
+%d 条未读	未読 %d 件	%d unread
+消息	メッセージ	Messages
+没有消息	メッセージはありません	No messages
 开	オン	On
 关	オフ	Off
 新任务目标	新しい目標	New objectives
@@ -136,8 +140,6 @@ GPS 无信号	GPS信号なし	GPS no signal
 最多保留	最大保存数	Keep at most
 确认清除	消去を確認	Confirm
 全部清除	すべて消去	Clear all
-消息	メッセージ	Messages
-没有消息	メッセージはありません	No messages
 任务目标更新、升级会出现在这里	ミッション目標の更新やレベルアップがここに表示されます	Quest updates and level-ups appear here
 乐	♪	♪
 停	II	II
@@ -148,6 +150,9 @@ GPS 无信号	GPS信号なし	GPS no signal
 无法读取系统媒体	システムメディアを読み込めません	Can't read the system's media
 没有正在播放的媒体	再生中のメディアはありません	Nothing is playing
 在 Spotify、网易云音乐、浏览器等应用里播放后，会显示在这里。	Spotify、NetEase Cloud Music、ブラウザなどで再生すると、ここに表示されます。	Play something in Spotify, NetEase Cloud Music, a browser or another app and it shows up here.
+未在播放	再生していません	Nothing playing
+播放中	再生中	Playing
+已暂停	一時停止中	Paused
 切歌	次の曲	Next
 暂停	一時停止	Pause
 播放	再生	Play
@@ -155,7 +160,6 @@ GPS 无信号	GPS信号なし	GPS no signal
 音乐	ミュージック	Music
 未播放	停止中	Stopped
 正在播放	再生中	Playing
-已暂停	一時停止中	Paused
 音量 %d%%	音量 %d%%	Volume %d%%
 音量 100%	音量 100%	Volume 100%
 接下来	次に再生	Up next
@@ -166,9 +170,10 @@ GPS 无信号	GPS信号なし	GPS no signal
 随机播放	シャッフル	Shuffle
 系统媒体	システムメディア	System media
 本地音乐	マイミュージック	My music
-详情	詳細	Details
-任务	ミッション	Quests
 没有进行中的任务	進行中のミッションはありません	No active quests
+%d 个进行中	進行中 %d 件	%d active
+任务	ミッション	Quests
+详情	詳細	Details
 任务详情	ミッション詳細	Quest details
 取消追踪	追跡解除	Untrack
 追踪	追跡	Track
@@ -243,6 +248,11 @@ TA 的点评	この人のレビュー	Their reviews
 扫描中…	スキャン中…	Scanning…
 附近没有发现生命体	周辺に生命反応はありません	No life signs nearby
 语言	言語	Language
+显示 / 隐藏	表示 / 非表示	Show / hide
+桌面小插件	ホームウィジェット	Home widgets
+最多显示 4 个，先隐藏一个	最大 4 個：先に 1 つ非表示に	Four at most: hide one first
+显示在第一页的应用上方，按选择的顺序排列	1 ページ目のアプリの上に、選んだ順で表示	Shown above the apps on the first page, in the order picked
+显示 · 第 %d 个	表示 · %d 番目	Shown · #%d
 全部重置	すべてリセット	Reset all
 还没有应用请求过权限	権限を要求したアプリはまだありません	No app has asked for a permission yet
 按 Enter 全部重置，应用下次会重新询问	Enterですべてリセット。アプリは次回また確認します	Enter resets them all; apps ask again next time
@@ -287,7 +297,6 @@ TA 的点评	この人のレビュー	Their reviews
 星图	星図	Star Map
 相机	カメラ	Camera
 哨站	前哨基地	Outposts
-档案	プロフィール	Profile
 支持拼音首字母	単語またはピンイン頭文字	Words or pinyin initials
 网站	サイト	Sites
 资讯	ニュース・情報	News & info

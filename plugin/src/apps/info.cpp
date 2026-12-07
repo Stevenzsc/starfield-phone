@@ -33,8 +33,8 @@ namespace
 	constexpr Tab kMapTabs[] = { { Info::kMap, "info:map", "星图", "暂无数据" } };
 
 	// the last rows of each page (OS lock); a page shows "loading" until its rows arrive after it was opened
-	std::vector<Ui::InfoRow> g_rows[5];
-	bool                     g_fresh[5]{};
+	std::vector<Ui::InfoRow> g_rows[6];
+	bool                     g_fresh[6]{};
 
 	class InfoApp final : public OS::App
 	{
@@ -150,6 +150,30 @@ namespace
 		int                  m_scroll = 0;  // first row shown
 
 		const Tab& Shown() const { return m_tabs[std::size_t(m_tab)]; }
+
+	public:
+		// home widget (Profile only): where the player is, the planet's temperature and gravity, credits
+		bool HasCard() const override { return m_tabs.size() > 1; }
+		void CardWants(std::vector<std::string>& a_topics) const override { a_topics.emplace_back("info:card"); }
+		bool GetCard(OS::Card& a_card) const override
+		{
+			const auto& rows = g_rows[int(Info::kCard)];
+			if (!g_fresh[int(Info::kCard)] || rows.empty()) return false;
+			auto get = [&](const char* a_key) {
+				for (const auto& r : rows) {
+					if (r.label == a_key) return r.value;
+				}
+				return std::string{};
+			};
+			const auto place = get("place"), where = get("where"), weather = get("weather"), credits = get("credits");
+			a_card.title = where.empty() ? std::string{} : std::string(Tr("档案")) + " · " + where;
+			a_card.text = place.empty() ? std::string(Tr("位置未知")) : place;
+			a_card.sub = weather;
+			if (!credits.empty()) a_card.sub += (a_card.sub.empty() ? "" : " · ") + credits + " cr";
+			return true;
+		}
+
+	private:
 		void       Reload() { g_fresh[int(Shown().page)] = false; }  // "loading" until the game side answers
 	};
 

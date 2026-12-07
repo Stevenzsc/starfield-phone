@@ -1,6 +1,7 @@
 #pragma once
 
 #include <span>
+#include <string>
 
 // Settings service: the phone's settings (Settings app, Music volume), saved in PhoneTest.ini by the game side.
 // Get / Set with the OS lock held. A change made on the phone calls Changed(): the saver set with SetSaver then runs
@@ -39,7 +40,11 @@ namespace Svc::Settings
 		int  scanRange = 1;  // index into kScanRanges
 		bool scanDead = true;
 		bool scanOthers = true;  // neither hostile nor crew
+		// home-screen widgets (Settings > Home widgets): app ids in the order shown, comma separated, kMaxWidgets at most
+		std::string widgets = "music,quests,messages,profile";
 	};
+
+	inline constexpr int kMaxWidgets = 4;
 
 	inline constexpr int   kShopRepeatMinutes[] = { 5, 15, 30, 60 };
 	inline constexpr int   kMsgKeep[] = { 50, 100, 200 };

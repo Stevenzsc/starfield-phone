@@ -77,6 +77,7 @@ namespace
 	constexpr int kMaxTiles = 96;  // six home pages of 16
 	int           g_homeCols = 4;  // tile columns of the last drawn home screen (g_lock)
 	int           g_homeRows = 4;  // tile rows of one home page (g_lock); more apps go on further pages
+	IRect         g_cards[Svc::Settings::kMaxWidgets]{};  // widget cards of the last drawn first home page (g_lock)
 
 	struct State
 	{
@@ -86,6 +87,7 @@ namespace
 		// navigation
 		int page = 0;      // Page
 		int homeSel = 0;   // selected tile on the home screen
+		int widgetSel = -1;  // selected widget card on the first home page (-1: a tile is selected)
 		int openedApp = 0; // tile (index in OS::Apps) of the app on screen
 		// safe area (fractions of the upright screen)
 		float insetL = 0, insetT = 0, insetR = 0, insetB = 0;
@@ -584,6 +586,59 @@ namespace Kit
 namespace
 {
 
+	// the widgets picked in Settings (Svc::Settings::Values::widgets), apps that offer a card; OS lock held
+	std::vector<OS::App*> HomeWidgets()
+	{
+		std::vector<OS::App*> out;
+		const std::string&    list = Svc::Settings::Get().widgets;
+		std::size_t           at = 0;
+		while (at <= list.size() && int(out.size()) < Svc::Settings::kMaxWidgets) {
+			const auto comma = list.find(',', at);
+			const auto id = list.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
+			if (OS::App* a = id.empty() ? nullptr : OS::Find(id.c_str()); a && a->HasCard() && std::find(out.begin(), out.end(), a) == out.end())
+				out.push_back(a);
+			if (comma == std::string::npos) break;
+			at = comma + 1;
+		}
+		return out;
+	}
+
+	// The home pages: rows of cols tiles. The widget cards (two tile columns wide, one tile row high) take the top
+	// rows of the first page, so it holds fewer tiles. Screen rows count from the top of the grid, cards included.
+	struct HomeGrid
+	{
+		int n = 0, cols = 4, rows = 4;  // tiles, tile columns, rows of a page
+		int nW = 0, wCols = 2, wRows = 0;  // cards, cards in a row, rows they take
+		int Cap0() const { return cols * (rows - wRows); }
+		int Cap() const { return cols * rows; }
+		int Pages() const { return n <= Cap0() ? 1 : 1 + (n - Cap0() + Cap() - 1) / Cap(); }
+		int PageOf(int i) const { return i < Cap0() ? 0 : 1 + (i - Cap0()) / Cap(); }
+		int Start(int p) const { return p == 0 ? 0 : Cap0() + (p - 1) * Cap(); }
+		int Top(int p) const { return p == 0 ? wRows : 0; }  // screen rows above the page's tiles
+		int Count(int p) const { return std::clamp(n - Start(p), 0, p == 0 ? Cap0() : Cap()); }
+	};
+
+	HomeGrid MakeGrid(int a_widgets)
+	{
+		HomeGrid g;
+		g.n = std::min(int(OS::Apps().size()), kMaxTiles);
+		g.cols = g_homeCols;
+		g.rows = g_homeRows;
+		g.wCols = std::max(1, g.cols / 2);
+		g.wRows = a_widgets > 0 ? std::min(g.rows - 1, (a_widgets + g.wCols - 1) / g.wCols) : 0;
+		g.nW = std::min(a_widgets, g.wRows * g.wCols);
+		return g;
+	}
+
+	// what the screen shows changes with this: the app's Seq, on the home screen the widget apps' (OS lock held)
+	unsigned ShownSeq(const State& s)
+	{
+		if (s.page == kAppPage) return AppOf(s.openedApp).Seq();
+		unsigned seq = 0, k = 1;
+		for (const auto* a : HomeWidgets()) seq += a->Seq() * (k += 2);
+		return seq;
+	}
+
 	void DrawHome(Canvas& c, const State& s, int a_y)
 	{
 		const float H = float(c.h), W = float(c.w);
@@ -614,16 +669,19 @@ namespace
 		Rect(c, pad, rule, c.w - 2 * pad, 1, kLine);
 
 		// app tiles, sharp corners; the selection is filled white with dark content. Pages of 4 x 4 (portrait) or
-		// 8 x 2 (landscape) tiles, six pages at most: the page of the selected tile is shown, dots under the grid tell the pages
+		// 8 x 2 (landscape) tiles, six pages at most, the widget cards on top of the first: the page of the selection is
+		// shown, dots under the grid tell the pages
 		const bool  landscape = W > H * 1.3f;
 		const int   cols = landscape ? 8 : 4;
 		const int   rows = landscape ? 2 : 4;
-		g_homeCols = cols;  // Input moves Up / Down by a row of this grid
+		g_homeCols = cols;  // Input moves by this grid
 		g_homeRows = rows;
-		const int   perPage = cols * rows;
-		const int   pages = std::max(1, (nApps + perPage - 1) / perPage);
-		const int   pageNo = std::clamp(s.homeSel / perPage, 0, pages - 1);
-		const int   first = pageNo * perPage, last = std::min(nApps, first + perPage);
+		const auto     widgets = HomeWidgets();
+		const HomeGrid grid = MakeGrid(int(widgets.size()));
+		const int      pages = grid.Pages();
+		const int      pageNo = s.widgetSel >= 0 && grid.nW > 0 ? 0 : std::clamp(grid.PageOf(std::clamp(s.homeSel, 0, nApps - 1)), 0, pages - 1);
+		const int      first = grid.Start(pageNo), last = first + grid.Count(pageNo);
+		const int      top = grid.Top(pageNo);
 		const int   dotsH = pages > 1 ? int(H * 0.035f) : 0;
 		const float labelF = std::max(11.0f, H * 0.034f);
 		const int   labelH = int(labelF * 1.7f);
@@ -635,22 +693,61 @@ namespace
 		// columns spread over the width, so labels have room when the tiles are height-limited
 		const int   pitch = (c.w - 2 * pad + gapX) / cols;
 		const int   gx = pad + (pitch - gapX - tile) / 2;
+		const int   rowStep = tile + labelH + gapY;
+		// widget cards: two columns wide, a tile and its label high
+		const int nCards = pageNo == 0 ? grid.nW : 0;
+		for (int w = 0; w < nCards; ++w) {
+			const int x = pad + (w % grid.wCols) * 2 * pitch, y = gridTop + (w / grid.wCols) * rowStep;
+			g_cards[w] = { x, y, 2 * pitch - gapX, tile + labelH - int(labelF * 0.2f) };
+			Rect(c, x, y, g_cards[w].w, g_cards[w].h, kPanel, 0.9f);
+			Frame(c, x, y, g_cards[w].w, g_cards[w].h, 1, kLine);
+		}
 		// tiles first, then the (moving) selection box over them, then icons and labels
 		for (int i = first; i < last; ++i) {
-			const int col = (i - first) % cols, row = (i - first) / cols;
+			const int col = (i - first) % cols, row = top + (i - first) / cols;
 			const int x = gx + col * pitch;
-			const int y = gridTop + row * (tile + labelH + gapY);
+			const int y = gridTop + row * rowStep;
 			g_tiles[i] = { x, y, tile, tile };
 			Rect(c, x, y, tile, tile, kPanel, 0.9f);
 			Frame(c, x, y, tile, tile, 1, kLine);
 		}
-		const FRect box = SelBox(kHome, g_tiles[std::clamp(s.homeSel, 0, nApps - 1)]);
+		const bool  onCard = s.widgetSel >= 0 && s.widgetSel < nCards;
+		const FRect box = SelBox(kHome, onCard ? g_cards[s.widgetSel] : g_tiles[std::clamp(s.homeSel, 0, nApps - 1)]);
 		Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 		// page dots
 		if (pages > 1) {
 			const float r = std::max(2.0f, H * 0.0055f), gap = r * 3.2f;
 			const float cx0 = W / 2.0f - gap * float(pages - 1) / 2.0f, cy = float(bottom) - float(dotsH) * 0.55f;
 			for (int p = 0; p < pages; ++p) Disc(c, cx0 + gap * float(p), cy, r, p == pageNo ? kText : kLine);
+		}
+		// card contents: icon and title, the main line, a dim line, the bar
+		for (int w = 0; w < nCards; ++w) {
+			const OS::App& a = *widgets[std::size_t(w)];
+			const IRect&   r = g_cards[w];
+			const bool     sel = Covered(box, r.x, r.y, r.w, r.h);
+			OS::Card       card;
+			const bool     have = a.GetCard(card);
+			const int      ip = std::max(4, int(r.h * 0.09f));
+			const float    tf = std::max(9.0f, r.h * 0.15f), mf = std::max(11.0f, r.h * 0.21f), sf = std::max(9.0f, r.h * 0.155f);
+			const int      inner = r.w - 2 * ip;
+			const int      icon = card.icon ? card.icon : a.info.icon;
+			int            tx = r.x + ip;
+			if (icon && HasIcon(icon)) {
+				Icon(c, tx + int(tf * 0.55f), r.y + ip + int(tf * 0.62f), icon, tf * 1.15f, sel ? kSelText : kStripe[3]);
+				tx += int(tf * 1.5f);
+			}
+			const std::string title = !card.title.empty() ? card.title : std::string(a.Label() ? a.Label() : Tr(a.info.nameZh));
+			Text(c, tx, r.y + ip, Fit(title, tf, r.x + r.w - ip - tx).c_str(), tf, sel ? kSelText : kDim);
+			int y = r.y + ip + int(tf * 1.45f);
+			const std::string main = have ? card.text : std::string(Tr("读取中…"));
+			Text(c, r.x + ip, y, Fit(main, mf, inner).c_str(), mf, sel ? kSelText : kText);
+			y += int(mf * 1.3f);
+			if (!card.sub.empty() && y + int(sf) < r.y + r.h - ip / 2) Text(c, r.x + ip, y, Fit(card.sub, sf, inner).c_str(), sf, sel ? kSelText : kDim);
+			if (card.bar >= 0.0f) {
+				const int bh = std::max(2, int(r.h * 0.035f)), by = r.y + r.h - ip / 2 - bh;
+				Rect(c, r.x + ip, by, inner, bh, sel ? kSelText : kLine, 0.35f);
+				Rect(c, r.x + ip, by, int(float(inner) * std::clamp(card.bar, 0.0f, 1.0f)), bh, sel ? kSelText : kText);
+			}
 		}
 		for (int i = first; i < last; ++i) {
 			const OS::App& a = AppOf(i);
@@ -903,60 +1000,97 @@ namespace Ui
 		const int       before = st.page;
 		const int       n = std::min(int(OS::Apps().size()), kMaxTiles);
 		const int       cols = g_homeCols;  // as last drawn (8 in landscape)
-		const int       per = std::max(1, cols * g_homeRows);  // tiles on one home page
 		bool            launched = false;   // an app opened from the home screen by this key
 		g_navDir = 0;
 		if (Svc::Power::Percent() <= 0 && !(st.page == kAppPage && st.openedApp == g_charge)) ShowApp(g_charge);  // empty: only Charge
 		if (a_key == Key::kBackHold) {  // back to the open app's first page: open it again from the home screen
 			if (st.page == kHome || (AppOf(st.openedApp).Depth() == 1 && !SysUi::Open())) return;
 			st.homeSel = st.openedApp;
+			st.widgetSel = -1;
 			st.page = kHome;
 			a_key = Key::kEnter;
 		}
 		if (st.page == kHome) {
-			const int pageBefore = st.homeSel / per;
-			// Left / Right along a row; past a row's end the same row of the next page (the first page after the
-			// last), before its start the previous page's. Up / Down stay on the page.
-			const int pages = std::max(1, (n + per - 1) / per);
-			const int in = st.homeSel % per, row = in / cols, col = in % cols;
+			// Left / Right along a screen row; past its end the same row of the next page (the first after the last),
+			// before its start the previous page's. Up / Down stay on the page; on the first page Up from the top
+			// tiles goes to the widget cards.
+			const auto     widgets = HomeWidgets();
+			const HomeGrid g = MakeGrid(int(widgets.size()));
+			const int      pages = g.Pages();
+			if (st.widgetSel >= g.nW) st.widgetSel = g.nW - 1;
+			st.homeSel = std::clamp(st.homeSel, 0, std::max(0, n - 1));
+			const bool onCard = st.widgetSel >= 0;
+			const int  pageBefore = onCard ? 0 : g.PageOf(st.homeSel);
+			const int  in = st.homeSel - g.Start(pageBefore);
+			const int  row = onCard ? st.widgetSel / g.wCols : g.Top(pageBefore) + in / cols;  // screen row
+			const int  wc = onCard ? st.widgetSel % g.wCols : 0;
+			const int  col = in % cols;
+			// the first (a_last: last) item of screen row a_row on page a_page
+			auto place = [&](int a_page, int a_row, bool a_last) {
+				if (a_page == 0 && a_row < g.wRows && a_row * g.wCols < g.nW) {
+					const int first = a_row * g.wCols, lastW = std::min(g.nW, first + g.wCols) - 1;
+					st.widgetSel = a_last ? lastW : first;
+					return;
+				}
+				const int count = g.Count(a_page);
+				if (count <= 0) return;
+				const int used = (count + cols - 1) / cols;
+				const int r = std::clamp(a_row - g.Top(a_page), 0, used - 1);
+				st.widgetSel = -1;
+				st.homeSel = g.Start(a_page) + r * cols + (a_last ? std::min(cols - 1, count - 1 - r * cols) : 0);
+			};
 			switch (a_key) {
 			case Key::kLeft:
-				if (col > 0) {
-					--st.homeSel;
-				} else {
-					const int p = (pageBefore + pages - 1) % pages;
-					st.homeSel = std::min(n - 1, p * per + row * cols + cols - 1);
-				}
+				if (onCard && wc > 0) --st.widgetSel;
+				else if (!onCard && col > 0) --st.homeSel;
+				else place((pageBefore + pages - 1) % pages, row, true);
 				break;
 			case Key::kRight:
-				if (col < cols - 1 && st.homeSel + 1 < n) {
-					++st.homeSel;
-				} else {
-					const int p = (pageBefore + 1) % pages;
-					int       t = p * per + row * cols;
-					if (t > n - 1) t = (n - 1) - (n - 1 - p * per) % cols;  // that page is shorter: its last row
-					st.homeSel = t;
-				}
+				if (onCard && wc < g.wCols - 1 && st.widgetSel + 1 < g.nW) ++st.widgetSel;
+				else if (!onCard && col < cols - 1 && in + 1 < g.Count(pageBefore)) ++st.homeSel;
+				else place((pageBefore + 1) % pages, row, false);
 				break;
 			case Key::kUp:
-				if (in >= cols) st.homeSel -= cols;
+				if (onCard) {
+					if (st.widgetSel >= g.wCols) st.widgetSel -= g.wCols;
+				} else if (in >= cols) {
+					st.homeSel -= cols;
+				} else if (pageBefore == 0 && g.nW > 0) {
+					const int r = g.wRows - 1;
+					st.widgetSel = std::min(g.nW - 1, r * g.wCols + std::min(g.wCols - 1, col / 2));
+				}
 				break;
 			case Key::kDown:
-				if (in + cols < per) {
-					if (st.homeSel + cols < n) st.homeSel += cols;
-					else if ((n - 1) / cols > st.homeSel / cols && (n - 1) / per == pageBefore) st.homeSel = n - 1;  // short last row
+				if (onCard) {
+					if (st.widgetSel + g.wCols < g.nW) st.widgetSel += g.wCols;
+					else if (row + 1 < g.wRows) st.widgetSel = g.nW - 1;  // a short last row of cards
+					else if (g.Count(0) > 0) st.widgetSel = -1, st.homeSel = std::min(g.Count(0) - 1, wc * 2);
+				} else if (in + cols < g.Count(pageBefore)) {
+					st.homeSel += cols;
+				} else if ((g.Count(pageBefore) - 1) / cols > in / cols) {
+					st.homeSel = g.Start(pageBefore) + g.Count(pageBefore) - 1;  // short last row
 				}
 				break;
 			case Key::kEnter:
-				st.openedApp = std::clamp(st.homeSel, 0, n - 1);
+				if (onCard) {
+					// the card's app; the launch zooms from the card
+					const auto apps = OS::Apps();
+					const auto it = std::find(apps.begin(), apps.end(), widgets[std::size_t(st.widgetSel)]);
+					if (it == apps.end()) return;
+					st.openedApp = int(it - apps.begin());
+					if (st.openedApp < kMaxTiles) g_tiles[st.openedApp] = g_cards[st.widgetSel];
+				} else {
+					st.openedApp = std::clamp(st.homeSel, 0, n - 1);
+				}
 				st.page = kAppPage;
 				launched = true;
 				break;
 			default: return;
 			}
-			if (st.page == kHome && st.homeSel / per != pageBefore) {  // another home page slides in
+			const int pageAfter = st.widgetSel >= 0 ? 0 : g.PageOf(st.homeSel);
+			if (st.page == kHome && pageAfter != pageBefore) {  // another home page slides in
 				SelReset();
-				g_pending = st.homeSel / per > pageBefore ? Anim::kPush : Anim::kPop;
+				g_pending = pageAfter > pageBefore ? Anim::kPush : Anim::kPop;
 			}
 		} else if (SysUi::Open()) {  // the keyboard or a dialog over the app takes every key
 			if (!SysUi::Key(a_key)) return;
@@ -1156,13 +1290,13 @@ namespace Ui
 			g_bg.Resize(cw, ch);
 			FillBackground(g_bg);
 		}
-		static unsigned appSeq = 0;  // App::Seq of the app on screen at the last redraw
+		static unsigned appSeq = 0;  // App::Seq of the app on screen (home: of the widget cards) at the last redraw
 		static bool     musicPlaying = false;
 		const bool      nowPlaying = Music::Get().playing;
 		if (g_canvas.w != cw || g_canvas.h != ch || g_inner.w != iw || g_inner.h != ih || minute != g_drawnMinute ||
 			int(Svc::Time::Get().day) != g_drawnDay || g_version != g_drawnVersion || g_selMoving || nowPlaying != musicPlaying ||
-			(s.page == kAppPage && AppOf(s.openedApp).Seq() != appSeq)) {
-			appSeq = s.page == kAppPage ? AppOf(s.openedApp).Seq() : 0;
+			ShownSeq(s) != appSeq) {
+			appSeq = ShownSeq(s);
 			musicPlaying = nowPlaying;
 			const Rows before = g_rows;
 			bool       transition = false;
@@ -1331,7 +1465,11 @@ namespace OS
 				RunCommands();
 				return;  // feeds next frame (Feed would forget the open app's topics)
 			}
-			if (g_openApp) g_openApp->Wants(topics);
+			if (g_openApp) {
+				g_openApp->Wants(topics);
+			} else if (g_state.page == kHome) {
+				for (const auto* a : HomeWidgets()) a->CardWants(topics);  // the widget cards' data
+			}
 		}
 		Feed(topics);
 		RunCommands();

@@ -45,6 +45,7 @@ namespace
 		kAppList,  // built-in apps with options, external apps with settings (StarPhoneAPI), then "App permissions"
 		kPerms,    // what the player allowed or denied external apps (StarPhoneAPI Action)
 		kAppPage,  // a built-in app's options (OS::App::Options)
+		kWidgets,  // home widgets: which apps' cards the first home page shows
 	};
 
 	enum Row
@@ -56,6 +57,7 @@ namespace
 		kLanguage,
 		kPadOpen,
 		kBatteryMode,
+		kWidgetsRow,  // opens Home widgets
 		kAppsRow,   // opens App settings
 		kAboutRow,  // opens the About screen
 		kRowCount
@@ -74,6 +76,7 @@ namespace
 			if (Screen() == kAppList) return AppListKey(a_key);
 			if (Screen() == kPerms) return PermsKey(a_key);
 			if (Screen() == kAppPage) return AppPageKey(a_key);
+			if (Screen() == kWidgets) return WidgetsKey(a_key);
 			switch (a_key) {
 			case OS::Key::kUp: m_sel = (m_sel + kRowCount - 1) % kRowCount; return true;
 			case OS::Key::kDown: m_sel = (m_sel + 1) % kRowCount; return true;
@@ -83,12 +86,18 @@ namespace
 					Push(kAppList);
 					return true;
 				}
+				if (m_sel == kWidgetsRow) {
+					m_widgetSel = 0;
+					m_full = false;
+					Push(kWidgets);
+					return true;
+				}
 				if (m_sel != kAboutRow) return false;
 				Push(kAbout);
 				return true;
 			case OS::Key::kLeft:
 			case OS::Key::kRight:
-				if (m_sel == kAboutRow || m_sel == kAppsRow) return false;
+				if (m_sel == kAboutRow || m_sel == kAppsRow || m_sel == kWidgetsRow) return false;
 				Change(a_key == OS::Key::kRight ? 1 : -1);
 				return true;
 			default: return false;
@@ -101,6 +110,7 @@ namespace
 			else if (Screen() == kAppList) DrawAppList(c, a_y);
 			else if (Screen() == kPerms) DrawPerms(c, a_y);
 			else if (Screen() == kAppPage) DrawAppPage(c, a_y);
+			else if (Screen() == kWidgets) DrawWidgets(c, a_y);
 			else DrawList(c, a_y);
 		}
 
@@ -109,7 +119,115 @@ namespace
 		int m_appSel = 0;
 		int m_permSel = 0;
 		int m_optSel = 0;
+		int m_widgetSel = 0;
+		bool m_full = false;  // the last pick was refused: kMaxWidgets are on
 		std::string m_page;  // kAppPage: the app's id
+
+		// apps that offer a home widget, in tile order
+		static std::vector<OS::App*> CardApps()
+		{
+			std::vector<OS::App*> out;
+			for (auto* app : OS::Apps()) {
+				if (app->HasCard()) out.push_back(app);
+			}
+			return out;
+		}
+
+		// the picked widget ids, in order
+		static std::vector<std::string> Picked()
+		{
+			std::vector<std::string> out;
+			const std::string&       list = Svc::Settings::Get().widgets;
+			std::size_t              at = 0;
+			while (at < list.size()) {
+				auto comma = list.find(',', at);
+				if (comma == std::string::npos) comma = list.size();
+				if (comma > at) out.push_back(list.substr(at, comma - at));
+				at = comma + 1;
+			}
+			return out;
+		}
+
+		// Enter / Left / Right: the card on (at the end of the order) or off
+		bool WidgetsKey(OS::Key a_key)
+		{
+			const auto apps = CardApps();
+			const int  n = int(apps.size());
+			if (n == 0) return false;
+			switch (a_key) {
+			case OS::Key::kUp: m_widgetSel = (m_widgetSel + n - 1) % n, m_full = false; return true;
+			case OS::Key::kDown: m_widgetSel = (m_widgetSel + 1) % n, m_full = false; return true;
+			case OS::Key::kLeft:
+			case OS::Key::kRight:
+			case OS::Key::kEnter: {
+				const std::string id = apps[std::size_t(std::clamp(m_widgetSel, 0, n - 1))]->info.id;
+				auto              picked = Picked();
+				// ids of apps that are gone (an external app not installed now) keep their place but do not count
+				int shown = 0;
+				for (const auto& p : picked) {
+					if (const auto* a = OS::Find(p.c_str()); a && a->HasCard()) ++shown;
+				}
+				if (const auto it = std::find(picked.begin(), picked.end(), id); it != picked.end()) {
+					picked.erase(it);
+					m_full = false;
+				} else if (shown >= Svc::Settings::kMaxWidgets) {
+					m_full = true;
+					return true;
+				} else {
+					picked.push_back(id);
+				}
+				auto v = Svc::Settings::Get();
+				v.widgets.clear();
+				for (const auto& p : picked) v.widgets += (v.widgets.empty() ? "" : ",") + p;
+				Svc::Settings::Set(v);
+				Svc::Settings::Changed();
+				return true;
+			}
+			default: return false;
+			}
+		}
+
+		void DrawWidgets(Canvas& c, int a_y)
+		{
+			const float H = float(c.h), W = float(c.w);
+			const int   pad = Pad(c);
+			const int   bottom = Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("显示 / 隐藏") }, { Tr("退格"), Tr("返回") } });
+			int         y = Header(c, a_y, Tr("桌面小插件"));
+			const auto  apps = CardApps();
+			const auto  picked = Picked();
+			const float nf = std::max(11.0f, H * 0.032f);
+			TextCentered(c, c.w / 2, y, m_full ? Tr("最多显示 4 个，先隐藏一个") : Tr("显示在第一页的应用上方，按选择的顺序排列"), nf, m_full ? kWarn : kDim);
+			y += int(nf * 1.8f);
+			if (apps.empty()) return;
+			m_widgetSel = std::clamp(m_widgetSel, 0, int(apps.size()) - 1);
+			const int   rowH = RowHeight(H, y, bottom, int(apps.size()));
+			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
+			const int   inner = int(W * 0.03f);
+			const FRect box = SelBox(SelId(), { pad, y + m_widgetSel * rowH, c.w - 2 * pad, rowH - 2 });
+			for (int i = 0; i < int(apps.size()); ++i) {
+				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) Rect(c, pad, y + i * rowH + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
+			}
+			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+			for (const auto* app : apps) {
+				const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
+				const int  ty = y + rowH / 2 - int(f * 0.62f);
+				int        tx = pad + inner;
+				if (app->info.icon && HasIcon(app->info.icon)) {
+					Icon(c, tx + int(f * 0.55f), ty + int(f * 0.62f), app->info.icon, f * 1.1f, sel ? kSelText : kText);
+					tx += int(f * 1.6f);
+				}
+				Text(c, tx, ty, Fit(app->Label() ? app->Label() : Tr(app->info.nameZh), f, c.w / 2).c_str(), f, sel ? kSelText : kText);
+				const auto  it = std::find(picked.begin(), picked.end(), std::string(app->info.id));
+				std::string val = Tr("隐藏");
+				if (it != picked.end()) {
+					char buf[48];
+					std::snprintf(buf, sizeof(buf), Tr("显示 · 第 %d 个"), int(it - picked.begin()) + 1);
+					val = buf;
+				}
+				Text(c, c.w - pad - inner - TextWidth(val.c_str(), f), ty, val.c_str(), f, sel ? kSelText : (it != picked.end() ? kStripe[3] : kDim));
+				y += rowH;
+			}
+		}
 
 		// built-in apps that have options, in tile order
 		static std::vector<OS::App*> OptionApps()
@@ -230,7 +348,7 @@ namespace
 		{
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
-			const bool  onAbout = m_sel == kAboutRow || m_sel == kAppsRow;
+			const bool  onAbout = m_sel == kAboutRow || m_sel == kAppsRow || m_sel == kWidgetsRow;
 			const int   bottom = onAbout ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
 			                                   Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("设置"));
@@ -240,10 +358,10 @@ namespace
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
 			const char* labels[kRowCount] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"),
-				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("应用设置"), Tr("关于手机") };
+				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("桌面小插件"), Tr("应用设置"), Tr("关于手机") };
 			const char* values[kRowCount] = { bright, Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
-				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "", "" };
+				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "", "", "" };
 			const FRect box = SelBox(SelId(), { pad, y + m_sel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < kRowCount; ++i) {
 				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {
@@ -258,7 +376,7 @@ namespace
 				Text(c, pad + inner, ty, labels[i], f, sel ? kSelText : kText);
 				// the value right-aligned in what the label leaves free (long ones end in "…")
 				const int   free = c.w - 2 * pad - 2 * inner - TextWidth(labels[i], f) - int(f);
-				std::string val = i == kAboutRow || i == kAppsRow ? "›" : sel ? std::string("‹ ") + Fit(values[i], f, free - TextWidth("‹  ›", f)) + " ›" :
+				std::string val = i == kAboutRow || i == kAppsRow || i == kWidgetsRow ? "›" : sel ? std::string("‹ ") + Fit(values[i], f, free - TextWidth("‹  ›", f)) + " ›" :
 				                                               Fit(values[i], f, free);
 				Text(c, c.w - pad - inner - TextWidth(val.c_str(), f), ty, val.c_str(), f, sel ? kSelText : kDim);
 				y += rowH;

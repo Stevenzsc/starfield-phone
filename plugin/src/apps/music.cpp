@@ -150,6 +150,32 @@ namespace
 
 		unsigned Seq() const override { return SystemSource() ? Media::Seq() : Music::Seq(); }  // progress, changes: redraw
 
+		// home widget: the track, playing or paused, its progress
+		bool HasCard() const override { return true; }
+		bool GetCard(OS::Card& a_card) const override
+		{
+			std::string title, who;
+			bool        playing = false;
+			int         pos = 0, len = 0;
+			if (SystemSource()) {
+				const auto m = Media::Get();
+				title = m.title, who = !m.artist.empty() ? m.artist : m.app;
+				playing = m.playing, pos = m.posMs, len = m.lenMs;
+			} else {
+				const auto m = Music::Get();
+				if (m.index >= 0 && m.index < int(m.titles.size())) title = m.titles[std::size_t(m.index)];
+				playing = m.playing, pos = m.posMs, len = m.lenMs;
+			}
+			if (title.empty()) {
+				a_card.text = Tr("未在播放");
+				return true;
+			}
+			a_card.text = title;
+			a_card.sub = std::string(playing ? Tr("播放中") : Tr("已暂停")) + (who.empty() ? "" : " · " + who);
+			if (len > 0) a_card.bar = std::clamp(float(pos) / float(len), 0.0f, 1.0f);
+			return true;
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			if (Screen() == kPlayer) return SystemSource() ? SystemPlayerKey(a_key) : PlayerKey(a_key);

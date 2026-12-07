@@ -25,6 +25,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -60,6 +61,15 @@ namespace
 		int            badge = 0;
 		std::map<std::string, std::string> names;  // tile name by language code (SetName), beyond zh / en
 		std::string                        widget;  // home screen line (SetWidget)
+		bool                               hasCard = false;  // SetCard was given a card: the app offers a widget
+		OS::Card                           card;
+
+		bool HasCard() const override { return hasCard; }
+		bool GetCard(OS::Card& a_card) const override
+		{
+			a_card = card;
+			return true;
+		}
 
 		void Describe(Ui::ExtAppDesc a_desc)
 		{
@@ -893,6 +903,38 @@ namespace Ui
 		if (!app) return -1;
 		if (app->widget == a_text) return 0;
 		app->widget = std::move(a_text);
+		OS::Invalidate();
+		return 0;
+	}
+
+	// {"title", "text", "sub", "bar": 0..1, "icon": "E8D6" or a number}; null / "" / {} takes the widget away
+	int ExtSetCard(int a_app, std::string a_json)
+	{
+		const auto j = a_json.empty() ? nlohmann::json() : nlohmann::json::parse(a_json, nullptr, false);
+		if (!a_json.empty() && j.is_discarded()) return -2;
+		OS::Card c;
+		bool     any = false;
+		if (j.is_object()) {
+			auto str = [&](const char* a_key) {
+				std::string v = j.contains(a_key) && j[a_key].is_string() ? j[a_key].get<std::string>() : std::string{};
+				if (v.size() > 256) v.resize(256);
+				any |= !v.empty();
+				return v;
+			};
+			c.title = str("title");
+			c.text = str("text");
+			c.sub = str("sub");
+			if (j.contains("bar") && j["bar"].is_number()) c.bar = std::clamp(j["bar"].get<float>(), 0.0f, 1.0f);
+			if (j.contains("icon")) {
+				if (j["icon"].is_number_integer()) c.icon = j["icon"].get<int>();
+				else if (j["icon"].is_string()) c.icon = int(std::strtol(j["icon"].get<std::string>().c_str(), nullptr, 16));
+			}
+		}
+		std::lock_guard lk(OS::Lock());
+		ExtApp* app = At(a_app);
+		if (!app) return -1;
+		app->hasCard = any;
+		app->card = std::move(c);
 		OS::Invalidate();
 		return 0;
 	}

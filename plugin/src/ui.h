@@ -93,6 +93,7 @@ namespace Ui
 		kShip,
 		kMap,
 		kOutposts,
+		kCard,  // Profile's home widget ("info:card"): rows place, where, weather, credits (label = key)
 	};
 	void SetInfo(Info a_page, std::vector<InfoRow> a_rows);  // empty = not available
 
@@ -250,6 +251,7 @@ namespace Ui
 	// a short line on the home screen under the date (empty clears); apps' lines take turns every 5 s
 	int         ExtSetWidget(int a_app, std::string a_text);
 	std::string ExtWidget();  // OS lock held (the home screen draws it)
+	int         ExtSetCard(int a_app, std::string a_json);  // StarPhoneAPI SetCard: the app's home widget
 	// play a .wav of the app (relative to its dir), if the player has key sounds on; -1 not found
 	int ExtPlayFile(int a_app, const std::string& a_path);
 	// typing with the real keyboard (StarPhoneAPI TextCapture): the app asks, the game side (main.cpp) turns textin.cpp

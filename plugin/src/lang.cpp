@@ -390,6 +390,16 @@ namespace
 			{ "暂无数据", "No data" },
 			{ "开", "On" },
 			{ "关", "Off" },
+			// home widgets (cards; Settings > Home widgets)
+			{ "%d 条未读", "%d unread" },
+			{ "未在播放", "Nothing playing" },
+			{ "播放中", "Playing" },
+			{ "%d 个进行中", "%d active" },
+			{ "桌面小插件", "Home widgets" },
+			{ "显示 / 隐藏", "Show / hide" },
+			{ "最多显示 4 个，先隐藏一个", "Four at most: hide one first" },
+			{ "显示在第一页的应用上方，按选择的顺序排列", "Shown above the apps on the first page, in the order picked" },
+			{ "显示 · 第 %d 个", "Shown · #%d" },
 			// Settings: About phone
 			{ "关于手机", "About phone" },
 			{ "设备", "Device" },

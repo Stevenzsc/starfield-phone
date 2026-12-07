@@ -116,6 +116,14 @@
  *   The controller still comes as STARPHONE_EVENT_KEY. Turn typing off (TextCapture(app, 0)) when the player is done,
  *   e.g. on Escape.
  *
+ * Home widgets (added later in version 1: SetCard, ConstellationOS 1.1)
+ *   SetCard(app, json) gives your app a card on the home screen, among the widgets the player picks in Settings >
+ *   Home widgets (four at most, above the app tiles of the first home page; Enter on a card opens your app):
+ *     { "title": T, "text": T, "sub": T, "bar": 0..1, "icon": "E8D6" }
+ *   title: small top line (default your app's name), text: the main line, sub: a dim second line, bar: a progress bar
+ *   along the bottom, icon: a Segoe Fluent / MDL2 code point (default your tile icon). Call it again whenever it
+ *   changes (cheap; the screen redraws). NULL, "" or {} takes the card away (and out of the Settings list).
+ *
  * Rich text (added later in version 1)
  *   { "rich": T, "size": "m" } is a paragraph with simple markup. Per line: "# " / "## " heading, "- " bullet,
  *   "> " quote, "[ ] " / "[x] " check box. Inline: **bold**, __underline__, ~~strike~~, ==highlight==,
@@ -338,6 +346,9 @@ typedef struct StarPhoneAPI
 	/* Typing with the real keyboard and IME (see "Typing"): on = 1 start, 0 stop. Returns 0, or -1 if your page is not
 	   on screen (start only). STARPHONE_EVENT_CAPTURE says when it really is on or off. */
 	int32_t (*TextCapture)(int32_t app, int32_t on);
+	/* Your home-screen widget card (see "Home widgets"): JSON, NULL / "" removes it. Returns 0, -1 for a bad app,
+	   -2 for JSON that does not parse. */
+	int32_t (*SetCard)(int32_t app, const char* json);
 } StarPhoneAPI;
 
 /* exported by PhoneTest.dll; returns NULL if a_version is newer than the phone */

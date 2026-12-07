@@ -251,6 +251,8 @@ namespace
 				st.battery = std::atoi(line.c_str() + 8);
 			} else if (line.rfind("casino=", 0) == 0) {
 				st.casino = std::atoi(line.c_str() + 7) != 0;
+			} else if (line.rfind("widgets=", 0) == 0) {
+				st.widgets = line.substr(8);
 			} else if (line.rfind("fade_id=", 0) == 0) {
 				Stats::SetFadeNative(std::strtoull(line.c_str() + 8, nullptr, 10));  // Game.FadeOutGame, see stats.cpp
 			}
@@ -335,7 +337,8 @@ namespace
 				const bool ours = line.rfind("brightness=", 0) == 0 || line.rfind("open_key=", 0) == 0 || line.rfind("sound=", 0) == 0 ||
 				                  line.rfind("vibration=", 0) == 0 || line.rfind("music_volume=", 0) == 0 || line.rfind("language=", 0) == 0 ||
 				                  line.rfind("pad_open=", 0) == 0 || line.rfind("battery=", 0) == 0 || line.rfind("music_shuffle=", 0) == 0 ||
-				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0 || AppIniLine(line, nullptr);
+				                  line.rfind("music_source=", 0) == 0 || line.rfind("casino=", 0) == 0 || line.rfind("widgets=", 0) == 0 ||
+				                  AppIniLine(line, nullptr);
 				if (!ours) {
 					lines.push_back(line);
 				}
@@ -352,6 +355,7 @@ namespace
 		lines.push_back("pad_open=" + std::to_string(st.padOpen));
 		lines.push_back("battery=" + std::to_string(st.battery));
 		if (st.casino) lines.push_back("casino=1");
+		lines.push_back("widgets=" + st.widgets);
 		for (const auto& k : kIniInts) lines.push_back(std::string(k.key) + "=" + std::to_string(st.*k.field));
 		for (const auto& k : kIniBools) lines.push_back(std::string(k.key) + "=" + (st.*k.field ? "1" : "0"));
 		std::ofstream out(kIniPath, std::ios::trunc);
@@ -1913,6 +1917,28 @@ namespace
 		});
 		OS::Provide("info:", [](const std::string& a_topic) {
 			const auto page = a_topic.substr(5);
+			if (page == "card") {  // Profile's home widget: where, the planet's temperature and gravity, credits
+				const auto geo = Stats::CurrentGeo();
+				float      celsius = NAN, atm = NAN, g = NAN;
+				const bool onPlanet = Stats::PlanetWeather(celsius, atm, g);
+				char       buf[64] = "";
+				std::string weather;
+				if (onPlanet && std::isfinite(celsius)) std::snprintf(buf, sizeof(buf), "%.0f °C", celsius), weather = buf;
+				if (onPlanet && std::isfinite(g)) std::snprintf(buf, sizeof(buf), "%.2f g", g), weather += (weather.empty() ? "" : " · ") + std::string(buf);
+				const long long credits = Stats::PlayerCredits();
+				std::string     cr;
+				if (credits >= 0) {
+					cr = std::to_string(credits);
+					for (int i = int(cr.size()) - 3; i > 0; i -= 3) cr.insert(std::size_t(i), ",");
+				}
+				std::vector<Ui::InfoRow> rows;
+				rows.push_back({ "place", !geo.place.empty() ? geo.place : !geo.planet.empty() ? geo.planet : geo.system });
+				rows.push_back({ "where", !geo.place.empty() && !geo.planet.empty() && geo.place != geo.planet ? geo.planet : geo.system });
+				rows.push_back({ "weather", weather });
+				rows.push_back({ "credits", cr });
+				Ui::SetInfo(Ui::Info::kCard, std::move(rows));
+				return 2000;
+			}
 			if (page == "character") Ui::SetInfo(Ui::Info::kCharacter, Stats::Character());
 			else if (page == "ship") Ui::SetInfo(Ui::Info::kShip, Stats::Ship());
 			else if (page == "map") Ui::SetInfo(Ui::Info::kMap, Stats::Location());

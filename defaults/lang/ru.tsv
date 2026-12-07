@@ -124,6 +124,10 @@
 ，	, 	, 
 GPS 无信号	Нет сигнала GPS	GPS no signal
 查看	Смотреть	View
+档案	Профиль	Profile
+%d 条未读	Непрочитанных: %d	%d unread
+消息	Сообщения	Messages
+没有消息	Нет сообщений	No messages
 开	Вкл.	On
 关	Выкл.	Off
 新任务目标	Новые цели	New objectives
@@ -136,8 +140,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 最多保留	Хранить не более	Keep at most
 确认清除	Подтвердить	Confirm
 全部清除	Очистить всё	Clear all
-消息	Сообщения	Messages
-没有消息	Нет сообщений	No messages
 任务目标更新、升级会出现在这里	Здесь появятся обновления заданий и новые уровни	Quest updates and level-ups appear here
 乐	♪	♪
 停	II	II
@@ -148,6 +150,9 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 无法读取系统媒体	Не удалось прочитать медиа Windows	Can't read the system's media
 没有正在播放的媒体	Ничего не играет	Nothing is playing
 在 Spotify、网易云音乐、浏览器等应用里播放后，会显示在这里。	Включите музыку в Spotify, NetEase Cloud Music, браузере или другом приложении — она появится здесь.	Play something in Spotify, NetEase Cloud Music, a browser or another app and it shows up here.
+未在播放	Ничего не играет	Nothing playing
+播放中	Играет	Playing
+已暂停	Пауза	Paused
 切歌	Дальше	Next
 暂停	Пауза	Pause
 播放	Играть	Play
@@ -155,7 +160,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 音乐	Музыка	Music
 未播放	Остановлено	Stopped
 正在播放	Играет	Playing
-已暂停	Пауза	Paused
 音量 %d%%	Громкость %d%%	Volume %d%%
 音量 100%	Громкость 100%	Volume 100%
 接下来	Далее	Up next
@@ -166,9 +170,10 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 随机播放	Перемешать	Shuffle
 系统媒体	Медиа Windows	System media
 本地音乐	Моя музыка	My music
-详情	Подробнее	Details
-任务	Задания	Quests
 没有进行中的任务	Нет активных заданий	No active quests
+%d 个进行中	Активных: %d	%d active
+任务	Задания	Quests
+详情	Подробнее	Details
 任务详情	Задание	Quest details
 取消追踪	Не следить	Untrack
 追踪	Следить	Track
@@ -243,6 +248,11 @@ TA 的点评	Отзывы автора	Their reviews
 扫描中…	Сканирование…	Scanning…
 附近没有发现生命体	Рядом нет признаков жизни	No life signs nearby
 语言	Язык	Language
+显示 / 隐藏	Показать / скрыть	Show / hide
+桌面小插件	Виджеты	Home widgets
+最多显示 4 个，先隐藏一个	Не больше 4: сначала скройте один	Four at most: hide one first
+显示在第一页的应用上方，按选择的顺序排列	Над приложениями первой страницы, в порядке выбора	Shown above the apps on the first page, in the order picked
+显示 · 第 %d 个	Показан · №%d	Shown · #%d
 全部重置	Сбросить всё	Reset all
 还没有应用请求过权限	Приложения ещё не запрашивали разрешений	No app has asked for a permission yet
 按 Enter 全部重置，应用下次会重新询问	Enter сбрасывает всё; приложения спросят снова	Enter resets them all; apps ask again next time
@@ -287,7 +297,6 @@ TA 的点评	Отзывы автора	Their reviews
 星图	Звёздная карта	Star Map
 相机	Камера	Camera
 哨站	Аванпосты	Outposts
-档案	Профиль	Profile
 支持拼音首字母	Слова или их начало	Words or pinyin initials
 网站	Сайты	Sites
 资讯	Новости и справка	News & info

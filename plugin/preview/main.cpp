@@ -431,9 +431,22 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kBack);  // home
 	Sheet(out + "/5-close.png", 18, 40);
 
-	for (int i = 0; i < 6; ++i) Ui::Input(Ui::Key::kRight);  // Music app (app 7)
+	Ui::Input(Ui::Key::kUp);  // the widget cards above the first page's tiles
+	Ui::Input(Ui::Key::kUp);
+	Sheet(out + "/5b-widgets.png", 12, 40);
+	Ui::Input(Ui::Key::kRight);
+	Ui::Input(Ui::Key::kRight);  // past the cards' row end: the next page
+	Sheet(out + "/5c-page2.png", 12, 40);
+	Ui::Input(Ui::Key::kLeft);
+	Ui::Input(Ui::Key::kDown);
+	Ui::Input(Ui::Key::kDown);
 	Settle();
-	Ui::Input(Ui::Key::kEnter);
+
+	{
+		std::lock_guard lk(OS::Lock());  // Music app (by id: the cards changed where its tile is)
+		if (auto* app = OS::Find("music")) OS::Launch(*app);
+	}
+	OS::Pump(true);
 	Sheet(out + "/8-music.png", 12, 40);
 	Ui::Input(Ui::Key::kBack);
 	Settle();
@@ -447,7 +460,13 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kDown);
 	Ui::Input(Ui::Key::kDown);
 	Sheet(out + "/9-settings.png", 12, 40);
-	for (int i = 0; i < 6; ++i) Ui::Input(Ui::Key::kDown);  // "About phone" (last row)
+	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kDown);  // "Home widgets"
+	Settle();
+	Ui::Input(Ui::Key::kEnter);
+	Sheet(out + "/9w-widgets.png", 12, 40);
+	Ui::Input(Ui::Key::kBack);
+	Settle();
+	for (int i = 0; i < 2; ++i) Ui::Input(Ui::Key::kDown);  // "About phone" (last row)
 	Settle();
 	Ui::Input(Ui::Key::kEnter);  // pushes the About screen
 	Sheet(out + "/9b-settings-about.png", 12, 40);

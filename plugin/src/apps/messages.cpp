@@ -35,6 +35,27 @@ namespace
 		void OnClose() override { Svc::Notify::SetReading(false); }
 		int  Badge() const override { return Svc::Notify::Unread(); }
 		bool Banners() const override { return false; }  // the new message shows in the list
+		unsigned Seq() const override { return Svc::Notify::Seq() * 131u + unsigned(Svc::Notify::Unread()); }
+
+		// home widget: the newest message and the unread count
+		bool HasCard() const override { return true; }
+		bool GetCard(OS::Card& a_card) const override
+		{
+			const int unread = Svc::Notify::Unread();
+			if (unread > 0) {
+				char t[64];
+				std::snprintf(t, sizeof(t), Tr("%d 条未读"), unread);
+				a_card.title = std::string(Tr("消息")) + " · " + t;
+			}
+			const auto& list = Svc::Notify::Messages();
+			if (list.empty()) {
+				a_card.text = Tr("没有消息");
+				return true;
+			}
+			a_card.text = list.front().title;
+			a_card.sub = list.front().text;
+			return true;
+		}
 
 		// what becomes a message, the banner, how many are kept
 		void Options(std::vector<std::pair<std::string, std::string>>& a_rows) const override

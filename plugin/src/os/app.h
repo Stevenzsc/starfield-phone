@@ -32,6 +32,17 @@ namespace OS
 		float       drain;   // battery drain while shown, on top of the screen (screen at full brightness = 1); > 0
 	};
 
+	// a home-screen widget card (ui.cpp draws the ones picked in Settings > Home widgets above the app tiles of the
+	// first home page; Enter on a card opens its app)
+	struct Card
+	{
+		std::string title;        // small line at the top ("" = the app's label)
+		std::string text;         // the main line
+		std::string sub;          // a dim second line
+		float       bar = -1.0f;  // 0..1: a progress bar along the bottom
+		int         icon = 0;     // Fluent / MDL2 code point (0 = the app's icon)
+	};
+
 	class App
 	{
 	public:
@@ -67,6 +78,12 @@ namespace OS
 		// (translated); Left / Right (Enter: next) call ChangeOption, which saves (Svc::Settings::Changed). OS lock held.
 		virtual void Options(std::vector<std::pair<std::string, std::string>>&) const {}
 		virtual void ChangeOption(int /*a_row*/, int /*a_dir*/) {}
+		// a home-screen widget: HasCard = the app offers one (Settings lists it); GetCard fills what it shows now
+		// (render thread, OS lock held; false = nothing yet, the card shows the app's name only); CardWants names the
+		// data-feed topics the card needs while the home screen is shown (OS lock held)
+		virtual bool HasCard() const { return false; }
+		virtual bool GetCard(Card&) const { return false; }
+		virtual void CardWants(std::vector<std::string>&) const {}
 
 		// ---- navigation stack: the app's screens (its own ids, root = 0) ----
 		// Push / Pop slide the new screen in or out like the built-in pages. When OnKey leaves Back unused, the system

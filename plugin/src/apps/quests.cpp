@@ -39,6 +39,31 @@ namespace
 
 		void Wants(std::vector<std::string>& a_topics) const override { a_topics.emplace_back("quests"); }
 
+		// home widget: the tracked quest (else the first one) and its first objective
+		bool HasCard() const override { return true; }
+		void CardWants(std::vector<std::string>& a_topics) const override { a_topics.emplace_back("quests"); }
+		bool GetCard(OS::Card& a_card) const override
+		{
+			if (!m_loaded) return false;
+			if (m_list.empty()) {
+				a_card.text = Tr("没有进行中的任务");
+				return true;
+			}
+			const auto* q = &m_list.front();
+			for (const auto& x : m_list) {
+				if (x.tracked) {
+					q = &x;
+					break;
+				}
+			}
+			char n[48];
+			std::snprintf(n, sizeof(n), Tr("%d 个进行中"), int(m_list.size()));
+			a_card.title = std::string(Tr("任务")) + " · " + n;
+			a_card.text = (q->tracked ? "◆ " : "") + q->name;
+			if (!q->objectives.empty()) a_card.sub = q->objectives.front();
+			return true;
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			const int n = int(m_list.size());
