@@ -1116,6 +1116,8 @@ namespace
 		if (a_id.rfind("@board:", 0) == 0) return Net::Board(a_id.substr(7), Stats::NetHours());
 		if (a_id.rfind("@thread:", 0) == 0) return Net::Thread(a_id.substr(8), Stats::NetHours());
 		if (a_id == "@mail") return Net::Inbox(Stats::NetHours());
+		if (a_id.rfind("@maildel:", 0) == 0) return Net::DeleteMail(std::strtoull(a_id.c_str() + 9, nullptr, 10), false);
+		if (a_id.rfind("@maildelok:", 0) == 0) return Net::DeleteMail(std::strtoull(a_id.c_str() + 11, nullptr, 10), true);
 		if (a_id.rfind("@mail:", 0) == 0) return Net::Message(std::strtoull(a_id.c_str() + 6, nullptr, 10), Stats::NetHours());
 		if (a_id.rfind("@search:", 0) == 0) return Stats::Search(a_id.substr(8));
 		if (a_id == "@trending") return Stats::Trending();
@@ -1992,7 +1994,7 @@ namespace
 			                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
 			                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
 			                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@bounty" || id == "@homes";
-			const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
+			const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@maildelok:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
 			                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
 			const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty" || id == "@sell" || id.rfind("@sell:", 0) == 0;
 			Ui::SetWeb(id, LivePage(id));

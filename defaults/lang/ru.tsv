@@ -322,6 +322,12 @@ TA 的点评	Отзывы автора	Their reviews
 可能是垃圾邮件	возможно, спам	possibly spam
 邮件不存在。	Письмо не найдено.	No such mail.
 返回收件箱	Назад во входящие	Back to the inbox
+收件箱是空的。	Входящие пусты.	The inbox is empty.
+删除这封邮件	Удалить письмо	Delete this mail
+删除这封邮件？	Удалить это письмо?	Delete this mail?
+删除后无法恢复。	Удалённое письмо не восстановить.	A deleted mail cannot be restored.
+返回邮件	Назад к письму	Back to the mail
+邮件已删除。	Письмо удалено.	Mail deleted.
 发件人	От	From
 日期	Дата	Date
 星邮提示：这封邮件可能是垃圾邮件，请勿付款或回复。	SolMail: возможно, это спам. Не платите и не отвечайте.	SolMail: this may be spam. Don't pay or reply.

@@ -306,6 +306,7 @@ namespace
 	bool                    g_open = false;
 	std::vector<Entry>      g_threads, g_mails;
 	std::set<std::uint64_t> g_read;
+	std::set<std::uint64_t> g_deleted;  // mails the player deleted (maildeleted.tsv; 0 = the welcome mail)
 	std::set<std::string>   g_onceKeys;  // "kind|a" of forum threads already started
 	double                  g_lastDaily = -1;
 
@@ -537,6 +538,7 @@ namespace Net
 		g_threads = LoadEntries(a_dir / L"forum.tsv");
 		g_mails = LoadEntries(a_dir / L"mail.tsv");
 		g_read.clear();
+		g_deleted.clear();
 		g_onceKeys.clear();
 		g_lastDaily = -1;
 		for (const auto& t : g_threads) g_onceKeys.insert(t.kind + "|" + t.a);
@@ -546,6 +548,8 @@ namespace Net
 		std::ifstream in(a_dir / L"mailread.tsv", std::ios::binary);
 		std::string   line;
 		while (std::getline(in, line)) g_read.insert(std::strtoull(line.c_str(), nullptr, 10));
+		std::ifstream del(a_dir / L"maildeleted.tsv", std::ios::binary);
+		while (std::getline(del, line)) g_deleted.insert(std::strtoull(line.c_str(), nullptr, 10));
 		g_open = true;
 		Log("net: " + std::to_string(g_threads.size()) + " forum threads, " + std::to_string(g_mails.size()) + " mails");
 	}
@@ -612,9 +616,9 @@ namespace Net
 
 	int UnreadMail(double a_maxHours)
 	{
-		int n = g_read.count(0) ? 0 : 1;  // the welcome mail
+		int n = g_read.count(0) || g_deleted.count(0) ? 0 : 1;  // the welcome mail
 		for (const auto& m : g_mails) {
-			if (m.kind != "daily" && Visible(m, a_maxHours) && !g_read.count(m.n)) ++n;
+			if (m.kind != "daily" && Visible(m, a_maxHours) && !g_read.count(m.n) && !g_deleted.count(m.n)) ++n;
 		}
 		return n;
 	}
@@ -729,9 +733,10 @@ namespace Net
 			return MailHead{ Fill(L(a_def.subject), vars), Fill(L(a_def.from), vars), a_date, g_read.count(a_n) != 0 };
 		};
 		for (auto it = g_mails.rbegin(); it != g_mails.rend(); ++it) {
-			if (it->kind == "daily" || !Visible(*it, a_maxHours)) continue;
+			if (it->kind == "daily" || !Visible(*it, a_maxHours) || g_deleted.count(it->n)) continue;
 			if (const auto* d = MailDefOf(it->kind)) return head(it->n, *d, it->a, it->b, it->date);
 		}
+		if (g_deleted.count(0)) return {};  // every mail deleted
 		return head(0, *MailDefOf("welcome"), "", "", "");
 	}
 
@@ -747,11 +752,13 @@ namespace Net
 			std::string sub = Fill(L(a_def.from), vars) + (a_date.empty() ? "" : " · " + a_date) + (spam ? std::string(" · ") + Tr("可能是垃圾邮件") : "");
 			out.push_back(Web::Link(std::move(title), "@mail:" + std::to_string(a_n), std::move(sub)));
 		};
+		std::size_t shown = 0;
 		for (auto it = g_mails.rbegin(); it != g_mails.rend(); ++it) {
-			if (it->kind == "daily" || !Visible(*it, a_maxHours)) continue;
-			if (const auto* d = MailDefOf(it->kind)) row(it->n, *d, it->a, it->b, it->date);
+			if (it->kind == "daily" || !Visible(*it, a_maxHours) || g_deleted.count(it->n)) continue;
+			if (const auto* d = MailDefOf(it->kind)) row(it->n, *d, it->a, it->b, it->date), ++shown;
 		}
-		row(0, *MailDefOf("welcome"), "", "", "");
+		if (!g_deleted.count(0)) row(0, *MailDefOf("welcome"), "", "", ""), ++shown;
+		if (!shown) out.push_back(Web::Paragraph(Tr("收件箱是空的。")));
 		return out;
 	}
 
@@ -759,7 +766,8 @@ namespace Net
 	{
 		const MailDef* def = nullptr;
 		std::string    a, b, date;
-		if (a_n == 0) {
+		if (g_deleted.count(a_n)) {
+		} else if (a_n == 0) {
 			def = MailDefOf("welcome");
 		} else {
 			for (const auto& m : g_mails) {
@@ -784,8 +792,22 @@ namespace Net
 		if (std::string(def->kind).rfind("spam", 0) == 0) out.push_back(Web::Note(Tr("星邮提示：这封邮件可能是垃圾邮件，请勿付款或回复。")));
 		out.push_back(Web::Rule());
 		if (*def->target) out.push_back(Web::Link(L(def->link), def->target));
+		out.push_back(Web::Link(Tr("删除这封邮件"), "@maildel:" + std::to_string(a_n)));
 		out.push_back(Web::Link(Tr("返回收件箱"), "mail:"));
 		return out;
+	}
+
+	std::vector<Web::Block> DeleteMail(std::uint64_t a_n, bool a_confirmed)
+	{
+		if (!a_confirmed) {  // ask first: a deleted mail does not come back
+			return { Web::Heading(Tr("删除这封邮件？")), Web::Paragraph(Tr("删除后无法恢复。")),
+				Web::Link(Tr("确认删除"), "@maildelok:" + std::to_string(a_n)), Web::Link(Tr("返回邮件"), "@mail:" + std::to_string(a_n)) };
+		}
+		if (g_open && g_deleted.insert(a_n).second) {
+			std::ofstream out(g_dir / L"maildeleted.tsv", std::ios::binary | std::ios::app);
+			out << a_n << '\n';
+		}
+		return { Web::Paragraph(Tr("邮件已删除。")), Web::Link(Tr("返回收件箱"), "mail:") };
 	}
 
 	std::string Initials(const std::string& a_utf8)
@@ -952,7 +974,7 @@ namespace Net
 		}
 		for (const auto& m : g_mails) {
 			const auto* d = MailDefOf(m.kind);
-			if (!d || !Visible(m, a_maxHours)) continue;
+			if (!d || !Visible(m, a_maxHours) || g_deleted.count(m.n)) continue;
 			const auto subject = Fill(L(d->subject), { { "a", m.a }, { "b", m.b } });
 			if (Matches(subject, q)) add(2, subject, std::string(Tr("星邮")) + " · " + m.date, "mail:@mail:" + std::to_string(m.n));
 		}

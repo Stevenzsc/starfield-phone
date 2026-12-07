@@ -631,13 +631,19 @@ namespace Kit
 				const int n = std::max(1, int(b.options.size()));
 				const int gap = std::max(2, int(f * 0.2f));
 				const int bw = (avail - gap * (n - 1)) / n, bh = int(f * 1.9f);
+				// one size for every button, small enough for the longest label ("Activities" in five tabs)
+				float lf = f * 0.85f;
+				for (const auto& o : b.options) {
+					const int w = TextWidth(o.Get().c_str(), lf), room = bw - int(f * 0.4f);
+					if (w > room && w > 0) lf = std::max(f * 0.55f, lf * float(room) / float(w));
+				}
 				for (int i = 0; i < n && i < int(b.options.size()); ++i) {
 					const int  bx = pad + inner + i * (bw + gap);
 					const bool picked = i == l.value;
 					if (picked) Rect(c, bx, ty, bw, bh, on ? kSelText : kStripe[3], on ? 0.9f : 1.0f);
 					else Frame(c, bx, ty, bw, bh, 1, on ? kSelText : kLine);
-					const auto label = Fit(b.options[std::size_t(i)].Get(), f * 0.85f, bw - int(f * 0.4f));
-					TextCentered(c, bx + bw / 2, ty + (bh - int(f * 1.05f)) / 2, label.c_str(), f * 0.85f, picked ? (on ? kSelBg : kBgBottom) : on ? kSelText : kText);
+					const auto label = Fit(b.options[std::size_t(i)].Get(), lf, bw - int(f * 0.4f));
+					TextCentered(c, bx + bw / 2, ty + (bh - int(lf * 1.235f)) / 2, label.c_str(), lf, picked ? (on ? kSelBg : kBgBottom) : on ? kSelText : kText);
 				}
 				break;
 			}

@@ -322,6 +322,12 @@ TA 的点评	この人のレビュー	Their reviews
 可能是垃圾邮件	迷惑メールの可能性	possibly spam
 邮件不存在。	メールが存在しません。	No such mail.
 返回收件箱	受信箱に戻る	Back to the inbox
+收件箱是空的。	受信箱は空です。	The inbox is empty.
+删除这封邮件	このメールを削除	Delete this mail
+删除这封邮件？	このメールを削除しますか？	Delete this mail?
+删除后无法恢复。	削除したメールは元に戻せません。	A deleted mail cannot be restored.
+返回邮件	メールに戻る	Back to the mail
+邮件已删除。	メールを削除しました。	Mail deleted.
 发件人	差出人	From
 日期	日付	Date
 星邮提示：这封邮件可能是垃圾邮件，请勿付款或回复。	SolMail：このメールは迷惑メールの可能性があります。支払いや返信はしないでください。	SolMail: this may be spam. Don't pay or reply.

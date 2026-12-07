@@ -49,6 +49,8 @@ namespace Net
 	std::vector<Web::Block> Thread(const std::string& a_id, double a_maxHours);   // "@thread:<s3 | e12>"
 	std::vector<Web::Block> Inbox(double a_maxHours);                             // "@mail"
 	std::vector<Web::Block> Message(std::uint64_t a_n, double a_maxHours);        // "@mail:<n>", marks it read
+	// "@maildel:<n>" asks, "@maildelok:<n>" deletes the mail for good (maildeleted.tsv)
+	std::vector<Web::Block> DeleteMail(std::uint64_t a_n, bool a_confirmed);
 
 	// search: SolNet pages and links, forum threads, mails and the game items passed in a_extra
 	struct Item
