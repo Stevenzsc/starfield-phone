@@ -167,13 +167,15 @@ namespace
 			if (a_w == VK_PROCESSKEY) return DefWindowProcW(a_hwnd, a_msg, a_w, a_l);  // the IME took it
 			const int mods = Mods();
 			if (EditKey(a_w) || (mods & 6)) Push({ TextIn::Event::kKey, {}, int(a_w), mods });
-			// no WM_CHAR from the game's loop: translate here (checked on the first key press)
-			if (!g_translateChecked.exchange(true)) {
+			// no WM_CHAR from the game's loop: translate here (checked on the first letter, digit or space: other keys
+			// make no character either way)
+			const bool printable = (a_w == VK_SPACE || (a_w >= '0' && a_w <= '9') || (a_w >= 'A' && a_w <= 'Z')) && !(mods & 6);
+			if (printable && !g_translateChecked.exchange(true)) {
 				MSG peek;
 				g_gameTranslates = PeekMessageW(&peek, a_hwnd, WM_CHAR, WM_CHAR, PM_NOREMOVE) != 0;
 				Log("textin: the game %s key presses into characters", g_gameTranslates.load() ? "translates" : "does not translate");
 			}
-			if (!g_gameTranslates.load() && !(mods & 2)) {
+			if (g_translateChecked.load() && !g_gameTranslates.load() && !(mods & 2)) {
 				MSG m{ a_hwnd, a_msg, a_w, a_l, 0, {} };
 				TranslateMessage(&m);
 			}
