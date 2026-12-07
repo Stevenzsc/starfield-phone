@@ -637,6 +637,9 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kEnter);
 	OS::Pump(true);
 	Sheet(out + "/x-ext-controls.png", 12, 40);
+	CtlShow(true);  // the settings page with a rich text block and the app's own prompts
+	Sheet(out + "/x7-ext-rich.png", 6, 40);
+	CtlShow();
 	Press(Ui::Key::kDown);  // the tabs
 	Settle();
 	Press(Ui::Key::kRight);
