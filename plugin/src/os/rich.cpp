@@ -193,8 +193,9 @@ namespace Kit
 				for (auto atom : Atoms(run.text)) {
 					int w = Width(atom, px, run.style.bold);
 					// closing punctuation never starts a line (it may hang past the edge)
-					static const std::string kNoStart[] = { "，", "。", "、", "！", "？", "；", "：", "）", "」", "』", "》", "”", "’", ",", ".", "!", "?", ";", ":", ")" };
-					const bool hang = std::find(std::begin(kNoStart), std::end(kNoStart), atom) != std::end(kNoStart) && x + w <= a_width + int(px);
+					static const std::string kNoStart = "，。、！？；：）」』》”’,.!?;:)";
+					const bool hang = !atom.empty() && atom.size() <= 3 && atom.size() == std::size_t(CharLen(static_cast<unsigned char>(atom[0]))) &&
+					                  kNoStart.find(atom) != std::string::npos && x + w <= a_width + int(px);
 					if (x + w > a_width && x > indent && !hang) {
 						newLine();
 						if (atom == " ") continue;
