@@ -23,6 +23,7 @@ namespace Kit
 		std::string target, label;  // a slider: with its number filled in
 		bool        slider = false;  // a number picker (Web::Kind::kSlider): Left / Right change it
 		int         lo = 0, hi = 0, value = 0;
+		int         x = -1, w = 0;  // a tile (Web::Kind::kTile): its column on the canvas; x < 0: a full-width row
 	};
 
 	// what a page looked like when it was last drawn: keys move the selection over it
@@ -68,6 +69,9 @@ namespace Kit
 
 	// Up / Down: the next link on screen, else scroll; false when nothing moved
 	bool BlockNav(const BlockLayout& a_layout, const std::string& a_key, OS::Key a_dir, int& a_sel, int& a_scroll);
+	// Left / Right on a selected tile: the nearest tile in the next column (past the outer column: the previous / next
+	// tile); false when the selection is not a tile
+	bool TileStep(const BlockLayout& a_layout, const std::string& a_key, int& a_sel, int& a_scroll, bool a_right);
 	// Left / Right on a selected slider: its number (held down: bigger steps); false when it did not change
 	bool SliderStep(const BlockLayout& a_layout, const std::string& a_key, int a_sel, bool a_right);
 	// the stored number of slider a_index on page a_key goes back to the page's start value

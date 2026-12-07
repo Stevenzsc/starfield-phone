@@ -45,6 +45,8 @@ namespace Web
 		kMap,     // points on a panel: series = x, y pairs (0..1), options = their labels, text = caption,
 		          // target = background picture ("" = a plain panel)
 		kRich,    // paragraph with markup (os/rich.h): text; scale = size
+		kTile,    // picture in a masonry grid (like the Gallery's): target = link ("" a picture only), thumb = picture, value = caption,
+		          // fraction = 1 marked (a check badge); blocks in a row of tiles share one grid, Left / Right move across it
 	};
 
 	struct Block

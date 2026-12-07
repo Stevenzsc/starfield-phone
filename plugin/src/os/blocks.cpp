@@ -146,6 +146,7 @@ namespace
 		std::string              a, b;        // pair label / value
 		const Picture*           image = nullptr;
 		int                      link = -1;
+		int                      x = 0, w = 0;   // kTile: its column
 		float                    series = 0.0f;  // slider: the knob position 0..1
 		std::shared_ptr<RichLayout> rich;        // kRich
 	};
@@ -211,12 +212,44 @@ namespace Kit
 		std::vector<Item> items;
 		items.reserve(blocks.size());
 		int cy = 0;
+		// tiles: blocks in a row share a masonry grid (2 columns upright, 3 wide), each picture in the shorter column
+		const int        tileCols = W > H ? 3 : 2;
+		const int        tileGap = std::max(4, int(W * 0.02f));
+		const int        tileW = (c.w - 2 * pad - (tileCols - 1) * tileGap) / tileCols;
+		std::vector<int> colY;  // empty: not in a grid
 		for (const auto& b : blocks) {
+			if (b.kind != Web::Kind::kTile && !colY.empty()) {  // the grid ends below its longest column
+				cy = *std::max_element(colY.begin(), colY.end()) + int(f * 0.3f);
+				colY.clear();
+			}
 			Item it;
 			it.block = &b;
 			it.y = cy;
 			const auto text = ex(b.text.Get());
 			switch (b.kind) {
+			case Web::Kind::kTile: {
+				if (colY.empty()) colY.assign(std::size_t(tileCols), cy);
+				it.link = b.target.empty() ? -1 : int(L.links.size());  // no link: a picture only
+				it.image = Image(a_src, b.thumb, tileW, tileW * 2);
+				const float aspect = it.image && !it.image->px.empty() ? float(it.image->h) / float(std::max(1, it.image->w)) : 0.75f;
+				const int   h = std::clamp(int(float(tileW) * aspect), tileW / 2, tileW * 2);
+				const int   col = int(std::min_element(colY.begin(), colY.end()) - colY.begin());
+				it.x = pad + col * (tileW + tileGap);
+				it.w = tileW;
+				it.y = colY[std::size_t(col)];
+				it.h = h;
+				const auto cap = ex(b.value.Get());
+				if (!cap.empty()) it.lines = { Fit(cap, subF, tileW - int(f * 0.6f)) };
+				if (it.link >= 0) {
+					BlockLink lk{ it.y, h, b.kind, int(items.size()), b.target, text };
+					lk.x = it.x;
+					lk.w = tileW;
+					L.links.push_back(std::move(lk));
+				}
+				colY[std::size_t(col)] += h + tileGap;
+				items.push_back(std::move(it));
+				continue;  // the grid, not cy, moves on
+			}
 			case Web::Kind::kHeading:
 				it.lines = Wrap(text, f * 0.85f, avail);
 				it.h = int(f * 0.6f) + int(f * 0.85f * 1.35f) * int(it.lines.size()) + int(f * 0.45f);
@@ -345,6 +378,7 @@ namespace Kit
 			cy += it.h;
 			items.push_back(std::move(it));
 		}
+		if (!colY.empty()) cy = *std::max_element(colY.begin(), colY.end());
 		L.contentH = cy;
 		// a rich block with a caret (an app's editor): bring the caret into view when it moved (typing, arrow keys);
 		// while it stays put the page may be scrolled away from it (Up / Down on the controller)
@@ -354,6 +388,9 @@ namespace Kit
 			if (!samePage || cTop != L.caretTop || cBot != L.caretBot) {
 				if (cTop - margin < a_scroll) a_scroll = cTop - margin;
 				if (cBot + margin > a_scroll + L.viewH) a_scroll = cBot + margin - L.viewH;
+				// on the text's last line: show what follows it too (an editor's key hints), as far as the caret stays
+				// in view
+				if (cBot + it.rich->caretH > it.y + it.rich->h) a_scroll = std::max(a_scroll, std::min(cy - L.viewH, cTop - margin));
 			}
 			L.caretTop = cTop, L.caretBot = cBot;
 			break;
@@ -365,7 +402,7 @@ namespace Kit
 		FRect box{ -1, -1, 0, 0 };
 		if (a_sel >= 0) {
 			const auto& l = L.links[std::size_t(a_sel)];
-			box = SelBox(a_selId, { pad, top + l.y - a_scroll, c.w - 2 * pad, l.h });
+			box = l.x >= 0 ? SelBox(a_selId, { l.x, top + l.y - a_scroll, l.w, l.h }) : SelBox(a_selId, { pad, top + l.y - a_scroll, c.w - 2 * pad, l.h });
 		} else {
 			SelReset();  // the next selection appears in place
 		}
@@ -599,6 +636,41 @@ namespace Kit
 				}
 				break;
 			}
+			case Web::Kind::kTile: {
+				const bool marked = b.fraction > 0.5f;
+				if (it.image && !it.image->px.empty()) {
+					Rect(c, it.x, iy, it.w, it.h, kPanel, 0.75f);
+					DrawPicture(c, *it.image, it.x, iy, it.w, it.h);
+				} else {
+					Rect(c, it.x, iy, it.w, it.h, kPanel, 0.75f);
+					TextCentered(c, it.x + it.w / 2, iy + it.h / 2 - int(subF * 0.6f), it.image ? Tr("图片无法加载") : Tr("图片加载中…"), subF, kDim);
+				}
+				if (!it.lines.empty()) {  // the caption on a dark strip at the bottom
+					const int sh = int(subF * 1.5f);
+					Rect(c, it.x, iy + it.h - sh, it.w, sh, kBgBottom, 0.65f);
+					Text(c, it.x + int(f * 0.3f), iy + it.h - sh + int(subF * 0.2f), it.lines[0].c_str(), subF, kText);
+				}
+				if (marked) {
+					// a frame and a round badge with a check mark (drawn: the text font has no check glyph)
+					Frame(c, it.x, iy, it.w, it.h, std::max(2, int(f * 0.14f)), kStripe[3]);
+					const int d = int(f * 1.4f), bx = it.x + it.w - d - int(f * 0.3f), by = iy + int(f * 0.3f);
+					RoundRect(c, bx, by, d, d, d / 2, kStripe[3], kStripe[3]);
+					const int   t = std::max(2, int(f * 0.13f));
+					const float pts[3][2] = { { 0.27f, 0.52f }, { 0.43f, 0.68f }, { 0.74f, 0.35f } };
+					for (int s = 0; s < 2; ++s) {
+						const float x0 = bx + pts[s][0] * d, y0 = by + pts[s][1] * d, x1 = bx + pts[s + 1][0] * d, y1 = by + pts[s + 1][1] * d;
+						const int   steps = int(std::max(std::abs(x1 - x0), std::abs(y1 - y0))) + 1;
+						for (int k = 0; k <= steps; ++k) {
+							const float u = float(k) / float(steps);
+							Rect(c, int(x0 + (x1 - x0) * u) - t / 2, int(y0 + (y1 - y0) * u) - t / 2, t, t, kText);
+						}
+					}
+				}
+				if (it.link >= 0 && a_sel == it.link) {
+					Frame(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), std::max(3, int(f * 0.2f)), kSelText);
+				}
+				break;
+			}
 			case Web::Kind::kRule: Rect(c, pad, iy + it.h / 2, c.w - 2 * pad, 1, kLine); break;
 			case Web::Kind::kChart: {
 				int ty = iy;
@@ -686,6 +758,41 @@ namespace Kit
 		const int   view = a_layout.viewH;
 		const int   step = std::max(1, view * 2 / 5);
 		const int   maxScroll = laid ? std::max(0, a_layout.contentH - view) : 0;
+		auto        show = [&](const BlockLink& l) {
+            if (l.y < a_scroll) a_scroll = std::max(0, l.y);
+            if (l.y + l.h > a_scroll + view) a_scroll = std::min(maxScroll, l.y + l.h - view);
+		};
+		// in a grid of tiles: the nearest tile straight above / below in the same column; past the grid's edge the
+		// link before / after the grid
+		if (a_sel >= 0 && a_sel < nl && links[std::size_t(a_sel)].x >= 0) {
+			const auto& cur = links[std::size_t(a_sel)];
+			int         first = a_sel, last = a_sel;
+			while (first > 0 && links[std::size_t(first - 1)].x >= 0) --first;
+			while (last + 1 < nl && links[std::size_t(last + 1)].x >= 0) ++last;
+			const bool down = a_dir == OS::Key::kDown;
+			int        best = -1;
+			for (int i = first; i <= last; ++i) {
+				const auto& t = links[std::size_t(i)];
+				if (t.x != cur.x || (down ? t.y <= cur.y : t.y >= cur.y)) continue;
+				if (best < 0 || std::abs(t.y - cur.y) < std::abs(links[std::size_t(best)].y - cur.y)) best = i;
+			}
+			if (best >= 0) {
+				a_sel = best;
+				show(links[std::size_t(best)]);
+				return true;
+			}
+			if (down && last + 1 >= nl) {  // the grid ends the page: scroll to the end
+				if (a_scroll >= maxScroll) return false;
+				a_scroll = maxScroll;
+				return true;
+			}
+			a_sel = down ? last : first;  // the plain steps below go on from the grid's edge
+			if (!down && first == 0) {
+				a_sel = -1;
+				a_scroll = 0;
+				return true;
+			}
+		}
 		if (a_dir == OS::Key::kDown) {
 			int next = a_sel + 1;
 			if (a_sel < 0) {
@@ -709,6 +816,15 @@ namespace Kit
 			prev = nl - 1;
 			while (prev >= 0 && links[std::size_t(prev)].y + links[std::size_t(prev)].h > a_scroll + view) --prev;
 		}
+		if (a_sel >= 0 && prev >= 0 && prev < nl && links[std::size_t(prev)].x >= 0) {  // into a grid from below: its lowest tile
+			int i = prev;
+			while (i > 0 && links[std::size_t(i - 1)].x >= 0) {
+				--i;
+				const auto& t = links[std::size_t(i)];
+				const auto& p = links[std::size_t(prev)];
+				if (t.y + t.h > p.y + p.h || (t.y + t.h == p.y + p.h && t.x < p.x)) prev = i;
+			}
+		}
 		if (prev >= 0 && prev < nl && links[std::size_t(prev)].y + links[std::size_t(prev)].h > a_scroll - view / 2) {
 			a_sel = prev;
 			const auto& l = links[std::size_t(prev)];
@@ -722,6 +838,38 @@ namespace Kit
 		} else {
 			return false;
 		}
+		return true;
+	}
+
+	bool TileStep(const BlockLayout& a_layout, const std::string& a_key, int& a_sel, int& a_scroll, bool a_right)
+	{
+		const BlockLink* l = a_layout.Link(a_key, a_sel);
+		if (!l || l->x < 0) return false;
+		const auto& links = a_layout.links;
+		const int   nl = int(links.size());
+		int         first = a_sel, last = a_sel;
+		while (first > 0 && links[std::size_t(first - 1)].x >= 0) --first;
+		while (last + 1 < nl && links[std::size_t(last + 1)].x >= 0) ++last;
+		const auto& cur = *l;
+		auto        centre = [](const BlockLink& a) { return a.y + a.h / 2; };
+		int         nextX = -1;
+		for (int i = first; i <= last; ++i) {
+			const int x = links[std::size_t(i)].x;
+			if (a_right ? x > cur.x && (nextX < 0 || x < nextX) : x < cur.x && (nextX < 0 || x > nextX)) nextX = x;
+		}
+		int best = -1;
+		for (int i = first; nextX >= 0 && i <= last; ++i) {
+			const auto& t = links[std::size_t(i)];
+			if (t.x != nextX) continue;
+			if (best < 0 || std::abs(centre(t) - centre(cur)) < std::abs(centre(links[std::size_t(best)]) - centre(cur))) best = i;
+		}
+		if (best < 0) best = std::clamp(a_sel + (a_right ? 1 : -1), first, last);  // past the outer column: the next in order
+		if (best == a_sel) return false;
+		a_sel = best;
+		const auto& t = links[std::size_t(best)];
+		const int   maxScroll = std::max(0, a_layout.contentH - a_layout.viewH);
+		if (t.y < a_scroll) a_scroll = std::max(0, t.y);
+		if (t.y + t.h > a_scroll + a_layout.viewH) a_scroll = std::min(maxScroll, t.y + t.h - a_layout.viewH);
 		return true;
 	}
 

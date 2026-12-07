@@ -1044,7 +1044,7 @@ namespace Ui
 			case Key::kLeft:
 				if (onCard && wc > 0) --st.widgetSel;
 				else if (!onCard && col > 0) --st.homeSel;
-				else place((pageBefore + pages - 1) % pages, row, true);
+				else if (pageBefore > 0) place(pageBefore - 1, row, true);  // the first page: no wrap to the last
 				break;
 			case Key::kRight:
 				if (onCard && wc < g.wCols - 1 && st.widgetSel + 1 < g.nW) ++st.widgetSel;

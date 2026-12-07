@@ -37,6 +37,10 @@ namespace
 	std::atomic_int           g_filter{ 0 };  // Camera::kFilterNames index
 	std::atomic_bool          g_open{ false };
 	std::atomic_int           g_vw{ 0 }, g_vh{ 0 };  // viewfinder size of the last draw
+	std::atomic<long long>    g_savedAt{ 0 };        // steady clock ms of the last saved photo (0 none since opened)
+	OS::App*                  g_returnTo = nullptr;  // OS lock: the app that opened the camera, back to it after a photo
+
+	long long NowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count(); }
 
 	void Toast(std::string a_text, int a_ms)
 	{
@@ -53,8 +57,29 @@ namespace
 	public:
 		CameraApp() : App({ "camera", "相机", "相", 0xE722, 1.00f }) {}  // Camera icon; the viewfinder renders the game twice
 
-		void OnOpen() override { g_open = true; }
-		void OnClose() override { g_open = false; }
+		void OnOpen() override
+		{
+			g_open = true;
+			g_savedAt = 0;
+		}
+		void OnClose() override
+		{
+			g_open = false;
+			g_returnTo = nullptr;  // left by hand: the next time it opens from the home screen it stays
+		}
+		// opened by an app ("open_camera"): back to that app a moment after the photo is saved (the toast shows first)
+		void Tick() override
+		{
+			const long long at = g_savedAt.load();
+			if (!at || NowMs() - at < 900) return;
+			std::lock_guard lk(OS::Lock());
+			g_savedAt = 0;
+			if (!g_returnTo || OS::Shown() != this) return;
+			OS::App* to = g_returnTo;
+			g_returnTo = nullptr;
+			OS::Launch(*to);
+			OS::Transition(-1);  // back out, not deeper in
+		}
 		unsigned Seq() const override { return g_seq.load(); }
 
 		void BarPrompts(std::vector<std::pair<const char*, const char*>>& a_out) const override
@@ -168,4 +193,6 @@ namespace Ui
 	float CameraZoom() { return g_zoom.load(); }
 	int   CameraFilter() { return g_filter.load(); }
 	void  SetCameraStatus(std::string a_text) { Toast(std::move(a_text), 2500); }
+	void  CameraPhotoSaved() { g_savedAt = NowMs(); }
+	void  CameraReturnTo(OS::App* a_app) { g_returnTo = a_app; }
 }

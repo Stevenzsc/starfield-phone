@@ -41,6 +41,7 @@
 #include "apps/dice_rules.h"
 #include "os/events.h"
 #include "os/os.h"
+#include "os/svc/time.h"
 #include "quests.h"
 #include "stats.h"
 #include "extdata.h"
@@ -1636,6 +1637,14 @@ namespace
 				data["lon"] = here.gps ? buf : "";
 				std::snprintf(buf, sizeof(buf), "%.4f", Stats::NetHours());
 				data["game_hours"] = buf;
+				{  // the in-game calendar: "2330-01-01" and "14:30"
+					const auto& now = Svc::Time::Get();
+					std::snprintf(buf, sizeof(buf), "%04u-%02u-%02u", now.year, now.month + 1, now.day);
+					data["game_ymd"] = buf;
+					char clock[16];
+					Svc::Time::Clock(clock);
+					data["game_time"] = clock;
+				}
 				std::snprintf(buf, sizeof(buf), "%08X", Stats::CurrentLocationId());
 				data["location_id"] = buf;
 				data["sneaking"] = Stats::IsSneaking() ? "1" : "0";

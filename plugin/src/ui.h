@@ -12,6 +12,11 @@
 #include <tuple>
 #include <vector>
 
+namespace OS
+{
+	class App;
+}
+
 // Phone home screen, rendered on the CPU into the screen texture (see screen.cpp).
 // Thread use: Set* from the game's task thread, Render from the render thread (internally locked).
 namespace Ui
@@ -272,6 +277,9 @@ namespace Ui
 	bool CameraTarget(int& a_w, int& a_h);
 	void SetCameraFrame(std::vector<std::uint8_t> a_rgba, int a_w, int a_h);  // RGBA8, a_w x a_h
 	void SetCameraStatus(std::string a_text);                                  // short toast ("已保存 ...")
+	void CameraPhotoSaved();  // any thread: a phone photo was written (an app that opened the camera gets it back)
+	// OS lock held: after the next photo the camera goes back to a_app (an external app's "open_camera"); nullptr: stays
+	void CameraReturnTo(OS::App* a_app);
 	float CameraZoom();  // 1.0 .. 3.0, Left / Right on the Camera page; the crop shrinks around its centre
 	int   CameraFilter();  // colour filter index (Camera::kFilterNames), Down on the Camera page cycles it
 

@@ -306,6 +306,7 @@ namespace
 				Gallery::TagCurrent(path);  // location ("GPS") of the moment
 				where = Gallery::PlaceTitle(Gallery::CurrentGeo());
 			}
+			if (ok) Ui::CameraPhotoSaved();
 			Ui::SetCameraStatus(ok ? (where.empty() ? std::string(Tr("已保存")) : Tr("已保存 · ") + where) : std::string(Tr("保存失败")));
 			g_photoSaving = false;
 		}).detach();

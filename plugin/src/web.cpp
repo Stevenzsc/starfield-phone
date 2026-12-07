@@ -163,6 +163,14 @@ namespace
 			b.fraction = std::clamp(it13->get<float>(), 0.0f, 1.0f);
 			if (auto t = a_j.find("title"); t != a_j.end()) b.text = TextOf(*t);
 			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
+		} else if (auto it15 = a_j.find("tile"); it15 != a_j.end() && it15->is_string()) {
+			// masonry picture: { "tile": "photo.png", "to": target, "on": true, "sub": T }
+			b.kind = Web::Kind::kTile;
+			b.thumb = it15->get<std::string>();
+			if (auto to = a_j.find("to"); to != a_j.end() && to->is_string()) b.target = to->get<std::string>();
+			if (auto sub = a_j.find("sub"); sub != a_j.end()) b.value = TextOf(*sub);
+			const auto on = a_j.find("on");
+			b.fraction = on != a_j.end() && ((on->is_boolean() && on->get<bool>()) || (on->is_number() && on->get<double>() != 0)) ? 1.0f : 0.0f;
 		} else if (auto it14 = a_j.find("map"); it14 != a_j.end() && it14->is_array()) {
 			// points: { "map": [[x, y, T], ...], "title": T, "img": "background.png" }, x / y 0..1 from the top left
 			b.kind = Web::Kind::kMap;

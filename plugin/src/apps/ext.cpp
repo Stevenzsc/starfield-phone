@@ -92,7 +92,8 @@ namespace
 				std::vector<float> v;
 				for (const auto& b : a_p.blocks) {
 					if (b.kind == Web::Kind::kSlider) v.push_back(b.series.size() >= 4 ? b.series[2] : 0.0f);
-					else if (b.kind == Web::Kind::kLink || b.kind == Web::Kind::kToggle || b.kind == Web::Kind::kInput || b.kind == Web::Kind::kChoice)
+					else if (b.kind == Web::Kind::kLink || b.kind == Web::Kind::kToggle || b.kind == Web::Kind::kInput || b.kind == Web::Kind::kChoice ||
+					         b.kind == Web::Kind::kTile)
 						v.push_back(-1e30f);
 				}
 				return v;
@@ -169,6 +170,7 @@ namespace
 			case OS::Key::kUp: return BlockNav(m_layout, key, a_key, m_sel, m_scroll);
 			case OS::Key::kLeft:
 			case OS::Key::kRight:
+				if (l && l->kind == Web::Kind::kTile) return TileStep(m_layout, key, m_sel, m_scroll, a_key == OS::Key::kRight);
 				if (b && l->kind == Web::Kind::kChoice) {
 					// one of: the next option (no wrap); tabs send the link at once
 					const int n = int(b->options.size());
@@ -257,6 +259,8 @@ namespace
 				bottom = Prompts(c, { { "←→", Tr(l->slider ? "调整数量" : "选择") }, { "Enter", Tr("确认") }, { Tr("退格"), backLabel } });
 			} else if (l && l->kind == Web::Kind::kToggle) {
 				bottom = Prompts(c, { { "Enter", Tr("切换") }, { Tr("退格"), backLabel } });
+			} else if (l && l->kind == Web::Kind::kTile) {
+				bottom = Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", Tr("确认") }, { Tr("退格"), backLabel } });
 			} else if (l && l->kind == Web::Kind::kInput) {
 				bottom = Prompts(c, { { "Enter", Tr("输入") }, { Tr("退格"), backLabel } });
 			} else {
@@ -771,6 +775,7 @@ namespace Ui
 		// the phone's own actions, right here
 		if (a_action == "open_app" || a_action == "open_camera") {
 			const bool ok = ExtOpenAppLocked(a_action == "open_camera" ? std::string("camera") : str("id"), str("path"));
+			if (ok && a_action == "open_camera") Ui::CameraReturnTo(app);  // after the photo: back to the app
 			answer(ok, ok ? "{}" : "app not found, or the phone is away");
 			OS::Log("app api: '%s' %s %s -> %s", app->desc.id.c_str(), a_action.c_str(), a_args.c_str(), ok ? "done" : "failed");
 			return 0;
