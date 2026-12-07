@@ -234,12 +234,7 @@ namespace
 	{
 		const std::string page = a_settings ?
 			R"({ "id": "settings", "title": "控件设置", "prompts": [ [ "Esc", "完成" ], [ "Ctrl+B", "粗体" ] ], "blocks": [ { "p": "从 设置 > 应用设置 打开。" }, { "toggle": "夜间模式", "to": "night:{on}" },
-				{ "rich": "# 新亚特兰蒂斯
-今天在 **MAST 区** 喝了咖啡，__天气__很好，~~没有~~ ==遇到== {#E8892C}海盗{/}。
-- 买了补给
-> 星空很安静
-[x] 交任务
-[ ] 修飞船{|}" } ] })" :
+				{ "rich": "# 新亚特兰蒂斯\n今天在 **MAST 区** 喝了咖啡，__天气__很好，~~没有~~ ==遇到== {#E8892C}海盗{/}。\n- 买了补给\n> 星空很安静\n[x] 交任务\n[ ] 修飞船{|}" } ] })" :
 			R"({ "id": "home", "blocks": [
 				{ "choice": [ "日", "周", "月" ], "to": "tab:{i}", "selected": )" + std::to_string(g_ctlTab) + R"(, "tabs": true, "label": "标签页" },
 				{ "toggle": "闹钟", "to": "alarm:{on}", "on": )" + std::string(g_ctlOn ? "true" : "false") + R"(, "sub": "Enter 切换" },
@@ -367,17 +362,8 @@ int main(int argc, char** argv)
 		Web::Page      page;
 		Web::PageExtra extra;
 		std::string    err;
-		const char*    json = R"([ { "rich": "# 新亚特兰蒂斯
-今天在 **MAST 区** 喝了咖啡，__天气__很好，~~没有~~ ==遇到== {#E8892C}海盗{/}。English words wrap by word in a long line.
-## 清单
-- 买了补给
-- 修理飞船
-> 星空很安静，一切都慢了下来，像是整个星系都在等什么。
-[x] 交任务
-[ ] 去 Akila{|}
-{#8A96A3}1.星 2.新 3.心{/}" } ])";
-		if (!Web::ParsePage(json, page, extra, err)) std::printf("rich page: %s
-", err.c_str());
+		const char*    json = R"([ { "rich": "# 新亚特兰蒂斯\n今天在 **MAST 区** 喝了咖啡，__天气__很好，~~没有~~ ==遇到== {#E8892C}海盗{/}。English words wrap by word in a long line.\n## 清单\n- 买了补给\n- 修理飞船\n> 星空很安静，一切都慢了下来，像是整个星系都在等什么。\n[x] 交任务\n[ ] 去 Akila{|}\n{#8A96A3}1.星 2.新 3.心{/}" } ])";
+		if (!Web::ParsePage(json, page, extra, err)) std::printf("rich page: %s\n", err.c_str());
 		Gfx::Canvas c;
 		c.Resize(kW, kH);
 		Gfx::FillBackground(c);
