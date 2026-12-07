@@ -8,7 +8,9 @@
 #include "reviews.h"
 #include "ui.h"
 #include "apps/apps.h"
+#include "os/blocks.h"
 #include "os/os.h"
+#include "web.h"
 #include "gallery.h"
 #include "lang.h"
 #include "os/app.h"
@@ -359,6 +361,32 @@ int main(int argc, char** argv)
 	if (!Ui::Init([](const char* a_msg) { std::printf("%s\n", a_msg); })) {
 		std::printf("no font\n");
 		return 1;
+	}
+	{
+		// rich text blocks (StarPhoneAPI "rich"), drawn straight onto a canvas
+		Web::Page      page;
+		Web::PageExtra extra;
+		std::string    err;
+		const char*    json = R"([ { "rich": "# 新亚特兰蒂斯
+今天在 **MAST 区** 喝了咖啡，__天气__很好，~~没有~~ ==遇到== {#E8892C}海盗{/}。English words wrap by word in a long line.
+## 清单
+- 买了补给
+- 修理飞船
+> 星空很安静，一切都慢了下来，像是整个星系都在等什么。
+[x] 交任务
+[ ] 去 Akila{|}
+{#8A96A3}1.星 2.新 3.心{/}" } ])";
+		if (!Web::ParsePage(json, page, extra, err)) std::printf("rich page: %s
+", err.c_str());
+		Gfx::Canvas c;
+		c.Resize(kW, kH);
+		Gfx::FillBackground(c);
+		Kit::BlockLayout layout;
+		int              sel = -1, scroll = 0;
+		const std::string dir;
+		Kit::DrawBlocks(c, 20, kH - 20, page.blocks, { &dir, nullptr, nullptr, false }, "rich", sel, scroll, 9999, layout);
+		for (std::size_t i = 3; i < c.px.size(); i += 4) c.px[i] = 255;
+		stbi_write_png((out + "/rich-blocks.png").c_str(), kW, kH, 4, c.px.data(), kW * 4);
 	}
 	{
 		Ui::ExtAppDesc d;
