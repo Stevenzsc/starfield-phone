@@ -52,6 +52,7 @@
 #include "ssnn.h"
 #include "viewprobe.h"
 #include "battery.h"
+#include "saveprobe.h"
 
 #include <cmath>
 #include <algorithm>
@@ -1225,6 +1226,7 @@ namespace
 			const bool load = op == Op::kLoadMostRecent || op == Op::kQuickload || op == Op::kLoad || op == Op::kLoadNamedFile;
 			const bool save = op == Op::kAutosave || op == Op::kQuicksave || op == Op::kManualSave || op == Op::kExitSaveToMainMenu ||
 			                  op == Op::kExitSaveToDesktop;
+			if (save || load) SaveProbe::Log("event", int(op), int(a_event.status));  // diagnostics: save identity
 			if (save) {
 				// the save is written right after Begin: our layer must not be saved with controls disabled
 				if (a_event.status == St::kBegin || g_inputOpenedForSave) {
@@ -1290,6 +1292,7 @@ namespace
 			// can walk again (Perform).
 			REX::INFO("phone: save loaded (phone was {} before); restoring controls, putting away a slate the save may hold",
 				g_recoverAfterLoad ? "out" : "away");
+			SaveProbe::Log("first tick after load", 0, 0);
 			g_recoverAfterLoad = false;
 			BlockGameInput(false, true);
 			g_recoverTries = 5;
