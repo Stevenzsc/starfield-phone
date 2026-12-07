@@ -2,7 +2,9 @@
 
 #include "os/rich.h"
 
+#include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <cmath>
 #include <cstdlib>
 
@@ -190,7 +192,10 @@ namespace Kit
 				}
 				for (auto atom : Atoms(run.text)) {
 					int w = Width(atom, px, run.style.bold);
-					if (x + w > a_width && x > indent) {
+					// closing punctuation never starts a line (it may hang past the edge)
+					static const std::string kNoStart[] = { "，", "。", "、", "！", "？", "；", "：", "）", "」", "』", "》", "”", "’", ",", ".", "!", "?", ";", ":", ")" };
+					const bool hang = std::find(std::begin(kNoStart), std::end(kNoStart), atom) != std::end(kNoStart) && x + w <= a_width + int(px);
+					if (x + w > a_width && x > indent && !hang) {
 						newLine();
 						if (atom == " ") continue;
 					}
@@ -267,7 +272,7 @@ namespace Kit
 				if (p.bold) Text(c, x + std::max(1, int(p.px / 18.0f)), ly, p.text.c_str(), p.px, p.color);
 				const int t = std::max(1, int(p.px / 16.0f));
 				if (p.underline) Rect(c, x, ly + int(p.px * 1.22f), w, t, p.color);
-				if (p.strike) Rect(c, x, ly + int(p.px * 0.72f), w, t, p.color);
+				if (p.strike) Rect(c, x, ly + int(p.px * 0.68f), w, std::max(2, int(p.px / 10.0f)), kWarn);  // thick and red: CJK strokes hide a thin line
 			}
 		}
 		if (a_l.caretY >= 0) Rect(c, a_x + a_l.caretX, a_y + a_l.caretY + a_l.caretH / 10, std::max(2, a_l.caretH / 14), a_l.caretH * 8 / 10, kStripe[3]);
