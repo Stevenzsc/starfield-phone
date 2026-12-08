@@ -421,6 +421,13 @@ namespace
 			if (Screen() == kShop && p.param >= 0) a_topics.emplace_back("shops:credits:" + std::to_string(p.param));
 		}
 
+		bool OnPoint(int a_id) override
+		{
+			if (Svc::Signal::Bars() <= 0) return false;
+			auto& p = Cur();
+			return BlockPoint(m_layout, Key(), a_id, p.sel);
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			if (Svc::Signal::Bars() <= 0) return a_key != OS::Key::kBack;  // offline: only Back (the system closes the app)

@@ -460,7 +460,7 @@ int main(int argc, char** argv)
 	Ui::Input(Ui::Key::kDown);
 	Ui::Input(Ui::Key::kDown);
 	Sheet(out + "/9-settings.png", 12, 40);
-	for (int i = 0; i < 5; ++i) Ui::Input(Ui::Key::kDown);  // "Home widgets"
+	for (int i = 0; i < 7; ++i) Ui::Input(Ui::Key::kDown);  // "Home widgets"
 	Settle();
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/9w-widgets.png", 12, 40);
@@ -876,6 +876,34 @@ int main(int argc, char** argv)
 	Press(Ui::Key::kBack);
 	OS::Pump(true);
 	Settle();
+
+	// the mouse cursor (Settings > Mouse: cursor): over a home tile it selects it, a click opens that app; on a list
+	// it selects the row under it
+	Ui::PointerShow(true);
+	Ui::PointerMove(-150.0f, 120.0f);
+	Sheet(out + "/m1-pointer-home.png", 6, 40);
+	{
+		Ui::Key key = Ui::Key::kEnter;
+		std::printf("pointer click on home: %d\n", int(Ui::PointerClick(&key)));
+		Ui::Input(key);
+	}
+	OS::Pump(true);
+	Sheet(out + "/m2-pointer-open.png", 12, 40);
+	Press(Ui::Key::kBack);
+	OS::Pump(true);
+	Settle();
+	{
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("settings")) OS::Launch(*app);
+	}
+	OS::Pump(true);
+	Settle();
+	Ui::PointerMove(0.0f, 200.0f);
+	Sheet(out + "/m3-pointer-settings.png", 6, 40);
+	Press(Ui::Key::kBack);
+	OS::Pump(true);
+	Settle();
+	Ui::PointerShow(false);
 
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.
 	{

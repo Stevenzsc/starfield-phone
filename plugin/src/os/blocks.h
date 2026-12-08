@@ -67,6 +67,15 @@ namespace Kit
 	void DrawBlocks(Gfx::Canvas& c, int a_top, int a_limit, const std::vector<Web::Block>& a_blocks, const BlockSource& a_src,
 		const std::string& a_key, int& a_sel, int& a_scroll, int a_selId, BlockLayout& a_layout);
 
+	// the mouse cursor over link a_id of the page a_key as last drawn (DrawBlocks names its links in view as targets):
+	// select it; false when that page has no such link
+	inline bool BlockPoint(const BlockLayout& a_layout, const std::string& a_key, int a_id, int& a_sel)
+	{
+		if (!a_layout.Laid(a_key) || a_id < 0 || a_id >= int(a_layout.links.size())) return false;
+		a_sel = a_id;
+		return true;
+	}
+
 	// Up / Down: the next link on screen, else scroll; false when nothing moved
 	bool BlockNav(const BlockLayout& a_layout, const std::string& a_key, OS::Key a_dir, int& a_sel, int& a_scroll);
 	// Left / Right on a selected tile: the nearest tile in the next column (past the outer column: the previous / next

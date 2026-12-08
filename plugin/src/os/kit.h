@@ -53,6 +53,17 @@ namespace Kit
 	void ListArea(int a_top, int a_bottom);
 	void RowMark(int a_index, int a_y);
 
+	// mouse targets (Settings > Mouse: cursor): what the cursor can point at on the page being drawn, in page
+	// coordinates. a_id is the app's own: when the cursor comes over the target the app's OnPoint(a_id) selects it, and
+	// a click is Enter on it. Later targets lie over earlier ones. Ids from kHitSystem up are the system's.
+	void Hit(int a_id, const IRect& a_rect);
+	inline constexpr int kHitSystem = 0x7D000000;
+	inline constexpr int kHitEnter = kHitSystem + 1;     // the Enter prompt of a prompt bar
+	inline constexpr int kHitBack = kHitSystem + 2;      // the Back prompt
+	inline constexpr int kHitTile = kHitSystem + 0x100000;   // + home tile (app index)
+	inline constexpr int kHitCard = kHitSystem + 0x200000;   // + home widget card
+	inline constexpr int kHitSysUi = kHitSystem + 0x300000;  // + keyboard key (row * 64 + column) / dialog button (+ 0x10000)
+
 	// a page that animates by itself (a list scrolling to its selection): draw it again next frame
 	void KeepDrawing();
 	float Spring(float a_t);  // critically damped ease 0..1, settles at a_t = 1 (UIKit's default spring)

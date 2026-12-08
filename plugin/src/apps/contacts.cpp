@@ -123,6 +123,13 @@ namespace
 			if (Screen() == kList) a_topics.emplace_back("contacts");
 		}
 
+		bool OnPoint(int a_id) override
+		{
+			if (Screen() != kList || a_id < 0 || a_id >= int(m_list.size())) return false;
+			m_sel = a_id;
+			return true;
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			switch (Screen()) {
@@ -268,6 +275,7 @@ namespace
 				const auto& ct = m_list[i];
 				const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
 				RowMark(i, y);
+				Hit(i, { pad, y, c.w - 2 * pad, rowH - 4 });
 				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
 				const int ax = pad + inner, ay = y + (rowH - 4 - av) / 2;
 				Avatar(c, ax + av / 2.0f, ay + av / 2.0f, av / 2.0f, m_avatars.Find(ct.formID), ct.name,

@@ -153,6 +153,9 @@ namespace
 			g_queue.push_back({ Ui::kExtClose, m_slot });
 		}
 
+		// the mouse cursor over a link of the page (a canvas page has none)
+		bool OnPoint(int a_id) override { return extra.canvas.empty() && BlockPoint(m_layout, Key(), a_id, m_sel); }
+
 		bool OnKey(OS::Key a_key) override
 		{
 			const auto       key = Key();
