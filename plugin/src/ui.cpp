@@ -1079,6 +1079,12 @@ namespace Ui
 		if (PointAt(id)) ++g_version;
 	}
 
+	int PointerHover()
+	{
+		std::lock_guard lk(g_lock);
+		return g_hover;
+	}
+
 	bool PointerClick(Key* a_key)
 	{
 		std::lock_guard lk(g_lock);
