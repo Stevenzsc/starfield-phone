@@ -7,7 +7,7 @@
 // built on them. PhoneTest.log lines start with "saveprobe:".
 namespace SaveProbe
 {
-	void Log(const char* a_when, int a_op, int a_status);
+	void Log(const char* a_when, int a_op, int a_status);  // diagnostics, not called (in-game check done 2026-12-08)
 
 	// verified in game 2026-12-08: BGSSaveLoadManager +0x70 = the current save file name (after a save's success event:
 	// the file just written; on the first tick after a load's success: the file loaded); **(+0x58) = the file a Load
