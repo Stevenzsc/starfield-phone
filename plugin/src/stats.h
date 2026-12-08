@@ -115,7 +115,7 @@ namespace Stats
 	bool IsSneaking();
 	// the player sits in a ship's pilot seat
 	bool IsPiloting();
-	// piloting, and the ship is in combat (SpaceshipReference.IsInCombat)
+	// the pilot's combat state = the ship's (SpaceshipReference.IsInCombat); ask only in the pilot seat
 	bool ShipInCombat();
 
 	// play a game UI sound by its Wwise event name ("UIMenuGeneralFocus"; Papyrus WwiseEvent.PlayMenuSound)
