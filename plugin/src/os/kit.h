@@ -62,6 +62,7 @@ namespace Kit
 	inline constexpr int kHitBack = kHitSystem + 2;      // the Back prompt
 	inline constexpr int kHitTile = kHitSystem + 0x100000;   // + home tile (app index)
 	inline constexpr int kHitCard = kHitSystem + 0x200000;   // + home widget card
+	inline constexpr int kHitPage = kHitSystem + 0x400000;   // + home page dot (a click shows that page)
 	inline constexpr int kHitSysUi = kHitSystem + 0x300000;  // + keyboard key (row * 64 + column) / dialog button (+ 0x10000)
 
 	// a page that animates by itself (a list scrolling to its selection): draw it again next frame
