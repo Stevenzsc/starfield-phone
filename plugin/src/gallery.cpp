@@ -245,6 +245,15 @@ namespace Gallery
 		return dir;
 	}
 
+	bool MyGamesDataShadowsScreen()
+	{
+		const auto docs = Docs();
+		if (docs.empty()) return false;
+		const std::wstring data = docs + L"\\My Games\\Starfield\\Data";
+		return IsDir(data) &&
+		       GetFileAttributesW((data + L"\\Textures\\PhoneTest\\PhoneScreenTest.dds").c_str()) == INVALID_FILE_ATTRIBUTES;
+	}
+
 	std::wstring PhotoModeDir()
 	{
 		const auto docs = Docs();

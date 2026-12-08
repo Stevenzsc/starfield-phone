@@ -1192,7 +1192,12 @@ namespace
 			break;
 		default:
 			std::snprintf(what, sizeof(what), "%s", Tr("手机黑屏：游戏没有加载手机屏幕贴图"));
-			fix = Tr("可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装");
+			if (Gallery::MyGamesDataShadowsScreen()) {
+				// Nexus report: the game read loose files only from Documents\My Games\Starfield\Data
+				fix = Tr("把 StarPhone 的 Textures、Meshes、Materials 文件夹放进 文档\\My Games\\Starfield\\Data");
+			} else {
+				fix = Tr("可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装");
+			}
 			break;
 		}
 		static constexpr const char* kCauses[] = { "captured", "no hooks", "downscaled", "converted", "not seen" };

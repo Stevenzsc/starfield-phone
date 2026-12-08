@@ -45,6 +45,10 @@ namespace Gallery
 
 	std::wstring       Dir();           // the phone's photo folder (created if missing); empty if Documents is unknown
 	std::wstring       PhotoModeDir();  // the game's photo mode folder ("" if missing)
+	// Documents\My Games\Starfield\Data exists (photo mode or a mod manager makes it) but has no
+	// Textures\PhoneTest\PhoneScreenTest.dds. The game then reads loose textures, meshes and materials from that folder
+	// and not from the install's Data, so a screen texture installed only there is never loaded: the screen stays black.
+	bool               MyGamesDataShadowsScreen();
 	std::vector<Photo> List();          // both sources, newest first, with their tags
 
 	// tag a photo with the current location (phone photos when saved)

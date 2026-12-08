@@ -659,6 +659,7 @@ QQ音乐	QQ Music	QQ Music
 详情见 PhoneTest.log	詳細は PhoneTest.log を参照	Details in PhoneTest.log
 手机黑屏：游戏没有加载手机屏幕贴图	スマホの画面が真っ黒：ゲームが画面テクスチャを読み込んでいません	Phone screen is black: the game never loaded the phone's screen texture
 可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装	OptiScaler、フレーム生成、ReShade などのグラフィック mod との競合、またはテクスチャファイルが未インストールの可能性があります	Possibly a conflict with a graphics mod (OptiScaler, frame generation, ReShade), or the texture file is not installed
+把 StarPhone 的 Textures、Meshes、Materials 文件夹放进 文档\\My Games\\Starfield\\Data	StarPhone の Textures、Meshes、Materials フォルダを ドキュメント\\My Games\\Starfield\\Data に移してください	Move StarPhone's Textures, Meshes and Materials folders into Documents\\My Games\\Starfield\\Data
 电量低	バッテリー残量低下	Low battery
 剩余 20%。到哨站、家园飞船或房产用“充电”充满。	残り 20%。前哨基地、母船、または自宅で「充電」してください。	20% left. Use Charge at an outpost, your home ship or a house.
 剩余 5%，手机即将关机。	残り 5%。まもなく電源が切れます。	5% left. The phone will shut down soon.

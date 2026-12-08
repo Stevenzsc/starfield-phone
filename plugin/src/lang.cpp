@@ -656,6 +656,7 @@ namespace
 			{ "详情见 PhoneTest.log", "Details in PhoneTest.log" },
 			{ "手机黑屏：游戏没有加载手机屏幕贴图", "Phone screen is black: the game never loaded the phone's screen texture" },
 			{ "可能与 OptiScaler、帧生成、ReShade 等图形 mod 冲突，或贴图文件没有安装", "Possibly a conflict with a graphics mod (OptiScaler, frame generation, ReShade), or the texture file is not installed" },
+			{ "把 StarPhone 的 Textures、Meshes、Materials 文件夹放进 文档\\My Games\\Starfield\\Data", "Move StarPhone's Textures, Meshes and Materials folders into Documents\\My Games\\Starfield\\Data" },
 			{ "电量低", "Low battery" },
 			{ "剩余 20%。到哨站、家园飞船或房产用“充电”充满。", "20% left. Use Charge at an outpost, your home ship or a house." },
 			{ "剩余 5%，手机即将关机。", "5% left. The phone will shut down soon." },
