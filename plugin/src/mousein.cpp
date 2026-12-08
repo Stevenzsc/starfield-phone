@@ -85,6 +85,10 @@ namespace MouseIn
 			g_in.wheel += static_cast<SHORT>(m.usButtonData);
 			keep = true;
 		}
+		if (flags & RI_MOUSE_HWHEEL) {
+			g_in.hwheel += static_cast<SHORT>(m.usButtonData);
+			keep = true;
+		}
 		if (mode == kCursor) {
 			if (!(m.usFlags & MOUSE_MOVE_ABSOLUTE)) {  // a tablet / remote desktop: no relative motion to follow
 				g_in.dx += m.lLastX;

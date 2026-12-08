@@ -154,7 +154,31 @@ namespace
 		}
 
 		// the mouse cursor over a link of the page (a canvas page has none)
-		bool OnPoint(int a_id) override { return extra.canvas.empty() && BlockPoint(m_layout, Key(), a_id, m_sel); }
+		// (a click on a button of a choice picks it, like Left / Right stepping there)
+		bool OnPoint(int a_id) override
+		{
+			int option = -1;
+			if (!extra.canvas.empty() || !BlockPoint(m_layout, Key(), a_id, m_sel, &option)) return false;
+			if (option >= 0 && PointerClicking()) {
+				const BlockLink* l = m_layout.Link(Key(), m_sel);
+				if (l && l->kind == Web::Kind::kChoice && l->block >= 0 && l->block < int(page.blocks.size())) {
+					Choose(page.blocks[std::size_t(l->block)], option);
+					PointerHandled();
+				}
+			}
+			return true;
+		}
+
+		// one of: option a_v; a tab sends the link at once. False when it was already that one.
+		bool Choose(Web::Block& b, int a_v)
+		{
+			const int v = std::clamp(a_v, 0, std::max(0, int(b.options.size()) - 1));
+			if (b.series.empty() || v == int(b.series[0])) return false;
+			b.series[0] = float(v);
+			if (b.series.size() >= 2 && b.series[1] > 0.5f) Link(Web::Expand(b.target, { { "i", std::to_string(v) } }));
+			OS::Invalidate();
+			return true;
+		}
 
 		bool OnKey(OS::Key a_key) override
 		{
@@ -176,13 +200,7 @@ namespace
 				if (l && l->kind == Web::Kind::kTile) return TileStep(m_layout, key, m_sel, m_scroll, a_key == OS::Key::kRight);
 				if (b && l->kind == Web::Kind::kChoice) {
 					// one of: the next option (no wrap); tabs send the link at once
-					const int n = int(b->options.size());
-					const int v = std::clamp(int(b->series.empty() ? 0 : b->series[0]) + (a_key == OS::Key::kRight ? 1 : -1), 0, std::max(0, n - 1));
-					if (b->series.empty() || v == int(b->series[0])) return false;
-					b->series[0] = float(v);
-					if (b->series.size() >= 2 && b->series[1] > 0.5f) Link(Web::Expand(b->target, { { "i", std::to_string(v) } }));
-					OS::Invalidate();
-					return true;
+					return Choose(*b, int(b->series.empty() ? 0 : b->series[0]) + (a_key == OS::Key::kRight ? 1 : -1));
 				}
 				return SliderStep(m_layout, key, m_sel, a_key == OS::Key::kRight);
 			case OS::Key::kEnter: {

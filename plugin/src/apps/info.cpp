@@ -67,6 +67,18 @@ namespace
 			}
 		}
 
+		// the mouse: a click on a tab opens it (the cursor passing over does nothing)
+		bool OnPoint(int a_id) override
+		{
+			if (a_id < 0 || a_id >= int(m_tabs.size()) || m_tabs.size() < 2 || !PointerClicking()) return false;
+			PointerHandled();
+			if (a_id == m_tab) return false;
+			m_tab = a_id;
+			m_scroll = 0;
+			Reload();
+			return true;
+		}
+
 		void Draw(Canvas& c, int a_y) override
 		{
 			const float H = float(c.h), W = float(c.w);
@@ -84,6 +96,7 @@ namespace
 					const int  tx = pad + i * tw;
 					const bool on = i == m_tab;
 					Rect(c, tx + 2, y, tw - 4, th, on ? kSelBg : kPanel, on ? 1.0f : 0.75f);
+					Hit(i, { tx + 2, y, tw - 4, th });
 					TextCentered(c, tx + tw / 2, y + int((th - tf * 1.2f) / 2), Tr(m_tabs[std::size_t(i)].label), tf, on ? kSelText : kDim);
 				}
 				y += th + int(H * 0.02f);

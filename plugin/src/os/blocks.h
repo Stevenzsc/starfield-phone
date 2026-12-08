@@ -68,11 +68,20 @@ namespace Kit
 		const std::string& a_key, int& a_sel, int& a_scroll, int a_selId, BlockLayout& a_layout);
 
 	// the mouse cursor over link a_id of the page a_key as last drawn (DrawBlocks names its links in view as targets):
-	// select it; false when that page has no such link
-	inline bool BlockPoint(const BlockLayout& a_layout, const std::string& a_key, int a_id, int& a_sel)
+	// select it; false when that page has no such link. The buttons of a choice ("one of", tabs) are targets of their
+	// own, kHitOption + link * 64 + option: a_option gets the option (-1: the link as a whole)
+	inline constexpr int kHitOption = 0x01000000;
+	inline bool          BlockPoint(const BlockLayout& a_layout, const std::string& a_key, int a_id, int& a_sel, int* a_option = nullptr)
 	{
-		if (!a_layout.Laid(a_key) || a_id < 0 || a_id >= int(a_layout.links.size())) return false;
-		a_sel = a_id;
+		if (a_option) *a_option = -1;
+		int link = a_id, option = -1;
+		if (a_id >= kHitOption) {
+			link = (a_id - kHitOption) / 64;
+			option = (a_id - kHitOption) % 64;
+		}
+		if (!a_layout.Laid(a_key) || link < 0 || link >= int(a_layout.links.size())) return false;
+		a_sel = link;
+		if (a_option) *a_option = option;
 		return true;
 	}
 

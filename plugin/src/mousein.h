@@ -29,6 +29,7 @@ namespace MouseIn
 	{
 		int      dx = 0, dy = 0;  // motion kept from the game (kCursor), in mouse counts
 		int      wheel = 0;       // wheel kept from the game, WHEEL_DELTA (120) per notch, > 0 away from the user
+		int      hwheel = 0;      // tilted wheel, WHEEL_DELTA per notch, > 0 to the right
 		unsigned pressed = 0;     // buttons that went down (Button bits)
 		unsigned held = 0;        // buttons down now that the phone took
 		int      kept = 0;        // packets kept from the game
