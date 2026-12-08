@@ -382,7 +382,7 @@ namespace
 			const int   visible = scrolls ? std::max(1, space / rowH) : kRowCount;
 			const int   first = std::clamp(std::clamp(m_first, m_sel - visible + 1, m_sel), 0, kRowCount - visible);
 			m_first = first;
-			const int   last = std::min(kRowCount, first + visible);
+			const int   last = std::min(int(kRowCount), first + visible);
 			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
 			const auto& v = Svc::Settings::Get();
 			char        bright[16];
