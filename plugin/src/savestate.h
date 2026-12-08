@@ -6,10 +6,12 @@
 //
 // Store, inside the character folder (never part of a snapshot itself):
 //   .state\objects\<fnv64 hex>-<size>   file contents, one copy per distinct content (shared by all snapshots)
-//   .state\saves\<save name>.tsv        one snapshot: "SPSTATE1" line, then "<object>\t<relative path>" lines
+//   .state\saves\<save name>.tsv        one snapshot: "SPSTATE1" line, "<object>\t<relative path>" lines, then
+//                                       "END\t<count>" (a snapshot without it, or with anything wrong, is not used)
 //
-// No game code here (CI tests it: test/savestate_test.cpp). Not thread-safe: the caller keeps every writer of the
-// folder out while Snapshot / Restore run.
+// No game code here (CI tests it: test/savestate_test.cpp). Not thread-safe: one call at a time. Files are copied
+// before they are hashed, so a writer during Snapshot cannot store content under a wrong key; it can still leave
+// its newest line out of the snapshot. Restore replaces files; writers must not hold the old content in memory.
 #include <filesystem>
 #include <set>
 #include <string>
