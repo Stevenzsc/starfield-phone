@@ -1544,15 +1544,23 @@ namespace
 			kept = passed = 0;
 			nextLog = now + std::chrono::seconds(10);
 		}
-		static int               wheel = 0;
+		static int               wheel = 0, hwheel = 0;
+		static int               spin = 0;  // notches in a row, each soon after the last (a fast spin)
+		static Clock::time_point lastNotch{};
 		static Clock::time_point rightSince{};
 		static bool              rightHoldDone = false;
+		static bool              wasOn = false;
+		if (on != wasOn) Ui::SetMousePrompts(on);  // the prompts name the mouse buttons while it is on
+		wasOn = on;
 		if (!phone || set.mouse == 0) {
-			wheel = 0;
+			wheel = hwheel = spin = 0;
 			rightSince = {};
 			return;
 		}
-		if (in.pressed || in.wheel) Ui::SetPadPrompts(false);
+		if (in.pressed || in.wheel || in.hwheel || (cursor && (in.dx || in.dy))) {
+			Ui::SetPadPrompts(false);
+			Ui::SetMousePrompts(true);  // back from the keyboard (the arrows set the key prompts again)
+		}
 		if ((in.pressed & MouseIn::kMiddle) && !camera) {
 			g_cursorWanted = !g_cursorWanted;
 			REX::INFO("mouse: middle button, the motion goes to the {}", g_cursorWanted ? "phone's cursor" : "view");
@@ -1561,13 +1569,26 @@ namespace
 			const float k = Svc::Settings::kMouseSpeeds[std::size_t(std::clamp(set.mouseSpeed, 0, int(std::size(Svc::Settings::kMouseSpeeds)) - 1))];
 			Ui::PointerMove(float(in.dx) * k, float(in.dy) * k);
 		}
-		// wheel: one step per notch (a free-spinning wheel sends less than a notch at a time)
+		// wheel: one step per notch (a free-spinning wheel sends less than a notch at a time). In a list a fast spin
+		// goes faster: from the 3rd quick notch on 2 rows a notch, from the 6th 3. A page whose prompts name only ←→
+		// (a photo, the scanner's range) takes it as Left / Right; the tilted wheel is Left / Right everywhere.
 		wheel += in.wheel;
 		for (; wheel >= 120 || wheel <= -120; wheel -= wheel > 0 ? 120 : -120) {
 			const bool up = wheel > 0;
+			spin = (now - lastNotch < std::chrono::milliseconds(90)) ? spin + 1 : 1;
+			lastNotch = now;
 			if (camera) Navigate(up ? Ui::Key::kRight : Ui::Key::kLeft);  // zoom in / out
 			else if (cursor && Ui::AtHome()) Ui::HomeFlip(up ? -1 : 1);  // home: the pages
-			else Navigate(up ? Ui::Key::kUp : Ui::Key::kDown);
+			else if (Ui::WheelSideways()) Navigate(up ? Ui::Key::kLeft : Ui::Key::kRight);
+			else {
+				const int steps = spin >= 6 ? 3 : spin >= 3 ? 2 : 1;
+				for (int i = 0; i < steps; ++i) Navigate(up ? Ui::Key::kUp : Ui::Key::kDown);
+			}
+		}
+		hwheel += in.hwheel;
+		for (; hwheel >= 120 || hwheel <= -120; hwheel -= hwheel > 0 ? 120 : -120) {
+			if (cursor && Ui::AtHome()) Ui::HomeFlip(hwheel > 0 ? 1 : -1);
+			else Navigate(hwheel > 0 ? Ui::Key::kRight : Ui::Key::kLeft);
 		}
 		if (in.pressed & MouseIn::kLeft) {
 			if (cursor) {
@@ -1682,6 +1703,7 @@ namespace
 			for (std::size_t i = 0; i < std::size(keys); ++i) {
 				if (KeyEdge(g_navVk[i], g_navDown[i]) && !menu && !TextIn::Active()) {  // typing: the keys are the app's
 					Ui::SetPadPrompts(false);
+					Ui::SetMousePrompts(false);
 					Navigate(keys[i]);
 				}
 			}

@@ -74,6 +74,7 @@ namespace
 		{
 			Reload();
 			m_album = 0;
+			m_first = 0;
 			m_index = 0;
 			m_confirm = false;
 		}
@@ -124,6 +125,7 @@ namespace
 		std::vector<std::pair<int, int>> m_dims;   // picture size of each m_files entry (0, 0 = unknown)
 		int                              m_filter = 0;  // kFilters index
 		int                              m_album = 0;   // selected album
+		int                              m_first = 0;   // top album row in view
 		int                              m_index = 0;   // selected photo in the open album (0 = newest)
 		bool                             m_confirm = false;  // Enter pressed once on a photo: the next Enter deletes
 		// grid layout of the last draw: content coordinates, y = 0 at the top of the list
@@ -338,7 +340,8 @@ namespace
 			const int sel = std::clamp(m_album, 0, n - 1);
 			// keep the selection visible
 			const int visible = std::max(1, (limit - y) / rowH);
-			const int first = std::clamp(sel - visible + 1, 0, std::max(0, n - visible));
+			const int first = std::clamp(std::clamp(m_first, sel - visible + 1, sel), 0, std::max(0, n - visible));
+			m_first = first;  // kept: a list scrolled by the wheel stays put when the cursor picks a row in it
 			ListArea(y, limit + 2);
 			const FRect box = SelBox(SelId(), { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
 			for (int i = first, yy = y; i < n && yy + rowH <= limit + 2; ++i, yy += rowH) {

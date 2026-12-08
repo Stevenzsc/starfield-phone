@@ -59,8 +59,10 @@ namespace Ui
 	void   PointerShow(bool a_on);
 	void   PointerMove(float a_dx, float a_dy);
 	bool   PointerClick(Key* a_key);
-	int    PointerHover();
-	bool   HomeFlip(int a_dir);  // the home screen: the previous (-1) / next (1) page; false when not there or no such page  // the target under the cursor (Kit::Hit id; INT_MIN: none), for the preview
+	int    PointerHover();   // the target under the cursor (Kit::Hit id; INT_MIN: none), for the preview
+	bool   HomeFlip(int a_dir);  // the home screen: the previous (-1) / next (1) page; false when not there or no such page
+	void   SetMousePrompts(bool a_on);  // the mouse is in use: prompts show its buttons (left, right, wheel)
+	bool   WheelSideways();  // the page on screen names only ←→ in its prompts: the wheel is Left / Right there
 	// keyboard prompts for remapped navigation keys (PhoneTest_keys.ini): up, down, left, right, enter, back; an empty
 	// label keeps the default (arrows, "Enter", Backspace). Set once at load.
 	void   SetNavKeyLabels(const std::array<std::string, 6>& a_labels);

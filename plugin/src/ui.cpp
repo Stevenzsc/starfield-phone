@@ -169,6 +169,24 @@ namespace
 	int                   g_hover = kNoHit;      // the target under the cursor
 	bool                  g_pointerDrawn = false;  // the screen on the texture shows the cursor
 	std::chrono::steady_clock::time_point g_pointerMoved{};
+	bool                  g_clicking = false;       // a click is being handled (Kit::PointerClicking)
+	bool                  g_clickHandled = false;   // ... and the app did it all (Kit::PointerHandled)
+	int                   g_wheelDraw = 0;          // prompts of the page being drawn: 1 one names ↑↓, 2 one names ←→
+	std::atomic_int       g_wheelAxis{ 0 };         // the page on screen: 0 the wheel is Up / Down, 1 Left / Right
+
+	// the wheel stands for ←→ in a prompt list that names no ↑↓ (a photo: ←→ turns the page)
+	template <class It, class Key>
+	bool WheelSideways(It a_begin, It a_end, Key a_key)
+	{
+		bool vert = false, horz = false;
+		for (auto it = a_begin; it != a_end; ++it) {
+			const std::string_view k = a_key(*it);
+			vert = vert || k.find("↑↓") != std::string_view::npos;
+			horz = horz || k == "←→";
+		}
+		g_wheelDraw |= (vert ? 1 : 0) | (horz ? 2 : 0);
+		return horz && !vert;
+	}
 }
 namespace Kit
 {
@@ -371,6 +389,8 @@ namespace Kit
 	{
 		if (a_rect.w > 0 && a_rect.h > 0 && g_hitsDraw.size() < 512) g_hitsDraw.push_back({ a_id, a_rect });
 	}
+	bool PointerClicking() { return g_clicking; }
+	void PointerHandled() { g_clickHandled = g_clicking; }
 
 	// ---- shared chrome ----
 	int Pad(const Canvas& c) { return int(c.w * 0.05f); }
@@ -457,7 +477,8 @@ namespace
 		items.clear();
 		if (s.page == kAppPage) AppOf(s.openedApp).BarPrompts(items);
 		if (!items.empty()) {
-			for (auto& it : items) it.first = PromptKey(it.first);
+			const bool sideways = WheelSideways(items.begin(), items.end(), [](const auto& p) { return p.first; });
+			for (auto& it : items) it.first = ShownKey(it.first, sideways);
 			const int left = afterIcons + int(f * 0.4f), right = netX - int(f * 0.8f);
 			float     pf = f * 0.8f;
 			auto      width = [&](float a_f) {
@@ -516,7 +537,8 @@ namespace
 	// button prompts along the bottom, right-aligned like the game's ([Enter] Select); returns the bar's top y
 	// a_top < 0: bar along the bottom, returns its top y; a_top >= 0: bar starting at a_top (rule below it), returns
 	// the y under it
-	std::atomic_bool g_padPrompts{ false };  // last navigation came from the controller
+	std::atomic_bool g_padPrompts{ false };    // last navigation came from the controller
+	std::atomic_bool g_mousePrompts{ false };  // the mouse is in use (Ui::SetMousePrompts): prompts name its buttons
 
 	// remapped keyboard navigation keys (Ui::SetNavKeyLabels): up, down, left, right, enter, back; "" = default
 	std::array<std::string, 6>         g_navLabels;
@@ -572,14 +594,27 @@ namespace Kit
 		return RemapArrows(a_key);
 	}
 
+	// a prompt key as shown now; with the mouse in use: Enter = left button, Back = right button, the arrows the wheel
+	// stands for (a_sideways: ←→, else ↑↓; not on the home screen, where it turns the pages) = the wheel
+	const char* ShownKey(const char* a_key, bool a_sideways)
+	{
+		if (!g_mousePrompts.load() || g_padPrompts.load()) return PromptKey(a_key);
+		const std::string_view k = a_key;
+		if (k == "Enter") return Tr("左键");
+		if (k == Tr("退格") || k == "退格") return Tr("右键");
+		if (g_rows.page != kHome && k == (a_sideways ? "←→" : "↑↓")) return Tr("滚轮");
+		return PromptKey(a_key);
+	}
+
 	int Prompts(Canvas& c, std::initializer_list<Prompt> a_list, int a_top)
 	{
 		std::vector<Prompt> a_items(a_list);
 		std::vector<int>    hits(a_items.size(), 0);  // the cursor can click Enter and Back
+		const bool          sideways = WheelSideways(a_items.begin(), a_items.end(), [](const Prompt& p) { return p.key; });
 		for (std::size_t i = 0; i < a_items.size(); ++i) {
 			const std::string_view k = a_items[i].key;
 			hits[i] = k == "Enter" ? kHitEnter : (k == "退格" || k == Tr("退格")) ? kHitBack : 0;
-			a_items[i].key = PromptKey(a_items[i].key);
+			a_items[i].key = ShownKey(a_items[i].key, sideways);
 		}
 		const float H = float(c.h);
 		const int   pad = Pad(c);
@@ -873,16 +908,19 @@ namespace
 		g_rows.items.clear();
 		g_rows.top = g_rows.bottom = 0;
 		g_hitsDraw.clear();
+		g_wheelDraw = 0;
 		if (s.page == kHome) {
 			g_statusBottom = StatusBar(c, s);
 			DrawHome(c, s, g_statusBottom);
 			g_hitsSys = g_hitsDraw.size();
 			g_hits.swap(g_hitsDraw);
+			g_wheelAxis = 0;
 			return;
 		}
 		OS::App& app = AppOf(s.openedApp);
 		g_statusBottom = app.FullScreen() ? 0 : StatusBar(c, s);  // full screen: e.g. Charge with an empty battery
 		app.Draw(c, g_statusBottom);
+		g_wheelAxis = g_wheelDraw == 2 ? 1 : 0;  // the page's prompts name only ←→: the wheel turns sideways
 		g_hitsSys = g_hitsDraw.size();
 		SysUi::Draw(c);  // the keyboard or a dialog over the page
 		g_hits.swap(g_hitsDraw);
@@ -1134,11 +1172,26 @@ namespace Ui
 			*a_key = Key::kEnter;
 			return true;
 		}
-		if (!PointAt(id)) return false;
+		g_clicking = true;
+		g_clickHandled = false;
+		const bool pointed = PointAt(id);
+		g_clicking = false;
+		if (!pointed && !g_clickHandled) return false;
 		++g_version;
+		if (g_clickHandled) return false;  // the app did the click itself (a tab)
 		*a_key = id == kHitBack ? Key::kBack : Key::kEnter;
 		return true;
 	}
+
+	void SetMousePrompts(bool a_on)
+	{
+		if (g_mousePrompts.exchange(a_on) != a_on) {
+			std::lock_guard lk(g_lock);
+			++g_version;  // redraw the prompt bar
+		}
+	}
+
+	bool WheelSideways() { return g_wheelAxis.load() == 1; }
 
 	bool Init(LogFn a_log)
 	{
