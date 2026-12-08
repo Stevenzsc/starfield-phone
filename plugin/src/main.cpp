@@ -1236,12 +1236,16 @@ namespace
 		std::error_code       ec;
 		if (!folder.empty()) {
 			for (auto it = std::filesystem::directory_iterator(folder, ec); !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
-				if (it->path().extension() != L".sfs") continue;
+				if (it->path().extension() != L".sfs") continue;  // (names never end in .sfs: seen in game)
 				const auto u8 = it->path().stem().u8string();
 				std::string name(u8.begin(), u8.end());
 				if (SaveState::CharacterOf(name) == a_id) mine = true;
 				saves.insert(std::move(name));
 			}
+		}
+		if (ec) {  // a partial list would drop snapshots of saves that exist
+			REX::WARN("savestate: cannot list {}: {}; snapshots kept", folder.string(), ec.message());
+			return;
 		}
 		if (!mine) {  // no save of this character there (another save location?): keep every snapshot
 			REX::INFO("savestate: no save of {} in {}; snapshots kept", a_id, folder.string());
@@ -1249,6 +1253,8 @@ namespace
 		}
 		SaveState::Collect(a_dir, saves);
 	}
+
+	void StateSnapshot(const std::string& saved);
 
 	void StateTick()
 	{
@@ -1280,7 +1286,13 @@ namespace
 				if (r != SaveState::Restored::kOk) REX::WARN("savestate: restoring {} did not fully succeed ({})", loaded, int(r));
 			}
 		}
-		if (!saved.empty()) {
+		if (!saved.empty()) StateSnapshot(saved);
+	}
+
+	// a save was written: record the character folder under its name
+	void StateSnapshot(const std::string& saved)
+	{
+		{
 			const auto id = SaveState::CharacterOf(saved);
 			const auto dir = Stats::CharacterDirOf(id);
 			if (id.empty() || dir.empty()) {
@@ -1319,15 +1331,19 @@ namespace
 					REX::INFO("saveload: save op {} status {}", int(op), int(a_event.status));
 				}
 				OpenInputForSave(a_event.status == St::kBegin);
+				const bool quit = op == Op::kExitSaveToMainMenu || op == Op::kExitSaveToDesktop;
 				if (a_event.status != St::kBegin && a_event.status != St::kFailed) {
 					// the save is written: its name is in the manager now (seen in game with status 1)
 					auto name = SaveProbe::CurrentSaveName();
-					if (!name.empty()) {
+					if (!name.empty() && quit) {
+						// save and quit: Tick may never run again (quit to desktop); the 1 s poll is already stopped
+						// (g_noWorld, set at Begin), so the snapshot is taken here
+						StateSnapshot(name);
+					} else if (!name.empty()) {
 						std::lock_guard lk(g_stateLock);
 						g_stateSaved = std::move(name);
 					}
 				}
-				const bool quit = op == Op::kExitSaveToMainMenu || op == Op::kExitSaveToDesktop;
 				if (quit && a_event.status == St::kBegin && !g_noWorld.exchange(true)) {
 					// the world goes away after this save: drop our scene references now, like at a load's Begin, and
 					// close the phone (HandleLoad); a save made with the phone out is recovered after the next load
@@ -1356,8 +1372,8 @@ namespace
 			} else if (a_event.status == St::kLoadSucceeded) {
 				g_noWorld = false;
 				g_loadDone = true;
-				// the file a Load is loading; other loads (quickload) set the manager's current name a little later
-				auto name = SaveProbe::LoadingSaveName();
+				// the file a Load (op 6) is loading, seen in game; other loads: the manager's current name at the next tick
+				auto name = op == Op::kLoad ? SaveProbe::LoadingSaveName() : std::string{};
 				std::lock_guard lk(g_stateLock);
 				g_stateLoaded = name.empty() ? std::string("?") : std::move(name);
 			}

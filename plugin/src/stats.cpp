@@ -3207,6 +3207,10 @@ namespace Stats
 		g_seenCredits = -1;
 		g_candCredits = -1;
 		g_pendingAmount = 0;
+		Feed::Close();  // FeedTick (Crewline, SSNN), FeedEvent and SolNet wait for BankTick to open them again
+		Net::Close();
+		g_seen.clear();
+		g_seenBaseline = false;
 		Ui::SetMessageFile("");  // the same file name again later must read it again
 	}
 }

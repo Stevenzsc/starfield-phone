@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <system_error>
@@ -105,7 +106,7 @@ namespace
 	// relative paths inside the character folder: no absolute paths, no "..", nothing in .state
 	bool ValidRel(const fs::path& a_rel)
 	{
-		if (a_rel.empty() || a_rel.is_absolute() || a_rel.has_root_name()) return false;
+		if (a_rel.empty() || a_rel.is_absolute() || a_rel.has_root_name() || a_rel.has_root_directory()) return false;
 		bool first = true;
 		for (const auto& part : a_rel) {
 			if (part == L".." || part == L".") return false;
@@ -171,16 +172,24 @@ namespace
 		if (!std::getline(in, line)) return false;
 		if (!line.empty() && line.back() == '\r') line.pop_back();
 		if (line != kHeader) return false;
+		bool ended = false;
 		while (std::getline(in, line)) {
 			if (!line.empty() && line.back() == '\r') line.pop_back();
-			const auto tab = line.find('\t');
 			if (line.empty()) continue;
+			if (ended) return false;  // nothing after the end line
+			if (line.rfind("END\t", 0) == 0) {
+				// the count of entries: a manifest cut short is not used
+				if (std::strtoull(line.c_str() + 4, nullptr, 10) != a_out.size()) return false;
+				ended = true;
+				continue;
+			}
+			const auto tab = line.find('\t');
 			if (tab == std::string::npos) return false;
 			Entry e{ line.substr(0, tab), line.substr(tab + 1) };
 			if (!ValidKey(e.key) || !ValidRel(FromU8(e.rel))) return false;  // damaged or made up: not used at all
 			a_out.push_back(std::move(e));
 		}
-		return true;
+		return ended;
 	}
 }
 
@@ -231,27 +240,42 @@ namespace SaveState
 		}
 		std::string body = std::string(kHeader) + "\n";
 		std::size_t files = 0, stored = 0;
+		// each file is copied first and the copy hashed: a file written meanwhile cannot get a key that does not match
+		// what is stored under it. A file that cannot be read fails the whole snapshot: a snapshot without it would
+		// delete it on restore.
+		const auto incoming = ObjectDir(a_dir) / L"incoming.tmp";
 		for (const auto& [rel, path] : ListFiles(a_dir)) {
-			const auto key = KeyOf(path);
+			fs::copy_file(path, incoming, fs::copy_options::overwrite_existing, ec);
+			const auto key = ec ? std::string{} : HashFile(incoming);
 			if (key.empty()) {
-				Log("savestate: cannot read " + rel + "; left out of the snapshot");
-				continue;
+				Log("savestate: cannot read " + rel + (ec ? ": " + ec.message() : std::string{}) + "; no snapshot for " + a_save);
+				fs::remove(incoming, ec);
+				return false;
 			}
 			const auto obj = ObjectDir(a_dir) / fs::path(key);
-			if (!fs::exists(obj, ec)) {
-				if (!CopyAtomic(path, obj)) return false;
+			if (fs::exists(obj, ec)) {
+				fs::remove(incoming, ec);
+			} else {
+				fs::rename(incoming, obj, ec);
+				if (ec) {
+					Log("savestate: cannot store " + rel + ": " + ec.message() + "; no snapshot for " + a_save);
+					fs::remove(incoming, ec);
+					return false;
+				}
 				++stored;
 			}
 			body += key + "\t" + rel + "\n";
 			++files;
 		}
+		body += "END\t" + std::to_string(files) + "\n";
 		const auto manifest = ManifestOf(a_dir, a_save);
 		auto       tmp = manifest;
 		tmp += L".tmp";
 		{
 			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
 			out << body;
-			if (!out) {
+			out.close();
+			if (out.fail()) {
 				Log("savestate: cannot write " + U8(tmp));
 				return false;
 			}
@@ -324,27 +348,37 @@ namespace SaveState
 		if (!fs::is_directory(SavesDir(a_dir), ec)) return 0;
 		int                   dropped = 0;
 		std::set<std::string> used;
+		bool                  sweep = true;  // objects go only when every kept snapshot's list is known
 		for (auto it = fs::directory_iterator(SavesDir(a_dir), ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
-			const auto& p = it->path();
+			const auto&     p = it->path();
+			std::error_code rec;
 			if (p.extension() != L".tsv") {
-				if (p.extension() == L".tmp") fs::remove(p, ec);
+				if (p.extension() == L".tmp") fs::remove(p, rec);
 				continue;
 			}
 			const auto name = U8(p.stem());
 			if (!a_saves.contains(name)) {
-				if (fs::remove(p, ec)) ++dropped;
+				if (fs::remove(p, rec)) ++dropped;
 				continue;
 			}
 			std::vector<Entry> entries;
-			if (!ReadManifest(p, entries)) continue;
+			if (!ReadManifest(p, entries)) {
+				sweep = false;
+				continue;
+			}
 			for (const auto& e : entries) used.insert(e.key);
 		}
+		if (ec) {
+			Log("savestate: cannot list " + U8(SavesDir(a_dir)) + ": " + ec.message() + "; objects kept");
+			sweep = false;
+		}
 		std::size_t objects = 0;
-		if (fs::is_directory(ObjectDir(a_dir), ec)) {
+		if (sweep && fs::is_directory(ObjectDir(a_dir), ec)) {
 			std::vector<fs::path> drop;
 			for (auto it = fs::directory_iterator(ObjectDir(a_dir), ec); !ec && it != fs::directory_iterator(); it.increment(ec)) {
 				if (!used.contains(U8(it->path().filename()))) drop.push_back(it->path());
 			}
+			if (ec) drop.clear();  // a partial list: keep everything
 			for (const auto& p : drop) {
 				std::error_code rec;
 				if (fs::remove(p, rec)) ++objects;

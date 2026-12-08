@@ -555,6 +555,7 @@ namespace Net
 	}
 
 	bool IsOpen() { return g_open; }
+	void Close() { g_open = false; }
 
 	void OnEvent(const std::string& a_kind, const std::string& a_a, const std::string& a_b, const Ctx& a_ctx)
 	{

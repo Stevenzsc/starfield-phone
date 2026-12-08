@@ -131,6 +131,7 @@ namespace Feed
 	}
 
 	bool IsOpen() { return g_open; }
+	void Close() { g_open = false; }
 
 	bool Meet(const Person& a_person)
 	{

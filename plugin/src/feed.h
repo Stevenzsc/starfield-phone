@@ -33,6 +33,7 @@ namespace Feed
 	void SetLog(void (*a_log)(const char*));
 	void Open(const std::filesystem::path& a_dir);  // the character's folder
 	bool IsOpen();
+	void Close();  // nothing is read or written until Open (per-save state replaced the folder)
 
 	// add or update a person; returns true if they are new
 	bool                Meet(const Person& a_person);

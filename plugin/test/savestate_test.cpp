@@ -127,6 +127,22 @@ int main(int argc, char** argv)
 		Check(SaveState::Restore(dir, "Save7_6567F5C6_x") == SaveState::Restored::kNoSnapshot, "bad manifest is not used");
 		Check(Get(root / "outside.txt") == "outside\n" && Get(dir / "note.txt") == "keep\n", "manifest paths stay inside the folder");
 		Check(!fs::exists(dir / ".state" / "saves" / "x.tsv"), "manifest cannot write into the store");
+		Put(evil, "SPSTATE1\n" + key + "\t/outside.txt\nEND\t1\n");
+		Check(SaveState::Restore(dir, "Save7_6567F5C6_x") == SaveState::Restored::kNoSnapshot && Get(dir / "note.txt") == "keep\n",
+			"rooted path in a manifest: not used");
+	}
+
+	// a manifest cut short (no end line, or a wrong count) is not used
+	{
+		const auto snap = dir / ".state" / "saves" / (s3 + ".tsv");
+		const std::string text = Get(snap);
+		const auto        end = text.find("END\t");
+		std::ofstream(snap, std::ios::binary | std::ios::trunc) << text.substr(0, end);
+		Check(SaveState::Restore(dir, s3) == SaveState::Restored::kNoSnapshot && Get(dir / "note.txt") == "keep\n", "manifest without its end line: not used");
+		std::ofstream(snap, std::ios::binary | std::ios::trunc) << text.substr(0, end) << "END\t9\n";
+		Check(SaveState::Restore(dir, s3) == SaveState::Restored::kNoSnapshot, "manifest with a wrong count: not used");
+		std::ofstream(snap, std::ios::binary | std::ios::trunc) << text;
+		Check(SaveState::Has(dir, s3), "manifest repaired");
 	}
 
 	// deleted saves: their snapshots and the objects only they used go

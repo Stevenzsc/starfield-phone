@@ -4,8 +4,10 @@
 // - BGSSaveLoadManager (singleton ID 883588). Save name builder FUN_14184EEC0 formats
 //   "<kind><number>_<charId hex>_<flags><name hex>_<played DDHHMM>_<UTC YYYYMMDDHHMMSS>_<level>_<?>_4";
 //   number = +0x38 (manual saves) / +0x48 (autosaves); character ID +0x108.
-// - Dispatcher FUN_1418501B0: before a save +0x160 is copied to +0x118, after it +0x160 = the name just written.
-//   Load names: op 2 (LoadMostRecent) char* +0x70; op 6 (Load) **(+0x58); op 0xB (LoadNamedFile) string entry +0x940.
+// - Seen in game (2026-12-08), not what the static reading of FUN_1418501B0 suggested: +0x70 (char*) is the current
+//   save file name (the file just written after a save's success event, the loaded file on the first tick after a
+//   load); **(+0x58) is the file a Load (op 6) is loading, during the load; +0x160 held only an Exitsave name around
+//   the main menu; +0x118 / +0x168 / +0x940 stayed empty. Op 2 and op 0xB were not tried.
 // - String entries (+0x118/+0x160/+0x168/+0x940 hold a pointer to one): +0x08 length (or, with flag bit 1 at +0x14
 //   set, a pointer to the entry that holds the text), +0x10 refcount, +0x14 flags, +0x18 text.
 // - PlayerCharacter (ID 922868) +0xE88 played milliseconds, +0xE80 the GetTickCount64 it was last brought up to date

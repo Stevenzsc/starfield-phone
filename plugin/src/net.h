@@ -17,6 +17,7 @@ namespace Net
 	void SetLog(void (*a_log)(const char*));
 	void Open(const std::filesystem::path& a_dir);  // the character's folder (also creates the welcome mail)
 	bool IsOpen();
+	void Close();  // nothing is read or written until Open (per-save state replaced the folder)
 
 	// when and where an event happened
 	struct Ctx
