@@ -34,6 +34,8 @@ namespace Svc::Settings
 		v.language = std::clamp(v.language, 0, Lang::ModeCount() - 1);
 		v.padOpen = std::clamp(v.padOpen, 0, int(Gamepad::Open::kCount) - 1);
 		v.battery = std::clamp(v.battery, 0, 2);
+		v.mouse = std::clamp(v.mouse, 0, int(std::size(kMouseModes)) - 1);
+		v.mouseSpeed = std::clamp(v.mouseSpeed, 0, int(std::size(kMouseSpeeds)) - 1);
 		v.shopBanner = std::clamp(v.shopBanner, 0, 3);
 		v.shopRepeat = std::clamp(v.shopRepeat, 0, int(std::size(kShopRepeatMinutes)) - 1);
 		v.shopLang = std::clamp(v.shopLang, 0, 2);

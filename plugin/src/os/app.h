@@ -56,6 +56,9 @@ namespace OS
 		virtual void OnOpen() {}
 		virtual void OnClose() {}
 		virtual bool OnKey(Key) { return false; }
+		// the mouse cursor came over a target the app drew with Kit::Hit: select it and return true (a click there is
+		// then Enter); false: nothing to select. OS lock held.
+		virtual bool OnPoint(int /*a_id*/) { return false; }
 		virtual void Draw(Gfx::Canvas& c, int a_top) = 0;
 		virtual void Tick() {}
 		// game data the app shows right now, as data-feed topics (os/events.h); asked every tick while it is on

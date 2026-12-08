@@ -289,6 +289,18 @@ namespace
 
 		bool OnKey(OS::Key a_key) override { return m_cur.site < 0 ? StartKey(a_key) : SiteKey(a_key); }
 
+		// mouse targets: on the start page row * 16 + column, on a site the links (DrawBlocks)
+		bool OnPoint(int a_id) override
+		{
+			if (m_cur.site >= 0) return BlockPoint(m_layout, WebKey(m_cur), a_id, m_cur.sel);
+			const auto rows = StartRows();
+			const int  r = a_id / 16, k = a_id % 16;
+			if (a_id < 0 || r >= int(rows.size()) || rows[std::size_t(r)].kind == 4 || k >= int(rows[std::size_t(r)].cells.size())) return false;
+			m_row = r;
+			m_col = k;
+			return true;
+		}
+
 		void Draw(Canvas& c, int a_y) override
 		{
 			if (m_cur.site >= int(Web::Sites().size())) m_cur = {};
@@ -645,6 +657,7 @@ namespace
 					const int gw = TextWidth(r.title.c_str(), hf) + int(hf * 0.6f);
 					Rect(c, pad + gw, ty + int(hf * 0.62f), c.w - 2 * pad - gw, 1, kLine);
 				} else if (r.kind == 0) {  // search box
+					Hit(i * 16, { pad, ry, c.w - 2 * pad, searchH });
 					const bool on = Covered(box, pad, ry, c.w - 2 * pad, searchH);
 					if (!on) {
 						Rect(c, pad, ry, c.w - 2 * pad, searchH, kPanel, 0.9f);
@@ -658,6 +671,7 @@ namespace
 					for (int k = 0; k < int(r.cells.size()); ++k) {
 						const auto& cell = r.cells[std::size_t(k)];
 						const int   tx = pad + k * tileW;
+						Hit(i * 16 + k, { tx + 2, ry, tileW - 4, tileH - 6 });
 						const bool  on = Covered(box, tx + 2, ry, tileW - 4, tileH - 6);
 						const int   icon = int(tileH * 0.5f);
 						const int   ix = tx + (tileW - icon) / 2, iy = ry + int(tileH * 0.08f);
@@ -681,6 +695,7 @@ namespace
 					}
 				} else {  // favourite / recent page
 					const auto& cell = r.cells[0];
+					Hit(i * 16, { pad, ry, c.w - 2 * pad, rowH - 4 });
 					const bool  on = Covered(box, pad, ry, c.w - 2 * pad, rowH - 4);
 					const int   tile = rowH - int(H * 0.025f);
 					const int   tx = pad + int(W * 0.02f), ty = ry + (rowH - 4 - tile) / 2;

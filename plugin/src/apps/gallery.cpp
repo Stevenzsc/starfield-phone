@@ -80,6 +80,20 @@ namespace
 
 		unsigned Seq() const override { return g_seq.load() + Images::Seq(); }  // a picture finished decoding
 
+		bool OnPoint(int a_id) override
+		{
+			if (a_id < 0) return false;
+			if (Screen() == kAlbums && a_id < int(m_albums.size())) {
+				m_album = a_id;
+				return true;
+			}
+			if (Screen() == kGrid && a_id < int(m_files.size())) {
+				m_index = a_id;
+				return true;
+			}
+			return false;
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			switch (Screen()) {
@@ -335,6 +349,7 @@ namespace
 				const auto& a = m_albums[std::size_t(i)];
 				const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
 				RowMark(i, y);
+				Hit(i, { pad, y, c.w - 2 * pad, rowH - 4 });
 				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
 				// pin mark for place albums
 				const bool place = i > 0 && a.title != Tr("未知位置");
@@ -539,6 +554,7 @@ namespace
 					const auto& it = m_grid[std::size_t(i)];
 					const int   y = oy + it.y;
 					if (y > top + viewH || y + it.h < top) continue;
+					if (const int y0 = std::max(y, top), y1 = std::min(y + it.h, top + viewH); y1 > y0) Hit(i, { it.x, y0, it.w, y1 - y0 });
 					Rect(c, it.x, y, it.w, it.h, kPanel);
 					const auto t = Images::Get(m_files[std::size_t(i)], colW, colW * 3);
 					if (!t || t->px.empty()) {

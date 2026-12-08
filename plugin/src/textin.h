@@ -27,6 +27,7 @@ namespace TextIn
 
 	bool               Enable(bool a_on);  // true if it is on afterwards
 	bool               Active();
+	bool               HookWindow();  // subclass the game window now (game thread); the mouse needs it without typing
 	std::vector<Event> Take();  // events since the last call
 	void               SetLog(void (*a_log)(const char*));
 }

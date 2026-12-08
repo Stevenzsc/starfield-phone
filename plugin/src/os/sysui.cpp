@@ -159,6 +159,7 @@ namespace
 				const auto& key = row[std::size_t(k)];
 				const int   kw = unitW * key.span + gap * (key.span - 1);
 				const bool  on = r == g_kbd.row && k == g_kbd.col;
+				Hit(kHitSysUi + r * 64 + k, { kx, ky, kw, keyH });
 				Rect(c, kx, ky, kw, keyH, on ? kSelBg : kPanel, on ? 1.0f : 0.95f);
 				if (!on) Frame(c, kx, ky, kw, keyH, 1, kLine, 0.6f);
 				char        one[2] = { key.value, 0 };
@@ -208,6 +209,7 @@ namespace
 		for (int i = 0; i < n; ++i) {
 			const int  bx = cx + pad + i * (bw + pad);
 			const bool on = g_dialogSel == i;
+			Hit(kHitSysUi + 0x10000 + i, { bx, y, bw, bh });
 			if (on) Rect(c, bx, y, bw, bh, kSelBg);
 			else Frame(c, bx, y, bw, bh, 1, kLine);
 			TextCentered(c, bx + bw / 2, y + (bh - int(f * 0.9f)) / 2, d.buttons[i].c_str(), f * 0.75f, on ? kSelText : kText);
@@ -261,6 +263,23 @@ namespace SysUi
 	{
 		if (g_kbd.open) DrawKeyboard(c);
 		else if (g_dialogOpen) DrawDialog(c);
+	}
+
+	bool Point(int a_id)
+	{
+		const int n = a_id - kHitSysUi;
+		if (g_kbd.open && n >= 0 && n < 0x10000) {
+			const auto& rows = Rows();
+			const int   r = n / 64, k = n % 64;
+			if (r >= int(rows.size()) || k >= int(rows[std::size_t(r)].size())) return false;
+			g_kbd.row = r, g_kbd.col = k;
+			return true;
+		}
+		if (g_dialogOpen && (n == 0x10000 || (n == 0x10001 && !g_dialog.buttons[1].empty()))) {
+			g_dialogSel = n - 0x10000;
+			return true;
+		}
+		return false;
 	}
 
 	void Close()

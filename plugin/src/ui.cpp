@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <climits>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -150,6 +151,24 @@ namespace
 	bool             g_bannerWasOn = false;
 
 	constexpr float kBannerIn = 0.45f, kBannerOut = 0.3f;  // seconds
+
+	// ---- the mouse cursor (Ui::Pointer*, Settings > Mouse) ----
+	// Pages name what the cursor can point at while they are drawn (Kit::Hit); the cursor is drawn over the finished
+	// screen, so moving it only composites again.
+	struct HitBox
+	{
+		int   id = 0;
+		IRect r;
+	};
+	constexpr int         kNoHit = INT_MIN;
+	std::vector<HitBox>   g_hitsDraw;      // filled while a page is drawn
+	std::vector<HitBox>   g_hits;          // the targets of the page on screen
+	std::size_t           g_hitsSys = 0;   // g_hits from here on belong to the keyboard / dialog over the app
+	bool                  g_pointerOn = false;
+	float                 g_px = -1, g_py = -1;  // safe-area (g_inner) coordinates
+	int                   g_hover = kNoHit;      // the target under the cursor
+	bool                  g_pointerDrawn = false;  // the screen on the texture shows the cursor
+	std::chrono::steady_clock::time_point g_pointerMoved{};
 }
 namespace Kit
 {
@@ -347,6 +366,11 @@ namespace Kit
 		g_rows.bottom = a_bottom;
 	}
 	void RowMark(int a_index, int a_y) { g_rows.items.emplace_back(a_index, a_y); }
+
+	void Hit(int a_id, const IRect& a_rect)
+	{
+		if (a_rect.w > 0 && a_rect.h > 0 && g_hitsDraw.size() < 512) g_hitsDraw.push_back({ a_id, a_rect });
+	}
 
 	// ---- shared chrome ----
 	int Pad(const Canvas& c) { return int(c.w * 0.05f); }
@@ -551,7 +575,12 @@ namespace Kit
 	int Prompts(Canvas& c, std::initializer_list<Prompt> a_list, int a_top)
 	{
 		std::vector<Prompt> a_items(a_list);
-		for (auto& p : a_items) p.key = PromptKey(p.key);
+		std::vector<int>    hits(a_items.size(), 0);  // the cursor can click Enter and Back
+		for (std::size_t i = 0; i < a_items.size(); ++i) {
+			const std::string_view k = a_items[i].key;
+			hits[i] = k == "Enter" ? kHitEnter : (k == "退格" || k == Tr("退格")) ? kHitBack : 0;
+			a_items[i].key = PromptKey(a_items[i].key);
+		}
 		const float H = float(c.h);
 		const int   pad = Pad(c);
 		float       f = std::max(12.0f, H * 0.034f);
@@ -579,6 +608,7 @@ namespace Kit
 			const int kw = TextWidth(it->key, f * 0.85f) + int(f * 0.8f);
 			x -= kw + int(f * 0.4f);
 			KeyCap(c, x, by, kw, boxH, it->key, f * 0.85f, int(f * 0.4f), int(f * 0.28f));
+			if (const int id = hits[std::size_t(std::rend(a_items) - it - 1)]) Hit(id, { x, by, kw + int(f * 0.4f) + lw, boxH });
 			x -= int(f * 1.1f);
 		}
 		return atTop ? top + barH : top;
@@ -700,6 +730,7 @@ namespace
 		for (int w = 0; w < nCards; ++w) {
 			const int x = pad + (w % grid.wCols) * 2 * pitch, y = gridTop + (w / grid.wCols) * rowStep;
 			g_cards[w] = { x, y, 2 * pitch - gapX, tile + labelH - int(labelF * 0.2f) };
+			Hit(kHitCard + w, g_cards[w]);
 			Rect(c, x, y, g_cards[w].w, g_cards[w].h, kPanel, 0.9f);
 			Frame(c, x, y, g_cards[w].w, g_cards[w].h, 1, kLine);
 		}
@@ -709,6 +740,7 @@ namespace
 			const int x = gx + col * pitch;
 			const int y = gridTop + row * rowStep;
 			g_tiles[i] = { x, y, tile, tile };
+			Hit(kHitTile + i, { x, y, tile, tile + labelH });
 			Rect(c, x, y, tile, tile, kPanel, 0.9f);
 			Frame(c, x, y, tile, tile, 1, kLine);
 		}
@@ -837,15 +869,20 @@ namespace
 		g_rows.page = s.page;
 		g_rows.items.clear();
 		g_rows.top = g_rows.bottom = 0;
+		g_hitsDraw.clear();
 		if (s.page == kHome) {
 			g_statusBottom = StatusBar(c, s);
 			DrawHome(c, s, g_statusBottom);
+			g_hitsSys = g_hitsDraw.size();
+			g_hits.swap(g_hitsDraw);
 			return;
 		}
 		OS::App& app = AppOf(s.openedApp);
 		g_statusBottom = app.FullScreen() ? 0 : StatusBar(c, s);  // full screen: e.g. Charge with an empty battery
 		app.Draw(c, g_statusBottom);
+		g_hitsSys = g_hitsDraw.size();
 		SysUi::Draw(c);  // the keyboard or a dialog over the page
+		g_hits.swap(g_hitsDraw);
 		// the banner is a separate layer (see Compose / Render) so it can slide
 	}
 
@@ -966,8 +1003,101 @@ namespace
 	}
 }
 
+namespace
+{
+	// the cursor: a touch point (a soft white disc with a ring), dark-edged so it shows on the white selection too
+	void DrawPointer(Canvas& c, float a_x, float a_y)
+	{
+		const float r = std::max(6.0f, float(c.w) * 0.024f);
+		Disc(c, a_x, a_y, r, { 255, 255, 255 }, 0.28f);
+		Ring(c, a_x, a_y, r + 1.5f, 1.5f, { 0, 0, 0 }, 0.55f);
+		Ring(c, a_x, a_y, r, 2.0f, { 255, 255, 255 }, 0.95f);
+		Disc(c, a_x, a_y, std::max(1.5f, r * 0.16f), { 255, 255, 255 }, 0.95f);
+	}
+
+	// the target under the cursor (the top one); the keyboard / dialog over an app hides the app's targets
+	int HitAt(float a_x, float a_y)
+	{
+		const std::size_t from = SysUi::Open() ? std::min(g_hitsSys, g_hits.size()) : 0;
+		for (std::size_t i = g_hits.size(); i > from; --i) {
+			const auto& h = g_hits[i - 1];
+			if (a_x >= h.r.x && a_x < h.r.x + h.r.w && a_y >= h.r.y && a_y < h.r.y + h.r.h) return h.id;
+		}
+		return kNoHit;
+	}
+
+	// select the target a_id (g_lock held); false: nothing to select there
+	bool PointAt(int a_id)
+	{
+		auto& st = g_state;
+		if (a_id == kNoHit) return false;
+		if (a_id == kHitEnter || a_id == kHitBack) return true;
+		if (a_id >= kHitTile && a_id < kHitTile + kMaxTiles) {
+			if (st.page != kHome || a_id - kHitTile >= int(OS::Apps().size())) return false;
+			st.widgetSel = -1;
+			st.homeSel = a_id - kHitTile;
+			return true;
+		}
+		if (a_id >= kHitCard && a_id < kHitCard + Svc::Settings::kMaxWidgets) {
+			if (st.page != kHome) return false;
+			st.widgetSel = a_id - kHitCard;
+			return true;
+		}
+		if (a_id >= kHitSysUi && a_id < kHitSysUi + 0x100000) return SysUi::Point(a_id);
+		if (a_id >= kHitSystem || st.page != kAppPage || SysUi::Open()) return false;
+		return AppOf(st.openedApp).OnPoint(a_id);
+	}
+}
+
 namespace Ui
 {
+	void PointerShow(bool a_on)
+	{
+		std::lock_guard lk(g_lock);
+		if (a_on == g_pointerOn) return;
+		g_pointerOn = a_on;
+		g_hover = kNoHit;
+		if (a_on && (g_px < 0 || g_py < 0)) {  // the first time: the middle of the screen
+			g_px = float(std::max(1, g_inner.w)) * 0.5f;
+			g_py = float(std::max(1, g_inner.h)) * 0.5f;
+		}
+		g_pointerMoved = std::chrono::steady_clock::now();
+		g_animating = true;
+	}
+
+	void PointerMove(float a_dx, float a_dy)
+	{
+		std::lock_guard lk(g_lock);
+		if (!g_pointerOn || g_inner.w <= 0) return;
+		g_px = std::clamp(g_px + a_dx, 0.0f, float(g_inner.w - 1));
+		g_py = std::clamp(g_py + a_dy, 0.0f, float(g_inner.h - 1));
+		g_pointerMoved = std::chrono::steady_clock::now();
+		g_animating = true;
+		const int id = HitAt(g_px, g_py);
+		if (id == g_hover) return;
+		g_hover = id;
+		if (PointAt(id)) ++g_version;
+	}
+
+	bool PointerClick(Key* a_key)
+	{
+		std::lock_guard lk(g_lock);
+		if (!g_pointerOn) return false;
+		const int id = HitAt(g_px, g_py);
+		g_hover = id;
+		if (id == kNoHit) {
+			// a page that names no targets of its own (only prompts): a click anywhere is Enter
+			const bool any = std::any_of(g_hits.begin(), g_hits.end(), [](const HitBox& h) { return h.id < kHitSystem || h.id >= kHitTile; });
+			if (any || g_state.page != kAppPage) return false;
+			*a_key = Key::kEnter;
+			return true;
+		}
+		if (!PointAt(id)) return false;
+		++g_version;
+		*a_key = id == kHitBack ? Key::kBack : Key::kEnter;
+		return true;
+	}
+
 	bool Init(LogFn a_log)
 	{
 		g_log = a_log;
@@ -1352,8 +1482,9 @@ namespace Ui
 		}
 		const float bannerPos = s.page == kAppPage && !AppOf(s.openedApp).Banners() ? -1.0f : BannerPos(now);  // no banner over the list
 		const bool  bannerOn = bannerPos >= 0.0f;
+		const bool pointer = g_pointerOn && g_px >= 0;
 		if (g_anim.kind != Anim::kNone || g_scroll.active || bannerOn || bannerOn != g_bannerWasOn || g_canvas.w != cw ||
-			g_canvas.h != ch) {
+			g_canvas.h != ch || pointer || g_pointerDrawn) {
 			compose = true;
 		}
 		if (compose) {
@@ -1376,11 +1507,14 @@ namespace Ui
 				std::memcpy(&g_canvas.px[(std::size_t(iy + y) * cw + ix) * 4], &out->px[std::size_t(y) * iw * 4], std::size_t(iw) * 4);
 			}
 			g_bannerWasOn = bannerOn;
+			if (pointer) DrawPointer(g_canvas, ix + std::clamp(g_px, 0.0f, float(iw - 1)), iy + std::clamp(g_py, 0.0f, float(ih - 1)));
+			g_pointerDrawn = pointer;
 		}
 		// fast frames while something moves: a transition, or the banner sliding in / out
 		const float bannerAge = std::chrono::duration<float>(now - (Svc::Notify::LastBanner().until - std::chrono::seconds(4))).count();
 		const bool  bannerMoving = bannerOn && (bannerAge < kBannerIn || bannerAge > 4.0f - kBannerOut - 0.1f);
-		g_animating = g_anim.kind != Anim::kNone || g_pending != Anim::kNone || bannerMoving || g_selMoving || g_scroll.active;
+		const bool pointerMoving = pointer && now - g_pointerMoved < std::chrono::milliseconds(400);
+		g_animating = g_anim.kind != Anim::kNone || g_pending != Anim::kNone || bannerMoving || g_selMoving || g_scroll.active || pointerMoving;
 		const float bright = Svc::Settings::Get().brightness / 100.0f * g_fade;
 		g_drawn = s;
 		g_drawnDay = int(Svc::Time::Get().day);

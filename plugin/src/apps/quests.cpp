@@ -64,6 +64,13 @@ namespace
 			return true;
 		}
 
+		bool OnPoint(int a_id) override
+		{
+			if (Screen() != kList || a_id < 0 || a_id >= int(m_list.size())) return false;
+			m_sel = a_id;
+			return true;
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			const int n = int(m_list.size());
@@ -201,6 +208,7 @@ namespace
 					Rect(c, pad + gw, y + int(objF * 0.62f), c.w - 2 * pad - gw, 1, kLine);
 					y += headerH;
 				}
+				if (y < limit) Hit(i, { pad, y - int(H * 0.008f), c.w - 2 * pad, std::min(blocks[i].h, limit - y) + int(H * 0.016f) });
 				const auto& nameLines = blocks[i].name;
 				const auto& objLines = blocks[i].obj;
 				const int   blockH = blocks[i].h;

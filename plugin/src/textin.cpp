@@ -2,10 +2,11 @@
 // The game registers the keyboard as raw input (WM_INPUT; RegisterRawInputDevices is imported by Starfield.exe) and
 // may ask for no legacy messages. While typing is on, the keyboard is registered again without RIDEV_NOLEGACY so
 // WM_KEYDOWN / WM_CHAR / IME messages come, and key presses in WM_INPUT are answered here instead of by the game.
-// NOT verified in game: whether the game's message loop calls TranslateMessage (if no WM_CHAR is waiting when a
-// WM_KEYDOWN arrives, it is translated here) and whether the IME's candidate window shows over the game.
+// Typing verified in game (2026-12-08). NOT verified: whether the IME's candidate window shows over the game.
+// The same subclass also gives the phone the mouse (mousein.h), with or without typing.
 
 #include "textin.h"
+#include "mousein.h"
 
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -160,6 +161,8 @@ namespace
 			Apply();
 			return 0;
 		}
+		// the mouse on the phone (mousein.h): packets the phone takes never reach the game
+		if (a_msg == WM_INPUT && MouseIn::OnRawInput(reinterpret_cast<void*>(a_l))) return DefWindowProcW(a_hwnd, a_msg, a_w, a_l);
 		if (!g_on.load()) return CallWindowProcW(g_prev, a_hwnd, a_msg, a_w, a_l);
 		switch (a_msg) {
 		case WM_INPUT: {
@@ -373,6 +376,8 @@ namespace TextIn
 	}
 
 	bool Active() { return g_want.load(); }
+
+	bool HookWindow() { return Hook(); }
 
 	std::vector<Event> Take()
 	{

@@ -12,5 +12,6 @@ namespace SysUi
 	bool Open();               // a keyboard or a dialog is shown
 	bool Key(OS::Key a_key);   // a key for the open one; false: not used (no overlay, or a key it ignores)
 	void Draw(Gfx::Canvas& c);  // over the page (whole safe area)
+	bool Point(int a_id);       // the mouse cursor over its target a_id (Kit::kHitSysUi + ...): select it
 	void Close();              // without calling back
 }
