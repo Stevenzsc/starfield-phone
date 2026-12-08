@@ -217,7 +217,7 @@ namespace
 				}
 				const bool sel = Covered(box, pad, y - int(H * 0.008f), c.w - 2 * pad, std::min(blockH, limit - y) + int(H * 0.016f));
 				const Rgb nameColor = sel ? kSelText : (q.tracked ? kGold : kText);
-				const Rgb objColor = sel ? Rgb{ 70, 76, 84 } : kDim;
+				const Rgb objColor = sel ? kSelDim : kDim;
 				for (const auto& l : nameLines) {
 					Text(c, pad + inner, y, l.c_str(), nameF, nameColor);
 					y += int(nameF * 1.3f);

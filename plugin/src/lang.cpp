@@ -421,6 +421,9 @@ namespace
 			{ "未知", "Unknown" },
 			// settings
 			{ "屏幕亮度", "Brightness" },
+			{ "主题", "Theme" },
+			{ "深色", "Dark" },
+			{ "浅色", "Light" },
 			{ "打开手机", "Open key" },
 			{ "按键音效", "Key sounds" },
 			{ "手柄震动", "Rumble" },
