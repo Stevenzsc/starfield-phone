@@ -12,7 +12,6 @@
 #endif
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -187,34 +186,6 @@ namespace Gfx
 	{
 		return { std::uint8_t(a.r + (b.r - a.r) * t), std::uint8_t(a.g + (b.g - a.g) * t), std::uint8_t(a.b + (b.b - a.b) * t) };
 	}
-
-	namespace
-	{
-		struct Palette
-		{
-			Rgb bgTop, bgBottom, panel, line, text, dim, selBg, selText, selDim, gold;
-		};
-		constexpr Palette kPalettes[] = {
-			// dark (the game's menus)
-			{ { 11, 14, 19 }, { 20, 25, 32 }, { 30, 36, 45 }, { 78, 88, 100 }, { 236, 236, 230 }, { 150, 158, 168 },
-				{ 236, 236, 230 }, { 14, 17, 22 }, { 70, 76, 84 }, { 243, 198, 62 } },
-			// light: off-white paper, near-black text, a dark selection block
-			{ { 238, 239, 236 }, { 222, 226, 230 }, { 208, 214, 221 }, { 150, 158, 168 }, { 22, 26, 32 }, { 92, 100, 110 },
-				{ 26, 31, 38 }, { 238, 239, 236 }, { 168, 176, 186 }, { 166, 112, 0 } },
-		};
-		std::atomic<int> g_theme{ 0 };
-	}
-
-	void SetTheme(Theme a_theme)
-	{
-		const int t = std::clamp(int(a_theme), 0, int(Theme::kCount) - 1);
-		g_theme = t;
-		const Palette& p = kPalettes[t];
-		kBgTop = p.bgTop, kBgBottom = p.bgBottom, kPanel = p.panel, kLine = p.line, kText = p.text, kDim = p.dim;
-		kSelBg = p.selBg, kSelText = p.selText, kSelDim = p.selDim, kGold = p.gold;
-	}
-
-	Theme GetTheme() { return Theme(g_theme.load()); }
 
 	void FillBackground(Canvas& c)
 	{

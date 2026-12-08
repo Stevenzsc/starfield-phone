@@ -44,29 +44,17 @@ namespace Gfx
 	};
 
 	// ---- palette (Starfield menus: near-black panels, off-white text, white selection, the four-colour stripe) ----
-	// The theme colours are variables: SetTheme swaps them (dark = the defaults below; light = paper background, dark
-	// text, dark selection). The render thread may read them while a change is written; a torn colour lasts one frame.
-	inline Rgb kBgTop{ 11, 14, 19 };
-	inline Rgb kBgBottom{ 20, 25, 32 };
-	inline Rgb kPanel{ 30, 36, 45 };
-	inline Rgb kLine{ 78, 88, 100 };
-	inline Rgb kText{ 236, 236, 230 };
-	inline Rgb kDim{ 150, 158, 168 };
-	inline Rgb kSelBg{ 236, 236, 230 };
-	inline Rgb kSelText{ 14, 17, 22 };
-	inline Rgb kSelDim{ 70, 76, 84 };  // secondary text on the selection
-	inline Rgb kGold{ 243, 198, 62 };  // highlights (tracked quest, favourites): darker on the light theme
+	inline constexpr Rgb kBgTop{ 11, 14, 19 };
+	inline constexpr Rgb kBgBottom{ 20, 25, 32 };
+	inline constexpr Rgb kPanel{ 30, 36, 45 };
+	inline constexpr Rgb kLine{ 78, 88, 100 };
+	inline constexpr Rgb kText{ 236, 236, 230 };
+	inline constexpr Rgb kDim{ 150, 158, 168 };
+	inline constexpr Rgb kSelBg{ 236, 236, 230 };
+	inline constexpr Rgb kSelText{ 14, 17, 22 };
 	inline constexpr Rgb kStripe[4] = { { 214, 66, 44 }, { 234, 139, 44 }, { 243, 198, 62 }, { 48, 128, 194 } };
 	inline constexpr Rgb kWarn{ 214, 66, 44 };
-
-	enum class Theme
-	{
-		kDark = 0,
-		kLight,
-		kCount
-	};
-	void  SetTheme(Theme a_theme);
-	Theme GetTheme();
+	inline constexpr Rgb kGold{ 243, 198, 62 };
 
 	bool LoadFont();         // false if no text font was found
 	bool HasIcon(int a_cp);  // the icon font has this code point

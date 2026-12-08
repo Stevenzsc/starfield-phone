@@ -108,18 +108,9 @@ jobs:
           $exe = Get-ChildItem plugin/build -Recurse -Filter UiPreview.exe | Select-Object -First 1
           & $exe.FullName preview
           Get-ChildItem preview
-          New-Item -ItemType Directory -Force preview-light | Out-Null
-          & $exe.FullName preview-light light
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: upload preview
         uses: actions/upload-artifact@v4
         with:
           name: UiPreview
           path: preview/*
-
-      - name: upload light preview
-        uses: actions/upload-artifact@v4
-        with:
-          name: UiPreviewLight
-          path: preview-light/*

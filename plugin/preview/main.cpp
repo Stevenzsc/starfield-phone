@@ -359,12 +359,6 @@ int main(int argc, char** argv)
 		std::printf("no font\n");
 		return 1;
 	}
-	if (argc > 2 && std::strcmp(argv[2], "light") == 0) {  // UiPreview <out> light: every sheet in the light theme
-		std::lock_guard lk(OS::Lock());
-		auto            v = Svc::Settings::Get();
-		v.theme = int(Gfx::Theme::kLight);
-		Svc::Settings::Set(v);
-	}
 	{
 		// rich text blocks (StarPhoneAPI "rich"), drawn straight onto a canvas
 		Web::Page      page;

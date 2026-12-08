@@ -276,7 +276,7 @@ namespace
 				const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
 				RowMark(i, y);
 				Hit(i, { pad, y, c.w - 2 * pad, rowH - 4 });
-				const Rgb fg = on ? kSelText : kText, dim = on ? kSelDim : kDim;
+				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
 				const int ax = pad + inner, ay = y + (rowH - 4 - av) / 2;
 				Avatar(c, ax + av / 2.0f, ay + av / 2.0f, av / 2.0f, m_avatars.Find(ct.formID), ct.name,
 					ct.dead ? kDim : (ct.distance >= 0 ? kStripe[3] : kPanel));

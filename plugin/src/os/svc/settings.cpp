@@ -1,5 +1,4 @@
 #include "os/svc/settings.h"
-#include "os/gfx.h"
 #include "os/os.h"
 
 #include "gamepad.h"
@@ -29,7 +28,6 @@ namespace Svc::Settings
 	{
 		Values v = a_values;
 		v.brightness = std::clamp(v.brightness, 10, 100);
-		v.theme = std::clamp(v.theme, 0, int(Gfx::Theme::kCount) - 1);
 		v.openKey = std::clamp(v.openKey, 0, int(std::size(kOpenKeys)) - 1);
 		v.musicVolume = std::clamp(v.musicVolume, 0, 100);
 		v.musicSource = std::clamp(v.musicSource, 0, 1);
@@ -45,7 +43,6 @@ namespace Svc::Settings
 		v.msgKeep = std::clamp(v.msgKeep, 0, int(std::size(kMsgKeep)) - 1);
 		v.scanRange = std::clamp(v.scanRange, 0, int(std::size(kScanRanges)) - 1);
 		Lang::SetMode(v.language);
-		Gfx::SetTheme(Gfx::Theme(v.theme));
 		Music::SetVolume(v.musicVolume);
 		Music::SetShuffle(v.musicShuffle);
 		g_values = v;
