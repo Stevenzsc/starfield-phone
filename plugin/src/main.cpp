@@ -667,7 +667,7 @@ namespace
 	// opened that way, so its close goes the same way wherever the player is by then.
 	bool g_forcedSlate = false;
 	bool InCockpitView();
-	bool InFlightCamera();
+	bool InPilotSeat();
 	bool NotifyGraph(const char* a_event)
 	{
 		auto* player = RE::PlayerCharacter::GetSingleton();
@@ -684,7 +684,7 @@ namespace
 	{
 		const bool opening = a_b.formID == 0x0001901F;
 		// closes in the pilot seat go by event too (a save made there with the phone out loads with it in the hands)
-		const bool forced = opening ? InCockpitView() : (g_forcedSlate || InFlightCamera());
+		const bool forced = opening ? InCockpitView() : (g_forcedSlate || InPilotSeat());
 		bool       ok = false;
 		if (forced) {
 			ok = NotifyGraph(opening ? "IdleDataSlateEquip" : "DataSlateClose");
@@ -1059,22 +1059,20 @@ namespace
 		return -1;
 	}
 
-	// Pilot seat: the camera is in its flight state (CameraState kFlight = 8, seen in game for every pilot-seat view;
-	// FUN_140FA1400 enters it with the player's ship). The flight state's byte +0x178 is the view: FUN_140FA4030 steps
-	// it between 0 and 1 on the zoom / POV inputs and keeps it in iLastManualFlightCameraMode:Camera; 0 is taken to be
-	// the cockpit (static analysis 2026-12-08, the log line "flight view" checks it).
+	// Pilot seat views (seen in game 2026-12-09): the cockpit view is the plain first-person camera state (0) with the
+	// player piloting (Stats::IsPiloting); the outside ship view is the flight state (CameraState kFlight = 8, which
+	// FUN_140FA1400 enters with the player's ship).
 	bool InFlightCamera()
 	{
 		const auto* cam = RE::PlayerCamera::GetSingleton();
 		return cam && cam->currentState && cam->currentState == cam->cameraStates[RE::CameraState::kFlight];
 	}
-	int FlightView()
+	bool InPilotSeat() { return InFlightCamera() || Stats::IsPiloting(); }
+	bool InCockpitView()
 	{
-		if (!InFlightCamera()) return -1;
 		const auto* cam = RE::PlayerCamera::GetSingleton();
-		return *reinterpret_cast<const std::uint8_t*>(reinterpret_cast<std::uintptr_t>(cam->currentState) + 0x178);
+		return cam && cam->IsInFirstPerson() && Stats::IsPiloting();
 	}
-	bool InCockpitView() { return FlightView() == 0; }
 
 	// weapon out when the phone was asked for: holster it first, open once it is away (or after a timeout)
 	std::chrono::steady_clock::time_point g_holsterUntil{};
@@ -1089,7 +1087,7 @@ namespace
 				return;
 			}
 			if (g_viewWaitUntil != std::chrono::steady_clock::time_point{}) return;  // already going to 1st person
-			if (InFlightCamera() || Stats::IsPiloting()) {
+			if (InPilotSeat()) {
 				// pilot seat: no phone in ship combat, and none in the outside (3rd-person) ship view: the view is not
 				// switched for it there (that would be the pilot's call). In the cockpit view Perform opens it by graph event.
 				if (Stats::ShipInCombat()) {
@@ -1098,12 +1096,11 @@ namespace
 					return;
 				}
 				if (!InCockpitView()) {
-					REX::INFO("phone: pilot seat, camera state {} flight view {}: not the cockpit, not opening", CameraStateIndex(),
-						FlightView());
+					REX::INFO("phone: pilot seat, camera state {}: not the cockpit view, not opening", CameraStateIndex());
 					Stats::HudNotify(Tr("飞船第三人称视角下无法使用手机"));
 					return;
 				}
-				REX::INFO("phone: pilot seat, cockpit view (flight view 0)");
+				REX::INFO("phone: pilot seat, cockpit view");
 			}
 			if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && cam->IsInThirdPerson()) {
 				// 1st person first; Tick opens the phone once the view is there
@@ -1807,7 +1804,7 @@ namespace
 			const auto  now = std::chrono::steady_clock::now();
 			if (g_open && !menu && now >= nextPilotCheck) {
 				nextPilotCheck = now + std::chrono::milliseconds(500);
-				if (InFlightCamera() || g_forcedSlate) {
+				if (InPilotSeat() || g_forcedSlate) {
 					const bool combat = Stats::ShipInCombat();
 					if (combat || !InCockpitView()) {
 						REX::INFO("phone: pilot seat, {}; putting the phone away", combat ? "ship combat" : "not the cockpit view");
@@ -1853,7 +1850,7 @@ namespace
 					g_acceptUntil = std::chrono::steady_clock::now() + std::chrono::minutes(3);
 				}
 			} else if (b == kStepUnlock) {
-				if (!g_open && (InFlightCamera() || Stats::IsPiloting())) {
+				if (!g_open && InPilotSeat()) {
 					// a save made in the pilot seat with the phone out: the seat holds its own graph locks and the view
 					// belongs to the ship; the put-away is enough there
 					REX::INFO("phone: loaded in the pilot seat; movement locks and view left alone");
