@@ -21,7 +21,7 @@ namespace Svc::Settings
 		int  language = 2;       // Lang mode: 0 auto (game text language), 1 中文, 2 English (default), 3+ files
 		int  padOpen = 1;        // Gamepad::Open: how the controller takes the phone out (0 off)
 		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
-		int  mouse = 0;          // the mouse on the phone (mousein.h): 0 off, 1 buttons, 2 cursor
+		int  mouse = 0;          // the mouse on the phone (mousein.h): 0 off, 1 the cursor (old ini value 2 = 1)
 		int  mouseSpeed = 2;     // cursor speed: index into kMouseSpeeds
 		bool casino = false;     // the hidden dice app is installed (from its SolNet forum link)
 		// StarSpot (its page in App settings)
@@ -68,6 +68,6 @@ namespace Svc::Settings
 	std::span<const OpenKey> OpenKeys();
 
 	inline constexpr const char* kBatteryModes[] = { "关闭", "轻度", "真实" };  // Chinese source text
-	inline constexpr const char* kMouseModes[] = { "关", "按键", "光标" };      // Chinese source text
+	inline constexpr const char* kMouseModes[] = { "关", "光标" };               // Chinese source text
 	inline constexpr float       kMouseSpeeds[] = { 0.2f, 0.3f, 0.45f, 0.7f, 1.0f };  // screen pixels per mouse count
 }

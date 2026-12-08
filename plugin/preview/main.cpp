@@ -909,6 +909,11 @@ int main(int argc, char** argv)
 		return std::pair{ tx, ty };
 	};
 	const auto [tileX, tileY] = sweep("home", 0, kW);
+	{
+		const bool back = Ui::HomeFlip(-1), again = Ui::HomeFlip(1);  // the wheel on the home screen
+		std::printf("pointer: home page flip back %d, forward %d\n", int(back), int(again));
+		Settle();
+	}
 	if (tileX >= 0) {
 		pointTo(tileX, tileY);
 		Settle();

@@ -751,7 +751,10 @@ namespace
 		if (pages > 1) {
 			const float r = std::max(2.0f, H * 0.0055f), gap = r * 3.2f;
 			const float cx0 = W / 2.0f - gap * float(pages - 1) / 2.0f, cy = float(bottom) - float(dotsH) * 0.55f;
-			for (int p = 0; p < pages; ++p) Disc(c, cx0 + gap * float(p), cy, r, p == pageNo ? kText : kLine);
+			for (int p = 0; p < pages; ++p) {
+				Disc(c, cx0 + gap * float(p), cy, r, p == pageNo ? kText : kLine);
+				Hit(kHitPage + p, { int(cx0 + gap * (float(p) - 0.5f)), bottom - dotsH, std::max(1, int(gap)), dotsH });
+			}
 		}
 		// card contents: icon and title, the main line, a dim line, the bar
 		for (int w = 0; w < nCards; ++w) {
@@ -1026,6 +1029,25 @@ namespace
 		return kNoHit;
 	}
 
+	// the home screen shows page a_page (g_lock held): its first tile selected, the page slides in
+	bool FlipHome(int a_page)
+	{
+		auto& st = g_state;
+		if (st.page != kHome || SysUi::Open()) return false;
+		const int      n = std::min(int(OS::Apps().size()), kMaxTiles);
+		const HomeGrid g = MakeGrid(int(HomeWidgets().size()));
+		const int      cur = st.widgetSel >= 0 ? 0 : g.PageOf(std::clamp(st.homeSel, 0, std::max(0, n - 1)));
+		const int      to = std::clamp(a_page, 0, g.Pages() - 1);
+		if (to == cur || g.Count(to) <= 0) return false;
+		st.widgetSel = -1;
+		st.homeSel = g.Start(to);
+		SelReset();
+		g_pending = to > cur ? Anim::kPush : Anim::kPop;
+		g_animating = true;
+		++g_version;
+		return true;
+	}
+
 	// select the target a_id (g_lock held); false: nothing to select there
 	bool PointAt(int a_id)
 	{
@@ -1079,6 +1101,16 @@ namespace Ui
 		if (PointAt(id)) ++g_version;
 	}
 
+	bool HomeFlip(int a_dir)
+	{
+		std::lock_guard lk(g_lock);
+		if (g_state.page != kHome) return false;
+		const int      n = std::min(int(OS::Apps().size()), kMaxTiles);
+		const HomeGrid g = MakeGrid(int(HomeWidgets().size()));
+		const int      cur = g_state.widgetSel >= 0 ? 0 : g.PageOf(std::clamp(g_state.homeSel, 0, std::max(0, n - 1)));
+		return FlipHome(cur + a_dir);
+	}
+
 	int PointerHover()
 	{
 		std::lock_guard lk(g_lock);
@@ -1091,6 +1123,10 @@ namespace Ui
 		if (!g_pointerOn) return false;
 		const int id = HitAt(g_px, g_py);
 		g_hover = id;
+		if (id >= kHitPage && id < kHitPage + 16) {  // a page dot: that page (nothing to send)
+			FlipHome(id - kHitPage);
+			return false;
+		}
 		if (id == kNoHit) {
 			// a page that names no targets of its own (only prompts): a click anywhere is Enter
 			const bool any = std::any_of(g_hits.begin(), g_hits.end(), [](const HitBox& h) { return h.id < kHitSystem || h.id >= kHitTile; });

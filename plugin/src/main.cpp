@@ -1418,10 +1418,11 @@ namespace
 		}
 	}
 
-	// The mouse on the phone (Settings > Mouse; mousein.h): "buttons" = left click Enter, right click Back (held:
-	// the app's first page), wheel Up / Down, side buttons Left / Right, while the motion still turns the view;
-	// "cursor" = the motion moves a cursor over the screen that selects what it points at, a left click acts there,
-	// and the middle button gives the motion back to the view (and takes it again).
+	// The mouse on the phone (Settings > Mouse; mousein.h): the motion moves a cursor over the screen that selects
+	// what it points at, a left click acts there, right click is Back (held: the app's first page), the wheel scrolls
+	// (on the home screen: the pages), side buttons Left / Right. The middle button gives the motion back to the view
+	// (and takes it again); then left click is Enter. On the Camera page the motion turns the view: left click takes
+	// the photo, right click goes back, the wheel zooms.
 	bool g_cursorWanted = true;  // cursor mode: the motion moves the cursor (else the view)
 
 	void MouseTick(bool a_menu)
@@ -1441,8 +1442,11 @@ namespace
 			nextHook = now + std::chrono::seconds(5);
 			REX::INFO("mouse: game window {}", hooked ? "hooked" : "not found yet");
 		}
-		const bool cursor = phone && hooked && set.mouse == 2 && g_cursorWanted;
-		MouseIn::SetMode(!phone || !hooked || set.mouse == 0 ? MouseIn::kOff : cursor ? MouseIn::kCursor : MouseIn::kButtons);
+		const bool on = phone && hooked && set.mouse != 0;
+		int        camW = 0, camH = 0;
+		const bool camera = on && Ui::CameraTarget(camW, camH);  // the viewfinder: aim with the view
+		const bool cursor = on && g_cursorWanted && !camera;
+		MouseIn::SetMode(!on ? MouseIn::kOff : cursor ? MouseIn::kCursor : MouseIn::kButtons);
 		static bool shown = false;
 		if (cursor != shown) {
 			shown = cursor;
@@ -1468,7 +1472,7 @@ namespace
 			return;
 		}
 		if (in.pressed || in.wheel) Ui::SetPadPrompts(false);
-		if ((in.pressed & MouseIn::kMiddle) && set.mouse == 2) {
+		if ((in.pressed & MouseIn::kMiddle) && !camera) {
 			g_cursorWanted = !g_cursorWanted;
 			REX::INFO("mouse: middle button, the motion goes to the {}", g_cursorWanted ? "phone's cursor" : "view");
 		}
@@ -1478,8 +1482,12 @@ namespace
 		}
 		// wheel: one step per notch (a free-spinning wheel sends less than a notch at a time)
 		wheel += in.wheel;
-		for (; wheel >= 120; wheel -= 120) Navigate(Ui::Key::kUp);
-		for (; wheel <= -120; wheel += 120) Navigate(Ui::Key::kDown);
+		for (; wheel >= 120 || wheel <= -120; wheel -= wheel > 0 ? 120 : -120) {
+			const bool up = wheel > 0;
+			if (camera) Navigate(up ? Ui::Key::kRight : Ui::Key::kLeft);  // zoom in / out
+			else if (cursor && Ui::AtHome()) Ui::HomeFlip(up ? -1 : 1);  // home: the pages
+			else Navigate(up ? Ui::Key::kUp : Ui::Key::kDown);
+		}
 		if (in.pressed & MouseIn::kLeft) {
 			if (cursor) {
 				Ui::Key key = Ui::Key::kEnter;
