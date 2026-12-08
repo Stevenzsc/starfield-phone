@@ -134,6 +134,7 @@ namespace
 
 	private:
 		int m_sel = 0;
+		int m_first = 0;  // first row shown on the main list (it scrolls on a short screen)
 		int m_appSel = 0;
 		int m_permSel = 0;
 		int m_optSel = 0;
@@ -373,7 +374,15 @@ namespace
 			const int   bottom = onAbout ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } }) :
 			                                   Prompts(c, { { "↑↓", Tr("选择") }, { "←→", Tr("调整") }, { Tr("退格"), Tr("返回") } });
 			int         y = Header(c, a_y, Tr("设置"));
-			const int   rowH = RowHeight(H, y, bottom, kRowCount);
+			// rows keep a readable height; when they do not all fit the list scrolls (only as far as the selection needs)
+			const int   space = bottom - y - int(H * 0.01f);
+			const int   minRowH = std::max(1, int(H * 0.072f));
+			const bool  scrolls = space / minRowH < kRowCount;
+			const int   rowH = scrolls ? minRowH : RowHeight(H, y, bottom, kRowCount);
+			const int   visible = scrolls ? std::max(1, space / rowH) : kRowCount;
+			const int   first = std::clamp(std::clamp(m_first, m_sel - visible + 1, m_sel), 0, kRowCount - visible);
+			m_first = first;
+			const int   last = std::min(kRowCount, first + visible);
 			const float f = std::min(std::max(13.0f, H * 0.042f), rowH * 0.5f);
 			const auto& v = Svc::Settings::Get();
 			char        bright[16];
@@ -386,15 +395,19 @@ namespace
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
 				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]),
 				Tr(Svc::Settings::kMouseModes[v.mouse]), speed, "", "", "" };
-			const FRect box = SelBox(SelId(), { pad, y + m_sel * rowH, c.w - 2 * pad, rowH - 2 });
-			for (int i = 0; i < kRowCount; ++i) {
-				Hit(i, { pad, y + i * rowH, c.w - 2 * pad, rowH - 2 });
-				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {
-					Rect(c, pad, y + i * rowH + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
+			ListArea(y, y + visible * rowH);
+			if (scrolls) ScrollBar(c, y, visible * rowH, kRowCount * rowH, first * rowH);
+			const FRect box = SelBox(SelId(), { pad, y + (m_sel - first) * rowH, c.w - 2 * pad, rowH - 2 });
+			for (int i = first; i < last; ++i) {
+				const int ry = y + (i - first) * rowH;
+				Hit(i, { pad, ry, c.w - 2 * pad, rowH - 2 });
+				if (!Covered(box, pad, ry, c.w - 2 * pad, rowH - 2)) {
+					Rect(c, pad, ry + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
 				}
 			}
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
-			for (int i = 0; i < kRowCount; ++i) {
+			for (int i = first; i < last; ++i) {
+				RowMark(i, y);
 				const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
 				const int  ty = y + rowH / 2 - int(f * 0.62f);
 				const int  inner = int(W * 0.03f);

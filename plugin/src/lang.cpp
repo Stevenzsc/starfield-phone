@@ -429,7 +429,6 @@ namespace
 			{ "中文", "中文" },
 			{ "手柄打开", "Pad opens" },
 			{ "鼠标控制", "Mouse" },
-			{ "按键", "Buttons" },
 			{ "光标", "Cursor" },
 			{ "光标速度", "Cursor speed" },
 			{ "长按十字键下", "Hold D-pad down" },
