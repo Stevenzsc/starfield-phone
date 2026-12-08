@@ -189,7 +189,7 @@ namespace
 	};
 	constexpr IniInt kIniInts[] = { { "shop_banner", &Ui::Settings::shopBanner }, { "shop_repeat", &Ui::Settings::shopRepeat },
 		{ "shop_lang", &Ui::Settings::shopLang }, { "shop_sort", &Ui::Settings::shopSort }, { "msg_keep", &Ui::Settings::msgKeep },
-		{ "scan_range", &Ui::Settings::scanRange } };
+		{ "scan_range", &Ui::Settings::scanRange }, { "theme", &Ui::Settings::theme } };
 	constexpr IniBool kIniBools[] = { { "shop_quest_reviews", &Ui::Settings::shopQuestReviews },
 		{ "msg_objective", &Ui::Settings::msgObjective }, { "msg_quest_done", &Ui::Settings::msgQuestDone },
 		{ "msg_level", &Ui::Settings::msgLevel }, { "msg_battery", &Ui::Settings::msgBattery }, { "msg_apps", &Ui::Settings::msgApps },

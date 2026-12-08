@@ -335,7 +335,7 @@ namespace
 				const auto& a = m_albums[std::size_t(i)];
 				const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
 				RowMark(i, y);
-				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
+				const Rgb fg = on ? kSelText : kText, dim = on ? kSelDim : kDim;
 				// pin mark for place albums
 				const bool place = i > 0 && a.title != Tr("未知位置");
 				int        tx = pad + inner;

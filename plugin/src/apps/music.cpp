@@ -430,7 +430,7 @@ namespace
 			for (int i = first; i < rows && y + rowH <= limit + 2; ++i, y += rowH) {
 				const bool on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
 				RowMark(i, y);
-				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
+				const Rgb fg = on ? kSelText : kText, dim = on ? kSelDim : kDim;
 				const int ty = y + int(H * 0.008f), nx = pad + inner;
 				if (i < kRowCount) {  // a setting: label, value right
 					const bool  shuffle = system ? ms.shuffle : Svc::Settings::Get().musicShuffle;

@@ -51,6 +51,7 @@ namespace
 	enum Row
 	{
 		kBrightness,
+		kTheme,
 		kOpenKey,
 		kSound,
 		kVibration,
@@ -332,6 +333,7 @@ namespace
 			auto wrap = [&](int a_value, int a_count) { return (a_value + a_dir + a_count) % a_count; };
 			switch (m_sel) {
 			case kBrightness: v.brightness += a_dir * 10; break;
+			case kTheme: v.theme = wrap(v.theme, int(Gfx::Theme::kCount)); break;  // dark / light
 			case kOpenKey: v.openKey = wrap(v.openKey, int(Svc::Settings::OpenKeys().size())); break;
 			case kSound: v.sound = !v.sound; break;
 			case kVibration: v.vibration = !v.vibration; break;
@@ -357,9 +359,10 @@ namespace
 			const auto& v = Svc::Settings::Get();
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
-			const char* labels[kRowCount] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"),
+			const char* labels[kRowCount] = { Tr("屏幕亮度"), Tr("主题"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"),
 				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("桌面小插件"), Tr("应用设置"), Tr("关于手机") };
-			const char* values[kRowCount] = { bright, Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
+			const char* values[kRowCount] = { bright, v.theme == int(Gfx::Theme::kLight) ? Tr("浅色") : Tr("深色"),
+				Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
 				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "", "", "" };
 			const FRect box = SelBox(SelId(), { pad, y + m_sel * rowH, c.w - 2 * pad, rowH - 2 });
