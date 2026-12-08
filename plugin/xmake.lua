@@ -52,6 +52,13 @@ target("LedgerTest")
     add_includedirs("src")
     add_cxflags("/utf-8")
 
+-- SaveStateTest: per-save snapshots of a character folder (src/savestate.cpp); run by CI
+target("SaveStateTest")
+    set_kind("binary")
+    add_files("src/savestate.cpp", "test/savestate_test.cpp")
+    add_includedirs("src")
+    add_cxflags("/utf-8")
+
 -- BatteryTest: phone battery drain, standby and files (src/battery.cpp); run by CI
 target("BatteryTest")
     set_kind("binary")

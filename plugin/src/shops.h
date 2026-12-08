@@ -15,6 +15,8 @@ namespace Shops
 	// a_silent: the game clock jumped (no banner); a_afterLoadScreen: the first tick after a loading screen (a door or a load)
 	void Tick(bool a_phoneOut, bool a_silent, bool a_afterLoadScreen);
 	void Forget();  // a load or save-and-quit: drop the current shop (no banner for the shop a load starts in)
+	void Flush();            // write the character's story now if it changed (before a per-save snapshot)
+	void ForgetCharacter();  // drop the story without saving; read again from the folder (per-save state restored it)
 	void Command(const std::string& a_command);  // "starspot:..." from the app (any thread)
 
 	int              Here();

@@ -53,8 +53,11 @@
 #include "viewprobe.h"
 #include "battery.h"
 #include "saveprobe.h"
+#include "savestate.h"
 
 #include <cmath>
+#include <mutex>
+#include <set>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -1215,6 +1218,89 @@ namespace
 	std::atomic_bool g_loadQuiet{ false };  // a save load began: quest changes stay silent a while once the game runs
 	bool             g_recoverAfterLoad = false;  // the phone was out when the load began
 
+	// ---- per-save phone state (savestate.cpp) ----
+	// The character folder is snapshotted after every save, under the save's file name, and the loaded save's
+	// snapshot is put back after a load (StateTick, first in Tick: before the 1 s poll reads or writes the folder).
+	// A save with no snapshot (made before this, or on another PC) leaves the folder as it is.
+	std::mutex                            g_stateLock;    // the two names below (sink thread -> Tick)
+	std::string                           g_stateSaved;   // a save was written: snapshot it
+	std::string                           g_stateLoaded;  // a load succeeded: restore it ("?" = read its name at the tick)
+	std::chrono::steady_clock::time_point g_stateCollectAt{};
+
+	// drop the snapshots of saves that are gone (the game rotates autosaves and quicksaves away)
+	void StateCollect(const std::filesystem::path& a_dir, const std::string& a_id)
+	{
+		const auto folder = Stats::SaveFolder();
+		std::set<std::string> saves;
+		bool                  mine = false;
+		std::error_code       ec;
+		if (!folder.empty()) {
+			for (auto it = std::filesystem::directory_iterator(folder, ec); !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
+				if (it->path().extension() != L".sfs") continue;
+				const auto u8 = it->path().stem().u8string();
+				std::string name(u8.begin(), u8.end());
+				if (SaveState::CharacterOf(name) == a_id) mine = true;
+				saves.insert(std::move(name));
+			}
+		}
+		if (!mine) {  // no save of this character there (another save location?): keep every snapshot
+			REX::INFO("savestate: no save of {} in {}; snapshots kept", a_id, folder.string());
+			return;
+		}
+		SaveState::Collect(a_dir, saves);
+	}
+
+	void StateTick()
+	{
+		std::string saved, loaded;
+		{
+			std::lock_guard lk(g_stateLock);
+			saved.swap(g_stateSaved);
+			loaded.swap(g_stateLoaded);
+		}
+		if (!loaded.empty()) {
+			if (loaded == "?") loaded = SaveProbe::CurrentSaveName();
+			const auto id = SaveState::CharacterOf(loaded);
+			const auto dir = Stats::CharacterDirOf(id);
+			if (id.empty() || dir.empty()) {
+				REX::INFO("savestate: loaded '{}': no character folder; phone data kept as it is", loaded);
+			} else if (!SaveState::Has(dir, loaded)) {
+				REX::INFO("savestate: no snapshot for {} (made before per-save state, or elsewhere); phone data kept as it is", loaded);
+			} else {
+				// drop what the modules read from the folder, without writing it back, then replace the folder
+				Stats::ForgetCharacter();
+				Battery::Forget();
+				Shops::ForgetCharacter();
+				SaveState::Restored r;
+				{
+					std::lock_guard lk(OS::Lock());
+					r = SaveState::Restore(dir, loaded);
+				}
+				Ui::ExtForgetCharacter();
+				if (r != SaveState::Restored::kOk) REX::WARN("savestate: restoring {} did not fully succeed ({})", loaded, int(r));
+			}
+		}
+		if (!saved.empty()) {
+			const auto id = SaveState::CharacterOf(saved);
+			const auto dir = Stats::CharacterDirOf(id);
+			if (id.empty() || dir.empty()) {
+				REX::INFO("savestate: saved '{}': no character folder; no snapshot", saved);
+				return;
+			}
+			Battery::Save();
+			Shops::Flush();
+			{
+				std::lock_guard lk(OS::Lock());
+				SaveState::Snapshot(dir, saved);
+			}
+			const auto now = std::chrono::steady_clock::now();
+			if (now >= g_stateCollectAt) {
+				g_stateCollectAt = now + std::chrono::minutes(10);
+				StateCollect(dir, id);
+			}
+		}
+	}
+
 	class SaveLoadSink : public RE::BSTEventSink<RE::SaveLoadEvent>
 	{
 	public:
@@ -1233,6 +1319,14 @@ namespace
 					REX::INFO("saveload: save op {} status {}", int(op), int(a_event.status));
 				}
 				OpenInputForSave(a_event.status == St::kBegin);
+				if (a_event.status != St::kBegin && a_event.status != St::kFailed) {
+					// the save is written: its name is in the manager now (seen in game with status 1)
+					auto name = SaveProbe::CurrentSaveName();
+					if (!name.empty()) {
+						std::lock_guard lk(g_stateLock);
+						g_stateSaved = std::move(name);
+					}
+				}
 				const bool quit = op == Op::kExitSaveToMainMenu || op == Op::kExitSaveToDesktop;
 				if (quit && a_event.status == St::kBegin && !g_noWorld.exchange(true)) {
 					// the world goes away after this save: drop our scene references now, like at a load's Begin, and
@@ -1262,6 +1356,10 @@ namespace
 			} else if (a_event.status == St::kLoadSucceeded) {
 				g_noWorld = false;
 				g_loadDone = true;
+				// the file a Load is loading; other loads (quickload) set the manager's current name a little later
+				auto name = SaveProbe::LoadingSaveName();
+				std::lock_guard lk(g_stateLock);
+				g_stateLoaded = name.empty() ? std::string("?") : std::move(name);
 			}
 			return RE::BSEventNotifyControl::kContinue;
 		}
@@ -1307,6 +1405,7 @@ namespace
 			return;
 		}
 		HandleLoad();
+		StateTick();  // per-save phone state: before anything reads or writes the character folder
 		if (g_noWorld) {
 			return;  // save and quit: the world is being torn down (see g_noWorld); keys and feeds wait for a load
 		}
@@ -2056,6 +2155,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Music::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	TextIn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	SaveState::SetLog([](const std::string& a_msg) { REX::INFO("{}", a_msg); });
 	Lang::Init("Data\\SFSE\\Plugins\\PhoneTest\\lang");  // more UI languages (*.tsv); the folder is optional
 	Ui::LoadWeb("Data\\SFSE\\Plugins\\PhoneTest\\web");  // extra SolNet sites (*.json); the folder is optional
 	Reviews::Load("Data\\SFSE\\Plugins\\PhoneTest\\reviews", [](const char* a_msg) { REX::INFO("{}", a_msg); });  // StarSpot

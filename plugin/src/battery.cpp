@@ -118,4 +118,9 @@ namespace Battery
 		g_saved = g_level;
 		g_savedSeconds = g_usage.screenSeconds;
 	}
+
+	void Forget()
+	{
+		g_dir.clear();  // Save() and Dir() see no character; the next Open reads the folder again
+	}
 }

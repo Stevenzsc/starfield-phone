@@ -3184,3 +3184,29 @@ namespace Stats
 		return out;
 	}
 }
+
+namespace Stats
+{
+	std::filesystem::path CharacterDirOf(const std::string& a_id)
+	{
+		const auto root = BankRoot();
+		return root.empty() || a_id.empty() ? std::filesystem::path{} : root / L"PhoneBank" / std::filesystem::path(a_id);
+	}
+
+	std::filesystem::path SaveFolder()
+	{
+		const auto root = BankRoot();
+		return root.empty() ? std::filesystem::path{} : root / L"Saves";
+	}
+
+	void ForgetCharacter()
+	{
+		g_bankKey.clear();      // BankTick opens the ledger, Crewline, SolNet, messages and SSNN again
+		g_listingsKey = "~";    // Listings() reads market.tsv again
+		g_listings.clear();
+		g_seenCredits = -1;
+		g_candCredits = -1;
+		g_pendingAmount = 0;
+		Ui::SetMessageFile("");  // the same file name again later must read it again
+	}
+}

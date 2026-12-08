@@ -61,4 +61,5 @@ namespace Battery
 	int    Percent();  // rounded up: 0 only when empty
 	bool   Empty();
 	void   Save();     // writes the file if the level changed since the last save
+	void   Forget();   // drop the open character without saving (its folder is about to be replaced: per-save state)
 }

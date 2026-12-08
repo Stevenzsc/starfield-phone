@@ -53,6 +53,13 @@ jobs:
           & $exe.FullName battery-scratch
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: save state test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter SaveStateTest.exe | Select-Object -First 1
+          & $exe.FullName savestate-scratch
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: reviews test
         shell: pwsh
         run: |

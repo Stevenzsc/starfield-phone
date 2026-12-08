@@ -683,6 +683,12 @@ namespace Ui
 		}
 	}
 
+	void ExtForgetCharacter()
+	{
+		std::lock_guard lk(OS::Lock());
+		std::erase_if(g_stores, [](const auto& a_kv) { return a_kv.first.rfind("1|", 0) == 0; });
+	}
+
 	int ExtCount()
 	{
 		std::lock_guard lk(OS::Lock());

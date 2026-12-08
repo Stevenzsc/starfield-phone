@@ -93,6 +93,12 @@ namespace Stats
 	bool CanCharge();
 	// the current character's data folder (...\PhoneBank\<character ID>); empty until BankTick opened it
 	std::filesystem::path CharacterDir();
+	// a character's data folder by ID ("6567F5C6"); the game's save folder (...\My Games\Starfield\Saves); empty if unknown
+	std::filesystem::path CharacterDirOf(const std::string& a_id);
+	std::filesystem::path SaveFolder();
+	// per-save state replaced the character's folder: drop what was read from it (ledger, Crewline, SolNet mail and
+	// forum, messages, SSNN, market listings); BankTick opens it again
+	void ForgetCharacter();
 	// whole-game fade to black (a_out) and back, Papyrus Game.FadeOutGame. The native's Address Library ID comes from
 	// fade_id= in PhoneTest.ini (SetFadeNative); with no ID it does nothing and returns false.
 	void SetFadeNative(std::uint64_t a_id);

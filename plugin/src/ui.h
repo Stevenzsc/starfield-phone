@@ -218,6 +218,8 @@ namespace Ui
 	bool ExtStoreGet(int a_app, const std::string& a_key, std::string& a_value, int a_scope);
 	// game side: where saved values go (global folder; the character's folder, empty while none is loaded)
 	void ExtSetDataDirs(std::wstring a_global, std::wstring a_character);
+	// the character's saved values were replaced on disk (per-save state): read them again when next asked
+	void ExtForgetCharacter();
 	// game data for the apps (name, level, credits, system, planet, place, date, ...), set by the game side about once a
 	// second while any external app is registered; Query: false for an unknown key
 	int  ExtCount();

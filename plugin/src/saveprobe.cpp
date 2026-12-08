@@ -78,6 +78,19 @@ namespace
 		}
 	}
 
+	// a char* field of the manager (no C++ objects here: SEH frame)
+	void ManagerChars(char* a_out, std::size_t a_off, bool a_indirect)
+	{
+		const std::uint8_t* mgr = nullptr;
+		__try {
+			mgr = *reinterpret_cast<const std::uint8_t* const*>(kSaveLoadManager.address());
+		} __except (EXCEPTION_EXECUTE_HANDLER) {
+			mgr = nullptr;
+		}
+		if (mgr) FieldChars(a_out, mgr, a_off, a_indirect);
+		else CopyText(a_out, "<null>");
+	}
+
 	void Read(Probe& a_p)
 	{
 		const std::uint8_t* mgr = nullptr;
@@ -122,6 +135,20 @@ namespace
 
 namespace SaveProbe
 {
+	std::string CurrentSaveName()
+	{
+		char buf[260]{};
+		ManagerChars(buf, 0x70, false);
+		return buf[0] == '<' ? std::string{} : std::string(buf);
+	}
+
+	std::string LoadingSaveName()
+	{
+		char buf[260]{};
+		ManagerChars(buf, 0x58, true);
+		return buf[0] == '<' ? std::string{} : std::string(buf);
+	}
+
 	void Log(const char* a_when, int a_op, int a_status)
 	{
 		Probe p;

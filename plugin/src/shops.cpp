@@ -1020,6 +1020,17 @@ namespace Shops
 		Apps::ReviewsSetState({});  // the app shows none of this character's story until the loaded game publishes
 	}
 
+	void Flush()
+	{
+		if (g_story.dirty) StorySave();
+	}
+
+	void ForgetCharacter()
+	{
+		g_story.dirty = false;
+		g_story.dir.clear();  // StoryCharacter loads the folder again at the next tick
+	}
+
 	void Command(const std::string& a_command)
 	{
 		std::lock_guard lk(g_cmdLock);
