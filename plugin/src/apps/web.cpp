@@ -196,6 +196,7 @@ namespace
 			m_back.clear();
 			m_row = 0;
 			m_col = 0;
+			m_startFirst = 0;
 		}
 
 		// home widget: the newest SolNet mail and the unread count; Enter on it opens the inbox
@@ -315,6 +316,7 @@ namespace
 		std::vector<WebFav>    m_favs;
 		std::vector<WebFav>    m_recent;   // newest first
 		int                    m_row = 0, m_col = 0;  // start page selection: row, tile in a tile row
+		int                    m_startFirst = 0;      // start page: the top row in view
 		int                    m_opens = 0;  // forum pages opened since the last pop-up ad
 		Kit::BlockLayout       m_layout;
 		// the search box's results page: site, page id = prefix + query, title (source text) before the query
@@ -619,15 +621,20 @@ namespace
 			};
 			const int limit = bottom - int(H * 0.01f);
 			const int view = limit - y;
-			// first row: the selected row (with the heading above it) must be visible
-			int first = sel;
-			if (first > 0 && rows[std::size_t(first - 1)].kind == 4) --first;
+			// first row: the selected row (with the heading above it) must be visible; between the selection at the top
+			// and at the bottom the list stays where it was (a list scrolled by the wheel stays put when the cursor
+			// picks a row in it)
+			int top = sel;
+			if (top > 0 && rows[std::size_t(top - 1)].kind == 4) --top;
+			int least = top;
 			for (int used = 0, i = sel; i >= 0; --i) {
 				used += height(i);
 				if (used > view) break;
-				first = i;
+				least = std::min(least, i);
 			}
+			int first = std::clamp(m_startFirst, least, top);
 			if (first <= 1) first = 0;
+			m_startFirst = first;
 			int content = 0, before = 0;
 			for (int i = 0; i < n; ++i) {
 				if (i < first) before += height(i);

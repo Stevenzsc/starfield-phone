@@ -888,6 +888,7 @@ int main(int argc, char** argv)
 	}
 	Settle();
 	Ui::PointerShow(true);
+	Ui::SetMousePrompts(true);  // the prompt bars name the mouse buttons (m1-m4)
 	auto pointTo = [](float a_x, float a_y) {
 		Ui::PointerMove(-100000.0f, -100000.0f);  // the top left corner, then the place
 		Ui::PointerMove(a_x, a_y);
@@ -949,6 +950,39 @@ int main(int argc, char** argv)
 	Press(Ui::Key::kBack);
 	OS::Pump(true);
 	Settle();
+	// Profile: a click on the second tab opens it (no Enter follows)
+	{
+		std::lock_guard lk(OS::Lock());
+		if (auto* app = OS::Find("profile")) OS::Launch(*app);
+	}
+	OS::Pump(true);
+	Settle();
+	float tabX = -1, tabY = -1;
+	for (int y = 0; y < kH && tabX < 0; y += 4) {
+		for (int x = 0; x < kW; x += 8) {
+			pointTo(float(x), float(y));
+			if (Ui::PointerHover() == 1) {
+				tabX = float(x + 8), tabY = float(y + 4);
+				break;
+			}
+		}
+	}
+	if (tabX >= 0) {
+		pointTo(tabX, tabY);
+		Ui::Key key = Ui::Key::kBack;
+		const bool send = Ui::PointerClick(&key);
+		std::printf("pointer: profile tab click at %d,%d sends a key %d (0 = the tab did it)\n", int(tabX), int(tabY), int(send));
+		Settle();
+		Sheet(out + "/m4-pointer-tab.png", 6, 40);
+	} else {
+		std::printf("pointer: profile tab 1 not found\n");
+	}
+	for (int i = 0; i < 6 && !Ui::AtHome(); ++i) {
+		Press(Ui::Key::kBack);
+		OS::Pump(true);
+		Settle();
+	}
+	Ui::SetMousePrompts(false);
 	Ui::PointerShow(false);
 
 	// Russian (defaults/lang/ru.tsv): the longest texts; check nothing overflows. Each page is opened as another app.

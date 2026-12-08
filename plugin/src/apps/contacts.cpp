@@ -113,6 +113,7 @@ namespace
 		{
 			m_loaded = false;  // "loading" until the game side feeds the list
 			m_sel = 0;
+			m_first = 0;
 			m_avatars.Load();  // here, not on the render thread
 		}
 
@@ -160,6 +161,7 @@ namespace
 		std::vector<Ui::Contact>  m_list;
 		bool                      m_loaded = false;
 		int                       m_sel = 0;
+		int                       m_first = 0;  // top row of the list in view
 		Ui::Contact               m_callee;  // on the call and pick screens
 		std::string               m_result;  // Tr("“收到，马上到。”") etc.
 		Avatars                   m_avatars;
@@ -264,7 +266,8 @@ namespace
 			const int av = int(rowH * 0.7f);  // avatar size
 			const int sel = std::clamp(m_sel, 0, n - 1);
 			const int visible = std::max(1, (limit - y) / rowH);
-			const int first = std::clamp(sel - visible + 1, 0, std::max(0, n - visible));
+			const int first = std::clamp(std::clamp(m_first, sel - visible + 1, sel), 0, std::max(0, n - visible));
+			m_first = first;  // kept: a list scrolled by the wheel stays put when the cursor picks a row in it
 			ListArea(y, limit + 2);
 			const FRect box = SelBox(SelId(), { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
 			for (int i = first, yy = y; i < n && yy + rowH <= limit + 2; ++i, yy += rowH) {

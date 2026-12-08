@@ -37,6 +37,8 @@ namespace Kit
 	};
 	int         Prompts(Canvas& c, std::initializer_list<Prompt> a_list, int a_top = -1);
 	const char* PromptKey(const char* a_key);  // a key label as shown now ("Enter" -> "A" with the controller)
+	// PromptKey, or with the mouse in use its button: Enter left, Back right, the wheel for ↑↓ (a_sideways: ←→)
+	const char* ShownKey(const char* a_key, bool a_sideways);
 	void        KeyCap(Canvas& c, int a_x, int a_y, int a_w, int a_h, const char* a_key, float a_px, int a_dx, int a_dy);
 
 	std::string Fit(const std::string& a_text, float a_px, int a_maxW);  // first wrapped line, "…" when cut
@@ -57,6 +59,10 @@ namespace Kit
 	// coordinates. a_id is the app's own: when the cursor comes over the target the app's OnPoint(a_id) selects it, and
 	// a click is Enter on it. Later targets lie over earlier ones. Ids from kHitSystem up are the system's.
 	void Hit(int a_id, const IRect& a_rect);
+	// in OnPoint: true when a click (not the cursor passing over) brought it; PointerHandled: the click did all it
+	// should there (a tab switched), no Enter follows
+	bool PointerClicking();
+	void PointerHandled();
 	inline constexpr int kHitSystem = 0x7D000000;
 	inline constexpr int kHitEnter = kHitSystem + 1;     // the Enter prompt of a prompt bar
 	inline constexpr int kHitBack = kHitSystem + 2;      // the Back prompt

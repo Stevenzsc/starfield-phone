@@ -649,6 +649,9 @@ namespace Kit
 				for (int i = 0; i < n && i < int(b.options.size()); ++i) {
 					const int  bx = pad + inner + i * (bw + gap);
 					const bool picked = i == l.value;
+					// each button a mouse target of its own (BlockPoint), over the link's
+					if (const int hy0 = std::max(ty, c.clipY0), hy1 = std::min(ty + bh, c.clipY1); hy1 > hy0 && i < 64)
+						Hit(kHitOption + it.link * 64 + i, { bx, hy0, bw, hy1 - hy0 });
 					if (picked) Rect(c, bx, ty, bw, bh, on ? kSelText : kStripe[3], on ? 0.9f : 1.0f);
 					else Frame(c, bx, ty, bw, bh, 1, on ? kSelText : kLine);
 					const auto label = Fit(b.options[std::size_t(i)].Get(), lf, bw - int(f * 0.4f));
