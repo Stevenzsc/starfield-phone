@@ -548,9 +548,8 @@ namespace Web
 			for (const auto& [c, t] : more) {
 				if (c == code) return t;
 			}
-			if (!zh.empty()) {
-				if (const auto* s = Lang::Find(zh)) return *s;
-			}
+			// by the Chinese text; text that has only English (a mod's own) by that
+			if (const auto* s = Lang::Find(zh.empty() ? en : zh); s && !(zh.empty() && en.empty())) return *s;
 		}
 		return en.empty() ? zh : en;
 	}

@@ -73,4 +73,25 @@ character's, not a save's: after loading an earlier save, what came later is hid
 on from there.
 Reviews with conditions show as soon as theirs hold.
 
-Other languages: the app shows the zh text in Chinese and the en text in every other language.
+Other languages
+---------------
+The app shows the zh text in Chinese and the en text in English. Never put a third language into these files:
+translate in a file of its own, and the review files stay as they are.
+
+  Data\SFSE\Plugins\PhoneTest\lang\<code>\<any name>.tsv        e.g. lang\ru\starspot.tsv
+
+One line per text: <zh text> TAB <translation> TAB <en text, for reference only>. A text without zh is keyed by its
+en text. Texts without a translation show in English. The phone reads lang\<code>.tsv (its own strings) first, then
+the files in the folder lang\<code> in name order; the first translation of a text wins. A folder alone also adds the
+language to Settings.
+
+Translations are found by the source text, so an update of these files keeps them: a changed text shows in English
+until it is translated again. Author names, shop names, tags, owners, replies, templates and phrases all translate
+the same way; the files still know authors by their en name.
+
+Start from TRANSLATE_starspot.txt in this folder: every text of the built-in files, untranslated. Save a copy as
+lang\<code>\starspot.tsv and fill it. To update it after a phone update (or to add your own files' texts), use the
+phone's repository tool (Python 3):
+  py -I tools/review_strings.py <this reviews folder> <lang\ru\starspot.tsv>
+It lists every text of every file here (your own files too), keeps the translations a file already has, and moves
+texts that are gone to the end. Translate the second column only; keep {shop} and {owner} as they are.

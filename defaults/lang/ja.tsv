@@ -271,6 +271,8 @@ TA 的点评	この人のレビュー	Their reviews
 版本	バージョン	Version
 构建	ビルド	Build
 内置应用	内蔵アプリ	Built-in apps
+{n} 封未读	未読 {n}件	{n} unread
+没有未读邮件	未読メールはありません	No unread mail
 广告	広告	Ad
 查看广告	広告を見る	View ad
 关闭	閉じる	Close
@@ -317,8 +319,6 @@ TA 的点评	この人のレビュー	Their reviews
 回复（{n}）	返信（{n}）	Replies ({n})
 返回版块	掲示板に戻る	Back to the board
 帖子不存在或已被删除。	スレッドが存在しないか、削除されました。	This thread does not exist or was deleted.
-{n} 封未读	未読 {n}件	{n} unread
-没有未读邮件	未読メールはありません	No unread mail
 可能是垃圾邮件	迷惑メールの可能性	possibly spam
 邮件不存在。	メールが存在しません。	No such mail.
 返回收件箱	受信箱に戻る	Back to the inbox
@@ -1095,6 +1095,7 @@ SSNN 每日简报	SSNNデイリーブリーフ	SSNN Daily Brief
 通缉	賞金	Bounty
 公寓	アパート	Apartment
 天气	天気	Weather
+店主	店主	the owner
 校准型	キャリブレート	Calibrated
 优选型	リファイン	Refined
 改进型	アドバンス	Advanced

@@ -6,8 +6,9 @@
 
 // UI language. Game text (quest, place, character names) always comes from the game in its own language; this only
 // translates the phone's own strings. Source strings are Chinese. Chinese and English are built in; every other
-// language is a file Data\SFSE\Plugins\PhoneTest\lang\<code>.tsv (format: tools/lang_strings.py), read by Init. A
-// string missing from a file falls back to English.
+// language is a file Data\SFSE\Plugins\PhoneTest\lang\<code>.tsv (format: tools/lang_strings.py) and/or the files in a
+// folder lang\<code> (StarSpot reviews and other data by their Chinese text: tools/review_strings.py), read by Init. A
+// string missing from them falls back to English.
 // This file does not use CommonLibSF.
 namespace Lang
 {

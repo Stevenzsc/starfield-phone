@@ -100,8 +100,9 @@ namespace Reviews
 	// the templates of an event for a shop: those of its type first, else those for any shop; a_stars >= 1: only
 	// those for that rating (owner / follow), else any
 	std::vector<int> TemplatesFor(std::string_view a_event, int a_shop, int a_stars = 0);
-	// a template's text for a shop, {shop} and {owner} filled in with the names in Chinese (a_zh) or English
-	std::string Fill(const std::string& a_t, int a_shop, bool a_zh);
+	// a template's text for a shop, {shop} and {owner} filled in with the names in the phone's language (a_lang 0:
+	// Web::Text::Get, so a language file's translations too), Chinese (1) or English (2)
+	std::string Fill(const std::string& a_t, int a_shop, int a_lang);
 
 	// the answers to the player's own review of a shop (posted a_date, at a_hours game hours; < 0 unknown: noon that
 	// day): the owner 6-24 game hours on, another customer (6 times in 10) 24-60 hours on. Game hours: DayNumber * 24
