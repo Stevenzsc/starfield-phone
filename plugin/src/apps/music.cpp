@@ -176,6 +176,13 @@ namespace
 			return true;
 		}
 
+		bool OnPoint(int a_id) override
+		{
+			if (Screen() != kList || a_id < 0) return false;
+			m_sel = a_id;
+			return true;
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			if (Screen() == kPlayer) return SystemSource() ? SystemPlayerKey(a_key) : PlayerKey(a_key);
@@ -194,6 +201,7 @@ namespace
 
 	private:
 		int m_sel = kRowCount;  // selected list row (kRowSource, kRowShuffle, then the items)
+		int m_first = 0;        // first list row shown
 
 		static int SessionIndex(const Media::Status& a_m)
 		{
@@ -419,7 +427,9 @@ namespace
 			const int   inner = int(W * 0.03f);
 			const int   rowH = int(f * 1.35f + sf * 1.35f + H * 0.02f);
 			const int   visible = std::max(1, (limit - y) / rowH);
-			const int   first = std::clamp(sel - visible / 2, 0, std::max(0, rows - visible));
+			// scroll only as far as the selection needs (a list that kept it centred moved under the mouse cursor)
+			const int   first = std::clamp(std::clamp(m_first, sel - visible + 1, sel), 0, std::max(0, rows - visible));
+			m_first = first;
 			ListArea(y, limit + 2);
 			const FRect box = SelBox(SelId(), { pad, y + (sel - first) * rowH, c.w - 2 * pad, rowH - 4 });
 			for (int i = first, yy = y; i < rows && yy + rowH <= limit + 2; ++i, yy += rowH) {
@@ -430,6 +440,7 @@ namespace
 			for (int i = first; i < rows && y + rowH <= limit + 2; ++i, y += rowH) {
 				const bool on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
 				RowMark(i, y);
+				Hit(i, { pad, y, c.w - 2 * pad, rowH - 4 });
 				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
 				const int ty = y + int(H * 0.008f), nx = pad + inner;
 				if (i < kRowCount) {  // a setting: label, value right

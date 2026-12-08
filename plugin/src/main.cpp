@@ -35,6 +35,7 @@
 #include "screen.h"
 #include "shops.h"
 #include "textin.h"
+#include "mousein.h"
 #include "tuner.h"
 #include "ui.h"
 #include "apps/apps.h"
@@ -189,7 +190,7 @@ namespace
 	};
 	constexpr IniInt kIniInts[] = { { "shop_banner", &Ui::Settings::shopBanner }, { "shop_repeat", &Ui::Settings::shopRepeat },
 		{ "shop_lang", &Ui::Settings::shopLang }, { "shop_sort", &Ui::Settings::shopSort }, { "msg_keep", &Ui::Settings::msgKeep },
-		{ "scan_range", &Ui::Settings::scanRange } };
+		{ "scan_range", &Ui::Settings::scanRange }, { "mouse", &Ui::Settings::mouse }, { "mouse_speed", &Ui::Settings::mouseSpeed } };
 	constexpr IniBool kIniBools[] = { { "shop_quest_reviews", &Ui::Settings::shopQuestReviews },
 		{ "msg_objective", &Ui::Settings::msgObjective }, { "msg_quest_done", &Ui::Settings::msgQuestDone },
 		{ "msg_level", &Ui::Settings::msgLevel }, { "msg_battery", &Ui::Settings::msgBattery }, { "msg_apps", &Ui::Settings::msgApps },
@@ -1443,6 +1444,92 @@ namespace
 		}
 	}
 
+	// The mouse on the phone (Settings > Mouse; mousein.h): "buttons" = left click Enter, right click Back (held:
+	// the app's first page), wheel Up / Down, side buttons Left / Right, while the motion still turns the view;
+	// "cursor" = the motion moves a cursor over the screen that selects what it points at, a left click acts there,
+	// and the middle button gives the motion back to the view (and takes it again).
+	bool g_cursorWanted = true;  // cursor mode: the motion moves the cursor (else the view)
+
+	void MouseTick(bool a_menu)
+	{
+		using Clock = std::chrono::steady_clock;
+		const auto now = Clock::now();
+		const auto set = Ui::GetSettings();
+		const bool phone = g_open && g_steps.empty() && !a_menu && !g_noWorld.load();
+		static bool wasPhone = false;
+		if (phone && !wasPhone) g_cursorWanted = true;  // every time the phone comes out: the cursor
+		wasPhone = phone;
+		// the game window's procedure has to be ours to see the packets (textin.cpp subclasses it)
+		static bool              hooked = false;
+		static Clock::time_point nextHook{};
+		if (phone && set.mouse != 0 && !hooked && now >= nextHook) {
+			hooked = TextIn::HookWindow();
+			nextHook = now + std::chrono::seconds(5);
+			REX::INFO("mouse: game window {}", hooked ? "hooked" : "not found yet");
+		}
+		const bool cursor = phone && hooked && set.mouse == 2 && g_cursorWanted;
+		MouseIn::SetMode(!phone || !hooked || set.mouse == 0 ? MouseIn::kOff : cursor ? MouseIn::kCursor : MouseIn::kButtons);
+		static bool shown = false;
+		if (cursor != shown) {
+			shown = cursor;
+			Ui::PointerShow(cursor);
+		}
+		const auto in = MouseIn::Take();
+		// probe line: packets the phone kept from the game and the ones that still reached it
+		static int              kept = 0, passed = 0;
+		static Clock::time_point nextLog{};
+		kept += in.kept;
+		passed += in.passed;
+		if (phone && set.mouse != 0 && now >= nextLog) {
+			if (nextLog != Clock::time_point{} && (kept || passed)) REX::INFO("mouse: {} packets kept from the game, {} passed (mode {})", kept, passed, set.mouse);
+			kept = passed = 0;
+			nextLog = now + std::chrono::seconds(10);
+		}
+		static int               wheel = 0;
+		static Clock::time_point rightSince{};
+		static bool              rightHoldDone = false;
+		if (!phone || set.mouse == 0) {
+			wheel = 0;
+			rightSince = {};
+			return;
+		}
+		if (in.pressed || in.wheel) Ui::SetPadPrompts(false);
+		if ((in.pressed & MouseIn::kMiddle) && set.mouse == 2) {
+			g_cursorWanted = !g_cursorWanted;
+			REX::INFO("mouse: middle button, the motion goes to the {}", g_cursorWanted ? "phone's cursor" : "view");
+		}
+		if (cursor && (in.dx || in.dy)) {
+			const float k = Svc::Settings::kMouseSpeeds[std::size_t(std::clamp(set.mouseSpeed, 0, int(std::size(Svc::Settings::kMouseSpeeds)) - 1))];
+			Ui::PointerMove(float(in.dx) * k, float(in.dy) * k);
+		}
+		// wheel: one step per notch (a free-spinning wheel sends less than a notch at a time)
+		wheel += in.wheel;
+		for (; wheel >= 120; wheel -= 120) Navigate(Ui::Key::kUp);
+		for (; wheel <= -120; wheel += 120) Navigate(Ui::Key::kDown);
+		if (in.pressed & MouseIn::kLeft) {
+			if (cursor) {
+				Ui::Key key = Ui::Key::kEnter;
+				if (Ui::PointerClick(&key)) Navigate(key);
+			} else {
+				Navigate(Ui::Key::kEnter);
+			}
+		}
+		if (in.pressed & MouseIn::kRight) {
+			Navigate(Ui::Key::kBack);
+			rightSince = now;
+			rightHoldDone = false;
+		}
+		// right button held: the open app's first page (once per press)
+		if (!(in.held & MouseIn::kRight)) {
+			rightSince = {};
+		} else if (rightSince != Clock::time_point{} && !rightHoldDone && now - rightSince >= std::chrono::duration<float>(kBackHoldSeconds)) {
+			rightHoldDone = true;
+			Navigate(Ui::Key::kBackHold);
+		}
+		if (in.pressed & MouseIn::kX1) Navigate(Ui::Key::kLeft);
+		if (in.pressed & MouseIn::kX2) Navigate(Ui::Key::kRight);
+	}
+
 	// Runs on the game's task queue: poll the hotkeys, act on key-down edges.
 	void Tick()
 	{
@@ -1523,6 +1610,8 @@ namespace
 		} else if (g_padNavHold && Gamepad::Any() == 0) {
 			g_padNavHold = false;
 		}
+
+		MouseTick(menu);
 
 		// phone navigation: arrows, Enter, Backspace by default (unbound in the game by default); PhoneTest_keys.ini
 		if (g_open && g_steps.empty()) {

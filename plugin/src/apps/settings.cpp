@@ -57,6 +57,8 @@ namespace
 		kLanguage,
 		kPadOpen,
 		kBatteryMode,
+		kMouseRow,
+		kMouseSpeed,
 		kWidgetsRow,  // opens Home widgets
 		kAppsRow,   // opens App settings
 		kAboutRow,  // opens the About screen
@@ -92,7 +94,10 @@ namespace
 					Push(kWidgets);
 					return true;
 				}
-				if (m_sel != kAboutRow) return false;
+				if (m_sel != kAboutRow) {  // a value: the next one (a mouse click on the row)
+					Change(1);
+					return true;
+				}
 				Push(kAbout);
 				return true;
 			case OS::Key::kLeft:
@@ -100,6 +105,19 @@ namespace
 				if (m_sel == kAboutRow || m_sel == kAppsRow || m_sel == kWidgetsRow) return false;
 				Change(a_key == OS::Key::kRight ? 1 : -1);
 				return true;
+			default: return false;
+			}
+		}
+
+		// the mouse cursor over a row (Kit::Hit ids are row indexes of the screen shown)
+		bool OnPoint(int a_id) override
+		{
+			if (a_id < 0) return false;
+			switch (Screen()) {
+			case kList: m_sel = std::min(a_id, kRowCount - 1); return true;
+			case kAppList: m_appSel = a_id; return true;
+			case kAppPage: m_optSel = a_id; return true;
+			case kWidgets: m_widgetSel = a_id, m_full = false; return true;
 			default: return false;
 			}
 		}
@@ -205,6 +223,7 @@ namespace
 			const int   inner = int(W * 0.03f);
 			const FRect box = SelBox(SelId(), { pad, y + m_widgetSel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < int(apps.size()); ++i) {
+				Hit(i, { pad, y + i * rowH, c.w - 2 * pad, rowH - 2 });
 				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) Rect(c, pad, y + i * rowH + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
 			}
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
@@ -338,6 +357,8 @@ namespace
 			case kLanguage: v.language = wrap(v.language, Lang::ModeCount()); break;  // auto / 中文 / English / files
 			case kPadOpen: v.padOpen = wrap(v.padOpen, int(Gamepad::Open::kCount)); break;
 			case kBatteryMode: v.battery = wrap(v.battery, 3); break;  // off / light / real
+			case kMouseRow: v.mouse = wrap(v.mouse, int(std::size(Svc::Settings::kMouseModes))); break;  // off / buttons / cursor
+			case kMouseSpeed: v.mouseSpeed += a_dir; break;  // clamped by Set
 			default: return;
 			}
 			Svc::Settings::Set(v);
@@ -358,12 +379,16 @@ namespace
 			char        bright[16];
 			std::snprintf(bright, sizeof(bright), "%d%%", v.brightness);
 			const char* labels[kRowCount] = { Tr("屏幕亮度"), Tr("打开手机"), Tr("按键音效"), Tr("手柄震动"),
-				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("桌面小插件"), Tr("应用设置"), Tr("关于手机") };
+				LanguageLabel(), Tr("手柄打开"), Tr("电池消耗"), Tr("鼠标控制"), Tr("光标速度"), Tr("桌面小插件"), Tr("应用设置"), Tr("关于手机") };
+			char speed[8];
+			std::snprintf(speed, sizeof(speed), "%d", v.mouseSpeed + 1);
 			const char* values[kRowCount] = { bright, Svc::Settings::OpenKeys()[std::size_t(v.openKey)].name,
 				v.sound ? Tr("开") : Tr("关"), v.vibration ? Tr("开") : Tr("关"), Lang::ModeName(v.language),
-				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]), "", "", "" };
+				Tr(Gamepad::OpenName(Gamepad::Open(v.padOpen))), Tr(Svc::Settings::kBatteryModes[v.battery]),
+				Tr(Svc::Settings::kMouseModes[v.mouse]), speed, "", "", "" };
 			const FRect box = SelBox(SelId(), { pad, y + m_sel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < kRowCount; ++i) {
+				Hit(i, { pad, y + i * rowH, c.w - 2 * pad, rowH - 2 });
 				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) {
 					Rect(c, pad, y + i * rowH + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
 				}
@@ -400,7 +425,9 @@ namespace
 			const FRect box = SelBox(SelId(), { pad, y + m_appSel * rowH, c.w - 2 * pad, rowH - 2 });
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 			const int inner = int(W * 0.03f);
+			int       row = 0;
 			for (const auto& [handle, label] : rowsList) {
+				Hit(row++, { pad, y, c.w - 2 * pad, rowH - 2 });
 				const bool sel = Covered(box, pad, y, c.w - 2 * pad, rowH - 2);
 				if (!sel) Rect(c, pad, y + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
 				const int ty = y + rowH / 2 - int(f * 0.62f);
@@ -428,6 +455,7 @@ namespace
 			const int   inner = int(W * 0.03f);
 			const FRect box = SelBox(SelId(), { pad, y + m_optSel * rowH, c.w - 2 * pad, rowH - 2 });
 			for (int i = 0; i < int(rows.size()); ++i) {
+				Hit(i, { pad, y + i * rowH, c.w - 2 * pad, rowH - 2 });
 				if (!Covered(box, pad, y + i * rowH, c.w - 2 * pad, rowH - 2)) Rect(c, pad, y + i * rowH + rowH - 2, c.w - 2 * pad, 1, kLine, 0.7f);
 			}
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);

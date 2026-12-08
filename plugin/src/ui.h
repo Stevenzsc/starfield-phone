@@ -53,6 +53,12 @@ namespace Ui
 	bool   Animating();       // a page transition or the banner is moving: write the screen at a higher rate
 	bool   AtHome();          // the home screen is shown (controller B there puts the phone away)
 	void   SetPadPrompts(bool a_pad);  // button prompts as controller buttons (A / B) instead of keys
+	// the mouse cursor on the screen (Settings > Mouse: cursor), from the game's task thread. PointerMove: screen pixels;
+	// what comes under it is selected (App::OnPoint). PointerClick: the key a click there means (Enter on what it
+	// selected, Enter / Back on a prompt), to send through the usual navigation; false = nothing there.
+	void   PointerShow(bool a_on);
+	void   PointerMove(float a_dx, float a_dy);
+	bool   PointerClick(Key* a_key);
 	// keyboard prompts for remapped navigation keys (PhoneTest_keys.ini): up, down, left, right, enter, back; an empty
 	// label keeps the default (arrows, "Enter", Backspace). Set once at load.
 	void   SetNavKeyLabels(const std::array<std::string, 6>& a_labels);

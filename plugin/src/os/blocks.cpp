@@ -413,6 +413,12 @@ namespace Kit
 		}
 		ListArea(top, limit);
 		RowMark(-1 - a_scroll, top);  // differs per scroll position: a scroll step animates
+		// mouse targets: the links in view (their index; BlockPoint)
+		for (std::size_t k = 0; k < L.links.size(); ++k) {
+			const auto& l = L.links[k];
+			const int   y0 = std::max(top, top + l.y - a_scroll), y1 = std::min(limit, top + l.y - a_scroll + l.h);
+			if (y1 > y0) Hit(int(k), l.x >= 0 ? IRect{ l.x, y0, l.w, y1 - y0 } : IRect{ pad, y0, c.w - 2 * pad, y1 - y0 });
+		}
 		const int saveY0 = c.clipY0, saveY1 = c.clipY1;
 		c.clipY0 = top;
 		c.clipY1 = limit;
