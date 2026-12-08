@@ -1011,6 +1011,17 @@ namespace
 	constexpr auto kViewSettle = std::chrono::milliseconds(400);   // 1st-person body ready before the raise animation
 	constexpr auto kViewRestoreDelay = std::chrono::milliseconds(1500);  // after a close: the put-away animation
 
+	// the camera's current state as its index in PlayerCamera +0x188 (CameraState; -1 unknown), for the log
+	int CameraStateIndex()
+	{
+		const auto* cam = RE::PlayerCamera::GetSingleton();
+		if (!cam || !cam->currentState) return -1;
+		for (int i = 0; i < int(RE::CameraState::kTotal); ++i) {
+			if (cam->cameraStates[i] == cam->currentState) return i;
+		}
+		return -1;
+	}
+
 	// weapon out when the phone was asked for: holster it first, open once it is away (or after a timeout)
 	std::chrono::steady_clock::time_point g_holsterUntil{};
 	bool                                  g_holstering = false;
@@ -1024,6 +1035,21 @@ namespace
 				return;
 			}
 			if (g_viewWaitUntil != std::chrono::steady_clock::time_point{}) return;  // already going to 1st person
+			if (Stats::IsPiloting()) {
+				// pilot seat: no phone in ship combat, and none in the outside (3rd-person) ship view: the view is not
+				// switched for it there (that would be the pilot's call)
+				if (Stats::ShipInCombat()) {
+					REX::INFO("phone: piloting in ship combat, not opening");
+					Stats::HudNotify(Tr("飞船战斗中无法使用手机"));
+					return;
+				}
+				auto* cam = RE::PlayerCamera::GetSingleton();
+				if (!cam || !cam->IsInFirstPerson()) {
+					REX::INFO("phone: piloting, camera state {} is not first person, not opening", CameraStateIndex());
+					Stats::HudNotify(Tr("飞船第三人称视角下无法使用手机"));
+					return;
+				}
+			}
 			if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && cam->IsInThirdPerson()) {
 				// 1st person first; Tick opens the phone once the view is there
 				REX::INFO("phone: third person, switching to first person first");
@@ -1623,6 +1649,25 @@ namespace
 			}
 		}
 
+		// pilot seat: ship combat (or the outside ship view) puts the phone away; checked twice a second
+		{
+			static auto nextPilotCheck = std::chrono::steady_clock::time_point{};
+			const auto  now = std::chrono::steady_clock::now();
+			if (g_open && !menu && now >= nextPilotCheck) {
+				nextPilotCheck = now + std::chrono::milliseconds(500);
+				if (Stats::IsPiloting()) {
+					const bool combat = Stats::ShipInCombat();
+					auto*      cam = RE::PlayerCamera::GetSingleton();
+					if (combat || !cam || !cam->IsInFirstPerson()) {
+						REX::INFO("phone: piloting, {}; putting the phone away", combat ? "ship combat" : "not in first person");
+						if (combat) Stats::HudNotify(Tr("飞船战斗中，手机已收起"));
+						nextPilotCheck = now + std::chrono::seconds(2);  // the put-away animation
+						TogglePhone();
+					}
+				}
+			}
+		}
+
 		// holstering for the phone: open 0.25 s after the weapon is away (the hands are free by then). Still out after
 		// 2 s: no open (a phone raised over a drawn weapon sits in the wrong place); the player is told to put it away.
 		if (g_holstering) {
@@ -1657,7 +1702,11 @@ namespace
 					g_acceptUntil = std::chrono::steady_clock::now() + std::chrono::minutes(3);
 				}
 			} else if (b == kStepUnlock) {
-				if (!g_open) {
+				if (!g_open && Stats::IsPiloting()) {
+					// a save made in the pilot seat with the phone out: the seat holds its own graph locks and the view
+					// belongs to the ship; the put-away is enough there
+					REX::INFO("phone: loaded in the pilot seat; movement locks and view left alone");
+				} else if (!g_open) {
 					if (ClearMovementLocks()) {
 						REX::INFO("phone: movement locks cleared");
 					} else if (auto* cam = RE::PlayerCamera::GetSingleton(); cam && cam->IsInFirstPerson()) {

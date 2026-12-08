@@ -113,6 +113,10 @@ namespace Stats
 	void SheatheWeapon();
 	// the player crouches (Actor.IsSneaking)
 	bool IsSneaking();
+	// the player sits in a ship's pilot seat
+	bool IsPiloting();
+	// piloting, and the ship is in combat (SpaceshipReference.IsInCombat)
+	bool ShipInCombat();
 
 	// play a game UI sound by its Wwise event name ("UIMenuGeneralFocus"; Papyrus WwiseEvent.PlayMenuSound)
 	void PlayUiSound(const char* a_id);

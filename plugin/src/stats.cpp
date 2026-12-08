@@ -786,6 +786,28 @@ namespace Stats
 		return isSneaking(p);
 	}
 
+	// SpaceshipReference.GetPilot (ID 119876, FUN_1421159B0) answers "the player" for a ship when the player's
+	// +0x37C bit 4 is set and GetSpaceship(player, true) is that ship: the bit marks the player in the pilot seat.
+	// (static analysis 2026-12-08, not yet checked in game)
+	bool IsPiloting()
+	{
+		auto* p = Player();
+		if (!p || ((At<std::uint32_t>(p, 0x37C) >> 4) & 1) == 0) return false;
+		using ship_t = void* (*)(void*, bool);
+		return reinterpret_cast<ship_t>(kGetSpaceship.address())(p, true) != nullptr;
+	}
+
+	// SpaceshipReference.IsInCombat (native ID 114972, FUN_141F1F690) asks the ship's pilot actor through its vtable
+	// +0xB58 (Actor::IsInCombat; CommonLibSF puts it one slot later). Piloting, the player is that pilot.
+	bool ShipInCombat()
+	{
+		auto* p = Player();
+		if (!p || !IsPiloting()) return false;
+		using fn_t = bool (*)(void*);
+		const auto fn = (*reinterpret_cast<fn_t* const*>(p))[0xB58 / 8];
+		return fn(p);
+	}
+
 	void SheatheWeapon()
 	{
 		auto* p = Player();
