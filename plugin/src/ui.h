@@ -59,6 +59,7 @@ namespace Ui
 	void   PointerShow(bool a_on);
 	void   PointerMove(float a_dx, float a_dy);
 	bool   PointerClick(Key* a_key);
+	int    PointerHover();  // the target under the cursor (Kit::Hit id; INT_MIN: none), for the preview
 	// keyboard prompts for remapped navigation keys (PhoneTest_keys.ini): up, down, left, right, enter, back; an empty
 	// label keeps the default (arrows, "Enter", Backspace). Set once at load.
 	void   SetNavKeyLabels(const std::array<std::string, 6>& a_labels);

@@ -10,6 +10,7 @@
 #include "apps/apps.h"
 #include "os/blocks.h"
 #include "os/os.h"
+#include "os/kit.h"
 #include "web.h"
 #include "gallery.h"
 #include "lang.h"
@@ -34,6 +35,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cmath>
 #include <mutex>
 #include <cstdio>
@@ -877,29 +879,68 @@ int main(int argc, char** argv)
 	OS::Pump(true);
 	Settle();
 
-	// the mouse cursor (Settings > Mouse: cursor): over a home tile it selects it, a click opens that app; on a list
-	// it selects the row under it
-	Ui::PointerShow(true);
-	Ui::PointerMove(-150.0f, 120.0f);
-	Sheet(out + "/m1-pointer-home.png", 6, 40);
-	{
-		Ui::Key key = Ui::Key::kEnter;
-		std::printf("pointer click on home: %d\n", int(Ui::PointerClick(&key)));
-		Ui::Input(key);
+	// the mouse cursor (Settings > Mouse: cursor): swept over the home screen, it names what it points at; a click on
+	// a tile opens that app; over Settings it selects the row under it
+	for (int i = 0; i < 6 && !Ui::AtHome(); ++i) {
+		Press(Ui::Key::kBack);
+		OS::Pump(true);
+		Settle();
 	}
-	OS::Pump(true);
-	Sheet(out + "/m2-pointer-open.png", 12, 40);
-	Press(Ui::Key::kBack);
-	OS::Pump(true);
 	Settle();
+	Ui::PointerShow(true);
+	auto pointTo = [](float a_x, float a_y) {
+		Ui::PointerMove(-100000.0f, -100000.0f);  // the top left corner, then the place
+		Ui::PointerMove(a_x, a_y);
+	};
+	// one line per target found, top to bottom: id and the first point over it
+	auto sweep = [&](const char* a_what, int a_x0, int a_x1) {
+		std::vector<int> seen;
+		float            tx = -1, ty = -1;
+		for (int y = 0; y < kH; y += 8) {
+			for (int x = a_x0; x < a_x1; x += 8) {
+				pointTo(float(x), float(y));
+				const int id = Ui::PointerHover();
+				if (id == INT_MIN || std::find(seen.begin(), seen.end(), id) != seen.end()) continue;
+				seen.push_back(id);
+				std::printf("pointer %s: target 0x%X at %d,%d\n", a_what, unsigned(id), x, y);
+				if (tx < 0 && id >= Kit::kHitTile && id < Kit::kHitCard) tx = float(x + 8), ty = float(y + 8);
+			}
+		}
+		return std::pair{ tx, ty };
+	};
+	const auto [tileX, tileY] = sweep("home", 0, kW);
+	if (tileX >= 0) {
+		pointTo(tileX, tileY);
+		Settle();
+		Sheet(out + "/m1-pointer-home.png", 6, 40);
+		Ui::Key key = Ui::Key::kBack;
+		const bool hit = Ui::PointerClick(&key);
+		std::printf("pointer click on a tile: %d, key %d\n", int(hit), int(key));
+		if (hit) Press(key);
+		OS::Pump(true);
+		Sheet(out + "/m2-pointer-open.png", 12, 40);
+		std::string name;
+		float       drain = 0;
+		Ui::ShownApp(name, drain);
+		std::printf("pointer: after the click the screen shows %s\n", name.c_str());
+	} else {
+		std::printf("pointer: no home tile found\n");
+	}
+	for (int i = 0; i < 6 && !Ui::AtHome(); ++i) {
+		Press(Ui::Key::kBack);
+		OS::Pump(true);
+		Settle();
+	}
 	{
 		std::lock_guard lk(OS::Lock());
 		if (auto* app = OS::Find("settings")) OS::Launch(*app);
 	}
 	OS::Pump(true);
 	Settle();
-	Ui::PointerMove(0.0f, 200.0f);
+	sweep("settings", kW / 2, kW / 2 + 1);
+	pointTo(float(kW / 2), float(kH) * 0.55f);
 	Sheet(out + "/m3-pointer-settings.png", 6, 40);
+	std::printf("pointer: settings row under the cursor 0x%X\n", unsigned(Ui::PointerHover()));
 	Press(Ui::Key::kBack);
 	OS::Pump(true);
 	Settle();
