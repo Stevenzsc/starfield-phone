@@ -191,6 +191,7 @@ namespace
 			{ "按顺序输入名字、拼音或首字母中的几个字母", "A few letters of the name, its pinyin or initials, in order" },
 			{ "蹲下时无法使用手机", "Can't use the phone while crouching" },
 			{ "飞船战斗中无法使用手机", "Can't use the phone in ship combat" },
+			{ "驾驶座上无法打开手机", "The phone can't come out in the pilot seat" },
 			{ "飞船战斗中，手机已收起", "Ship combat: phone put away" },
 			{ "飞船第三人称视角下无法使用手机", "Can't use the phone in the third-person ship view" },
 			{ "请先收起武器", "Put your weapon away first" },

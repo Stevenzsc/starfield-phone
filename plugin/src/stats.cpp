@@ -798,11 +798,12 @@ namespace Stats
 	}
 
 	// SpaceshipReference.IsInCombat (native ID 114972, FUN_141F1F690) asks the ship's pilot actor through its vtable
-	// +0xB58 (Actor::IsInCombat; CommonLibSF puts it one slot later). Piloting, the player is that pilot.
+	// +0xB58 (Actor::IsInCombat; CommonLibSF puts it one slot later). Piloting, the player is that pilot; asked only
+	// from the pilot seat (the player's own combat state, so on foot it would be ground combat).
 	bool ShipInCombat()
 	{
 		auto* p = Player();
-		if (!p || !IsPiloting()) return false;
+		if (!p) return false;
 		using fn_t = bool (*)(void*);
 		const auto fn = (*reinterpret_cast<fn_t* const*>(p))[0xB58 / 8];
 		return fn(p);
