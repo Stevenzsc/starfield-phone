@@ -2111,7 +2111,7 @@ namespace
 			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 6, nullptr, 16));
 			if (!id) return;
 			Quests::SetTracked(id, a_cmd.back() == '1');
-			Ui::SetQuests(Quests::CollectActive(40));
+			Ui::SetQuests(Quests::CollectActive(200));
 		});
 		// Contacts app: a call brings the crew member to the player
 		OS::Handle("summon:", [](const std::string& a_cmd) {
@@ -2165,7 +2165,7 @@ namespace
 			return 3000;
 		});
 		OS::Provide("quests", [](const std::string&) {
-			auto list = Quests::CollectActive(40);
+			auto list = Quests::CollectActive(200);
 			REX::INFO("quests: {} active with displayed objectives", list.size());
 			Ui::SetQuests(std::move(list));
 			return 2000;
