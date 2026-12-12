@@ -14,6 +14,7 @@
 #include "quests.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -164,6 +165,48 @@ namespace
 		}
 		return out;
 	}
+
+	// The quest name as the game shows it: mission board quests carry tags in FULL ("Kill the <Alias=PrimaryRef> on
+	// <Alias=TargetPlanetLocation>"), filled in the same way as objectives. Main thread only (see Resolve).
+	std::string DisplayName(const RE::TESForm* a_quest)
+	{
+		// the game's text replacement needs a running quest's aliases; stopped ones show their raw name
+		const bool running = (Read<std::uint32_t>(a_quest, kQuestFlags) & 1) != 0;
+		return running ? Clean(Resolve(QuestName(a_quest), a_quest).c_str()) : Clean(QuestName(a_quest));
+	}
+
+	// Activities whose name is a developer placeholder ("Misc Pointer", "Wrapper for NeonZ01", "[BE - Mayday]",
+	// "Dubai Landmark Quest", "Handles various systems for Crew"): the phone lists their objectives one by one, as
+	// the mission menu does. Real activities ("Wanted... Dead not Alive", "Survey Says", "Board and Lodging") keep
+	// their name. Decided by editor ID so it works in every language and for other plugins; checked against all 186
+	// activities in Starfield.esm.
+	bool IsPointerActivity(const RE::TESForm* a_quest, const std::string& a_name)
+	{
+		// Starfield.esm placeholders the editor-ID rule misses
+		constexpr std::uint32_t kPointers[] = {
+			0x000F437A,  // City_CY_RedTape02_Blackmail "Misc Pointer"
+			0x00224B21,  // SE_SurveySatellite "Surveys:"
+		};
+		const auto id = a_quest->GetFormID();
+		if (std::find(std::begin(kPointers), std::end(kPointers), id) != std::end(kPointers)) {
+			return true;
+		}
+		std::string edid = a_quest->GetFormEditorID() ? a_quest->GetFormEditorID() : "";
+		std::transform(edid.begin(), edid.end(), edid.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+		for (const char* part : { "misc", "pointer", "wrapper", "handler", "landmark", "companion", "dialogue", "convo",
+				 "tutorial", "trait" }) {
+			if (edid.find(part) != std::string::npos) {
+				return true;
+			}
+		}
+		if (edid.rfind("sq_", 0) == 0) {
+			return true;
+		}
+		// no name, a bracketed dev label ("[BE - Survey Says]"), or the editor ID itself ("RL083")
+		std::string name = a_name;
+		std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+		return name.empty() || name.front() == '[' || name == edid;
+	}
 }
 
 namespace
@@ -291,7 +334,7 @@ namespace Quests
 			if (entry.objectives.empty()) {
 				continue;
 			}
-			entry.name = Clean(QuestName(q));
+			entry.name = DisplayName(q);
 			if (entry.name.empty()) {
 				entry.name = q->GetFormEditorID() ? q->GetFormEditorID() : "?";
 			}
@@ -300,8 +343,8 @@ namespace Quests
 			const auto* type = TypeOf(q);
 			entry.group = Tr(type ? type->label : "其他");
 			const auto prio = Read<std::uint8_t>(q, kDnamPriority);
-			if (type && type->keyword == kActivities) {
-				// Activities are "pointer" quests whose name is a developer placeholder (e.g. "霓虹城Z01的封装" =
+			if (type && type->keyword == kActivities && IsPointerActivity(q, Clean(QuestName(q)))) {
+				// Pointer activities have a developer placeholder as name (e.g. "霓虹城Z01的封装" =
 				// "FFNeonZ01 wrapper"); the game's mission menu lists them by objective, so the phone does too.
 				for (const auto& o : entry.objectives) {
 					Ui::QuestEntry one = entry;
@@ -382,11 +425,11 @@ namespace Quests
 					continue;
 				}
 				const auto* type = TypeOf(q);
-				std::string title = type && type->keyword == kActivities ? std::string(Tr(type->label)) : Clean(QuestName(q));
+				std::string title = type && type->keyword == kActivities && IsPointerActivity(q, Clean(QuestName(q))) ? std::string(Tr(type->label)) : DisplayName(q);
 				if (title.empty()) {
 					title = Tr("任务");
 				}
-				changes.push_back({ std::move(title), what + text, now, Clean(QuestName(q)), text });
+				changes.push_back({ std::move(title), what + text, now, DisplayName(q), text });
 			}
 		}
 		// a save load changes many objectives at once: record silently
