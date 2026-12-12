@@ -277,6 +277,8 @@ TA 的点评	Отзывы автора	Their reviews
 版本	Версия	Version
 构建	Сборка	Build
 内置应用	Встроенные приложения	Built-in apps
+{n} 封未读	Непрочитанных: {n}	{n} unread
+没有未读邮件	Нет непрочитанных писем	No unread mail
 广告	Реклама	Ad
 查看广告	Смотреть рекламу	View ad
 关闭	Закрыть	Close
@@ -323,8 +325,6 @@ TA 的点评	Отзывы автора	Their reviews
 回复（{n}）	Ответы ({n})	Replies ({n})
 返回版块	Назад в раздел	Back to the board
 帖子不存在或已被删除。	Тема не существует или удалена.	This thread does not exist or was deleted.
-{n} 封未读	Непрочитанных: {n}	{n} unread
-没有未读邮件	Нет непрочитанных писем	No unread mail
 可能是垃圾邮件	возможно, спам	possibly spam
 邮件不存在。	Письмо не найдено.	No such mail.
 返回收件箱	Назад во входящие	Back to the inbox
@@ -1101,6 +1101,7 @@ SSNN 每日简报	Ежедневная сводка SSNN	SSNN Daily Brief
 通缉	Награда	Bounty
 公寓	Квартира	Apartment
 天气	Погода	Weather
+店主	владелец	the owner
 校准型	Калиброванный	Calibrated
 优选型	Улучшенный	Refined
 改进型	Продвинутый	Advanced

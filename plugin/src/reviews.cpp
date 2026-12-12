@@ -448,17 +448,21 @@ namespace Reviews
 		return own;
 	}
 
-	std::string Fill(const std::string& a_t, int a_shop, bool a_zh)
+	std::string Fill(const std::string& a_t, int a_shop, int a_lang)
 	{
 		std::string out = a_t;
 		if (a_shop < 0 || a_shop >= int(g_shops.size())) return out;
 		const auto& s = g_shops[std::size_t(a_shop)];
-		const auto  pick = [&](const Web::Text& a_x) { return a_zh ? (a_x.zh.empty() ? a_x.en : a_x.zh) : (a_x.en.empty() ? a_x.zh : a_x.en); };
-		const auto  replace = [&](const char* a_key, const std::string& a_with) {
+		const auto  pick = [&](const Web::Text& a_x) -> std::string {
+			if (a_lang == 1) return a_x.zh.empty() ? a_x.en : a_x.zh;
+			if (a_lang == 2) return a_x.en.empty() ? a_x.zh : a_x.en;
+			return a_x.Get();
+		};
+		const auto replace = [&](const char* a_key, const std::string& a_with) {
 			for (std::size_t at; (at = out.find(a_key)) != std::string::npos;) out.replace(at, std::strlen(a_key), a_with);
 		};
 		replace("{shop}", pick(s.name));
-		replace("{owner}", !s.owner.Empty() ? pick(s.owner) : std::string(a_zh ? "店主" : "the owner"));
+		replace("{owner}", !s.owner.Empty() ? pick(s.owner) : pick(Web::Text{ "店主", "the owner", {} }));
 		return out;
 	}
 

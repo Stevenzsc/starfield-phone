@@ -1016,11 +1016,12 @@ namespace
 		return out;
 	}
 
-	std::unique_ptr<File> ReadFile(const std::filesystem::path& a_path)
+	// add a file's translations to a_file; a text it already has keeps its translation (false: unreadable)
+	bool ReadInto(const std::filesystem::path& a_path, File& a_file)
 	{
 		std::ifstream in(a_path, std::ios::binary);
-		if (!in) return nullptr;
-		auto        file = std::make_unique<File>();
+		if (!in) return false;
+		auto*       file = &a_file;
 		std::string line;
 		bool        first = true;
 		while (std::getline(in, line)) {
@@ -1039,7 +1040,7 @@ namespace
 			if (const auto sig = FormatSig(key); !sig.empty() && sig != "?" && sig != FormatSig(value)) continue;
 			file->text.emplace(std::move(key), std::move(value));
 		}
-		return file;
+		return true;
 	}
 
 	// the language shown, from the mode and the game's language
@@ -1099,12 +1100,30 @@ namespace Lang
 	{
 		std::error_code       ec;
 		std::vector<Language> found;
+		// a language is <code>.tsv (the phone's strings) and/or a folder <code> with more files (StarSpot reviews, other
+		// mods' data; tools/review_strings.py), read after it in name order; the first file that translates a text wins
+		std::map<std::string, std::vector<std::filesystem::path>> sources;
 		for (const auto& entry : std::filesystem::directory_iterator(a_folder, ec)) {
-			if (!entry.is_regular_file(ec) || Lower(U8(entry.path().extension())) != ".tsv") continue;
-			const auto code = Lower(U8(entry.path().stem()));
+			const auto& path = entry.path();
+			if (entry.is_regular_file(ec) && Lower(U8(path.extension())) == ".tsv") {
+				auto& list = sources[Lower(U8(path.stem()))];
+				list.insert(list.begin(), path);
+			} else if (entry.is_directory(ec)) {
+				std::vector<std::filesystem::path> more;
+				for (const auto& sub : std::filesystem::directory_iterator(path, ec)) {
+					if (sub.is_regular_file(ec) && Lower(U8(sub.path().extension())) == ".tsv") more.push_back(sub.path());
+				}
+				std::sort(more.begin(), more.end(), [](const auto& a, const auto& b) { return Lower(U8(a.filename())) < Lower(U8(b.filename())); });
+				auto& list = sources[Lower(U8(path.filename()))];
+				list.insert(list.end(), more.begin(), more.end());
+			}
+		}
+		for (const auto& [code, paths] : sources) {
 			if (code == "zhhans" || code == "en" || g_files.count(code)) continue;
-			auto file = ReadFile(entry.path());
-			if (!file) continue;
+			auto file = std::make_unique<File>();
+			bool any = false;
+			for (const auto& path : paths) any = ReadInto(path, *file) || any;
+			if (!any) continue;
 			const auto name = file->text.find("@name");
 			found.push_back({ code, name == file->text.end() ? code : name->second });
 			g_files.emplace(code, std::move(file));
@@ -1276,7 +1295,7 @@ const char* Tr(const char* a_zh)
 void Lang::AddRuntime(const std::string& a_zh, const std::string& a_en)
 {
 	if (a_zh.empty() || a_en.empty() || a_zh == a_en) return;
-	if (const auto sig = FormatSig(a_zh); !sig.empty() && sig != "?" && sig != FormatSig(a_en)) return;  // see ReadFile
+	if (const auto sig = FormatSig(a_zh); !sig.empty() && sig != "?" && sig != FormatSig(a_en)) return;  // see ReadInto
 	std::lock_guard lk(g_runtimeLock);
 	if (g_runtime.count(a_zh)) return;
 	g_runtime.emplace(a_zh, g_runtimeText.emplace_back(a_en).c_str());

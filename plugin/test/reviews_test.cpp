@@ -1,10 +1,14 @@
 // StarSpot review data (src/reviews.cpp): the built-in files in defaults/reviews parse cleanly, and the format's rules
 // hold (conditions, IDs, later files, dropped lines). Run from the repo root by CI.
 
+#include "lang.h"
 #include "reviews.h"
+#include "web.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace
@@ -110,7 +114,7 @@ int main(int argc, char** argv)
 	Check(Reviews::TemplatesFor("buy", 0).size() == 2 && Reviews::TemplatesFor("sell", 0).empty(), "templates by shop type");
 	Check(Reviews::TemplatesFor("owner", 0, 2).size() == 1 && Reviews::TemplatesFor("owner", 0, 5).empty(), "templates by stars");
 	Check(Reviews::FindTemplate(Reviews::Templates()[1].id) == 1 && Reviews::Templates()[0].id != Reviews::Templates()[1].id, "template ids");
-	Check(Reviews::Fill("{owner} @ {shop}", 0, false) == "Boss @ C" && Reviews::Fill("{shop}", 0, true) == "丙", "fill names");
+	Check(Reviews::Fill("{owner} @ {shop}", 0, 2) == "Boss @ C" && Reviews::Fill("{shop}", 0, 1) == "丙", "fill names");
 	Check(g_problems == 3, "bad reply, event, phrase reported");
 
 	// the first reviews that show, and calendar days
@@ -149,6 +153,31 @@ int main(int argc, char** argv)
 	Check(ownerOk && followOk && follows > 5 && follows < 40, "answers come hours later, the same each time");
 	Check(Reviews::Answers(0, 3, 0, "2330-05-01", 1000.0).empty() && Reviews::Answers(5, 4, 0, "2330-05-01", 1000.0).empty(), "no answer");
 	Check(Reviews::Answers(0, 4, 0, "2330-05-01", -1)[0].at >= double(Reviews::DayNumber("2330-05-01")) * 24 + 18, "no time: noon");
+
+	// another language: lang\<code>.tsv and the files in the folder lang\<code> (tools/review_strings.py), by the
+	// Chinese text, else the English one; the first file that translates a text wins, the folder's in name order
+	{
+		namespace fs = std::filesystem;
+		const auto langDir = fs::temp_directory_path() / "reviews_test_lang";
+		fs::remove_all(langDir);
+		fs::create_directories(langDir / "xx");
+		fs::create_directories(langDir / "yy");
+		const auto put = [](const fs::path& a_path, const char* a_text) { std::ofstream(a_path, std::ios::binary) << a_text; };
+		put(langDir / "xx.tsv", "@name\tXx\n丁\tdee-main\n");
+		put(langDir / "xx" / "b.tsv", "丁\tdee-b\n谢\tthanks-b\nOnly English\toe-b\n");
+		put(langDir / "xx" / "a.tsv", "# comment\n谢\tthanks-a\n店主\tboss-a\n");
+		put(langDir / "yy" / "s.tsv", "丁\tdee-yy\n");
+		Lang::Init(langDir.string().c_str());
+		Lang::SetMode(Lang::ModeOf("xx"));
+		Check(Lang::Code() == "xx" && Lang::ModeName(Lang::Mode()) == std::string("Xx"), "language from file and folder");
+		Check(Web::Text{ "丁", "D", {} }.Get() == "dee-main" && Web::Text{ "谢", "Thanks", {} }.Get() == "thanks-a", "file first, then folder files by name");
+		Check(Web::Text{ "", "Only English", {} }.Get() == "oe-b" && Web::Text{ "无", "None", {} }.Get() == "None", "English key, fallback");
+		Check(Reviews::Fill("{owner} @ {shop}", 0, 0) == "boss-a @ dee-main" && Reviews::Fill("{shop}", 0, 2) == "D", "fill in the language");
+		Lang::SetMode(Lang::ModeOf("yy"));
+		Check(Lang::Code() == "yy" && Web::Text{ "丁", "D", {} }.Get() == "dee-yy", "a language with only a folder");
+		Lang::SetMode(2);
+		fs::remove_all(langDir);
+	}
 
 	std::printf(g_fail ? "%d checks failed\n" : "all checks passed\n", g_fail);
 	return g_fail ? 1 : 0;

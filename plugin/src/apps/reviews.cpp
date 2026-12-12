@@ -301,9 +301,12 @@ namespace
 		default: return a_t.Get();
 		}
 	}
-	bool ReviewZh(const Web::Text& a_t) { return &ReviewText(a_t) == &a_t.zh; }
 	// a template's text for a shop, names filled in the same language
-	std::string TemplateText(const Reviews::Template& a_t, int a_shop) { return Reviews::Fill(ReviewText(a_t.text), a_shop, ReviewZh(a_t.text)); }
+	std::string TemplateText(const Reviews::Template& a_t, int a_shop)
+	{
+		const int lang = Svc::Settings::Get().shopLang;
+		return Reviews::Fill(ReviewText(a_t.text), a_shop, lang == 1 || lang == 2 ? lang : 0);
+	}
 
 	// how busy a shop is now, by its kind and the game hour
 	const char* Busy(const std::string& a_type, float a_hour)

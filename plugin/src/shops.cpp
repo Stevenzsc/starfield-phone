@@ -588,8 +588,7 @@ namespace
 
 	std::string TemplateLine(const Reviews::Template& a_t, int a_shop)
 	{
-		const auto& t = a_t.text;
-		return Reviews::Fill(Lang::Chinese() ? (t.zh.empty() ? t.en : t.zh) : (t.en.empty() ? t.zh : t.en), a_shop, Lang::Chinese());
+		return Reviews::Fill(a_t.text.Get(), a_shop, 0);
 	}
 
 	// something happened at a shop: write a_count reviews from its templates, once every a_every game hours (0: once
@@ -909,8 +908,7 @@ namespace
 				for (const auto& r : all) {
 					if (r.conds.empty()) continue;
 					if (holds[k] && !g_watch.holds[k] && !Closed(r.shop)) {
-						const auto& t = r.text;
-						Mention(r.shop, Tr("有新点评"), Lang::Chinese() ? (t.zh.empty() ? t.en : t.zh) : (t.en.empty() ? t.zh : t.en), a_phoneOut);
+						Mention(r.shop, Tr("有新点评"), r.text.Get(), a_phoneOut);
 						break;  // one note at a time; the others are in the app
 					}
 					++k;

@@ -436,7 +436,7 @@ namespace
 			const bool one = a_key != "quests";
 			const auto want = one ? HexArg(a_key.substr(6)) : 0u;
 			json       list = json::array();
-			for (const auto& q : Quests::CollectActive(60)) {
+			for (const auto& q : Quests::CollectActive(200)) {
 				if (one && q.formID != want) continue;
 				json j{ { "id", Hex8(q.formID) }, { "name", q.name }, { "group", q.group }, { "tracked", q.tracked }, { "objectives", q.objectives } };
 				if (one) {
