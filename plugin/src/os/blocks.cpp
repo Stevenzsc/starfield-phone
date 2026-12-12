@@ -773,6 +773,16 @@ namespace Kit
 		if (maxScroll > 0) ScrollBar(c, top, L.viewH, cy, a_scroll);
 	}
 
+	bool BlockWheel(const BlockLayout& a_layout, const std::string& a_key, int a_notches, int& a_scroll)
+	{
+		if (!a_layout.Laid(a_key)) return false;
+		const int view = a_layout.viewH;
+		const int maxScroll = std::max(0, a_layout.contentH - view);
+		const int step = std::max(1, view / 10);
+		a_scroll = std::clamp(a_scroll - a_notches * step, 0, maxScroll);
+		return true;  // taken even at the ends: on a page the wheel never turns into arrow keys
+	}
+
 	bool BlockNav(const BlockLayout& a_layout, const std::string& a_key, OS::Key a_dir, int& a_sel, int& a_scroll)
 	{
 		const bool  laid = a_layout.Laid(a_key);

@@ -60,7 +60,8 @@ namespace Ui
 	void   PointerMove(float a_dx, float a_dy);
 	bool   PointerClick(Key* a_key);
 	int    PointerHover();   // the target under the cursor (Kit::Hit id; INT_MIN: none), for the preview
-	bool   HomeFlip(int a_dir);  // the home screen: the previous (-1) / next (1) page; false when not there or no such page
+	bool   HomeFlip(int a_dir);
+	bool   Wheel(int a_notches);  // the open app scrolls its content itself (a_notches > 0 = up); false: it takes arrows  // the home screen: the previous (-1) / next (1) page; false when not there or no such page
 	void   SetMousePrompts(bool a_on);  // the mouse is in use: prompts show its buttons (left, right, wheel)
 	bool   WheelSideways();  // the page on screen names only ←→ in its prompts: the wheel is Left / Right there
 	// keyboard prompts for remapped navigation keys (PhoneTest_keys.ini): up, down, left, right, enter, back; an empty

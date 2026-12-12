@@ -290,6 +290,12 @@ namespace
 
 		bool OnKey(OS::Key a_key) override { return m_cur.site < 0 ? StartKey(a_key) : SiteKey(a_key); }
 
+		// on a site the wheel scrolls the page; the start page keeps it as Up / Down (rows of cells)
+		bool OnWheel(int a_notches) override
+		{
+			return m_cur.site >= 0 && BlockWheel(m_layout, WebKey(m_cur), a_notches, m_cur.scroll);
+		}
+
 		// mouse targets: on the start page row * 16 + column, on a site the links (DrawBlocks)
 		bool OnPoint(int a_id) override
 		{

@@ -169,6 +169,12 @@ namespace
 			return true;
 		}
 
+		// the wheel scrolls a page of blocks (a canvas page keeps it as arrow keys for the app)
+		bool OnWheel(int a_notches) override
+		{
+			return extra.canvas.empty() && BlockWheel(m_layout, Key(), a_notches, m_scroll);
+		}
+
 		// one of: option a_v; a tab sends the link at once. False when it was already that one.
 		bool Choose(Web::Block& b, int a_v)
 		{
