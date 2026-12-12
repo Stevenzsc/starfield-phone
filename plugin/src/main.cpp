@@ -774,7 +774,7 @@ namespace
 		static bool  hudHidden = false;
 		static auto  next = std::chrono::steady_clock::now();
 		static bool  hideHud = true;
-		static float r[4] = { 0.40F, 0.04F, 0.98F, 0.72F };
+		static float r[4] = { 0.4019F, 0.00F, 0.9381F, 0.6287F };  // 1.06x of the 1.1.1 crop, 2% left, top edge
 		static float applied[5] = {};
 		if (a_on) {
 			const float z = std::clamp(Ui::CameraZoom(), 1.0F, 3.0F);
