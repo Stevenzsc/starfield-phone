@@ -87,6 +87,9 @@ namespace Kit
 
 	// Up / Down: the next link on screen, else scroll; false when nothing moved
 	bool BlockNav(const BlockLayout& a_layout, const std::string& a_key, OS::Key a_dir, int& a_sel, int& a_scroll);
+	// the mouse wheel: scroll the page a_notches (> 0 = up) by a tenth of the view each, the selection left alone (the
+	// cursor picks what comes under it); false when the page is not laid out yet
+	bool BlockWheel(const BlockLayout& a_layout, const std::string& a_key, int a_notches, int& a_scroll);
 	// Left / Right on a selected tile: the nearest tile in the next column (past the outer column: the previous / next
 	// tile); false when the selection is not a tile
 	bool TileStep(const BlockLayout& a_layout, const std::string& a_key, int& a_sel, int& a_scroll, bool a_right);

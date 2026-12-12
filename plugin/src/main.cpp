@@ -1496,11 +1496,12 @@ namespace
 			const bool up = wheel > 0;
 			spin = (now - lastNotch < std::chrono::milliseconds(90)) ? spin + 1 : 1;
 			lastNotch = now;
+			const int steps = spin >= 6 ? 3 : spin >= 3 ? 2 : 1;
 			if (camera) Navigate(up ? Ui::Key::kRight : Ui::Key::kLeft);  // zoom in / out
 			else if (cursor && Ui::AtHome()) Ui::HomeFlip(up ? -1 : 1);  // home: the pages
+			else if (Ui::Wheel(up ? steps : -steps)) {}  // a page (StarSpot, SolNet, app pages) scrolls itself
 			else if (Ui::WheelSideways()) Navigate(up ? Ui::Key::kLeft : Ui::Key::kRight);
 			else {
-				const int steps = spin >= 6 ? 3 : spin >= 3 ? 2 : 1;
 				for (int i = 0; i < steps; ++i) Navigate(up ? Ui::Key::kUp : Ui::Key::kDown);
 			}
 		}

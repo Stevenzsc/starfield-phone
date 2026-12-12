@@ -171,6 +171,7 @@ namespace
 	std::chrono::steady_clock::time_point g_pointerMoved{};
 	bool                  g_clicking = false;       // a click is being handled (Kit::PointerClicking)
 	bool                  g_clickHandled = false;   // ... and the app did it all (Kit::PointerHandled)
+	bool                  g_rehover = false;        // the wheel scrolled the page: pick what is under the cursor once drawn
 	int                   g_wheelDraw = 0;          // prompts of the page being drawn: 1 one names ↑↓, 2 one names ←→
 	std::atomic_int       g_wheelAxis{ 0 };         // the page on screen: 0 the wheel is Up / Down, 1 Left / Right
 
@@ -1047,13 +1048,52 @@ namespace
 namespace
 {
 	// the cursor: a touch point (a soft white disc with a ring), dark-edged so it shows on the white selection too
+	// the cursor: a desktop arrow (white, black edge), its tip at (a_x, a_y) = the hot spot; 4x4 samples a pixel
 	void DrawPointer(Canvas& c, float a_x, float a_y)
 	{
-		const float r = std::max(6.0f, float(c.w) * 0.024f);
-		Disc(c, a_x, a_y, r, { 255, 255, 255 }, 0.28f);
-		Ring(c, a_x, a_y, r + 1.5f, 1.5f, { 0, 0, 0 }, 0.55f);
-		Ring(c, a_x, a_y, r, 2.0f, { 255, 255, 255 }, 0.95f);
-		Disc(c, a_x, a_y, std::max(1.5f, r * 0.16f), { 255, 255, 255 }, 0.95f);
+		// the classic arrow in units of 1 / 18.5 of its height, tip at 0, 0
+		static constexpr float kShape[][2] = { { 0, 0 }, { 0, 16 }, { 4, 12.4f }, { 6.8f, 18.5f }, { 9.6f, 17.3f }, { 6.9f, 11.3f }, { 12, 11.3f } };
+		constexpr int          n = int(std::size(kShape));
+		const float            s = std::max(14.0f, float(c.w) * 0.048f) / 18.5f;  // pixels per unit
+		const float            edge = std::max(1.2f, s * 1.1f);                    // the black edge, pixels
+		float                  pts[n][2];
+		for (int i = 0; i < n; ++i) pts[i][0] = a_x + kShape[i][0] * s, pts[i][1] = a_y + kShape[i][1] * s;
+		auto inside = [&](float x, float y) {
+			bool in = false;
+			for (int i = 0, j = n - 1; i < n; j = i++) {
+				const float xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1];
+				if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) in = !in;
+			}
+			return in;
+		};
+		auto edgeDist = [&](float x, float y) {
+			float best = 1e9f;
+			for (int i = 0, j = n - 1; i < n; j = i++) {
+				const float ax = pts[j][0], ay = pts[j][1], bx = pts[i][0] - ax, by = pts[i][1] - ay;
+				const float t = std::clamp(((x - ax) * bx + (y - ay) * by) / std::max(1e-6f, bx * bx + by * by), 0.0f, 1.0f);
+				const float dx = x - (ax + bx * t), dy = y - (ay + by * t);
+				best = std::min(best, dx * dx + dy * dy);
+			}
+			return std::sqrt(best);
+		};
+		const int x0 = int(std::floor(a_x - 2)), y0 = int(std::floor(a_y - 2));
+		const int x1 = int(std::ceil(a_x + 12 * s + 2)), y1 = int(std::ceil(a_y + 18.5f * s + 2));
+		for (int y = y0; y <= y1; ++y) {
+			for (int x = x0; x <= x1; ++x) {
+				int any = 0, white = 0;
+				for (int sy = 0; sy < 4; ++sy) {
+					for (int sx = 0; sx < 4; ++sx) {
+						const float fx = float(x) + (float(sx) + 0.5f) / 4.0f, fy = float(y) + (float(sy) + 0.5f) / 4.0f;
+						if (!inside(fx, fy)) continue;
+						++any;
+						if (edgeDist(fx, fy) > edge) ++white;
+					}
+				}
+				if (!any) continue;
+				c.Blend(x, y, { 0, 0, 0 }, float(any) / 16.0f * 0.9f);
+				if (white) c.Blend(x, y, { 255, 255, 255 }, float(white) / float(any));
+			}
+		}
 	}
 
 	// the target under the cursor (the top one); the keyboard / dialog over an app hides the app's targets
@@ -1147,6 +1187,18 @@ namespace Ui
 		const HomeGrid g = MakeGrid(int(HomeWidgets().size()));
 		const int      cur = g_state.widgetSel >= 0 ? 0 : g.PageOf(std::clamp(g_state.homeSel, 0, std::max(0, n - 1)));
 		return FlipHome(cur + a_dir);
+	}
+
+	bool Wheel(int a_notches)
+	{
+		std::lock_guard lk(g_lock);
+		auto&           st = g_state;
+		if (st.page != kAppPage || SysUi::Open()) return false;
+		if (!AppOf(st.openedApp).OnWheel(a_notches)) return false;
+		g_rehover = g_pointerOn;
+		g_animating = true;
+		++g_version;
+		return true;
 	}
 
 	int PointerHover()
@@ -1584,6 +1636,18 @@ namespace Ui
 		}
 		if (compose) {
 			Compose(now);
+			// the wheel moved the page under a still cursor: what it is over now gets selected, as on a desktop
+			if (g_rehover) {
+				g_rehover = false;
+				const int id = g_pointerOn ? HitAt(g_px, g_py) : kNoHit;
+				if (g_pointerOn && id != g_hover) {
+					g_hover = id;
+					if (PointAt(id)) {
+						++g_version;
+						g_animating = true;
+					}
+				}
+			}
 			const Canvas* out = &g_shown;
 			if (bannerOn) {
 				// the banner drops from above the screen edge (bouncy), and slides back up before it goes

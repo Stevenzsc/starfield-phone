@@ -59,6 +59,9 @@ namespace OS
 		// the mouse cursor came over a target the app drew with Kit::Hit: select it and return true (a click there is
 		// then Enter); false: nothing to select. OS lock held.
 		virtual bool OnPoint(int /*a_id*/) { return false; }
+		// the mouse wheel over the app, a_notches > 0 = up: scroll the content itself (a desktop page) and return
+		// true; false: the wheel stands for the arrow keys there instead. OS lock held.
+		virtual bool OnWheel(int /*a_notches*/) { return false; }
 		virtual void Draw(Gfx::Canvas& c, int a_top) = 0;
 		virtual void Tick() {}
 		// game data the app shows right now, as data-feed topics (os/events.h); asked every tick while it is on

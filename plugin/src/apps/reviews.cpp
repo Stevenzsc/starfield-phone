@@ -428,6 +428,12 @@ namespace
 			return BlockPoint(m_layout, Key(), a_id, p.sel);
 		}
 
+		bool OnWheel(int a_notches) override
+		{
+			if (Svc::Signal::Bars() <= 0) return false;
+			return BlockWheel(m_layout, Key(), a_notches, Cur().scroll);
+		}
+
 		bool OnKey(OS::Key a_key) override
 		{
 			if (Svc::Signal::Bars() <= 0) return a_key != OS::Key::kBack;  // offline: only Back (the system closes the app)
