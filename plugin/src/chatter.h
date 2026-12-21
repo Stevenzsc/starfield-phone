@@ -37,4 +37,7 @@ namespace Chatter
 	// so far, newest first: a line comes back only after all the author could say were used, the oldest first. One the player can
 	// answer is taken when neither of the last two posts was one and such a line is left. -1 if none
 	int Pick(bool a_crew, int a_level, bool a_hasWhere, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used);
+
+	// game hours until the author of post a_n answers the player's reply: 1/3 to 2, always the same for one post
+	double AnswerDelay(std::uint64_t a_n);
 }

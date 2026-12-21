@@ -4,6 +4,7 @@
 #include "chatter.h"
 #include "feed.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -90,6 +91,15 @@ int main(int argc, char** argv)
 		p.a = std::move(a_a);
 		Feed::Add(p);
 	};
+	{  // an answer takes 20 minutes to 2 hours, not the same for every post
+		double lo = 99, hi = 0;
+		for (std::uint64_t n = 1; n <= 2000; ++n) {
+			const double d = Chatter::AnswerDelay(n);
+			lo = std::min(lo, d), hi = std::max(hi, d);
+			if (d != Chatter::AnswerDelay(n)) Check(false, "the delay of a post is fixed");
+		}
+		Check(lo >= 0.33 && lo < 0.5 && hi > 1.8 && hi <= 2.0, "answer delay range");
+	}
 	{  // the robot flag: added to a known person, kept, read back; a line without it (before 1.5.3) is no robot
 		{
 			std::ofstream old(dir / "people.tsv", std::ios::binary | std::ios::trunc);

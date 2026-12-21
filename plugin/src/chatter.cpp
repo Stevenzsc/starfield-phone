@@ -705,4 +705,13 @@ namespace Chatter
 		}
 		return pick.empty() ? -1 : pick[a_seed % pick.size()];
 	}
+
+	double AnswerDelay(std::uint64_t a_n)
+	{
+		std::uint64_t h = (a_n + 1) * 0x9E3779B97F4A7C15ull;
+		h ^= h >> 31;
+		h *= 0x94D049BB133111EBull;
+		h ^= h >> 29;
+		return (20.0 + double(h % 101)) / 60.0;
+	}
 }

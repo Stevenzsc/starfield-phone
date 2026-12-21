@@ -1727,12 +1727,15 @@ namespace
 	}
 
 	// a post in a list: one the player can answer opens its own page and says so, any other opens a_target ("" = no link)
+	// the author answers a while after the player's reply (game time, so sleeping passes it)
+	bool Answered(const Feed::Post& a_reply) { return GameHours() >= a_reply.hours + Chatter::AnswerDelay(std::strtoull(a_reply.a.c_str(), nullptr, 10)); }
+
 	Web::Block PostRow(const Feed::Post& a_p, const std::string& a_text, const std::string& a_target)
 	{
 		const auto* line = ChatLine(a_p);
 		if (!line || !Chatter::CanReply(*line)) return Web::Link(a_text, a_target, When(a_p));
-		const bool answered = Feed::ReplyTo(a_p.n, GameHours() + 0.1) != nullptr;
-		return Web::Link(a_text, "@post:" + std::to_string(a_p.n), When(a_p) + " · " + Tr(answered ? "已回复" : "可以回复"));
+		const auto* reply = Feed::ReplyTo(a_p.n, GameHours() + 0.1);
+		return Web::Link(a_text, "@post:" + std::to_string(a_p.n), When(a_p) + " · " + (!reply ? Tr("可以回复") : Answered(*reply) ? Tr("已回复") : Tr("等对方回复")));
 	}
 }
 
@@ -1823,7 +1826,12 @@ namespace Stats
 			const auto& r = line->replies[reply->tmpl % 2];
 			out.push_back(Web::Heading(Tr("评论")));
 			out.push_back(Web::Pair("{name}", Lang::Pick(r.zh, r.en)));
-			out.push_back(Web::Pair(p->authorName, Lang::Pick(r.answerZh, r.answerEn)));
+			if (Answered(*reply)) {
+				out.push_back(Web::Pair(p->authorName, Lang::Pick(r.answerZh, r.answerEn)));
+			} else {
+				out.push_back(Web::Note(Tr("对方还没有回复，过一会儿再来看看。")));
+				out.push_back(Web::Link(Tr("刷新"), "@post:" + std::to_string(a_n)));  // the @reply page itself is not updated
+			}
 		} else if (Chatter::CanReply(*line) && !(person && MateOf(*person).dead)) {
 			g_offered.insert(a_n);
 			out.push_back(Web::Heading(Tr("写评论")));
