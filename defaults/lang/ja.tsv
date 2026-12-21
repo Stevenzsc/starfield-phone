@@ -263,13 +263,9 @@ TA 的点评	この人のレビュー	Their reviews
 按键音效	キー操作音	Key sounds
 手柄震动	振動	Rumble
 手柄打开	パッドで起動	Pad opens
-鼠标控制	マウス	Mouse
-光标	カーソル	Cursor
-光标速度	カーソル速度	Cursor speed
-左键	左クリック	LMB
-右键	右クリック	RMB
-滚轮	ホイール	Wheel
 电池消耗	バッテリー消費	Battery drain
+鼠标控制	マウス	Mouse
+光标速度	カーソル速度	Cursor speed
 应用设置	アプリ設定	App settings
 关于手机	端末情報	About phone
 设备	デバイス	Device
@@ -296,6 +292,410 @@ TA 的点评	この人のレビュー	Their reviews
 已保存	保存しました	Saved
 已保存 · 	保存済み · 	Saved · 
 保存失败	保存に失敗しました	Save failed
+谁把三明治塞进弹药箱了？不是抱怨，就是想知道还有没有。	弾薬箱にサンドイッチを入れたのは誰？文句じゃない。まだあるか知りたいだけ。	Who put a sandwich in the ammo crate? Not complaining. Just asking if there are more.
+是我放的，应急口粮。	私だよ。非常食。	That was me. Emergency rations.
+应急结束了。味道不错。	非常事態は終わった。おいしかった。	Emergency's over. It was delicious.
+我没放过三明治。	サンドイッチなんて入れてないけど。	I never put a sandwich there.
+……那我刚才吃的是什么？	……じゃあ、さっき食べたのは何？	...Then what did I just eat?
+{name}说“就停一下”。我们已经在这颗星球上扫描石头四个小时了。	{name}は「ちょっと寄るだけ」と言った。もう4時間も岩をスキャンしてる。	{name} said 'just a quick stop'. We've been scanning rocks for four hours.
+科学需要耐心。	科学には忍耐が必要。	Science takes patience.
+科学也需要午饭。	科学には昼食も必要。	Science also takes lunch.
+再扫一块就走。	あと1個スキャンしたら行こう。	One more rock, then we go.
+这句话我截图了。上面还有前三次的。	その言葉、保存した。前の3回分の隣に。	I'm saving that message next to the last three.
+货舱清点结果：武器十二把，医疗包八个，马克杯四十七个。	貨物の集計：武器12、回復パック8、マグカップ47。	Cargo count: twelve guns, eight med packs, forty-seven mugs.
+马克杯以后会升值的。	マグカップはいつか値上がりする。	Mugs will be worth something one day.
+那我们已经是富豪了。只是还不知道而已。	なら私たちはもう富豪だ。まだ気づいてないだけで。	Then we're already rich. We just don't know it yet.
+扔掉一半吧。	分かった、半分捨てて。	Fine, dump half of them.
+扔了二十三个。然后你又带回来五个。	23個捨てた。そして5個増えて帰ってきた。	Dumped twenty-three. You came back with five more.
+昨晚反应堆发出一种新声音。我给它起名叫加里。	昨夜、リアクターから新しい音がした。ゲイリーと名付けた。	The reactor made a new sound last night. I named it Gary.
+加里危险吗？	ゲイリーは危険？	Is Gary dangerous?
+加里只是想被人听见。我拧紧了两颗螺丝，他安静了。	ゲイリーは聞いてほしかっただけ。ボルトを2本締めたら落ち着いた。	Gary just wants to be heard. Tightened two bolts and he settled down.
+请不要给故障起名字。	故障に名前を付けないで。	Please stop naming the malfunctions.
+太晚了。左舷那个漏气的叫布伦达。	手遅れ。左舷の空気漏れはブレンダ。	Too late. The leak on the port side is Brenda.
+今天轮到我做饭。菜单：块餐，配块餐，淋块餐酱。	今日の料理当番は私。献立：チャンクス、チャンクス添え、チャンクスソースがけ。	My turn to cook. Menu: Chunks, with a side of Chunks, in a Chunks sauce.
+我要双份。	私は大盛りで。	Double portion for me.
+终于有个懂美食的人了。	やっと味の分かる人がいた。	Finally, someone with taste.
+我们落地去吃吧。	着陸して外食しよう。	Let's land and eat out.
+我已经在挑衣服了。	もう服を選んでる。	I'm already picking an outfit.
+船上有人打呼噜，声音和重力推动器启动时一模一样。我已经系了两次安全带。	この船の誰かのいびきが、グラヴ・ドライブの起動音にそっくり。もう2回もベルトを締めた。	Someone on this ship snores exactly like a grav drive spinning up. I've strapped in twice.
+肯定不是我。	絶対に私じゃない。	Definitely not me.
+我有录音。要不要在早餐时放？	録音がある。朝食で流そうか？	I have a recording. Shall I play it at breakfast?
+给你买副耳塞。	耳栓を買ってあげる。	I'll buy you earplugs.
+买两副。船也需要一副。	2組で。船にも必要だ。	Make it two. The ship needs a pair as well.
+刚发现船上有间舱室我从来没进去过。里面全是{name}捡的本子。	この船に入ったことのない部屋を見つけた。{name}が拾ったメモ帳でいっぱいだった。	Found a room on this ship I'd never been in. It's full of notepads {name} picked up.
+那是我的档案室。	あれは資料室。	That's my archive.
+有一本写着“买牛奶”。珍贵的历史文献。	1冊には「牛乳を買う」とあった。貴重な歴史資料だ。	One says 'buy milk'. A priceless historical document.
+你什么都没看见。	何も見なかったことにして。	You saw nothing.
+看见什么？哪间舱室？	何を？どの部屋？	Saw what? What room?
+统计：本周{name}说了十一次“相信我”。其中九次之后有爆炸。	今週の統計：{name}の「信じて」は11回。そのうち9回は直後に爆発。	Weekly stats: {name} said 'trust me' eleven times. Nine were followed by an explosion.
+另外两次很成功。	残りの2回は大成功だった。	The other two went great.
+另外两次只是还没爆。	残りの2回は、まだ爆発してないだけ。	The other two just haven't gone off yet.
+相信我，下周会更好。	信じて。来週はもっと良くなる。	Trust me, next week will be better.
+十二次。	12回目。	Twelve.
+新规定：谁按了驾驶舱里那个红色按钮，谁负责解释它是干什么的。	新ルール：操縦席の赤いボタンを押した人が、何のボタンか説明すること。	New rule: whoever presses the red button in the cockpit has to explain what it does.
+是咖啡机吧？	コーヒーメーカーじゃないの？	Isn't it the coffee machine?
+那我们刚刚发射了一杯咖啡。	じゃあ、さっきコーヒーを発射したことになる。	Then we just fired a coffee.
+没人知道，所以别按。	誰も知らない。だから押さないで。	Nobody knows. So don't press it.
+你应该五分钟前说。	それ、5分前に言ってほしかった。	You should've said that five minutes ago.
+有人问我最喜欢哪艘飞船。我说我们这艘。它听得见。	好きな船を聞かれたので、うちの船と答えた。聞こえてるから。	Someone asked for my favorite ship. I said ours. It can hear me.
+它确实是最好的。	本当に最高の船だよ。	It really is the best.
+左引擎刚刚响了一声。我觉得它脸红了。	左エンジンが鳴った。照れてるんだと思う。	The left engine just hummed. I think it's blushing.
+其实我想换一艘。	実は買い替えを考えてる。	Actually, I'm thinking of getting a new one.
+小声点！灯刚刚闪了一下。	声が大きい！今、照明がちらついた。	Keep your voice down! The lights just flickered.
+练习了一上午用撬锁器。成功打开了自己的储物柜。钥匙在里面。	午前中ずっとデジピックの練習。自分のロッカーを開けた。鍵は中にあった。	Spent the morning practicing with digipicks. Opened my own locker. The key was inside.
+有进步！	進歩だね！	That's progress!
+用了十四根。	14本使った。	It took fourteen picks.
+为什么不直接问我要？	どうして私に頼まなかったの？	Why didn't you just ask me?
+因为你上次用切割器开的。	前回、カッターで開けたから。	Because last time you used the cutter.
+低重力洗澡，第一天。水赢了。	低重力シャワー、1日目。水の勝ち。	Low-gravity shower, day one. The water won.
+你需要毛巾吗？	タオルいる？	Need a towel?
+毛巾也飘走了。	タオルも飛んでいった。	The towel floated off as well.
+先关水龙头。	まず蛇口を閉めて。	Turn the tap off first.
+你现在才说。走廊里有朵云。	今言う？廊下に雲ができてる。	Now you tell me. There's a cloud in the corridor.
+我和瓶子里的外星茶互相盯了一会儿。它先眨眼了。	異星の茶とにらめっこした。先に瞬きしたのは向こう。	Had a staring contest with a cup of alien tea. It blinked first.
+不要喝。	飲まないで。	Do not drink it.
+我们现在是朋友了。我不喝朋友。	もう友達だ。友達は飲まない。	We're friends now. I don't drink friends.
+好喝吗？	味は？	How does it taste?
+像薄荷和后悔。	ミントと後悔の味。	Mint and regret.
+提醒：无线电是公共频道。昨晚的卡拉OK，附近三艘船都听到了。	注意：無線は公開チャンネルです。昨夜のカラオケ、近くの船3隻に聞こえてました。	Reminder: the radio is an open channel. Three nearby ships heard last night's karaoke.
+他们喜欢吗？	気に入ってもらえた？	Did they like it?
+一艘鼓掌，一艘跃迁走了，一艘点了首歌。	1隻は拍手、1隻はジャンプで逃走、1隻はリクエスト。	One clapped, one jumped away, one made a request.
+那是我的独唱！	あれは私のソロ！	That was my solo!
+所以才有一艘跃迁走了。	1隻逃げた理由が分かった。	That explains the one that jumped.
+{name}让我守住门。没说是哪扇门。我现在守着四扇。	{name}にドアを守れと言われた。どのドアかは不明。今4つ守ってる。	{name} told me to guard the door. Didn't say which. I'm guarding four.
+辛苦了，可以撤了。	お疲れさま。もういいよ。	Good job. You can stand down.
+第三扇门我会想念的。我们处得很好。	3番目のドアが恋しくなる。気が合ったんだ。	I'll miss door three. We got along.
+是厕所那扇。	トイレのドアだよ。	It was the bathroom door.
+那刚才的敌人只是在排队。	じゃあ、さっきの敵は並んでただけか。	So those hostiles were just in line.
+今天被一只比靴子还小的生物追了两百米。不接受提问。	今日、ブーツより小さい生き物に200メートル追われた。質問は受け付けない。	Got chased two hundred meters today by something smaller than my boot. No questions.
+我录下来了。	録画したよ。	I recorded it.
+开个价吧。	いくらで消す？	Name your price.
+它可能有毒，跑得对。	毒があったかも。逃げて正解。	Might've been venomous. Running was right.
+谢谢。就按这个版本写进日志。	ありがとう。その内容で日誌に書く。	Thank you. That's the version going in the log.
+在哨站种的番茄发芽了。我给大家开个会，讨论谁有资格吃它。	拠点に植えたトマトが芽を出した。誰が食べるべきか会議を開く。	The tomato I planted at the outpost sprouted. I'm calling a meeting about who deserves it.
+抽签最公平。	くじ引きが公平だ。	Drawing lots is fairest.
+同意。签我来做。	賛成。くじは私が作る。	Agreed. I'll make the lots.
+我是船长。	私が船長だ。	I'm the captain.
+番茄不承认军衔。	トマトは階級を認めない。	The tomato doesn't recognize rank.
+有人在舱壁上刻了“出口”和一个箭头。箭头指着太空。	誰かが隔壁に「出口」と矢印を彫った。矢印の先は宇宙。	Someone scratched 'EXIT' and an arrow on the bulkhead. The arrow points at space.
+从技术上讲没错。	技術的には正しい。	Technically correct.
+所以我在旁边写了“单程”。	だから横に「片道」と書いておいた。	So I added 'one way'.
+查出来是谁！	犯人を捜して！	Find out who did it!
+调查结束。是上一任船主。他现在在哪儿？……好问题。	調査終了。前の持ち主だった。今どこに？……いい質問だ。	Case closed: the previous owner. Where are they now? ...Good question.
+整理了{name}的背包。三把枪、六块石头、一只订书机。我有问题，但我怕听到答案。	{name}の荷物を整理した。銃3丁、岩6個、ホッチキス1つ。聞きたいけど答えが怖い。	Sorted {name}'s pack. Three guns, six rocks, one stapler. I have questions, but I fear the answers.
+订书机是关键。	ホッチキスが肝心なんだ。	The stapler is the key part.
+我就怕听到这个。	それが怖かったんだ。	That's the answer I feared.
+石头是送你的。	岩は君へのプレゼント。	The rocks are for you.
+……我去找个架子。	……棚を探してくる。	...I'll go find a shelf.
+投票：船上要不要养宠物？选项：一、要。二、当然要。	投票：船でペットを飼うべき？選択肢：1、はい。2、もちろん。	Poll: should the ship have a pet? Options: one, yes. Two, obviously yes.
+一。	1。	One.
+好极了。它已经在货舱里了。	よかった。もう貨物室にいる。	Great. It's already in the cargo hold.
+没有“不要”吗？	「いいえ」は？	Where's the 'no' option?
+它把那个选项吃了。	それはペットが食べた。	It ate that option.
+我们的护盾掉到百分之三的时候，{name}在哼歌。请问是哪首？我想学。	シールド残り3%のとき、{name}は鼻歌を歌ってた。何の曲？覚えたい。	Shields at three percent and {name} was humming. What song? I'd like to learn it.
+等候音乐。	保留音だよ。	It was hold music.
+我们差点死在等候音乐里。	保留音で死ぬところだった。	We nearly died to hold music.
+我那是在祈祷。	あれは祈ってたんだ。	I was praying.
+旋律很好听。继续祈祷。	いいメロディーだった。続けて。	Catchy prayer. Keep it up.
+学会了一句新的脏话，来自维修手册第八十二页。	今日、新しい悪態を覚えた。整備マニュアルの82ページで。	Learned a new swear word today. Page 82 of the repair manual.
+写在手册里？	マニュアルに書いてあるの？	It's printed in the manual?
+手写的。前任技师是个诗人。	手書きだ。前の技師は詩人だった。	Handwritten. The last engineer was a poet.
+教教我。	教えて。	Teach me.
+等下次有东西着火时，自然就会了。	次に何か燃えたら、自然に出てくるよ。	Next time something catches fire, it'll come to you.
+船员健康通知：把“跑向飞船逃命”算作锻炼的人，请举手。	乗員の健康通知：唯一の運動が「船へ命がけで逃げること」の人は挙手。	Crew fitness notice: raise a hand if your only exercise is running to the ship for your life.
+我举手。	はい、私です。	Hand raised.
+领导带头。大家都放心了。	リーダーが手本を示した。みんな安心した。	Leading by example. We all feel better.
+明天开始晨练。	明日から朝練だ。	Morning drills start tomorrow.
+我明天病了。已经安排好了。	明日は病気だ。もう予定に入れた。	I'm sick tomorrow. It's already scheduled.
+我把所有的宇航服头盔都擦亮了。现在能看见自己有多累。	全員のヘルメットを磨いた。自分がどれだけ疲れてるかよく見える。	Polished every helmet on board. Now I can see how tired I look.
+放你一天假。	1日休んでいいよ。	Take a day off.
+太好了。去哪儿放？我们在太空里。	最高だ。どこで？ここは宇宙だけど。	Wonderful. Where? We're in space.
+我的擦了吗？	私のも磨いた？	Did you do mine?
+擦了两遍。上面那个手印擦不掉，不像人的。	2回磨いた。あの手形が取れない。人間のじゃない。	Twice. That handprint won't come off. It's not human.
+导航说前方有“轻微颠簸”。导航撒谎。	ナビは「この先、軽い揺れ」と言った。ナビは嘘つきだ。	Navigation said 'mild turbulence ahead'. Navigation lied.
+大家都没事吧？	みんな無事？	Is everyone all right?
+人都没事。马克杯损失惨重：还剩四十一个。	人は無事。マグカップは大損害、残り41個。	People, yes. Heavy losses among the mugs: forty-one left.
+是我开的船。	操縦してたの、私。	I was the one flying.
+我知道。我想给你留点面子。	知ってる。気を使ったんだ。	I know. I was trying to be kind.
+我数了一下，{name}进门前从来不敲门，倒是经常把门炸开。	数えてみたら、{name}はドアをノックしたことがない。爆破したことは何度もある。	By my count, {name} has never knocked on a door. Blown up several, though.
+那也算敲门。	あれもノックのうち。	That counts as knocking.
+声音是挺大的。	確かに音は大きい。	It is loud, I'll give you that.
+下次我会敲的。	次はノックする。	I'll knock next time.
+用手敲吗？请写清楚。	手で？書面でお願い。	With your hand? Please put that in writing.
+贸易小知识：把海盗的枪卖回给海盗，不叫赃物，叫售后。	商売の豆知識：海賊の銃を海賊に売り戻すのは故買ではない。アフターサービスだ。	Trade tip: selling a pirate's gun back to pirates isn't fencing. It's customer service.
+他们会给好评吗？	高評価をくれる？	Do they leave good reviews?
+一星。“上次用它打我的人还是你们。”	星1つ。「これで私を撃ったのはそっちだろ」	One star. 'You're the ones who shot me with it.'
+我喜欢这个生意。	いい商売だ。	I like this business.
+回头客特别多。	リピーターが多いんだ。	Lots of repeat customers.
+跃迁时把咖啡举在手里。跃迁后咖啡在天花板上。我在它下面。	コーヒーを持ったままグラヴ・ジャンプ。今コーヒーは天井に。私はその下に。	Held my coffee through a grav jump. Now it's on the ceiling. I'm under it.
+今天的飞船谜团：谁调低了空调，谁又调高了，以及我们什么时候有的空调。	今日の謎：誰がエアコンを下げ、誰が上げたのか。そもそもエアコンなんてあったのか。	Today's ship mystery: who turned the AC down, who turned it back up, and since when do we have AC.
+{name}开船，我负责尖叫。团队合作。	{name}が操縦、私が悲鳴担当。チームワークだ。	{name} flies, I do the screaming. Teamwork.
+船上的储物柜分两种：空的，和打开会被埋住的。	この船のロッカーは2種類。空か、開けると埋もれるか。	There are two kinds of locker on this ship: empty, and the kind that buries you.
+睡前检查：反应堆稳定，护盾正常，床上又有一块石头。	就寝前チェック：リアクター安定、シールド正常、寝床にまた岩。	Bedtime check: reactor stable, shields good, there's a rock in my bunk again.
+我终于搞懂了星图。我们迷路了。	やっと星図が読めるようになった。迷子だ。	I finally understand the star map. We're lost.
+一把螺丝刀掉进了通风管。它现在是飞船的一部分了。	ドライバーを通気口に落とした。もう船の一部だ。	Dropped a screwdriver down the vent. It's part of the ship now.
+给飞船做了清洁。找到两百信用币和一颗不属于任何人的牙。	船を掃除した。200クレジットと、持ち主不明の歯を発見。	Cleaned the ship. Found two hundred credits and a tooth nobody claims.
+刚才对接很完美。只响了一声。只是那一声很长。	完璧なドッキング。音は1回だけ。ちょっと長かったけど。	Perfect docking. Only one bang. It was just a long one.
+船员会议记录：讨论了安全、补给，以及谁吃了最后一块蛋糕。前两项共用了一分钟。	乗員会議の議事録：安全、補給、最後のケーキを食べた犯人。最初の2つは1分で終了。	Crew meeting minutes: safety, supplies, and who ate the last cake. The first two took a minute.
+我一直说我们需要一个计划。{name}一直说我们有一个。我还没见过它。	計画が必要だと言い続けてる。{name}はあると言い続けてる。まだ見たことはない。	I keep saying we need a plan. {name} keeps saying we have one. I've yet to see it.
+宇航服里痒是人类最古老的敌人。	宇宙服の中のかゆみは、人類最古の敵だ。	An itch inside a spacesuit is humanity's oldest enemy.
+今天有人想抢我们。后来他把自己的钱包给了我们。真是个好人。	今日、強盗に遭った。最後には財布をくれた。いい人だった。	Someone tried to rob us today. Ended up giving us their wallet. Lovely person.
+撤退时我跑第一。这叫侦察。	撤退ではいつも先頭。これを偵察という。	I'm always first in a retreat. It's called scouting.
+货舱超重警告响了一整天。我开始觉得它是背景音乐。	積載超過の警報が一日中鳴ってる。だんだん音楽に聞こえてきた。	The overweight alarm has been on all day. I'm starting to like the beat.
+如果你在走廊听到脚步声，是我。如果我也听到了，那就不是我。	廊下で足音がしたら私だ。私にも聞こえたら、私じゃない。	If you hear footsteps in the corridor, it's me. If I hear them too, it isn't.
+修理日志：敲了一下，好了。报价：敲一下，1 信用币；知道敲哪里，499。	修理記録：1回叩いて直った。請求：叩く、1クレジット。叩く場所の知識、499。	Repair log: hit it once, fixed. Invoice: hitting it, 1 credit. Knowing where, 499.
+{name}又对着日落发呆了。没关系，这颗星球一天有三次。	{name}がまた夕日を眺めてる。大丈夫、この惑星では1日3回ある。	{name} is staring at the sunset again. That's fine. This planet has three a day.
+新纪录：连续十九个小时没有人朝我们开火。大家都有点不自在。	新記録：19時間、誰からも撃たれていない。みんな少し落ち着かない。	New record: nineteen hours without anyone shooting at us. Everyone's a bit uneasy.
+我在练习微笑，准备应付安检扫描。船上什么都没有。真的。	密輸品スキャンに備えて笑顔の練習中。何も積んでない。本当に。	Practicing my smile for the contraband scan. There's nothing on board. Really.
+喷气背包教学第一课：上去。第二课正在制定中。	ブーストパック講座、第1課：上昇。第2課は執筆中。	Boost pack lesson one: going up. Lesson two is still being written.
+我给每个轨道炮弹都写了祝福语。礼貌不花钱。	ミサイル1発ずつにお祝いの言葉を書いた。礼儀はタダだ。	Wrote a kind word on every missile. Manners cost nothing.
+飞船厨房今日评分：四星。扣一星是因为它着火了。	今日の厨房の評価：星4つ。燃えたので1つ減点。	Galley rating today: four stars. Lost one because it was on fire.
+我不是在偷懒，我在做低功耗运行。	サボりじゃない。省電力モードだ。	I'm not slacking. I'm in low-power mode.
+睡在引擎旁边的好处：暖和。坏处：现在我只能听见引擎。	エンジンの隣で寝る利点：暖かい。欠点：もうエンジン音しか聞こえない。	Sleeping by the engine: warm. Downside: the engine is all I can hear now.
+{name}说“安静潜入”。五分钟后我在给榴弹装填。	{name}は「静かに潜入」と言った。5分後、私はグレネードを装填していた。	{name} said 'quiet infiltration'. Five minutes later I was loading grenades.
+把工具按大小排好了。然后按颜色排。然后有人叫我去睡觉。	工具を大きさ順に並べた。次に色順。そして寝ろと言われた。	Sorted the tools by size. Then by color. Then someone told me to go to bed.
+船上的植物又长了两片叶子。它是目前表现最好的船员。	船の植物に新しい葉が2枚。今のところ一番優秀な乗員だ。	The ship's plant grew two new leaves. Best performing crew member so far.
+从舷窗看出去，宇宙无边无际。从舷窗看进来，我在吃罐头。	舷窓の外は果てしない宇宙。舷窓の中は缶詰を食べる私。	Looking out the porthole: endless universe. Looking in: me, eating from a can.
+今天跟自动门吵了一架。它一直开着口，就是不听。	今日、自動ドアと口論した。開いたり閉じたりするだけで話にならない。	Argued with an automatic door today. It just kept opening and closing on me.
+伙食投诉请投进这个箱子。箱子通向气闸。	食事への苦情はこの箱へ。箱はエアロックに直結しています。	Food complaints go in this box. The box leads to the airlock.
+我列了一张跟着{name}学到的技能清单：开锁、跑步、装死。	{name}から学んだこと：鍵開け、全力疾走、死んだふり。	Skills I've picked up from {name}: lockpicking, running, playing dead.
+我提议给飞船改名。候选：{name}的错误、又没油了、保险不赔号。	船の改名を提案する。候補：{name}の過ち号、また燃料切れ号、保険適用外号。	I propose renaming the ship. Candidates: {name}'s Mistake, Out of Fuel Again, Not Covered by Insurance.
+第三个很有气势。	3つ目に風格がある。	The third one has style.
+油漆已经买好了。保险公司来过电话。	もうペンキは買った。保険会社から電話が来た。	I already bought the paint. The insurers called.
+不许改。	改名は禁止。	The name stays.
+收到。那我只改救生舱的。	了解。脱出ポッドだけ改名しておく。	Understood. I'll just rename the escape pod.
+早上好，飞船。早上好，反应堆的怪声。早上好，不知道是谁的那双袜子。	おはよう、船。おはよう、リアクターの異音。おはよう、誰のか分からない靴下。	Good morning, ship. Good morning, reactor noise. Good morning, socks that belong to no one.
+袜子是我的。	その靴下、私の。	Those socks are mine.
+它们已经自己走去洗衣房了。	自分で洗濯室まで歩いていったよ。	They walked to the laundry on their own.
+早上好。	おはよう。	Good morning.
+飞船说你起晚了。	船が「寝坊だ」と言ってる。	The ship says you overslept.
+今天谁也没受伤，什么也没爆炸，钱还变多了。我很担心。	今日は誰も負傷せず、何も爆発せず、お金まで増えた。心配だ。	Nobody got hurt today, nothing blew up, and we made money. I'm worried.
+享受一下吧。	楽しもうよ。	Try to enjoy it.
+我试了三分钟。然后去检查了气闸。	3分頑張った。それからエアロックを点検しに行った。	I tried for three minutes. Then I went to check the airlock.
+明天补上。	明日取り返そう。	We'll make up for it tomorrow.
+这才像话。我去拿头盔。	それでこそだ。ヘルメットを取ってくる。	That's more like it. I'll get my helmet.
+飞船上最勇敢的人，是第一个打开冰箱的人。	船で一番勇敢なのは、最初に冷蔵庫を開ける人だ。	The bravest person on a ship is the first one to open the fridge.
+我问导航电脑我们要去哪儿。它说“正在重新计算”。我也是，伙计。	航法コンピューターに行き先を聞いた。「再計算中」だって。私もだよ、相棒。	Asked the nav computer where we're headed. It said 'recalculating'. Same here, pal.
+值夜班的好处：全宇宙都是你的。坏处：咖啡机也归你修。	夜勤の特典：全宇宙が自分のもの。コーヒーメーカーの修理も自分のもの。	Night watch: the whole universe is yours. So is fixing the coffee machine.
+我把急救箱重新贴了标签：“小伤”、“大伤”、“别告诉{name}”。	救急箱のラベルを貼り直した。「軽傷」「重傷」「{name}には内緒」。	Relabeled the first aid kits: 'Minor', 'Major', and 'Don't tell {name}'.
+货舱有东西在动。我们决定把它记作库存。	貨物室で何かが動いてる。在庫として記録することにした。	Something's moving in the cargo hold. We've decided to list it as inventory.
+行星生存法则第一条：如果它有三只眼睛，至少有一只在看你。	惑星サバイバル第1条：目が3つあるなら、少なくとも1つはこちらを見ている。	Planet survival rule one: if it has three eyes, at least one is on you.
+连续三天吃压缩口粮。今天我梦见了一根胡萝卜。它问我过得好不好。	携行食3日目。ニンジンの夢を見た。元気かと聞かれた。	Third day on rations. Dreamed of a carrot last night. It asked how I was doing.
+有人说太空很安静。那个人没听过{name}翻箱子。	宇宙は静かだと言う人は、{name}が箱を漁る音を知らない。	They say space is quiet. They've never heard {name} going through containers.
+我们的隐形战术：全员蹲下，祈祷。	我々の隠密戦術：全員しゃがんで、祈る。	Our stealth tactics: everybody crouch, then pray.
+修好了三号灯。现在是四号灯不亮。我怀疑它们在轮班。	3番の照明を直した。今度は4番が消えた。たぶん交代制だ。	Fixed light number three. Now four is out. I think they work in shifts.
+给武器做保养的时候发现枪管里有张纸条：“该清理了”。落款是我。	銃の手入れ中、銃身からメモが出てきた。「要清掃」。署名は私。	Cleaning my rifle, I found a note in the barrel: 'needs cleaning'. Signed, me.
+护盾是用来挡子弹的，不是用来挡小行星的。只是说一下。没有针对谁，{name}。	シールドは弾を防ぐもので、小惑星用じゃない。一般論だよ、{name}。	Shields are for bullets, not asteroids. Just saying. No one in particular, {name}.
+今天的收获：半箱铁矿、一张旧海报，还有对风暴的新看法。	今日の収穫：鉄が半箱、古いポスター、そして嵐に対する新たな見解。	Today's haul: half a crate of iron, an old poster, and a new opinion about storms.
+我在外面修天线时，有人在里面锁了门。我不生气。我在记名字。	外でアンテナを直してたら、誰かが内側から鍵をかけた。怒ってない。名簿を作ってるだけ。	Someone locked the door while I was outside fixing the antenna. I'm not angry. I'm making a list.
+太空食谱：把罐头加热。如果没有加热器，就把罐头放在反应堆上看着它。	宇宙レシピ：缶を温める。ヒーターがなければリアクターに載せて見守る。	Space recipe: heat the can. No heater? Put it on the reactor and watch it carefully.
+我们有六种扫描仪，还是找不到我的勺子。	スキャナーは6種類あるのに、私のスプーンは見つからない。	Six kinds of scanner on board and we still can't find my spoon.
+如果有人问起那艘海盗船：它是自己开始的。	あの海賊船について聞かれたら、先に手を出したのは向こうだ。	If anyone asks about that pirate ship: it started it.
+船上禁止赌博。对了，谁欠我十五信用币？	船内での賭け事は禁止。ところで、私に15クレジット借りてるのは誰？	No gambling on board. By the way, who owes me fifteen credits?
+我最喜欢的跃迁时刻，是发现所有人都还在。	グラヴ・ジャンプで一番好きなのは、全員まだいると分かる瞬間。	My favorite part of a grav jump is finding everyone still here.
+今天学到：不是所有发光的东西都是矿石。有些会咬人。	今日の学び：光るものが全部鉱石とは限らない。噛むやつもいる。	Learned today: not everything that glows is ore. Some of it bites.
+{name}的停船技术，我给九分。满分是一百，但九分很好听。	{name}の着陸に9点をあげよう。100点満点だけど、9って響きがいい。	I give {name}'s landing a nine. Out of a hundred, but nine sounds nice.
+听到“最后一个房间”时，请准备再走六个房间。	「最後の部屋だ」と聞いたら、あと6部屋は覚悟すること。	When you hear 'last room', get ready for six more.
+无重力乒乓球联赛第一轮结束。比分未知，球也未知。	無重力卓球リーグ、第1ラウンド終了。得点不明。球も行方不明。	Zero-g ping-pong, round one complete. Score unknown. Ball also unknown.
+我在舱外行走时哼歌，忘了麦克风开着。谢谢大家的沉默。	船外活動中ずっと鼻歌、マイクは入ったまま。沈黙をありがとう、みんな。	Hummed through a whole spacewalk with my mic on. Thank you all for your silence.
+今天的敌人投降了。我们都愣住了。没人知道接下来该怎么办。	今日の敵は降伏した。全員固まった。次にどうするか誰も知らなかった。	An enemy surrendered today. We all froze. Nobody knew what came next.
+我把地图折好了。这是我今天最大的成就，请不要打开它。	紙の地図をきれいに畳めた。今日最大の偉業なので、開かないでほしい。	I folded the paper map correctly. Biggest win of the day. Please don't open it.
+船上的时间：船钟说早上，肚子说晚上，{name}说再打一场。	船内時間：時計は朝、お腹は夜、{name}は「もう一戦」と言っている。	Ship time: the clock says morning, my stomach says night, {name} says one more fight.
+我给外星植物讲了一小时的故事。它长高了一点。或者我蹲下了。	異星の植物に1時間物語を聞かせた。少し伸びた。私がしゃがんでただけかも。	Told an alien plant stories for an hour. It grew a little. Or I was crouching.
+备用零件里有一个零件，没有任何机器需要它。它看起来很孤独。我留下了它。	どの機械にも合わない予備部品がある。寂しそうだったので取っておいた。	There's a spare part that fits no machine we own. It looked lonely. I kept it.
+任务简报越短，任务越长。{name}今天只说了一个字：“走。”	説明が短いほど任務は長い。今日の{name}の説明は一言、「行くぞ」。	The shorter the briefing, the longer the mission. Today {name} just said: 'Go.'
+舱外温度零下一百四十度。有人问我要不要加冰。	外はマイナス140度。誰かに「氷はいる？」と聞かれた。	It's minus 140 outside. Someone asked if I wanted ice in my drink.
+我睡着时梦见在工作，醒来发现真的在工作。请把两份工资都给我。	働く夢を見て、起きたら働いていた。給料は2人分お願いします。	Dreamed I was working, woke up working. I'd like both wages, please.
+今日问题：如果飞船没有窗户，你怎么知道自己真的离开了？	今日の問い：窓のない船に乗ったら、本当に出発したとどうやって分かる？	Question of the day: if a ship has no windows, how do you know you ever left?
+看停泊费。	停泊料金を見る。	Check the docking fees.
+这是我听过最现实的哲学。	これほど現実的な哲学は初めてだ。	That's the most practical philosophy I've ever heard.
+我现在睡不着了。	もう眠れなくなった。	Now I can't sleep.
+欢迎加入。我们每周四聚会，在一间没有窗户的房间里。	ようこそ。毎週木曜、窓のない部屋で集まってるよ。	Welcome to the club. We meet Thursdays, in a room with no windows.
+霓虹城的雨是免费的。这大概是那里唯一免费的东西。	ネオンの雨は無料。あそこで無料なのは、たぶん雨だけだ。	The rain in Neon is free. It may be the only thing there that is.
+还有被抢劫。	強盗に遭うのも無料。	Getting robbed is free as well.
+那个其实挺贵的。	それは意外と高くつく。	That one's actually quite expensive.
+别让他们知道。	彼らに教えないで。	Don't give them ideas.
+已经有人在卖雨伞月卡了。	もう傘の月額プランを売ってる人がいる。	Someone's already selling umbrella subscriptions.
+块餐到底是什么做的？认真回答的人我请他吃块餐。	チャンクスって何でできてるの？真面目に答えた人にはチャンクスをおごる。	What are Chunks made of? Serious answers win a meal. Of Chunks.
+方块。	四角。	Cubes.
+无法反驳。你要什么味的方块？	反論できない。何味の四角がいい？	I can't argue with that. What flavor of cube would you like?
+有些事最好别知道。	知らないほうがいいこともある。	Some things are better left unknown.
+客服也是这么回复我的。一字不差。	お客様相談室にも同じことを言われた。一字一句。	That's exactly what customer service told me. Word for word.
+如果你能带一样东西去无人星球，带什么？我先说：离开的飞船。	無人の惑星に1つだけ持っていくなら？まず私から：帰りの船。	You can take one thing to an empty planet. What is it? I'll go first: a ship to leave.
+一本书。	本を1冊。	A book.
+《如何建造飞船》，对吧？对吧？	『船の造り方』だよね？だよね？	'How to Build a Ship', right? Right?
+朋友。	友達。	A friend.
+真温柔。问题是，谁先被吃掉？	優しいね。問題は、どっちが先に食べられるかだ。	How sweet. The question is who gets eaten first.
+听说有人把飞船停在度假村泳池里，还问要不要付停车费。	リゾートのプールに船を停めて、駐車料金を聞いた人がいるらしい。	Heard someone parked a ship in the resort pool, then asked about parking fees.
+要付吗？	払う必要あった？	Were there any?
+按泳道算。他们占了六条。	コース単位の料金で、6コース分だった。	They charge by the lane. It took up six.
+我不是故意的。	わざとじゃなかった。	It was an accident.
+……是你？！救生员还在找你。	……君だったの？！監視員がまだ探してるよ。	...That was YOU? The lifeguard is still looking for you.
+谁能解释一下，为什么每个废弃基地里都有热咖啡？	廃棄された基地に必ず熱いコーヒーがあるのはなぜ？誰か説明して。	Can someone explain why every abandoned base has hot coffee in it?
+基地没有那么废弃。	そこまで廃棄されてないから。	Because it isn't that abandoned.
+我喝了三杯才想到这一点。	3杯飲んでから気づいた。	That occurred to me after the third cup.
+自动咖啡机。	自動コーヒーメーカーだよ。	Automatic machines.
+人类灭绝后，咖啡会继承银河系。	人類が滅んだら、銀河はコーヒーが継ぐんだな。	When we're gone, coffee will inherit the galaxy.
+我写了一首关于重力的诗。它很沉重。	重力についての詩を書いた。重い作品だ。	I wrote a poem about gravity. It's heavy.
+念来听听。	聞かせて。	Let's hear it.
+“我跳了。我又回来了。”完。	「跳んだ。戻ってきた。」おわり。	'I jumped. I came back.' The end.
+请不要。	やめて。	Please don't.
+你的评论会印在封底。	その感想、裏表紙に載せるね。	I'm putting that review on the back cover.
+太空港广播说“请看管好您的行李”。我的行李已经比我先登船了。	「お荷物から目を離さないで」と放送が。荷物は私より先に搭乗した。	The spaceport says 'keep an eye on your luggage'. My luggage boarded without me.
+它会给你寄明信片的。	絵葉書を送ってくれるよ。	It'll send you a postcard.
+刚收到。它在天堂乐园。它看起来很幸福。	今届いた。パラディーゾにいる。幸せそうだ。	Just got one. It's in Paradiso. It looks happy.
+里面有贵重物品吗？	貴重品は入ってた？	Anything valuable in it?
+我的内裤。对我来说是无价的。	下着。私にはかけがえのないものだ。	My underwear. Priceless to me.
+我的邻居说自己是退休海盗。他的退休金是我的电视。	隣人は引退した海賊だそうだ。年金は私のテレビだった。	My neighbor says he's a retired pirate. His pension is my TV.
+报警吧。	警備を呼ぼう。	Call security.
+报了。警卫在他家看电视。	呼んだ。みんな隣でテレビを見てる。	I did. They're at his place, watching TV.
+去他家一起看。	一緒に見ればいい。	Go watch it with him.
+去了。他还有我的沙发，很舒服。	行ってきた。私のソファもあった。快適だ。	I went. He has my couch as well. It's comfy.
+科学家说宇宙在膨胀。难怪我的裤子显小。	宇宙は膨張しているそうだ。どうりでズボンがきつい。	Scientists say the universe is expanding. That explains my trousers.
+那是块餐的缘故。	それはチャンクスのせい。	That's the Chunks.
+请不要用事实攻击我。	事実で攻撃しないで。	Please don't attack me with facts.
+裤子也该膨胀才对。	ならズボンも膨張するはず。	Then the trousers should expand as well.
+这是个物理学危机。我去写论文。	物理学の危機だ。論文を書いてくる。	A crisis in physics. I'm writing a paper.
+有人在卖“真正的地球空气”，一罐九十九信用币。我买了，打开了，现在没了。	「本物の地球の空気」が1缶99クレジット。買って、開けて、なくなった。	Someone's selling 'genuine Earth air', 99 credits a can. Bought it. Opened it. It's gone.
+什么味道？	どんな匂いだった？	What did it smell like?
+锡罐。还有一点点上当。	缶。あと、かすかに詐欺の香り。	Tin. With a hint of being scammed.
+我有月球空气，要吗？	月の空気もあるけど、いる？	I have Moon air. Interested?
+月球没有空——多少钱？	月に空気なんて……いくら？	The Moon doesn't have ai... How much?
+深夜思考：自动售货机里的最后一瓶饮料，会不会觉得孤单？	深夜の考え事：自販機の最後の1本は、寂しくないのかな。	Late-night thought: does the last drink in the vending machine get lonely?
+我去陪它。	会いに行ってくる。	I'll go keep it company.
+你把它喝了，对吧？	飲んだでしょ。	You drank it, didn't you?
+你该睡了。	もう寝なよ。	You should sleep.
+它也是这么说的。	飲み物にもそう言われた。	That's what the drink said.
+在阿基拉城问路，别人会先问你会不会开枪。然后才告诉你右转。	アキラ・シティで道を聞くと、まず銃は撃てるかと聞かれる。それから「右だ」。	Ask for directions in Akila City and they'll first ask if you can shoot. Then it's a right turn.
+新亚特兰蒂斯城的树修剪得比我还整齐。	ニューアトランティスの木は、私より髪型が整っている。	The trees in New Atlantis have better haircuts than I do.
+赛多尼亚的灰会跟着你一辈子。今天我在汤里又遇见它了。	シドニアの砂ぼこりは一生ついてくる。今日はスープの中で再会した。	Cydonia's dust stays with you for life. Met it again in my soup today.
+我的植物死了。它是塑料的。我需要一个假期。	植物が枯れた。造花だった。休暇が必要だ。	My plant died. It was plastic. I need a holiday.
+都说夜空五颜六色。我的账单也是。	夜空は色とりどりだという。私の請求書もそうだ。	They say the night sky is colorful. So are my bills.
+本人出售一艘二手飞船。优点：会飞。缺点：不一定会停。	中古船売ります。長所：飛ぶ。短所：止まるとは限らない。	For sale: used ship. Pros: it flies. Cons: stopping is optional.
+排队三小时，终于到我了。窗口说：“这里是出口。”	3時間並んでやっと私の番。窓口の人が言った。「ここは出口です」	Queued for three hours. Finally my turn. The clerk said: 'This is the exit.'
+如果时间是相对的，那我就没有迟到。老板不懂物理。	時間が相対的なら、遅刻なんて存在しない。上司は物理を知らない。	If time is relative, I wasn't late. My boss doesn't understand physics.
+自助餐厅的机器人对我说“祝您用餐愉快”，然后收走了我的盘子。	食堂のロボットが「ごゆっくり」と言って、皿を下げていった。	The cafeteria robot said 'enjoy your meal' and took my plate away.
+每次我说“最后一杯”，银河系都会多一个新的早晨。	「最後の一杯」と言うたびに、銀河に新しい朝が来る。	Every time I say 'last drink', the galaxy gets a new sunrise.
+我把密码写在纸条上，藏得非常好。现在谁都进不去了，包括我。	パスワードを紙に書いて完璧に隠した。もう誰も入れない。私も含めて。	Wrote my password on a note and hid it well. Now nobody can get in. Me included.
+医生让我多散步。我说我住在空间站。医生说：“那就转圈。”	医者にもっと歩けと言われた。ステーション住まいだと言ったら「なら回れ」。	Doctor told me to walk more. I live on a station. 'Then walk in circles.'
+别人收集飞船模型，我收集停泊罚单。已经集齐一整套了。	船の模型を集める人もいる。私は停泊違反の切符を集めている。コンプリートした。	Some people collect ship models. I collect docking fines. I have the full set.
+今天的天气：看哪颗星球。	今日の天気：惑星によります。	Today's weather: depends on the planet.
+我和自动售货机的关系结束了。它拿了我的钱，什么也没给我。	自販機との関係は終わった。お金を取って、何もくれなかった。	It's over between me and the vending machine. It took my money and gave me nothing.
+有人说“钱买不到幸福”。那个人没见过打折的飞船。	「幸せはお金で買えない」と言う人は、船の割引セールを見たことがない。	'Money can't buy happiness.' Said someone who's never seen a ship on sale.
+太空劫匪的头盔画得真好看。他们抢你之前，至少是花了心思的。	スペーサーのヘルメットの塗装は見事だ。襲う前に手間はかけている。	Spacers paint their helmets so nicely. At least they put in some effort before robbing you.
+我的健身计划：把购物袋从太空港提到深井区。	私の運動計画：宇宙港からウェルまで買い物袋を運ぶ。	My workout plan: carrying groceries from the spaceport to the Well.
+人类走过了几百光年，还是没能发明一个不夹手的储物箱。	人類は何光年も旅したのに、指を挟まない箱はまだ発明できない。	Humanity crossed light-years and still can't make a crate that won't pinch your fingers.
+刚才有个机器人对我说“辛苦了”。我差点哭出来。	ロボットに「お疲れさまです」と言われた。泣きそうになった。	A robot told me 'good work today'. I almost cried.
+星图上那片空白的地方，其实是咖啡渍。我们为它派了两支探险队。	星図の空白地帯はコーヒーの染みだった。探検隊を2度も送ったのに。	That blank spot on the star chart was a coffee stain. We sent two expeditions.
+我试着冥想。脑子里有四十个声音，其中一个在卖保险。	瞑想してみた。頭の中に40の声。1つは保険の勧誘だった。	Tried meditating. Forty voices in my head, and one of them sells insurance.
+理发师问我要什么发型。我说：“能放进头盔的。”	美容師に髪型を聞かれた。「ヘルメットに入るやつで」	The barber asked what style I wanted. 'One that fits in a helmet.'
+宇宙里最远的距离，是从沙发到遥控器。	宇宙で一番遠い距離は、ソファからリモコンまで。	The greatest distance in the universe is from the couch to the remote.
+我把闹钟扔出了气闸。它在太空里还在响，只是没人听得见。这叫和平。	目覚ましをエアロックから捨てた。まだ鳴ってるけど誰にも聞こえない。これが平和だ。	Threw my alarm clock out the airlock. It's still ringing, but no one can hear it. Peace.
+买了一本《三天学会驾驶飞船》。今天是第四天。我在医疗中心。	『3日で覚える宇宙船の操縦』を買った。今日で4日目。医療センターにいる。	Bought 'Learn to Fly in Three Days'. It's day four. I'm at the medical center.
+求助：我的扫描仪说我是“未知生物”。	助けて。スキャナーが私を「未知の生物」と判定した。	Help: my scanner says I'm 'unknown fauna'.
+今天做了件好事：给一个迷路的游客指了路。希望我指对了。	良いことをした。迷子の観光客に道を教えた。合ってるといいけど。	Did a good deed: gave directions to a lost tourist. I hope they were right.
+外星生物学第一课：先别摸。第二课：我说了先别摸。	異星生物学、第1課：触るな。第2課：触るなと言っただろう。	Xenobiology, lesson one: don't touch it. Lesson two: I said don't touch it.
+一家店写着“全场半价”。我拿了半件外套。店员不觉得好笑。	「全品半額」の店でジャケットを半分だけ取った。店員は笑わなかった。	The shop said 'everything half off'. I took half a jacket. The clerk didn't laugh.
+我写了封投诉信给宇宙，收件地址：到处。	宇宙に苦情の手紙を書いた。宛先：あらゆる場所。	Wrote a letter of complaint to the universe. Address: everywhere.
+住在低重力星球的好处：体重减了一半，饭量没变。	低重力暮らしの利点：体重は半分、食欲はそのまま。	Living in low gravity: half the weight, same appetite.
+有东西把“请勿喂食阿什塔”的牌子吃了。大家都知道是谁。	「アシュタに餌をやらないで」の看板が食べられた。犯人はみんな知っている。	Something ate the 'Do not feed the Ashta' sign. We all know who.
+我不迷信，但十三号泊位的飞船每次都比我的好看。	迷信は信じない。でも13番ベイの船はいつも私のより格好いい。	I'm not superstitious, but the ship in bay thirteen always looks better than mine.
+星际快递说包裹“已送达附近星系”。谢谢，我去找找。	荷物は「お近くの星系に配達済み」だそうだ。ありがとう、探してくる。	Courier says my parcel was 'delivered to a nearby system'. Thanks, I'll go look.
+我尝试和海鸥谈判。这里没有海鸥。我可能需要多喝水。	カモメと交渉しようとした。ここにカモメはいない。水を飲むべきだな。	I tried negotiating with a seagull. There are no seagulls here. I should drink some water.
+博物馆里有一台地球时代的打印机。它还是卡纸。真是原汁原味。	博物館に地球時代のプリンターがある。今も紙詰まり中。本物だ。	The museum has an Earth-era printer. It's still jammed. So authentic.
+开了三枪示警。第四枪是因为没人理我。	警告射撃を3発。4発目は、誰も気づいてくれなかったから。	Fired three warning shots. The fourth was because nobody noticed.
+我有一个梦想，然后闹钟响了。	私には夢があった。そこで目覚ましが鳴った。	I had a dream. Then the alarm went off.
+在酒吧里听到的最可怕的一句话：“这杯是我自创的。”	酒場で一番怖い言葉：「これは私の特製です」	Scariest words you can hear in a bar: 'This one's my own recipe.'
+新手建议：头盔要在出气闸之前戴。之后也行，但时间不多。	初心者への助言：ヘルメットはエアロックが開く前に。後でもいいけど、急いで。	Beginner's tip: put your helmet on before the airlock opens. After works too, but be quick.
+我的占星师说我会远行。我的房东也这么说。	占星術師に「近く旅に出る」と言われた。大家にも言われた。	My astrologer says I'll travel soon. So does my landlord.
+太空中没人能听见你尖叫，除非你忘了关麦。	宇宙では悲鳴は誰にも届かない。マイクを切り忘れていなければ。	In space no one can hear you scream, unless you left your mic on.
+这杯咖啡能把死人叫醒。我试过。开玩笑的。大概。	このコーヒーは死人も起こせる。試した。冗談だよ。たぶん。	This coffee could wake the dead. I tested it. Kidding. Probably.
+人生就像跃迁：燃料很贵，目的地看不清，而且总有人忘了锁柜子。	人生はグラヴ・ジャンプのようだ。燃料は高く、行き先は見えず、誰かが必ず棚を閉め忘れる。	Life's like a grav jump: fuel's expensive, you can't see where you're going, and someone forgot to lock the cabinets.
+我给手机贴了张屏幕保护膜。里面有一个气泡。我现在只看得见那个气泡。	スマホに保護フィルムを貼った。気泡が1つ。もう気泡しか見えない。	Put a screen protector on my phone. There's one bubble. Now the bubble is all I see.
+在深空电台点歌，等了四十年。歌很好听，我爷爷点的。	深宇宙ラジオが40年越しにリクエスト曲を流した。いい曲だ。頼んだのは祖父。	A deep-space radio finally played our request after forty years. Great song. My grandpa picked it.
+我参加了一个关于拖延症的讲座。改到下周了。	先延ばし癖の講座に申し込んだ。来週に延期された。	Signed up for a talk on procrastination. It's been moved to next week.
+今天学会了用三种语言说“这不是我的枪”。	今日、「それは私の銃じゃない」を3か国語で言えるようになった。	Today I learned to say 'that's not my gun' in three languages.
+飞船保险单第四十页写着：“不包括太空。”	船の保険証券の40ページ目：「宇宙は補償対象外」。	Page forty of my ship insurance: 'Does not cover space.'
+我的影子今天有两个。双星系统真热闹。	今日は影が2つある。連星系はにぎやかだ。	I have two shadows today. Binary stars are great company.
+{name}，我给你留了最后一块蛋糕。它看起来被咬过。那是质量检测。	{name}、最後のケーキを取っておいた。かじった跡は品質検査だ。	{name}, I saved you the last piece of cake. It looks bitten. That was quality control.
+检测结果如何？	検査結果は？	What were the results?
+需要第二次取样。快点回来。	再検査が必要だ。早く帰ってきて。	A second sample is needed. Come back soon.
+我们一人一半。	半分こしよう。	Let's split it.
+这就是我跟着你的原因。蛋糕是第二个原因。	だから一緒に旅してるんだ。ケーキは2番目の理由。	That's why I travel with you. The cake is reason number two.
+有人问我家在哪儿。我差点报了飞船的泊位号。	家はどこかと聞かれて、船のベイ番号を答えそうになった。	Someone asked where home is. I almost gave them our docking bay.
+那就是你家。	そこが君の家だよ。	It is your home.
+那我要申请把走廊的灯换成暖色的。	じゃあ、廊下の照明を暖色にしてほしい。	Then I'd like to request warmer lights in the corridor.
+我也会这么答。	私もそう答える。	I'd have said the same.
+好。那我们俩都迷路时，至少会迷路到同一个地方。	よかった。2人とも迷っても、同じ場所に着くね。	Good. If we both get lost, at least we'll end up in the same place.
+{name}睡着时会说梦话。昨晚说的是：“四十信用币，不能再少了。”	{name}は寝言を言う。昨夜は「40クレジット、これ以上は無理」。	{name} talks in their sleep. Last night: 'Forty credits, final offer.'
+我谈成了吗？	取引は成立した？	Did I close the deal?
+成了。你把我的椅子卖给了我。	した。私の椅子を私に売った。	You did. You sold me my own chair.
+你在听我睡觉？	寝てるのを聞いてたの？	You listen to me sleep?
+墙很薄。你的嗓门很大。	壁が薄い。そして君の声は大きい。	The walls are thin. You are loud.
+想认真说点什么，但{name}正在和一只外星虫子握手。改天吧。	真面目な話をしようと思ったけど、{name}は異星の虫と握手中。また今度。	Wanted to say something heartfelt, but {name} is shaking hands with an alien bug. Another time.
+说吧，我在听。	話して。聞いてるよ。	Go on, I'm listening.
+谢谢你一直都在。……那虫子还抓着你的手。	いつもいてくれてありがとう。……虫がまだ手を握ってるよ。	Thanks for always being there. ...The bug is still holding your hand.
+它叫斯蒂夫。	名前はスティーブ。	His name is Steve.
+好。谢谢你，也谢谢斯蒂夫。	分かった。ありがとう。スティーブもありがとう。	Fine. Thank you. And thank you, Steve.
+今天{name}替我挡了一枪，然后抱怨衣服破了。我会缝。虽然缝得很丑。	今日、{name}が私をかばって撃たれ、服が破れたと文句を言った。縫ってあげよう。下手だけど。	{name} took a bullet for me today, then complained about the jacket. I'll sew it. Badly.
+走过这么多星系，最好看的风景是{name}终于找到出口时的表情。	たくさんの星系を見たけど、一番の絶景は、出口を見つけたときの{name}の顔。	After all these systems, the best view is {name}'s face on finally finding the exit.
+我不担心未来。我担心的是{name}刚才说“看我的”。	未来は心配してない。心配なのは、{name}が今「見てて」と言ったこと。	I'm not worried about the future. I'm worried because {name} just said 'watch this'.
+给{name}的备忘：你的水壶满了，你的弹匣满了，你的床铺好了。别谢我，快去睡。	{name}へ：水筒は満タン、弾倉も満タン、寝床も整えた。礼はいいから寝て。	Note to {name}: canteen full, magazines full, bunk made. Don't thank me, go to sleep.
+如果宇宙要重来一次，我还是会上这艘船。只是会先选靠窗的铺位。	宇宙が最初からやり直しでも、またこの船に乗る。今度は窓側の寝床を先に取るけど。	If the universe started over, I'd board this ship again. I'd just pick the window bunk first.
+{name}今天笑了三次。我数了。第三次是因为我摔倒了，也算。	{name}は今日3回笑った。数えてた。3回目は私が転んだから。それでも1回だ。	{name} laughed three times today. I counted. The third was because I fell over. Still counts.
+我以前收拾行李只要五分钟。现在要半天，因为有了舍不得扔的东西。	昔は5分で荷造りできた。今は半日かかる。捨てられないものが増えたから。	I used to pack in five minutes. Now it takes half a day. I own things I can't throw away.
+跟{name}吵了一架，关于谁更担心谁。没有赢家。	{name}と口論した。どっちがより相手を心配してるかで。勝者なし。	Argued with {name} over who worries more about whom. No winners.
+有些人送花。{name}送我一个还能用的瞄准镜。我很感动，真的。	花を贈る人もいる。{name}はまだ使える照準器をくれた。感動した。本当に。	Some people give flowers. {name} gave me a working scope. I was touched. Really.
+外面在下酸雨，船里有热汤，{name}在讲一个很长的笑话。今天满分。	外は酸性雨、船内は温かいスープ、{name}は長い冗談の途中。今日は満点。	Acid rain outside, hot soup inside, and {name} is telling a very long joke. Ten out of ten.
+我把紧急联系人改成了{name}。然后意识到，紧急情况通常也是{name}造成的。	緊急連絡先を{name}にした。そして気づいた。緊急事態の原因もだいたい{name}だ。	Made {name} my emergency contact. Then realized {name} is usually the emergency.
+如果有一天要写回忆录，{name}会占一半。另一半是逃跑。	いつか回顧録を書いたら、半分は{name}の話。残り半分は逃げる話。	If I ever write my memoirs, half will be {name}. The other half will be running away.
+今晚轮到我守夜。{name}，睡吧。如果有怪物，我先跟它谈谈。	今夜の見張りは私。{name}、寝ていいよ。怪物が来たら、まず話し合ってみる。	I've got the watch tonight. Sleep, {name}. If a monster shows up, I'll talk to it first.
+勇气就是：吃{name}做的菜，然后要第二碗。	勇気とは、{name}の手料理を食べて、おかわりすること。	Courage is eating {name}'s cooking and asking for seconds.
+{where}今天来了个客人，问我们卖不卖“正常的东西”。我想了很久。	{where}で客に「普通のもの」はあるかと聞かれた。しばらく考えた。	A customer in {where} asked if we sell 'anything normal'. I had to think about it.
+你怎么回答的？	何て答えたの？	What did you say?
+“出口在那边。”那是我们最正常的东西。	「出口はあちら」。うちで一番普通のものだから。	'The exit is over there.' It's the most normal thing we have.
+那个客人可能是我。	その客、私かも。	That may have been me.
+啊。那我给你打个折。所有不正常的东西九折。	ああ。じゃあ割引しよう。普通じゃないもの全品1割引。	Ah. Then you get a discount. Ten percent off everything abnormal.
+自从{name}来过{where}，这里的箱子全都空了。只是巧合，我相信。	{name}が{where}に来て以来、箱が全部空だ。もちろん偶然だろうけど。	Ever since {name} visited {where}, every container here has been empty. A coincidence, I'm sure.
+完全是巧合。	完全に偶然。	Pure coincidence.
+那请问你手里那个花瓶是哪儿来的？	じゃあ、その花瓶はどこから？	Then where did you get that vase?
+我在帮你们打扫。	片付けを手伝ったんだ。	I was helping you tidy up.
+非常彻底。连灯泡都没了。	徹底的だね。電球までない。	Very thorough. Even the light bulbs are gone.
+有个穿宇航服的人在{where}冲刺、跳跃、翻箱子，然后礼貌地跟我聊了天气。{name}，是你吧？	{where}で宇宙服の人が走り、跳び、ゴミ箱を漁り、丁寧に天気の話をしてきた。{name}、君だよね？	Someone in a spacesuit sprinted, jumped and searched bins all over {where}, then politely discussed the weather. {name}, was that you?
+是我。天气不错。	私だ。いい天気だった。	It was me. Nice weather.
+确实。垃圾桶也从来没这么干净过。	本当に。ゴミ箱もかつてないほどきれいだ。	It was. And the bins have never been cleaner.
+不认识这个人。	知らない人だ。	Never met them.
+你的头盔上还粘着一张收据。	ヘルメットにレシートが貼り付いてるよ。	You still have a receipt stuck to your helmet.
+{name}，上次你问的那个地方，我想起来了。我指错路了。你还好吗？	{name}、前に教えた道だけど、間違ってた。無事？	{name}, about those directions I gave you: I was wrong. Are you all right?
+我还在走。	まだ歩いてる。	I'm still walking.
+看到一座蓝色的塔了吗？没有？那就好。继续走。	青い塔は見える？見えない？よかった。そのまま進んで。	Do you see a blue tower? No? Good. Keep going.
+误打误撞找到了宝藏。	偶然、宝を見つけた。	I found treasure by accident.
+那我是故意的。三七分？	じゃあ、わざとだ。7対3でどう？	Then I did it on purpose. Seventy-thirty?
+{where}的新告示：“请勿在此测试武器。”我好奇之前发生了什么。	{where}に新しい張り紙。「ここで武器を試さないでください」。何があったんだろう。	New sign in {where}: 'Do not test weapons here.' I wonder what happened.
+我也很好奇。	私も気になる。	I wonder that as well.
+监控录像里的人跟你长得很像。真巧。	監視カメラの人が君にそっくり。不思議だね。	The person on camera looks a lot like you. Funny, that.
+只是走火。	ただの暴発だよ。	It was an accidental discharge.
+走了十七次火？	17回も？	Seventeen times?
+在{where}待久了，你会发现大家都认识彼此，但没人记得彼此的名字。	{where}に長くいると、みんな顔見知りになる。名前は誰も覚えていない。	Stay in {where} long enough and everyone knows each other. Nobody remembers names.
+今天在{where}听到三个版本的{name}的故事。最好的那个版本里有一条龙。	今日{where}で{name}の話を3通り聞いた。一番いいのには竜が出てくる。	Heard three versions of the {name} story in {where} today. The best one has a dragon.
+我跟人说我认识{name}。他们问能不能帮忙要回一支笔。	{name}と知り合いだと言ったら、ペンを返してもらってくれと頼まれた。	I told people I know {name}. They asked if I could get a pen back.
+{where}的咖啡涨价了。大家讨论了一整天。没有别的新闻。这样挺好。	{where}のコーヒーが値上がりした。一日中その話。ほかにニュースなし。平和だ。	Coffee prices went up in {where}. We talked about it all day. No other news. It's nice.
+每次有飞船降落，{where}的人都会抬头看。然后低头检查自己的钱包。	船が着陸するたび、{where}の人は空を見上げる。それから財布を確かめる。	Whenever a ship lands, people in {where} look up. Then they check their wallets.
+我在{where}丢了一只手套。如果它自己回来了，请告诉它我原谅它了。	{where}で手袋を片方なくした。自分で戻ってきたら、許すと伝えて。	Lost a glove in {where}. If it comes back on its own, tell it I forgive it.
+{name}上次说“马上回来”。我把门开到了半夜。	{name}は「すぐ戻る」と言った。真夜中までドアを開けて待ってた。	{name} said 'be right back'. I kept the door open until midnight.
+{where}今日失物：一把钥匙、两只靴子、一个声称自己不是失物的人。	{where}の本日の落とし物：鍵1本、ブーツ2つ、落とし物ではないと言い張る人1名。	Lost and found in {where} today: one key, two boots, one person who says they aren't lost.
+有人在{where}弹吉他。只会一首歌。我们现在全都会了。	{where}でギターを弾く人がいる。1曲しか弾けない。もう全員覚えた。	Someone plays guitar in {where}. They know one song. Now we all do.
+{where}的机器人保洁员今天拖了我的脚。拖得很干净。	{where}の清掃ロボットに足をモップがけされた。とてもきれいになった。	The cleaning robot in {where} mopped my feet today. Very thorough.
+想听真话吗？{where}最好吃的东西是隔壁的。	本当のことを言おうか。{where}で一番おいしいのは隣の店だ。	Want the truth? The best food in {where} is next door.
+今天在{where}有人问路，三个本地人给了四个答案。	今日{where}で道を聞いた人に、地元民3人が4通りの答えを教えた。	Someone asked for directions in {where} today. Three locals gave four answers.
+我考虑过离开{where}去探险。然后我想了想路费，又坐下了。	{where}を出て冒険しようと考えた。交通費を考えて、また座った。	Thought about leaving {where} for adventure. Then I thought about the fare and sat down.
+{name}真的去过那么多星球？我最远只到过{where}的停车场。	{name}は本当にそんなに多くの惑星へ？私は{where}の駐車場より遠くに行ったことがない。	Has {name} really been to all those planets? The furthest I've been is the {where} parking lot.
+听说{name}又出名了。我早就说过我们聊过天。聊的是厕所在哪儿。	{name}がまた有名になったらしい。話したことがあると自慢してる。トイレの場所の話だけど。	Hear {name}'s famous again. I always say we've talked. It was about where the bathroom is.
+{where}今晚停电十分钟。大家第一次好好聊了聊天。然后灯亮了，挺尴尬的。	{where}で10分間の停電。初めてみんなでじっくり話した。そして灯りがつき、気まずくなった。	Ten-minute blackout in {where} tonight. We all talked properly for once. Then the lights came back. Awkward.
+我给{where}的流浪机器人起了名字。现在它每天来跟我要机油。	{where}の野良ロボットに名前を付けた。今では毎日オイルをもらいに来る。	Named the stray robot in {where}. Now it comes by every day for oil.
+{where}公告栏上有一张“寻人启事”，照片是空白的。这样谁都有可能。	{where}の掲示板に「尋ね人」の張り紙。写真は空白。誰でもあり得る。	There's a 'missing person' poster in {where} with a blank photo. Could be anyone.
+如果你路过{where}，帮我带点新鲜的东西。新鲜的消息也行。	{where}に寄るなら、何か新鮮なものを頼む。新鮮な噂でもいい。	If you pass through {where}, bring me something fresh. Fresh gossip will do.
+今天{where}一切正常。我把这句话写下来，因为没人会相信。	今日の{where}は異常なし。誰も信じないから書いておく。	Everything was normal in {where} today. I'm writing it down because nobody will believe me.
 北纬	北緯	N
 南纬	南緯	S
 东经	東経	E
@@ -517,6 +917,10 @@ QQ音乐	QQ Music	QQ Music
 即将推出	近日公開	Coming soon
 暂无数据	データなし	No data
 自动	自動	Auto
+光标	カーソル	Cursor
+左键	左クリック	LMB
+右键	右クリック	RMB
+滚轮	ホイール	Wheel
 长按十字键下	十字キー下を長押し	Hold D-pad down
 长按 View	Viewを長押し	Hold View
 按下双摇杆	両スティックを押し込む	Click both sticks
@@ -700,6 +1104,11 @@ QQ音乐	QQ Music	QQ Music
 昨天	昨日	Yesterday
 前天	一昨日	2 days ago
 返回星友圈	Crewline へ戻る	Back to Crewline
+可以回复	返信できます	You can reply
+已回复	返信済み	Replied
+评论	コメント	Comments
+写评论	コメントを書く	Write a comment
+查看此人的主页	プロフィールを見る	See their profile
 找不到这个人。	この人物が見つかりません。	Can't find this person.
 到任务终端接取	ミッション端末で受注	Accept at a mission terminal
 已接任务	受注済み	Accepted

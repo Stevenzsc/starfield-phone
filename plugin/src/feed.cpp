@@ -177,6 +177,7 @@ namespace Feed
 	{
 		std::vector<const Post*> pick;
 		for (const auto& p : g_posts) {
+			if (p.kind == "reply") continue;  // shown under its post
 			if ((!a_author || p.author == a_author) && (p.hours < 0 || p.hours <= a_maxHours)) pick.push_back(&p);
 		}
 		std::stable_sort(pick.begin(), pick.end(), [](const Post* a, const Post* b) { return a->hours > b->hours; });
@@ -188,12 +189,38 @@ namespace Feed
 		return out;
 	}
 
-	double LastHours(const std::string& a_kindPrefix)
+	double LastHours(const std::string& a_kindPrefix, double a_maxHours)
 	{
 		double h = -1;
 		for (const auto& p : g_posts) {
-			if (p.kind.rfind(a_kindPrefix, 0) == 0) h = std::max(h, p.hours);
+			if (p.kind.rfind(a_kindPrefix, 0) == 0 && p.hours <= a_maxHours) h = std::max(h, p.hours);
 		}
 		return h;
+	}
+
+	const Post* FindPost(std::uint64_t a_n)
+	{
+		for (const auto& p : g_posts) {
+			if (p.n == a_n && p.kind != "reply") return &p;
+		}
+		return nullptr;
+	}
+
+	const Post* ReplyTo(std::uint64_t a_n, double a_maxHours)
+	{
+		const auto n = std::to_string(a_n);
+		for (const auto& p : g_posts) {
+			if (p.kind == "reply" && p.a == n && p.hours <= a_maxHours) return &p;
+		}
+		return nullptr;
+	}
+
+	std::vector<std::uint32_t> Used(const std::string& a_kind)
+	{
+		std::vector<std::uint32_t> out;
+		for (auto it = g_posts.rbegin(); it != g_posts.rend(); ++it) {
+			if (it->kind == a_kind) out.push_back(it->tmpl);
+		}
+		return out;
 	}
 }

@@ -17,6 +17,7 @@
 #include "pch.h"
 #include "lang.h"
 #include "stats.h"
+#include "chatter.h"
 #include "ledger.h"
 #include "feed.h"
 #include "ssnn.h"
@@ -32,6 +33,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <set>
 
 namespace
 {
@@ -1560,6 +1562,39 @@ namespace
 		}
 	}
 
+	std::set<std::uint64_t> g_offered;  // posts whose answers were on screen: only those links answer (not an old favourite)
+
+	// small talk (chatter.cpp): one post every few game hours by somebody the player knows, crew more often than others;
+	// after a longer wait or sleep a few at once
+	void ChatterPosts()
+	{
+		constexpr double kEvery = 6.0;  // game hours
+		constexpr int    kMost = 3;
+		const double     hours = GameHours();
+		if (hours < 0) return;
+		const double last = Feed::LastHours("chat", hours);  // posts of a later point of the game do not count
+		const int    due = last < 0 ? kMost : int(std::min((hours - last) / kEvery, double(kMost)));
+		if (due < 1) return;
+		const auto                     mates = KnownAlive();
+		std::vector<const Mate*>       crew, others;
+		for (const auto& m : mates) (m.person.crew ? crew : others).push_back(&m);
+		const auto geo = Stats::CurrentGeo();
+		for (int i = 0; i < due; ++i) {
+			const auto  seed = (++g_postSeed << 32) + std::uint64_t(hours * 3600.0);
+			const auto& from = others.empty() || (!crew.empty() && Mix(seed, 20) % 3 != 0) ? crew : others;
+			if (from.empty()) return;
+			const auto& m = *from[Mix(seed, 21) % from.size()];
+			const int   line = Chatter::Pick(m.person.crew, m.hasAffinity ? m.level : 0, !m.person.where.empty(), Mix(seed, 22), Feed::Used("chat"));
+			if (line >= 0) Write(m, "chat", std::uint32_t(line), m.person.where, "", geo, hours - 0.01 * (due - 1 - i));
+		}
+	}
+
+	const Chatter::Line* ChatLine(const Feed::Post& a_p)
+	{
+		const auto& lines = Chatter::Lines();
+		return a_p.kind == "chat" && a_p.tmpl < lines.size() ? &lines[a_p.tmpl] : nullptr;
+	}
+
 	void MeetTalker()
 	{
 		auto* p = Player();
@@ -1614,6 +1649,7 @@ namespace
 		}
 		if (tick % 10 == 2 && !a_silent) {
 			DailyPosts();
+			ChatterPosts();
 			const auto geo = Stats::CurrentGeo();
 			Net::Daily({ GameHours(), geo.date, !geo.place.empty() ? geo.place : geo.planet });
 		}
@@ -1657,6 +1693,7 @@ namespace
 	// a stored post as text, in the current language
 	std::string Render(const Feed::Post& a_p)
 	{
+		if (const auto* line = ChatLine(a_p)) return Fill(Lang::Pick(line->zh, line->en), { { "where", a_p.a } });
 		const auto& pool = Templates(a_p.kind == "daily_ssnn" ? std::string("ssnn") : a_p.kind);
 		if (pool.empty()) return {};
 		std::string headline;
@@ -1673,9 +1710,18 @@ namespace
 	std::string When(const Feed::Post& a_p)
 	{
 		std::string when = a_p.date;
-		const bool  daily = a_p.kind.rfind("daily", 0) == 0;
+		const bool  daily = a_p.kind.rfind("daily", 0) == 0 || a_p.kind == "chat";
 		if (!daily && !a_p.place.empty() && a_p.kind != "arrive") when += (when.empty() ? "" : " · ") + a_p.place;
 		return when;
+	}
+
+	// a post in a list: one the player can answer opens its own page and says so, any other opens a_target ("" = no link)
+	Web::Block PostRow(const Feed::Post& a_p, const std::string& a_text, const std::string& a_target)
+	{
+		const auto* line = ChatLine(a_p);
+		if (!line || !Chatter::CanReply(*line)) return Web::Link(a_text, a_target, When(a_p));
+		const bool answered = Feed::ReplyTo(a_p.n, GameHours() + 0.1) != nullptr;
+		return Web::Link(a_text, "@post:" + std::to_string(a_p.n), When(a_p) + " · " + Tr(answered ? "已回复" : "可以回复"));
 	}
 }
 
@@ -1702,7 +1748,7 @@ namespace Stats
 		for (const auto& p : Feed::Recent(80, 0, GameHours() + 0.1)) {
 			auto text = Render(p);
 			if (text.empty()) continue;
-			out.push_back(Web::Link(p.authorName + Tr("：") + text, "@friend:" + Hex8(p.author), When(p)));
+			out.push_back(PostRow(p, p.authorName + Tr("：") + text, "@friend:" + Hex8(p.author)));
 			if (++shown >= 60) break;
 		}
 		if (!shown) out.push_back(Web::Paragraph(Tr("还没有人发帖。")));
@@ -1734,12 +1780,72 @@ namespace Stats
 		for (const auto& p : Feed::Recent(40, a_formID, GameHours() + 0.1)) {
 			auto text = Render(p);
 			if (text.empty()) continue;
-			out.push_back(Web::Paragraph(std::move(text)));
-			out.push_back(Web::Note(When(p)));
+			if (const auto* line = ChatLine(p); line && Chatter::CanReply(*line)) {
+				out.push_back(PostRow(p, text, {}));
+			} else {
+				out.push_back(Web::Paragraph(std::move(text)));
+				out.push_back(Web::Note(When(p)));
+			}
 			if (++shown >= 15) break;
 		}
 		if (!shown) out.push_back(Web::Paragraph(Tr("最近没有发帖。")));
 		return out;
+	}
+
+	std::vector<Web::Block> FeedPost(std::uint64_t a_n)
+	{
+		std::vector<Web::Block> out;
+		const double            now = GameHours() + 0.1;
+		const auto*             p = Feed::IsOpen() ? Feed::FindPost(a_n) : nullptr;
+		const auto*             line = p && p->hours <= now ? ChatLine(*p) : nullptr;
+		if (!line) {
+			out.push_back(Web::Paragraph(Tr("帖子不存在或已被删除。")));
+			out.push_back(Web::Link(Tr("返回星友圈"), "social:"));
+			return out;
+		}
+		out.push_back(Web::Heading(p->authorName));
+		out.push_back(Web::Paragraph(Render(*p)));
+		out.push_back(Web::Note(When(*p)));
+		const auto* reply = Feed::ReplyTo(a_n, now);
+		const auto* person = Feed::FindPerson(p->author);
+		if (reply && Chatter::CanReply(*line)) {
+			const auto& r = line->replies[reply->tmpl % 2];
+			out.push_back(Web::Heading(Tr("评论")));
+			out.push_back(Web::Pair("{name}", Lang::Pick(r.zh, r.en)));
+			out.push_back(Web::Pair(p->authorName, Lang::Pick(r.answerZh, r.answerEn)));
+		} else if (Chatter::CanReply(*line) && !(person && MateOf(*person).dead)) {
+			g_offered.insert(a_n);
+			out.push_back(Web::Heading(Tr("写评论")));
+			for (int i = 0; i < 2; ++i) {
+				out.push_back(Web::Link(Lang::Pick(line->replies[i].zh, line->replies[i].en), "@reply:" + std::to_string(a_n) + ":" + std::to_string(i)));
+			}
+		}
+		out.push_back(Web::Rule());
+		if (person) out.push_back(Web::Link(Tr("查看此人的主页"), "@friend:" + Hex8(p->author)));
+		out.push_back(Web::Link(Tr("返回星友圈"), "social:"));
+		return out;
+	}
+
+	std::vector<Web::Block> FeedReply(const std::string& a_arg)
+	{
+		char*      end = nullptr;
+		const auto n = std::strtoull(a_arg.c_str(), &end, 10);
+		const int  which = end && *end == ':' ? std::atoi(end + 1) : 0;
+		const auto* p = Feed::IsOpen() ? Feed::FindPost(n) : nullptr;
+		if (g_offered.erase(n) && p && ChatLine(*p) && !Feed::ReplyTo(n, GameHours() + 0.1)) {
+			const auto geo = CurrentGeo();
+			Feed::Post r;
+			r.hours = GameHours();
+			r.date = geo.date;
+			r.place = !geo.place.empty() ? geo.place : geo.planet;
+			r.kind = "reply";
+			r.author = p->author;
+			r.authorName = p->authorName;
+			r.tmpl = which == 1 ? 1 : 0;
+			r.a = std::to_string(n);
+			Feed::Add(std::move(r));  // p is no longer valid
+		}
+		return FeedPost(n);
 	}
 
 	// a_list: "" = the front page (a few of each section), "top" = all headlines, "news" = all general news
@@ -3209,6 +3315,7 @@ namespace Stats
 		g_pendingAmount = 0;
 		Feed::Close();  // FeedTick (Crewline, SSNN), FeedEvent and SolNet wait for BankTick to open them again
 		Net::Close();
+		g_offered.clear();
 		g_seen.clear();
 		g_seenBaseline = false;
 		Ui::SetMessageFile("");  // the same file name again later must read it again

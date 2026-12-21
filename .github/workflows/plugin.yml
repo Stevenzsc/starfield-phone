@@ -62,6 +62,13 @@ jobs:
           & $exe.FullName savestate-scratch
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: feed test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter FeedTest.exe | Select-Object -First 1
+          & $exe.FullName feed-scratch
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: reviews test
         shell: pwsh
         run: |

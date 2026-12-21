@@ -29,6 +29,9 @@ namespace Feed
 		std::uint32_t tmpl = 0;     // template index in the pool (taken modulo its size)
 		std::string   a, b;         // arguments (quest, objective, place, item, level, person, SSNN scene)
 	};
+	// kind "chat": tmpl = line of chatter.cpp, a = where the author was met
+	// kind "reply": the player's answer to a chat post, not a post of its own: author = who was answered, tmpl = which
+	// answer, a = the post's n
 
 	void SetLog(void (*a_log)(const char*));
 	void Open(const std::filesystem::path& a_dir);  // the character's folder
@@ -44,5 +47,9 @@ namespace Feed
 	// newest first; a_author 0 = everybody; posts written after a_maxHours are left out (a later point of the game
 	// than the save that is loaded)
 	std::vector<Post> Recent(std::size_t a_count, std::uint32_t a_author, double a_maxHours);
-	double            LastHours(const std::string& a_kindPrefix);  // game time of the newest post of these kinds (-1)
+	// game time of the newest post of these kinds up to a_maxHours (-1)
+	double            LastHours(const std::string& a_kindPrefix, double a_maxHours = 1e300);
+	const Post*       FindPost(std::uint64_t a_n);                       // valid until the next Add
+	const Post*       ReplyTo(std::uint64_t a_n, double a_maxHours);     // the player's answer to a post, if any
+	std::vector<std::uint32_t> Used(const std::string& a_kind);          // templates of the posts of a kind, newest first
 }

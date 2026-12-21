@@ -698,6 +698,11 @@ namespace
 			{ "昨天", "Yesterday" },
 			{ "前天", "2 days ago" },
 			{ "返回星友圈", "Back to Crewline" },
+			{ "可以回复", "You can reply" },
+			{ "已回复", "Replied" },
+			{ "评论", "Comments" },
+			{ "写评论", "Write a comment" },
+			{ "查看此人的主页", "See their profile" },
 			{ "找不到这个人。", "Can't find this person." },
 			// SolNet job board
 			{ "到任务终端接取", "Accept at a mission terminal" },
