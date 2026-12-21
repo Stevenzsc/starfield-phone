@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace Chatter
 {
@@ -690,6 +691,17 @@ namespace Chatter
 				oldest = age[i];
 			}
 			if (age[i] == oldest) pick.push_back(int(i));
+		}
+		bool due = a_used.size() >= 2;
+		for (std::size_t i = 0; i < 2 && i < a_used.size(); ++i) {
+			if (a_used[i] < lines.size() && CanReply(lines[a_used[i]])) due = false;
+		}
+		if (due) {
+			std::vector<int> replyable;
+			for (const int i : pick) {
+				if (CanReply(lines[std::size_t(i)])) replyable.push_back(i);
+			}
+			if (!replyable.empty()) pick = std::move(replyable);
 		}
 		return pick.empty() ? -1 : pick[a_seed % pick.size()];
 	}

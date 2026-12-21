@@ -34,6 +34,7 @@ namespace Chatter
 	bool                     CanReply(const Line& a_line);
 
 	// a line for an author (a_level = affinity level 0..3, a_hasWhere = {where} is known). a_used = lines of the posts
-	// so far, newest first: a line comes back only after all the author could say were used, the oldest first. -1 if none
+	// so far, newest first: a line comes back only after all the author could say were used, the oldest first. One the player can
+	// answer is taken when neither of the last two posts was one and such a line is left. -1 if none
 	int Pick(bool a_crew, int a_level, bool a_hasWhere, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used);
 }

@@ -59,6 +59,18 @@ int main(int argc, char** argv)
 		Check(seen.size() == can && !seen.contains(-1), "no early repeats");
 		Check(Chatter::Pick(crew, level, true, 7, used) == int(used.back()), "the oldest line comes back first");
 	}
+	{  // two posts without replies: the next one has them, while the author has such lines left
+		std::vector<std::uint32_t> plain;
+		for (std::size_t i = 0; i < lines.size() && plain.size() < 2; ++i) {
+			if (!Chatter::CanReply(lines[i])) plain.push_back(std::uint32_t(i));
+		}
+		for (std::uint32_t seed = 0; seed < 300; ++seed) {
+			for (const bool crew : { false, true }) {
+				const int n = Chatter::Pick(crew, 0, true, seed, plain);
+				if (n < 0 || !Chatter::CanReply(lines[std::size_t(n)])) Check(false, "every third post can be answered");
+			}
+		}
+	}
 	for (std::uint32_t seed = 0; seed < 300; ++seed) {
 		const int n = Chatter::Pick(false, 0, false, seed, {});
 		if (n < 0 || std::string(lines[std::size_t(n)].zh).find("{where}") != std::string::npos) Check(false, "no {where} without a place");

@@ -1580,7 +1580,8 @@ namespace
 		for (const auto& m : mates) (m.person.crew ? crew : others).push_back(&m);
 		const auto geo = Stats::CurrentGeo();
 		for (int i = 0; i < due; ++i) {
-			const auto  seed = (++g_postSeed << 32) + std::uint64_t(hours * 3600.0);
+			// mixed first: posts of one batch differ only in g_postSeed, and without it they picked alike
+			const auto  seed = Mix(++g_postSeed, std::uint64_t(hours * 3600.0));
 			const auto& from = others.empty() || (!crew.empty() && Mix(seed, 20) % 3 != 0) ? crew : others;
 			if (from.empty()) return;
 			const auto& m = *from[Mix(seed, 21) % from.size()];
