@@ -66,6 +66,13 @@ target("BatteryTest")
     add_includedirs("src")
     add_cxflags("/utf-8")
 
+-- FeedTest: Crewline posts, small talk and replies (src/feed.cpp, src/chatter.cpp); run by CI
+target("FeedTest")
+    set_kind("binary")
+    add_files("src/feed.cpp", "src/chatter.cpp", "test/feed_test.cpp")
+    add_includedirs("src")
+    add_cxflags("/utf-8")
+
 -- ReviewsTest: StarSpot review data (src/reviews.cpp): the built-in files in defaults/reviews and the format; run by CI
 target("ReviewsTest")
     set_kind("binary")

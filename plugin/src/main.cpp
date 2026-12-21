@@ -1082,6 +1082,8 @@ namespace
 		if (a_id.rfind("@pay:", 0) == 0) return Stats::ShopPay(a_id);
 		if (a_id == "@social") return Stats::Social();
 		if (a_id.rfind("@friend:", 0) == 0) return Stats::Friend(std::uint32_t(std::strtoul(a_id.c_str() + 8, nullptr, 16)));
+		if (a_id.rfind("@post:", 0) == 0) return Stats::FeedPost(std::strtoull(a_id.c_str() + 6, nullptr, 10));
+		if (a_id.rfind("@reply:", 0) == 0) return Stats::FeedReply(a_id.substr(7));
 		if (a_id == "@boards") return Quests::Boards();
 		if (a_id == "@terminals") return Quests::Terminals();
 		if (a_id.rfind("@missions:", 0) == 0) return Quests::Missions(a_id.substr(10));
@@ -2232,10 +2234,10 @@ namespace
 		OS::Provide("@", [](const std::string& id) {
 			// quest scans every 5 s; an order page keeps its pay token for a while; payments and accepts run once
 			const bool slow = id == "@ssnn" || id.rfind("@ssnnlist:", 0) == 0 || id == "@boards" || id == "@social" || id.rfind("@ssnn:", 0) == 0 ||
-			                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 ||
+			                  id.rfind("@missions:", 0) == 0 || id.rfind("@mission:", 0) == 0 || id.rfind("@friend:", 0) == 0 || id.rfind("@post:", 0) == 0 ||
 			                  id == "@forum" || id.rfind("@board:", 0) == 0 || id.rfind("@thread:", 0) == 0 || id.rfind("@mail", 0) == 0 ||
 			                  id.rfind("@search:", 0) == 0 || id == "@trending" || id == "@bounty" || id == "@homes";
-			const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@maildelok:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
+			const bool once = id.rfind("@pay:", 0) == 0 || id.rfind("@reply:", 0) == 0 || id.rfind("@maildelok:", 0) == 0 || id.rfind("@accept:", 0) == 0 || id.rfind("@refresh:", 0) == 0 ||
 			                  id.rfind("@list:", 0) == 0 || id.rfind("@unlist:", 0) == 0 || id.rfind("@paybounty:", 0) == 0;
 			const bool order = id.rfind("@buy:", 0) == 0 || id.rfind("@sellitem:", 0) == 0 || id == "@bounty" || id == "@sell" || id.rfind("@sell:", 0) == 0;
 			Ui::SetWeb(id, LivePage(id));

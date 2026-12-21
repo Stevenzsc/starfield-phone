@@ -546,6 +546,17 @@ int main(int argc, char** argv)
 		Web::Pair("UC老兵63", "注意当地的执法。"), Web::Pair("慢慢飞29", "带够氧气。"), Web::Rule(), Web::Link("返回版块", "@board:explore") });
 	Ui::Input(Ui::Key::kEnter);
 	Sheet(out + "/p-web-thread.png", 12, 40);
+	// a Crewline post in the same place: with the answers to pick, then answered
+	Ui::SetWeb("@thread:e1", { Web::Heading("莎拉·摩根"), Web::Paragraph("谁把三明治塞进弹药箱了？不是抱怨，就是想知道还有没有。"),
+		Web::Note("2330年11月28日"), Web::Heading("写评论"), Web::Link("是我放的，应急口粮。", "@reply:1:0"),
+		Web::Link("我没放过三明治。", "@reply:1:1"), Web::Rule(), Web::Link("查看此人的主页", "@friend:1"),
+		Web::Link("返回星友圈", "social:") });
+	Sheet(out + "/p1-web-crewline-post.png", 12, 40);
+	Ui::SetWeb("@thread:e1", { Web::Heading("莎拉·摩根"), Web::Paragraph("谁把三明治塞进弹药箱了？不是抱怨，就是想知道还有没有。"),
+		Web::Note("2330年11月28日"), Web::Heading("评论"), Web::Pair("{name}", "是我放的，应急口粮。"),
+		Web::Pair("莎拉·摩根", "应急结束了。味道不错。"), Web::Rule(), Web::Link("查看此人的主页", "@friend:1"),
+		Web::Link("返回星友圈", "social:") });
+	Sheet(out + "/p2-web-crewline-answered.png", 12, 40);
 	Ui::ShowAdPopup(-1);  // forum pages may bring a pop-up ad by chance: none here, the steps below expect none
 	Ui::Input(Ui::Key::kBack);  // browser back: forum
 	Settle();

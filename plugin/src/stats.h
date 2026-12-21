@@ -57,6 +57,8 @@ namespace Stats
 	std::vector<Web::Block> ShopPay(const std::string& a_id);      // "@pay:...:<token>", pays once per token
 	std::vector<Web::Block> Social();                              // "@social": posts by the people the player knows
 	std::vector<Web::Block> Friend(std::uint32_t a_formID);        // "@friend:<id>"
+	std::vector<Web::Block> FeedPost(std::uint64_t a_n);           // "@post:<n>": a post the player can answer
+	std::vector<Web::Block> FeedReply(const std::string& a_arg);   // "@reply:<n>:<answer>", answers once per post
 	std::vector<Web::Block> News(const std::string& a_list);       // "@ssnn" front page, "@ssnnlist:top|news" full lists
 	std::vector<Web::Block> NewsStory(std::uint32_t a_scene);      // "@ssnn:<scene>"
 	// Crewline events (quest_new / quest_done / quest_fail / level / arrive / buy / photo / mission / meet / ssnn)
