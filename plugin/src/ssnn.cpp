@@ -8,6 +8,8 @@
 
 #include "ssnn.h"
 
+#include "lang.h"
+
 #include <zlib.h>
 
 #include <algorithm>
@@ -315,6 +317,9 @@ namespace Ssnn
 
 	std::string Line(std::uint32_t a_id)
 	{
+		char key[24];
+		std::snprintf(key, sizeof(key), "@ssnn:%08X", static_cast<unsigned>(a_id));
+		if (const auto* s = Lang::Find(key)) return *s;
 		std::lock_guard lk(g_textLock);
 		const auto      it = g_text.find(a_id);
 		return it == g_text.end() ? std::string{} : it->second;
@@ -329,18 +334,21 @@ namespace Ssnn
 			first = Line(id);
 			if (!first.empty()) break;
 		}
-		// up to the end of the first sentence (". ", "! ", "? ", "。", "！", "？"), at most ~60 bytes of UTF-8
+		// up to the end of the first sentence (". ", "! ", "? ", "。", "！", "？"), at most ~90 columns (a CJK character = 3, its bytes)
 		std::size_t end = std::string::npos;
 		for (const char* stop : { ". ", "! ", "? ", "。", "！", "？" }) {
 			const auto at = first.find(stop);
 			if (at != std::string::npos && at < end) end = at + (stop[0] & 0x80 ? std::strlen(stop) : 1);
 		}
 		std::string head = end == std::string::npos ? first : first.substr(0, end);
-		if (head.size() > 90) {
-			std::size_t cut = 87;
-			while (cut > 0 && (static_cast<unsigned char>(head[cut]) & 0xC0) == 0x80) --cut;  // not inside a UTF-8 character
-			head = head.substr(0, cut) + "…";
+		// a two-byte character (Cyrillic, accented Latin) is as wide as an ASCII one: its lead byte does not count
+		std::size_t width = 0, cut = 0;  // cut = the start of the character that passes column 87
+		for (std::size_t i = 0; i < head.size(); ++i) {
+			const auto b = static_cast<unsigned char>(head[i]);
+			if (width <= 87 && (b & 0xC0) != 0x80) cut = i;
+			if ((b & 0xE0) != 0xC0) ++width;
 		}
+		if (width > 90) head = head.substr(0, cut) + "…";
 		return head;
 	}
 }

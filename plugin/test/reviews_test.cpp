@@ -3,6 +3,7 @@
 
 #include "lang.h"
 #include "reviews.h"
+#include "ssnn.h"
 #include "web.h"
 
 #include <cstdio>
@@ -167,13 +168,26 @@ int main(int argc, char** argv)
 		put(langDir / "xx" / "b.tsv", "丁\tdee-b\n谢\tthanks-b\nOnly English\toe-b\n");
 		put(langDir / "xx" / "a.tsv", "# comment\n谢\tthanks-a\n店主\tboss-a\n");
 		put(langDir / "yy" / "s.tsv", "丁\tdee-yy\n");
+		// SSNN news by string ID (tools/ssnn_strings.py); a 60-letter Cyrillic sentence fits, a 100-letter one is cut
+		std::string words60, words100;
+		for (int i = 0; i < 60; ++i) words60 += "Ж";
+		for (int i = 0; i < 100; ++i) words100 += "Ж";
+		put(langDir / "xx" / "ssnn.tsv", ("@ssnn:000258B2\t" + words60 + ". Two.\tOne. Two.\n@ssnn:000258B3\t" + words100 +
+			"\tLong\n@ssnn:000258B4\t\tUntranslated\n").c_str());
 		Lang::Init(langDir.string().c_str());
 		Lang::SetMode(Lang::ModeOf("xx"));
 		Check(Lang::Code() == "xx" && Lang::ModeName(Lang::Mode()) == std::string("Xx"), "language from file and folder");
 		Check(Web::Text{ "丁", "D", {} }.Get() == "dee-main" && Web::Text{ "谢", "Thanks", {} }.Get() == "thanks-a", "file first, then folder files by name");
 		Check(Web::Text{ "", "Only English", {} }.Get() == "oe-b" && Web::Text{ "无", "None", {} }.Get() == "None", "English key, fallback");
 		Check(Reviews::Fill("{owner} @ {shop}", 0, 0) == "boss-a @ dee-main" && Reviews::Fill("{shop}", 0, 2) == "D", "fill in the language");
+		Ssnn::Story story;
+		story.lines = { 0x258B4, 0x258B2 };
+		Check(Ssnn::Line(0x258B2) == words60 + ". Two." && Ssnn::Line(0x258B4).empty(), "news line by string ID, an empty one is not translated");
+		Check(Ssnn::Headline(story) == words60 + ".", "Cyrillic headline is not cut");
+		story.lines = { 0x258B3 };
+		Check(Ssnn::Headline(story) == words100.substr(0, 87 * 2) + "…", "long Cyrillic headline is cut between characters");
 		Lang::SetMode(Lang::ModeOf("yy"));
+		Check(Ssnn::Line(0x258B2).empty(), "news translation belongs to its language");
 		Check(Lang::Code() == "yy" && Web::Text{ "丁", "D", {} }.Get() == "dee-yy", "a language with only a folder");
 		Lang::SetMode(2);
 		fs::remove_all(langDir);

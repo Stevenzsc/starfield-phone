@@ -19,3 +19,8 @@ SSNN news on the SolNet site is the game's own text, read from `strings/starfiel
 if the game has strings for it (`en`, `de`, `es`, `fr`, `it`, `ja`, `pl`, `ptbr`, `zhhans`), then the game's text
 language, then English. So a Japanese phone shows Japanese news even in an English game, and a phone in a language
 without game strings (`ru`) follows the game's text, including community translations that replace the English files.
+
+A language file can also translate the news itself, line by line: `lang/<code>/ssnn.tsv`, keyed by the game's string ID
+(`@ssnn:000258B2`). It comes before the game's text; a line without a translation shows the game's text. The template
+is made from your own game, because it holds the game's English text:
+`py -I tools/ssnn_strings.py <Starfield>\Data <out.tsv>` (run it again to update a file, translations are kept).
