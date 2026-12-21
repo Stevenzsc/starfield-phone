@@ -9,6 +9,7 @@
 // (Data\SFSE\Plugins\PhoneTest\web\ssnn.tsv, made by tools/make_ssnn_table.py) lists each story's text as localized
 // string IDs and the quest stages that unlock it; the text itself is the player's strings/starfield_<lang>.ilstrings,
 // loose in Data\Strings or else out of Starfield - Localization.ba2, so the mod ships no game text.
+// The phone's language files may translate single lines by string ID ("@ssnn:000258B2", tools/ssnn_strings.py).
 // This file does not use CommonLibSF; game state comes in through the StageDone callback.
 namespace Ssnn
 {
@@ -41,7 +42,7 @@ namespace Ssnn
 	void        RequestText(const std::filesystem::path& a_ba2, const std::vector<std::string>& a_langs);
 	bool        Ready(const std::vector<std::string>& a_langs);
 	std::string Failed();  // why loading failed ("" if it did not)
-	std::string Line(std::uint32_t a_id);  // "" if unknown or not loaded
+	std::string Line(std::uint32_t a_id);  // the language file's translation, else the game's text; "" if unknown or not loaded
 	std::string Intro(std::size_t a_index);
 	std::string Headline(const Story& a_story);  // the story's first sentence, shortened
 }
