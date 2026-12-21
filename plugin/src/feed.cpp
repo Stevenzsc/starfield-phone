@@ -1,5 +1,5 @@
 // Crewline people and posts. See feed.h.
-//   people.tsv   id \t name \t where \t date \t crew
+//   people.tsv   id \t name \t where \t date \t crew \t robot (missing in files from before 1.5.3)
 //   posts.tsv    n \t hours \t date \t place \t kind \t author \t authorName \t tmpl \t a \t b
 
 #include "feed.h"
@@ -66,7 +66,7 @@ namespace
 	{
 		std::ofstream out(g_dir / "people.tsv", std::ios::binary | std::ios::trunc);
 		for (const auto& p : g_people) {
-			out << p.id << '\t' << Clean(p.name) << '\t' << Clean(p.where) << '\t' << Clean(p.date) << '\t' << (p.crew ? 1 : 0) << '\n';
+			out << p.id << '\t' << Clean(p.name) << '\t' << Clean(p.where) << '\t' << Clean(p.date) << '\t' << (p.crew ? 1 : 0) << '\t' << (p.robot ? 1 : 0) << '\n';
 		}
 	}
 }
@@ -97,6 +97,7 @@ namespace Feed
 				p.where = f[2];
 				p.date = f[3];
 				p.crew = f[4] == "1";
+				p.robot = f.size() > 5 && f[5] == "1";
 				if (p.id) g_people.push_back(std::move(p));
 			}
 		}
@@ -138,9 +139,10 @@ namespace Feed
 		if (!g_open || !a_person.id) return false;
 		for (auto& p : g_people) {
 			if (p.id != a_person.id) continue;
-			const bool changed = (a_person.crew && !p.crew) || (!a_person.name.empty() && a_person.name != p.name);
+			const bool changed = (a_person.crew && !p.crew) || (a_person.robot && !p.robot) || (!a_person.name.empty() && a_person.name != p.name);
 			if (changed) {
 				p.crew = p.crew || a_person.crew;
+				p.robot = p.robot || a_person.robot;
 				if (!a_person.name.empty()) p.name = a_person.name;
 				SavePeople();
 			}

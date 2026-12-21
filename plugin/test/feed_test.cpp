@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string>
 
@@ -89,6 +90,22 @@ int main(int argc, char** argv)
 		p.a = std::move(a_a);
 		Feed::Add(p);
 	};
+	{  // the robot flag: added to a known person, kept, read back; a line without it (before 1.5.3) is no robot
+		{
+			std::ofstream old(dir / "people.tsv", std::ios::binary | std::ios::trunc);
+			old << "20\tSarah\tShip\t\t1\n21\tVasco\tShip\t\t1\n";
+		}
+		Feed::Open(dir);
+		Check(Feed::FindPerson(21) && !Feed::FindPerson(21)->robot, "people.tsv without the robot column");
+		Feed::Person vasco = *Feed::FindPerson(21);
+		vasco.robot = true;
+		Check(!Feed::Meet(vasco), "a known person is not new");
+		vasco.robot = false;
+		Feed::Meet(vasco);
+		Feed::Open(dir);
+		Check(Feed::FindPerson(21) && Feed::FindPerson(21)->robot && Feed::FindPerson(21)->crew, "the robot flag is kept");
+		Check(Feed::FindPerson(20) && !Feed::FindPerson(20)->robot, "nobody else is a robot");
+	}
 	add("chat", 10, 3, "");
 	add("daily0", 11, 1, "");
 	add("chat", 20, 5, "");

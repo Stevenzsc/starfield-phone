@@ -16,6 +16,7 @@ namespace Feed
 		std::uint32_t id = 0;  // actor reference form ID
 		std::string   name, where, date;  // where / when the player met them
 		bool          crew = false;       // crew member or companion (else someone the player talked to)
+		bool          robot = false;      // robots do not post; kept because an actor who is not loaded cannot be asked
 	};
 
 	struct Post

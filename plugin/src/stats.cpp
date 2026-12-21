@@ -841,6 +841,8 @@ namespace
 	// ActorTypeHuman (0025E194) is on HumanRace and HumanCrowdRace; an actor reference answers for its race's
 	// keywords like Papyrus "akActor.HasKeyword(ActorTypeHuman)"
 	bool IsHuman(void* a_actor) { return HasKeyword(a_actor, 0x0025E194); }
+	// ActorTypeRobot (002702C9) is on every robot race: Model A / S / T, mini bots, the DLC and Creations ones
+	bool IsRobot(void* a_actor) { return HasKeyword(a_actor, 0x002702C9); }
 
 	// the best network the player's location chain offers
 	Stats::Signal LocationSignal(void* a_player)
@@ -998,6 +1000,7 @@ namespace
 			m.affinity = std::isfinite(a) ? a : 0;
 			m.level = std::isfinite(l) ? std::clamp(int(l), 0, 3) : 0;
 			m.dead = IsDead(ref);
+			m.person.robot = m.person.robot || IsRobot(ref);
 		}
 		return m;
 	}
@@ -1432,11 +1435,16 @@ namespace
 	// when the event happens, by people the player knows at that moment; daily posts once per game day.
 	std::uint64_t g_postSeed = 0;  // varies the picks between posts written in the same instant
 
-	std::vector<Mate> KnownAlive()
+	// who can post: people the player knows who are alive, no robots
+	std::vector<Mate> Posters()
 	{
 		std::vector<Mate> out;
 		for (const auto& p : Feed::People()) {
 			auto m = MateOf(p);
+			if (m.person.robot) {
+				if (!p.robot) Feed::Meet(m.person);  // people from before 1.5.3 have no robot flag
+				continue;
+			}
 			if (!m.dead) out.push_back(std::move(m));
 		}
 		return out;
@@ -1495,7 +1503,7 @@ namespace
 			Net::OnEvent(a_kind, a, a_b, { GameHours(), geo.date, !geo.place.empty() ? geo.place : geo.planet });
 		}
 		if (!Feed::IsOpen() || Templates(a_kind).empty()) return;
-		auto mates = KnownAlive();
+		auto mates = Posters();
 		if (a_kind == "meet") {  // nobody posts about meeting themselves
 			std::erase_if(mates, [&](const Mate& a_m) { return a_m.person.name == a_a; });
 		}
@@ -1541,7 +1549,7 @@ namespace
 		if (day < lastDay) lastDay = day - 1;  // an older save was loaded: its days get their own posts
 		if (day <= lastDay) return;
 		lastDay = day;
-		const auto mates = KnownAlive();
+		const auto mates = Posters();
 		if (mates.empty()) return;
 		const auto geo = Stats::CurrentGeo();
 		for (const auto& m : mates) {
@@ -1575,7 +1583,7 @@ namespace
 		const double last = Feed::LastHours("chat", hours);  // posts of a later point of the game do not count
 		const int    due = last < 0 ? kMost : int(std::min((hours - last) / kEvery, double(kMost)));
 		if (due < 1) return;
-		const auto                     mates = KnownAlive();
+		const auto                     mates = Posters();
 		std::vector<const Mate*>       crew, others;
 		for (const auto& m : mates) (m.person.crew ? crew : others).push_back(&m);
 		const auto geo = Stats::CurrentGeo();
@@ -1616,6 +1624,7 @@ namespace
 		person.name = RefName(best);
 		person.where = !geo.place.empty() ? geo.place : geo.planet;
 		person.date = geo.date;
+		person.robot = IsRobot(best);
 		if (Feed::Meet(person)) FeedEvent("meet", person.name, "");
 	}
 
@@ -1645,6 +1654,7 @@ namespace
 				person.name = c.name;
 				person.where = Tr("飞船");
 				person.crew = true;
+				if (auto* ref = RE::TESForm::LookupByID(c.formID); ref && At<std::uint8_t>(ref, 0x2E) == kTypeACHR) person.robot = IsRobot(ref);
 				Feed::Meet(person);
 			}
 		}
