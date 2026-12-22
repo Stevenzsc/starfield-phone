@@ -31,7 +31,8 @@ namespace Stats
 
 	std::vector<Ui::Contact> Contacts();             // home ship crew
 	std::vector<Ui::Contact> CompanionsWaiting();    // the four companions who wait to talk in person
-	// the phone plays their conversation (call.h; a_incoming: they call the player). Only reads the game.
+	// the phone plays their conversation (call.h; a_incoming: they call the player). Only reads the game; somebody next
+	// to the player looks at a slate (an idle of the game) and declines.
 	bool                     StartCall(std::uint32_t a_formID, bool a_incoming = false);
 	bool                     Summon(std::uint32_t a_formID);  // console "<id>.moveto player"
 	std::vector<Ui::Blip>    Radar(float a_range);    // loaded actors within a_range metres

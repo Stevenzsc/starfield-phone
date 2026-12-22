@@ -300,6 +300,13 @@ namespace
 		void Run()
 		{
 			const bool incoming = m_s->setup.incoming;
+			if (m_s->setup.declines) {  // cut off in the second ring, as they look at their slate
+				const auto until = Clock::now() + 3600ms;
+				m_sound.Play(RingTone(false), true);
+				while (Clock::now() < until) Wait(*m_s, 50ms);
+				Show(*m_s, [](Call::View& v) { v.declined = true; });
+				return End();
+			}
 			Ring();
 			if (incoming && !Answered()) {
 				Show(*m_s, [](Call::View& v) { v.missed = true; });
@@ -592,6 +599,12 @@ namespace Call
 		return { out.begin(), out.end() };
 	}
 
+	std::string Voice(std::uint32_t a_npc)
+	{
+		const auto p = Find(a_npc);
+		return p ? p->voice : std::string{};
+	}
+
 	bool Start(Setup a_setup)
 	{
 		Stop();
@@ -702,9 +715,19 @@ namespace Call
 			};
 			auto lands = [&](int a_go) { return a_go >= -1 && a_go < n; };
 			if (p->voice.empty()) bad("no voice type", -1);
+			// a state's row can be silent (it only decides where to go on); these cannot
+			for (const auto* rows : { &p->hellos, &p->byes, &p->waits }) {
+				for (const auto& r : *rows) {
+					if (r.lines.empty()) bad("a greeting says nothing", -1);
+				}
+			}
+			for (const auto& s : p->states) {
+				for (const auto& r : s.rows) {
+					if (s.menu && r.lines.empty()) bad("a choice says nothing", -1);
+				}
+			}
 			if (p->root < 0 || p->root >= n) bad("no first state", p->root);
 			EachRow(*p, [&](const Row& r) {
-				if (r.lines.empty()) bad("a row says nothing", -1);
 				for (const auto& any : r.conds) {
 					for (const auto& c : any) {
 						if (c.size() < 4 || (c[0] != 's' && c[0] != 'q' && c[0] != 'a')) bad(("condition " + c).c_str(), -1);

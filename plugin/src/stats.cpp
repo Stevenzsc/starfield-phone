@@ -329,6 +329,8 @@ namespace
 	constexpr REL::ID kFindExtra{ 37878 };
 	constexpr REL::ID kIsDead{ 116726 };
 	constexpr REL::ID kIsHostile{ 116842 };
+	constexpr REL::ID kPlayIdle{ 116743 };    // Actor.PlayIdle; the VM is only used to report a missing actor, idle or AI process (+0x228)
+	constexpr REL::ID kGetSitState{ 116731 };
 	constexpr REL::ID kExecuteConsole{ 117306 };
 	constexpr REL::ID kNotification{ 117311 };
 	constexpr REL::ID kPlayMenuSound{ 114814 };   // WwiseEvent.PlayMenuSound(string) global, Starfield.exe+0x1F0AB40
@@ -498,6 +500,38 @@ namespace
 
 	// what a call to them needs: their base NPC, whether the phone knows their conversation, and whether they wait to
 	// say something in person (the companion quest's "talk to" objective)
+	// within a_range metres of the player and in the same place (an interior has coordinates of its own)
+	bool NextToPlayer(void* a_ref, float a_range)
+	{
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0) || !At<void*>(a_ref, 0xB0)) return false;
+		if ((Interior(p) || Interior(a_ref)) && At<void*>(p, 0xB0) != At<void*>(a_ref, 0xB0)) return false;
+		if (!(Distance(PosOf(a_ref), PosOf(p)) <= a_range) || PlanetOf(a_ref) != PlanetOf(p)) return false;
+		const auto high = HighActors();
+		return std::any_of(high.begin(), high.end(), [&](std::uint32_t h) { return RefPtr(h).ref == a_ref; });
+	}
+
+	// a person takes out a slate, reads and puts it away (the game's own idle, about 6 seconds, which removes the slate
+	// itself). Not while they sit, hold a weapon, or just did it
+	void LookAtSlate(void* a_ref)
+	{
+		static std::map<std::uint32_t, std::chrono::steady_clock::time_point> last;
+		const auto now = std::chrono::steady_clock::now();
+		auto&      at = last[FormID(a_ref)];
+		using sit_t = int (*)(void*, std::uint32_t, void*);
+		const bool busy = !IsHuman(a_ref) || (At<std::uint32_t>(a_ref, 0xFC) & 7) != 0 ||
+		                  reinterpret_cast<sit_t>(kGetSitState.address())(nullptr, 0, a_ref) != 0;
+		if (busy || !At<void*>(a_ref, 0x228) || (at.time_since_epoch().count() && now - at < std::chrono::seconds(8))) return;
+		const auto* npc = At<const void*>(a_ref, 0x98);
+		const bool  female = npc && Call::Voice(FormID(npc)).starts_with("npcf");
+		auto*       idle = static_cast<void*>(RE::TESForm::LookupByID(female ? 0x00344FCF : 0x0003225B));  // ReadDataSlate_S01(_Female)
+		if (!idle) return;
+		at = now;
+		using fn_t = bool (*)(void*, std::uint32_t, void*, void*);
+		const bool ok = reinterpret_cast<fn_t>(kPlayIdle.address())(nullptr, 0, a_ref, idle);
+		REX::INFO("call: {:08X} looks at a slate: {}", FormID(a_ref), ok);
+	}
+
 	void CallInfo(void* a_ref, Ui::Contact& a_c)
 	{
 		struct Wants
@@ -577,9 +611,8 @@ namespace Stats
 			CallInfo(ref, c);
 			if (!c.wants || !c.talk || IsDead(ref)) continue;
 			c.name = RefName(ref);
-			const auto high = HighActors();
-			const bool loaded = std::any_of(high.begin(), high.end(), [&](std::uint32_t h) { return RefPtr(h).ref == ref; });
-			if (loaded && PlanetOf(ref) == PlanetOf(p)) c.distance = Distance(PosOf(ref), PosOf(p));
+			// next to the player they say it themselves; a follower who fell behind is still with them
+			if (NextToPlayer(ref, IsTeammate(ref) ? 100.0f : 30.0f)) c.distance = Distance(PosOf(ref), PosOf(p));
 			c.where = c.distance >= 0 ? Tr("附近 ") + Meters(c.distance) : Place(ref);
 			out.push_back(std::move(c));
 		}
@@ -1249,6 +1282,8 @@ namespace Stats
 		s.data = "Data";
 		s.langs = NewsLangs();
 		s.incoming = a_incoming;
+		s.declines = !a_incoming && NextToPlayer(ref, 30.0f);
+		if (s.declines) LookAtSlate(ref);
 		Ui::Contact info;
 		CallInfo(ref, info);
 		s.wants = info.wants;

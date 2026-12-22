@@ -201,6 +201,12 @@ namespace
 			m_loaded = true;
 			m_sel = std::clamp(m_sel, 0, std::max(0, int(m_list.size()) - 1));
 		}
+		std::wstring PhotoOf(const Ui::Contact& a_c) const
+		{
+			const auto* p = Photo(a_c);
+			return p ? *p : std::wstring{};
+		}
+
 		void SetResult(std::string a_text) { m_result = std::move(a_text); }
 
 		// their call rings: this app opens on it
@@ -535,7 +541,7 @@ namespace
 			else if (!ct.talk) status = Tr("通话中…");
 			else if (view.phase == Call::Phase::kIncoming) status = Tr("来电…");
 			else if (view.phase == Call::Phase::kRinging || view.phase == Call::Phase::kNone) status = Tr("正在呼叫…");
-			else if (view.phase == Call::Phase::kEnded) status = view.missed ? Tr("未接来电") : Tr("通话已结束");
+			else if (view.phase == Call::Phase::kEnded) status = view.missed ? Tr("未接来电") : view.declined ? Tr("对方拒接，TA 就在你身边") : Tr("通话已结束");
 			else status = Tr("通话中…");
 			TextCentered(c, c.w / 2, y, Fit(status, f, c.w - 2 * pad).c_str(), f, ct.dead ? kWarn : kGold);
 			y += int(f * 1.7f);
@@ -643,6 +649,12 @@ namespace Ui
 		std::lock_guard lk(OS::Lock());
 		Instance().Set(std::move(a_list));
 		OS::Invalidate();
+	}
+
+	std::wstring ContactPhoto(const Contact& a_who)
+	{
+		std::lock_guard lk(OS::Lock());
+		return Instance().PhotoOf(a_who);
 	}
 
 	void ShowIncoming(const Contact& a_who)

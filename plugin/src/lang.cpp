@@ -937,6 +937,8 @@ namespace
 			{ "通话音量", "Call volume" },
 			{ "同伴来电", "Calls from companions" },
 			{ "%s 来电：按 %s 接听", "%s is calling: press %s to answer" },
+			{ "对方拒接，TA 就在你身边", "Declined: they are right next to you" },
+			{ "按 %s 接听", "Press %s to answer" },
 			{ "把物品放进你的背包", "put items in your pack" },
 			{ "从你的背包拿走物品", "take items from your pack" },
 		};

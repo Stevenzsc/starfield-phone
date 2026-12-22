@@ -21,6 +21,7 @@ namespace Call
 	// read the table once (false if missing or empty)
 	bool                     LoadTable(const std::filesystem::path& a_tsv);
 	bool                     Has(std::uint32_t a_npc);    // base NPC form ID
+	std::string              Voice(std::uint32_t a_npc);  // their voice type ("npcfandreja"), "" if unknown
 	// every condition of a person's conversation, each once: "s<quest>:<stage>=0|1" (stage done), "q<quest>=0|1" (quest
 	// completed), "a<actor value><op><number or D>" (op = ! < { > } for = != < <= > >=, D = game days passed)
 	std::vector<std::string> Terms(std::uint32_t a_npc);
@@ -34,6 +35,7 @@ namespace Call
 		std::filesystem::path    data;     // the game's Data folder
 		std::vector<std::string> langs;    // text languages to try, in order ("zhhans", "en")
 		bool                     wants = false;     // they wait to talk in person and say so (one of the table's W lines)
+		bool                     declines = false;  // they are next to the player: it rings, then they hang up
 		bool                     incoming = false;  // they call: rings until Answer (or 30 s), then only that line
 	};
 	bool Start(Setup a_setup);  // ends the running call; false: nothing to say for this person
@@ -58,6 +60,7 @@ namespace Call
 		std::uint32_t            id = 0;
 		bool                     incoming = false;
 		bool                     missed = false;   // kEnded: nobody answered
+		bool                     declined = false; // kEnded: they did not take the call
 		std::string              line;             // the last thing said (kept while a menu is open)
 		bool                     player = false;   // the player says it
 		std::vector<std::string> options;          // kMenu

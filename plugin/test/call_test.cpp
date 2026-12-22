@@ -8,9 +8,11 @@
 
 #include "call.h"
 #include "gamefiles.h"
+#include "os/mosaic.h"
 #include "wem.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -75,6 +77,37 @@ namespace
 			out.write("data", 4), put(bytes), out.write(reinterpret_cast<const char*>(pcm.samples.data()), bytes);
 		}
 		return g_fail;
+	}
+
+	// the avatar on the HUD card: the patches cover the disc once, each closed
+	void MosaicChecks()
+	{
+		const int                 w = 320, h = 200;
+		std::vector<std::uint8_t> px;
+		for (int y = 0; y < h; ++y) {
+			for (int x = 0; x < w; ++x) {
+				for (const int v : { x * 7 % 256, y * 5 % 256, (x ^ y) % 256, 255 }) px.push_back(std::uint8_t(v));
+			}
+		}
+		const auto patches = Mosaic::Disc(px.data(), w, h, 10, 20, 72);
+		double     area = 0;
+		std::size_t ops = 0;
+		for (std::size_t i = 1; i < patches.size(); ++i) {  // [0] is the base disc
+			float sx = 0, sy = 0, lx = 0, ly = 0;
+			for (const auto& op : patches[i].path) {
+				++ops;
+				if (op.kind == 0 || op.kind == 3) Check(lx == sx && ly == sy, "a contour is closed");
+				if (op.kind == 0) sx = lx = op.x, sy = ly = op.y;
+				if (op.kind != 1) continue;
+				area += (double(lx) * op.y - double(op.x) * ly) / 2;
+				lx = op.x, ly = op.y;
+				Check(lx >= 10 && lx <= 82.01f && ly >= 20 && ly <= 92.01f, "inside the box");
+			}
+			Check(patches[i].path.back().kind == 3, "a patch ends its fill");
+		}
+		std::printf("mosaic: %zu patches, %zu ops, area %.1f\n", patches.size(), ops, area);
+		Check(patches.size() > 8 && patches.size() <= 33 && std::abs(area - 3.14159 * 36 * 36) < 60, "the patches cover the disc");
+		Check(Mosaic::Disc(nullptr, 0, 0, 0, 0, 10).empty(), "no picture");
 	}
 
 	int Portrait(char** argv)
@@ -166,6 +199,12 @@ int main(int argc, char** argv)
 	Check(Call::Start(s) && Call::Get().phase == Call::Phase::kIncoming, "incoming");
 	Call::Answer();
 	Check(wait(Call::Phase::kEnded, 5) && !Call::Get().missed, "answered");
+	s.incoming = false;
+	s.declines = true;
+	Check(Call::Start(s) && wait(Call::Phase::kEnded, 10) && Call::Get().declined, "somebody close by declines");
+	s.incoming = true;
+	s.declines = false;
+	MosaicChecks();
 	Check(Call::Start(s), "incoming again");
 	Call::Stop();
 	Check(Call::Get().phase == Call::Phase::kNone && !Call::Active(), "declined");

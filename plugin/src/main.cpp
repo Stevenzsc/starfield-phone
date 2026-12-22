@@ -42,6 +42,7 @@
 #include "apps/apps.h"
 #include "apps/dice_rules.h"
 #include "os/events.h"
+#include "os/images.h"
 #include "os/os.h"
 #include "os/svc/time.h"
 #include "quests.h"
@@ -670,6 +671,7 @@ namespace
 	bool                                  g_blackWarned = false;  // once per game session
 
 	Ui::Contact g_caller;  // whose incoming call rings now (formID 0: nobody's)
+	int         g_callCard = 0;  // the HUD card of that call: 0 not needed, 1.. seconds waited for the picture, -1 shown
 
 	// Returns true when the engine performed the action.
 	bool Perform(const Binding& a_b)
@@ -1547,6 +1549,28 @@ namespace
 		if (in.pressed & MouseIn::kX2) Navigate(Ui::Key::kRight);
 	}
 
+	// the card of the call on the HUD, with the avatar set in Contacts; asked again each second until the picture is read
+	void CallCard()
+	{
+		const auto photo = Ui::ContactPhoto(g_caller);
+		const auto image = photo.empty() ? nullptr : Images::Get(photo, 256, 256);
+		if (!photo.empty() && !image && ++g_callCard <= 4) return;
+		g_callCard = -1;
+		const auto    key = Ui::OpenKeyName(Ui::GetSettings().openKey);
+		char          text[256];
+		HudCard::Card card;
+		card.call = true;
+		card.head = Tr("来电…");
+		std::snprintf(text, sizeof(text), Tr("按 %s 接听"), key);
+		card.tag = text;
+		card.name = g_caller.name;
+		card.score = Tr("想和你当面谈谈");
+		if (image && !image->px.empty()) card.face = image->px, card.faceW = image->w, card.faceH = image->h;
+		if (HudCard::Show(std::move(card), 30000)) return;
+		std::snprintf(text, sizeof(text), Tr("%s 来电：按 %s 接听"), g_caller.name.c_str(), key);  // no HUD to draw on
+		Stats::HudNotify(text);
+	}
+
 	// A companion who waits to talk in person (the game shows their quest's "talk to" objective then) and is not close by
 	// calls the player: the phone rings for 30 s, answering plays one of the lines the game has for this. Nothing in
 	// the game is changed; the talk itself happens in person. Once a second, game thread.
@@ -1557,7 +1581,6 @@ namespace
 		{
 			Clock::time_point since{}, next{};  // waiting since; not before
 		};
-		constexpr float kNear = 30.0f;  // metres: close enough to say it themselves
 		static std::map<std::uint32_t, Turn> turns;
 		static Clock::time_point             nextCall{};  // between two companions
 		const auto                           now = Clock::now();
@@ -1565,6 +1588,12 @@ namespace
 			const auto v = Call::Get();
 			const bool ours = v.incoming && v.id == g_caller.formID;
 			if (ours && v.phase == Call::Phase::kIncoming) {
+				if (g_open) {
+					HudCard::Hide();
+					g_callCard = 0;
+				} else if (g_callCard > 0) {
+					CallCard();
+				}
 				static int beat = 0;
 				if (++beat % 2) Buzz(0.35f, 0.35f, 0.25f);
 				return;
@@ -1575,6 +1604,8 @@ namespace
 			if (ours && v.missed) Ui::PushMessage(Tr("未接来电"), g_caller.name + Tr("想和你当面谈谈"));
 			REX::INFO("call: from {:08X} {}", g_caller.formID, !ours ? "declined or cut off" : v.missed ? "missed" : "answered");
 			g_caller = {};
+			g_callCard = 0;
+			HudCard::Hide();
 			return;
 		}
 		if (a_quiet || !Ui::GetSettings().callIn) return;
@@ -1586,7 +1617,7 @@ namespace
 		});
 		for (const auto& c : waiting) {
 			auto& t = turns[c.formID];
-			if (c.distance >= 0 && c.distance < kNear) {
+			if (c.distance >= 0) {  // with the player: they say it themselves
 				t.since = {};
 				continue;
 			}
@@ -1605,9 +1636,8 @@ namespace
 			if (g_open) {
 				Ui::ShowIncoming(c);
 			} else {
-				char text[256];
-				std::snprintf(text, sizeof(text), Tr("%s 来电：按 %s 接听"), c.name.c_str(), Ui::OpenKeyName(Ui::GetSettings().openKey));
-				Stats::HudNotify(text);
+				g_callCard = 1;
+				CallCard();
 			}
 			return;
 		}
@@ -2056,6 +2086,7 @@ namespace
 			Quests::Reset();  // scan again once a game runs: the forms may have been rebuilt meanwhile
 			Call::Stop();
 			g_caller = {};
+			HudCard::Hide();
 		}
 		wasNoGame = noGame;
 		if (noGame) {

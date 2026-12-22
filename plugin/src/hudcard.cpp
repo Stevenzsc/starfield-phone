@@ -13,6 +13,7 @@
 #include "pch.h"
 #include "hudcard.h"
 #include "os/gfx.h"
+#include "os/mosaic.h"
 
 #include <atomic>
 #include <chrono>
@@ -35,7 +36,7 @@ namespace
 	Advance_t g_advance = nullptr;
 
 	// layout, in stage units of a 1080-line stage
-	constexpr double kW = 560, kPad = 18, kHead = 15, kName = 26, kScore = 18, kQuote = 15;
+	constexpr double kW = 560, kFace = 84, kPad = 18, kHead = 15, kName = 26, kScore = 18, kQuote = 15;
 	constexpr int    kOpsPerUpdate = 1500;
 
 	struct Op
@@ -52,10 +53,14 @@ namespace
 		int                        stars = -1;  // filled stars, -1: none drawn
 		double                     stripeY = 0;
 		int                        ms = 0;
+		double                     left = kPad;  // the text's left edge
+		bool                       call = false;
 	};
 
 	std::mutex              g_lock;  // g_pending
 	std::optional<Prepared> g_pending;
+	std::atomic_bool        g_calling{ false };  // a call's card is queued or on screen (until Hide or its time)
+	std::atomic_bool        g_hide{ false };
 	std::atomic_bool        g_work{ false };  // a card waits or is on screen
 	std::atomic<long long>  g_hudSeen{ 0 };   // steady clock ticks when the HUD movie was last seen
 
@@ -105,24 +110,50 @@ namespace
 		const double yHead = kPad, yName = yHead + kHead * 1.6, yScore = yName + kName * 1.45, yQuote = yScore + kScore * 1.6;
 		p.h = (a_card.quote.empty() ? yQuote : yQuote + kQuote * 1.6) + kPad * 0.6;
 		p.stripeY = yHead + kHead * 0.2;
-		const double inner = kW - 2 * kPad;
+		if (a_card.call) {
+			// the avatar: patches of colour with outlines, as pixels set from code do not reach the screen
+			p.call = true;
+			p.left = kPad + kFace + 16;
+			p.h = std::max(p.h, kFace + 2 * kPad);
+			const double fy = (p.h - kFace) / 2;
+			std::vector<Mosaic::Patch> patches;
+			if (!a_card.face.empty()) patches = Mosaic::Disc(a_card.face.data(), a_card.faceW, a_card.faceH, float(kPad), float(fy), float(kFace));
+			if (patches.empty()) {
+				patches.push_back({ 0x3080C2, Mosaic::Circle(float(kPad + kFace / 2), float(fy + kFace / 2), float(kFace / 2)) });
+				for (auto& patch : patches) {
+					for (const auto& op : patch.path) p.ops.push_back({ op, patch.color });
+				}
+				patches.clear();
+				const auto first = Gfx::FirstChar(a_card.name);
+				AddText(p, first, kPad + (kFace - Width(first, kFace * 0.55)) / 2, fy + kFace * 0.2, kFace * 0.55, 0xF2F2EC);
+			}
+			patches.push_back({ 0xF3C63E, Mosaic::Circle(float(kPad + kFace / 2), float(fy + kFace / 2), float(kFace / 2 + 2)) });
+			auto& ring = patches.back().path;  // two circles in one fill: a ring
+			ring.pop_back();
+			const auto inside = Mosaic::Circle(float(kPad + kFace / 2), float(fy + kFace / 2), float(kFace / 2 - 1));
+			ring.insert(ring.end(), inside.begin(), inside.end());
+			for (const auto& patch : patches) {
+				for (const auto& op : patch.path) p.ops.push_back({ op, patch.color });
+			}
+		}
+		const double left = p.left, inner = kW - kPad - left;
 
-		AddText(p, a_card.head, kPad + 32, yHead, kHead, 0xECECE6);
+		AddText(p, a_card.head, left + 32, yHead, kHead, 0xECECE6);
 		if (!a_card.tag.empty()) {
 			const auto tag = Fit(a_card.tag, kHead, 260);
 			AddText(p, tag, kW - kPad - Width(tag, kHead), yHead, kHead, 0x969EA8);
 		}
-		AddText(p, Fit(a_card.name, kName, inner), kPad, yName, kName, 0xF2F2EC);
-		double sx = kPad;
+		AddText(p, Fit(a_card.name, kName, inner), left, yName, kName, 0xF2F2EC);
+		double sx = left;
 		if (a_card.stars > 0) {
 			p.starR = kScore * 0.5;
-			p.starX = kPad;
+			p.starX = left;
 			p.starY = yScore + kScore * 0.55;
 			p.stars = int(a_card.stars + 0.5f);
 			sx += 5 * p.starR * 2.3 + 8;
 		}
 		AddText(p, a_card.score, sx, yScore, kScore, 0xECECE6);
-		if (!a_card.quote.empty()) AddText(p, Fit(a_card.quote, kQuote, inner), kPad, yQuote, kQuote, 0x969EA8);
+		if (!a_card.quote.empty()) AddText(p, Fit(a_card.quote, kQuote, inner), left, yQuote, kQuote, 0x969EA8);
 		return p;
 	}
 
@@ -220,7 +251,7 @@ namespace
 		constexpr std::uint32_t kStripe[4] = { 0xD6422C, 0xEA8B2C, 0xF3C63E, 0x3080C2 };
 		for (int i = 0; i < 4; ++i) {
 			Call(g, "beginFill", { GValue(kStripe[i]), GValue(1.0) });
-			Call(g, "drawRect", { GValue(kPad + i * 7.0), GValue(a_card.stripeY), GValue(5.0), GValue(kHead * 0.9) });
+			Call(g, "drawRect", { GValue(a_card.left + i * 7.0), GValue(a_card.stripeY), GValue(5.0), GValue(kHead * 0.9) });
 			Call(g, "endFill", {});
 		}
 		for (int i = 0; a_card.stars >= 0 && i < 5; ++i) {
@@ -309,6 +340,10 @@ namespace
 		if (movie) g_hudSeen = Clock::now().time_since_epoch().count();
 		if (!g_work.load()) return;
 
+		if (g_hide.exchange(false) && g_shown.box && g_shown.card.call) {
+			if (g_shown.running) g_shown.end = std::min(g_shown.end, Clock::now() + std::chrono::milliseconds(450));
+			else Drop(true);
+		}
 		if (g_shown.box && g_shown.movie != movie) Drop(false);  // the HUD was rebuilt (a load): its card is gone
 		std::optional<Prepared> card;
 		{
@@ -330,7 +365,7 @@ namespace
 		if (g_shown.box && g_shown.running) Animate();
 		if (!g_shown.box) {
 			std::lock_guard lk(g_lock);
-			if (!g_pending) g_work = false;
+			if (!g_pending) g_work = g_calling = false;
 		}
 	}
 
@@ -367,10 +402,21 @@ namespace HudCard
 			REX::INFO("hudcard: no HUD seen lately; the HUD note instead");
 			return false;
 		}
+		if (g_calling.load() && !a_card.call) return true;  // the call stays
 		auto p = Prepare(a_card, std::max(a_ms, 1500));  // drawn here, on the caller's thread
 		std::lock_guard lk(g_lock);
+		if (a_card.call) g_calling = true, g_hide = false;
 		g_pending = std::move(p);
 		g_work = true;
 		return true;
+	}
+
+	void Hide()
+	{
+		std::lock_guard lk(g_lock);
+		if (!g_calling.load()) return;
+		if (g_pending && g_pending->call) g_pending.reset();
+		g_calling = false;
+		g_hide = true;
 	}
 }

@@ -90,6 +90,7 @@
 来电…	着信中…	Incoming call…
 正在呼叫…	発信中…	Calling…
 未接来电	不在着信	Missed call
+对方拒接，TA 就在你身边	拒否されました。すぐそばにいます	Declined: they are right next to you
 通话已结束	通話終了	Call ended
 你：	あなた：	You: 
 设为头像	アイコンに設定	Set as photo
@@ -1313,6 +1314,7 @@ SSNN 报道了：{headline} 这事你们怎么看？	SSNN の報道：{headline}
 把同伴叫到你身边	仲間を呼び寄せる	call companions to you
 从你的账户扣除或存入信用币	クレジットを引き出す・入金する	take or add credits
 %s 来电：按 %s 接听	%s から着信：%s で応答	%s is calling: press %s to answer
+按 %s 接听	%s で応答	Press %s to answer
 把物品放进你的背包	バックパックにアイテムを入れる	put items in your pack
 从你的背包拿走物品	バックパックからアイテムを取り出す	take items from your pack
 新闻讨论	ニュース談話	News talk

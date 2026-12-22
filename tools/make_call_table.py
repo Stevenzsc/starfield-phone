@@ -9,6 +9,7 @@
 #   SCEN  phases (HNAM blocks) and actions. An action (ANAM type .. ANAM empty) runs from phase SNAM to ENAM and is
 #         spoken by alias ALID (-2 = the player). Type 0 says the topic DATA; type 3 is the player's menu: pairs of
 #         topics ESCE (what the player says) and ESCS (the answer).
+#         A phase can have start conditions (CTDA between its NAM0 and first NEXT): without them it is skipped.
 #   INFO  a line of a topic. TRDA + 4 = the voice file (sound/voice/starfield.esm/<voice type>/<8 hex>.wem),
 #         NAM1 = string ID, one pair per sentence; CTDA = conditions; TSCE + INTV = continue in that scene at that
 #         phase; ENAM: 0x40 = ends the scene. Several INFOs of a topic are alternatives; those with GNAM belong to a
@@ -171,9 +172,14 @@ def one(v, depth=0):
 
 
 def conds(fid, depth=0):
-    """the conditions of a record: OR-ed neighbours form a group, groups are AND-ed"""
+    """the conditions of a record"""
+    return combine([v for st, v in recs[fid][2] if st == 'CTDA'], depth)
+
+
+def combine(ctdas, depth=0):
+    """OR-ed neighbours form a group, groups are AND-ed"""
     terms, group = [], []
-    for v in [v for st, v in recs[fid][2] if st == 'CTDA']:
+    for v in ctdas:
         group.append(one(v, depth))
         if not v[0] & 1:
             terms += join(group)
@@ -265,6 +271,20 @@ class Scene:
             elif st == 'ESCS' and cur['pairs']:
                 cur['pairs'][-1][1] = u32(v)
         self.phases = max([a['to'] for a in self.actions], default=-1) + 1
+        self.gates, n, start = {}, -1, False  # phase -> the terms it starts with
+        for st, v in s:
+            if st == 'ANAM':
+                break
+            if st in ('NAM0', 'NEXT'):
+                n, start = n + (st == 'NAM0'), st == 'NAM0'
+            elif st == 'CTDA' and start:
+                self.gates.setdefault(n, []).append(v)
+        for n, ctdas in self.gates.items():
+            try:
+                self.gates[n] = combine(ctdas)
+            except Unknown as e:  # cannot be checked: the phase is left out
+                say('   unknown phase condition', edid(fid), n, e)
+                self.gates[n] = None
 
 
 # companion quest -> the scene with their personal questions (the other TopLevel scenes change the relationship)
@@ -302,6 +322,14 @@ class Graph:
             return r
         ids = [self.add('M' if a['type'] == 3 else 'S') for a in acts]
         self.at[key] = ids[0]
+        if n in sc.gates and sc.gates[n] is None:
+            self.at[key] = self.phase(scene, n + 1)
+        elif sc.gates.get(n):  # a state that says nothing: into the phase if it starts, else past it
+            gate = self.add('S')
+            self.at[key] = gate
+            self.states[gate]['name'] = '%s/%d starts' % (edid(scene), n)
+            row = dict(who='n', random=False, lines=[], script=False, id=scene)
+            self.states[gate]['rows'] = [dict(row, conds=sc.gates[n], to=ids[0]), dict(row, conds=[], to=self.phase(scene, n + 1))]
         after = self.phase(scene, max(a['to'] for a in acts) + 1)
         for k, a in enumerate(acts):
             st = self.states[ids[k]]
@@ -333,7 +361,7 @@ class Graph:
                         else:
                             to = follow
                     st['rows'].append(dict(conds=x.conds, lines=x.lines, to=to, script=x.script, id=x.id))
-        return ids[0]
+        return self.at[key]
 
     def fill(self, st, fid, who):
         for x in topic(fid, self.voice):

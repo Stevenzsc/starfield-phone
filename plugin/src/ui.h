@@ -130,6 +130,7 @@ namespace Ui
 	};
 	void    SetContacts(std::vector<Contact> a_list);  // from the game's task thread
 	void    SetCallResult(std::string a_text);         // line shown on the call screen
+	std::wstring ContactPhoto(const Contact& a_who);   // their avatar for Images::Get: the photo set in Contacts, else the game's portrait
 	void    ShowIncoming(const Contact& a_who);        // the phone is out: Contacts opens on their incoming call
 
 	// ---- Scanner app ----
