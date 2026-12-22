@@ -95,7 +95,7 @@ namespace
 		return r;
 	}
 
-	bool Codebook(std::uint32_t a_id, Writer& w)
+	bool PackedBook(std::uint32_t a_id, Writer& w)
 	{
 		if (a_id + 1 >= g_starts.size()) return false;
 		Reader r{ g_books.data() + g_starts[a_id], g_starts[a_id + 1] - g_starts[a_id] };
@@ -143,7 +143,7 @@ namespace
 		w(5, 8);
 		w.Text("vorbis");
 		for (auto n = copy(8) + 1; n; --n) {
-			if (!Codebook(r(10), w) || r.bad) return false;
+			if (!PackedBook(r(10), w) || r.bad) return false;
 		}
 		w(0, 6);   // one time domain placeholder
 		w(0, 16);
