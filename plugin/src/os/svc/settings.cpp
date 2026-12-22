@@ -1,6 +1,7 @@
 #include "os/svc/settings.h"
 #include "os/os.h"
 
+#include "call.h"
 #include "gamepad.h"
 #include "lang.h"
 #include "music.h"
@@ -36,6 +37,7 @@ namespace Svc::Settings
 		v.battery = std::clamp(v.battery, 0, 2);
 		v.mouse = std::clamp(v.mouse, 0, int(std::size(kMouseModes)) - 1);
 		v.mouseSpeed = std::clamp(v.mouseSpeed, 0, int(std::size(kMouseSpeeds)) - 1);
+		v.callVolume = std::clamp(v.callVolume, 0, 100);
 		v.shopBanner = std::clamp(v.shopBanner, 0, 3);
 		v.shopRepeat = std::clamp(v.shopRepeat, 0, int(std::size(kShopRepeatMinutes)) - 1);
 		v.shopLang = std::clamp(v.shopLang, 0, 2);
@@ -45,6 +47,7 @@ namespace Svc::Settings
 		Lang::SetMode(v.language);
 		Music::SetVolume(v.musicVolume);
 		Music::SetShuffle(v.musicShuffle);
+		Call::SetVolume(v.callVolume);
 		g_values = v;
 	}
 

@@ -2,7 +2,9 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // SSNN (Settled Systems News Network) for the SolNet news site. The stories are the game's own: the table
@@ -15,6 +17,11 @@ namespace Ssnn
 {
 	// one file out of a GNRL .ba2 archive (zlib), a_name with forward slashes ("strings/starfield_en.dlstrings")
 	bool ReadArchive(const std::filesystem::path& a_ba2, const std::string& a_name, std::vector<char>& a_out, std::string& a_err);
+
+	// texts by string ID (.ilstrings): the first of a_langs that has any of a_ids, Data\Strings next to a_ba2 before a_ba2;
+	// "" or why there is none. Reads the whole file: a worker thread. a_from = where the text came from.
+	std::string ReadLines(const std::filesystem::path& a_ba2, const std::vector<std::string>& a_langs, const std::set<std::uint32_t>& a_ids,
+		std::unordered_map<std::uint32_t, std::string>& a_text, std::string& a_from);
 
 	struct Story
 	{

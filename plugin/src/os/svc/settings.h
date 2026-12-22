@@ -23,6 +23,8 @@ namespace Svc::Settings
 		int  battery = 1;        // Battery::Mode: 0 off, 1 light, 2 real
 		int  mouse = 0;          // the mouse on the phone (mousein.h): 0 off, 1 the cursor (old ini value 2 = 1)
 		int  mouseSpeed = 2;     // cursor speed: index into kMouseSpeeds
+		int  callVolume = 100;   // voices on the phone (Contacts), percent
+		bool callIn = true;      // companions who wait to talk call the player
 		bool casino = false;     // the hidden dice app is installed (from its SolNet forum link)
 		// StarSpot (its page in App settings)
 		int  shopBanner = 1;          // arrival note: 0 off, 1 always, 2 phone out only (banner), 3 phone away only (HUD)

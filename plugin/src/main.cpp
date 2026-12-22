@@ -23,6 +23,7 @@
 
 #include "pch.h"
 #include "lang.h"
+#include "call.h"
 #include "camera.h"
 #include "hudcard.h"
 #include "gamepad.h"
@@ -190,11 +191,12 @@ namespace
 	};
 	constexpr IniInt kIniInts[] = { { "shop_banner", &Ui::Settings::shopBanner }, { "shop_repeat", &Ui::Settings::shopRepeat },
 		{ "shop_lang", &Ui::Settings::shopLang }, { "shop_sort", &Ui::Settings::shopSort }, { "msg_keep", &Ui::Settings::msgKeep },
-		{ "scan_range", &Ui::Settings::scanRange }, { "mouse", &Ui::Settings::mouse }, { "mouse_speed", &Ui::Settings::mouseSpeed } };
+		{ "scan_range", &Ui::Settings::scanRange }, { "mouse", &Ui::Settings::mouse }, { "mouse_speed", &Ui::Settings::mouseSpeed },
+		{ "call_volume", &Ui::Settings::callVolume } };
 	constexpr IniBool kIniBools[] = { { "shop_quest_reviews", &Ui::Settings::shopQuestReviews },
 		{ "msg_objective", &Ui::Settings::msgObjective }, { "msg_quest_done", &Ui::Settings::msgQuestDone },
 		{ "msg_level", &Ui::Settings::msgLevel }, { "msg_battery", &Ui::Settings::msgBattery }, { "msg_apps", &Ui::Settings::msgApps },
-		{ "msg_banner", &Ui::Settings::msgBanner }, { "scan_dead", &Ui::Settings::scanDead }, { "scan_others", &Ui::Settings::scanOthers } };
+		{ "call_in", &Ui::Settings::callIn }, { "msg_banner", &Ui::Settings::msgBanner }, { "scan_dead", &Ui::Settings::scanDead }, { "scan_others", &Ui::Settings::scanOthers } };
 
 	// "<key>=" at the start of a_line: the value after it
 	const char* IniValue(const std::string& a_line, const char* a_key)
@@ -667,6 +669,8 @@ namespace
 	std::chrono::steady_clock::time_point g_screenCheckAt{};
 	bool                                  g_blackWarned = false;  // once per game session
 
+	Ui::Contact g_caller;  // whose incoming call rings now (formID 0: nobody's)
+
 	// Returns true when the engine performed the action.
 	bool Perform(const Binding& a_b)
 	{
@@ -691,6 +695,7 @@ namespace
 			if (g_open) {
 				LoadScreenOptions();
 				Ui::OnOpen();
+				if (g_caller.formID) Ui::ShowIncoming(g_caller);  // taken out to answer
 				ViewProbe::Run();  // second-view research: log the renderer's view / output tables
 			}
 			Screen::SetActive(g_open);
@@ -1542,6 +1547,72 @@ namespace
 		if (in.pressed & MouseIn::kX2) Navigate(Ui::Key::kRight);
 	}
 
+	// A companion who waits to talk in person (the game shows their quest's "talk to" objective then) and is not close by
+	// calls the player: the phone rings for 30 s, answering plays one of the lines the game has for this. Nothing in
+	// the game is changed; the talk itself happens in person. Once a second, game thread.
+	void CompanionCalls(bool a_quiet)
+	{
+		using Clock = std::chrono::steady_clock;
+		struct Turn
+		{
+			Clock::time_point since{}, next{};  // waiting since; not before
+		};
+		constexpr float kNear = 30.0f;  // metres: close enough to say it themselves
+		static std::map<std::uint32_t, Turn> turns;
+		static Clock::time_point             nextCall{};  // between two companions
+		const auto                           now = Clock::now();
+		if (g_caller.formID) {
+			const auto v = Call::Get();
+			const bool ours = v.incoming && v.id == g_caller.formID;
+			if (ours && v.phase == Call::Phase::kIncoming) {
+				static int beat = 0;
+				if (++beat % 2) Buzz(0.35f, 0.35f, 0.25f);
+				return;
+			}
+			auto& t = turns[g_caller.formID];
+			t.next = now + std::chrono::minutes(ours && !v.missed ? 90 : 30);  // answered, else missed, declined or cut off
+			nextCall = now + std::chrono::minutes(5);
+			if (ours && v.missed) Ui::PushMessage(Tr("未接来电"), g_caller.name + Tr("想和你当面谈谈"));
+			REX::INFO("call: from {:08X} {}", g_caller.formID, !ours ? "declined or cut off" : v.missed ? "missed" : "answered");
+			g_caller = {};
+			return;
+		}
+		if (a_quiet || !Ui::GetSettings().callIn) return;
+		static int tick = 0;
+		if (++tick % 5) return;
+		const auto waiting = Stats::CompanionsWaiting();
+		std::erase_if(turns, [&](const auto& t) {
+			return t.second.next < now && std::none_of(waiting.begin(), waiting.end(), [&](const auto& c) { return c.formID == t.first; });
+		});
+		for (const auto& c : waiting) {
+			auto& t = turns[c.formID];
+			if (c.distance >= 0 && c.distance < kNear) {
+				t.since = {};
+				continue;
+			}
+			if (t.since == Clock::time_point{}) t.since = now;
+			if (now - t.since < std::chrono::seconds(60) || now < t.next || now < nextCall) continue;
+			// not in a fight or crouched, in a menu or a conversation, on another call, or while an app is used
+			if (Stats::WeaponState() != 0 || Stats::IsSneaking() || GameMenuOpen() || Call::Active() || !g_steps.empty()) return;
+			if (g_open && !Ui::AtHome()) return;
+			if (Ui::GetSettings().battery != Battery::kOff && Battery::Percent() <= 0) return;
+			if (!Stats::StartCall(c.formID, true)) {
+				t.next = now + std::chrono::minutes(30);
+				continue;
+			}
+			g_caller = c;
+			REX::INFO("call: {:08X} '{}' calls the player", c.formID, c.name);
+			if (g_open) {
+				Ui::ShowIncoming(c);
+			} else {
+				char text[256];
+				std::snprintf(text, sizeof(text), Tr("%s 来电：按 %s 接听"), c.name.c_str(), Ui::OpenKeyName(Ui::GetSettings().openKey));
+				Stats::HudNotify(text);
+			}
+			return;
+		}
+	}
+
 	// Runs on the game's task queue: poll the hotkeys, act on key-down edges.
 	void Tick()
 	{
@@ -1551,6 +1622,7 @@ namespace
 		HandleLoad();
 		StateTick();  // per-save phone state: before anything reads or writes the character folder
 		if (g_noWorld) {
+			Call::Stop();
 			return;  // save and quit: the world is being torn down (see g_noWorld); keys and feeds wait for a load
 		}
 		CheckBlackScreen();
@@ -1950,8 +2022,14 @@ namespace
 			if (talking != wasTalking) {
 				wasTalking = talking;
 				if (talking) Stats::MeetTalker();  // Crewline: the person talked to is now someone the player knows
-				Music::SetDuck(talking ? kMusicDuck : 1.0f);
-				REX::INFO("music: dialogue {} -> volume x{}", talking ? "started" : "ended", talking ? kMusicDuck : 1.0f);
+				if (talking) Call::Stop();  // someone in front of the player comes before the phone
+			}
+			const bool  duck = talking || Call::Active();  // or on the phone
+			static bool wasDuck = false;
+			if (duck != wasDuck) {
+				wasDuck = duck;
+				Music::SetDuck(duck ? kMusicDuck : 1.0f);
+				REX::INFO("music: dialogue {} -> volume x{}", duck ? "started" : "ended", duck ? kMusicDuck : 1.0f);
 			}
 		}
 
@@ -1976,6 +2054,8 @@ namespace
 		static bool wasNoGame = false;
 		if (noGame && !wasNoGame) {
 			Quests::Reset();  // scan again once a game runs: the forms may have been rebuilt meanwhile
+			Call::Stop();
+			g_caller = {};
 		}
 		wasNoGame = noGame;
 		if (noGame) {
@@ -2034,6 +2114,7 @@ namespace
 			static auto loadQuietUntil = std::chrono::steady_clock::time_point{};
 			if (g_loadQuiet.exchange(false)) loadQuietUntil = std::chrono::steady_clock::now() + std::chrono::seconds(15);
 			const bool questQuiet = silent || std::chrono::steady_clock::now() < loadQuietUntil;
+			CompanionCalls(questQuiet);
 			bool       buzz = false;
 			for (auto& ch : Quests::PollChanges(questQuiet)) {
 				REX::INFO("message: {} | {}", ch.title, ch.text);
@@ -2122,7 +2203,12 @@ namespace
 			Quests::SetTracked(id, a_cmd.back() == '1');
 			Ui::SetQuests(Quests::CollectActive(200));
 		});
-		// Contacts app: a call brings the crew member to the player
+		// Contacts app: talk to them on the phone (call.h)
+		OS::Handle("call:", [](const std::string& a_cmd) {
+			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 5, nullptr, 16));
+			if (!Stats::StartCall(id)) Ui::SetCallResult(Tr("无法接通"));
+		});
+		// or bring the crew member to the player
 		OS::Handle("summon:", [](const std::string& a_cmd) {
 			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 7, nullptr, 16));
 			if (id && Stats::Summon(id)) {
@@ -2299,6 +2385,8 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Feed::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Net::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Call::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Call::LoadTable("Data\\SFSE\\Plugins\\PhoneTest\\web\\calls.tsv");
 	Music::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	TextIn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });

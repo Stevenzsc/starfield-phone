@@ -62,6 +62,15 @@
 自上次充满	С полной зарядки	Since full charge
 电池消耗已关闭（设置）	Расход батареи выключен (Настройки)	Battery drain is off (Settings)
 还没有用过电	Батарея ещё не расходовалась	No battery used yet
+通话音量	Громкость звонка	Call volume
+同伴来电	Звонки от спутников	Calls from companions
+开	Вкл.	On
+关	Выкл.	Off
+叫过来	Ко мне	Come here
+接听	Ответить	Answer
+拒接	Отклонить	Decline
+回拨	Перезвонить	Call back
+再次呼叫	Позвонить снова	Call again
 正在请求…	Запрос…	Requesting…
 选择	Выбрать	Select
 呼叫	Позвонить	Call
@@ -72,11 +81,17 @@
 没有船员	Нет экипажа	No crew
 家园飞船的船员和跟随你的同伴会出现在这里	Здесь появятся экипаж и спутники	Ship crew and companions appear here
 已阵亡	Мёртв	Dead
-叫过来	Ко мне	Come here
+想和你当面谈谈	Хочет поговорить лично	Wants to talk in person
+确定	ОК	OK
 挂断	Сбросить	Hang up
+跳过	Пропустить	Skip
 无法接通	Недоступен	Unreachable
 通话中…	Идёт звонок…	In call…
-让对方传送到你身边	Переносит их к вам	Brings them to where you are
+来电…	Входящий вызов…	Incoming call…
+正在呼叫…	Вызов…	Calling…
+未接来电	Пропущенный вызов	Missed call
+通话已结束	Вызов завершён	Call ended
+你：	Вы: 	You: 
 设为头像	Сделать фото контакта	Set as photo
 选择头像	Выберите фото	Choose a photo
 还没有照片	Фото пока нет	No photos yet
@@ -100,7 +115,6 @@
 切换	Сменить	Switch
 输入	Тип	Type
 打开	Открыть	Open
-确定	ОК	OK
 应用权限	Разрешения приложений	App permissions
 想要：	Хочет: 	Wants to: 
 允许	Разрешить	Allow
@@ -128,8 +142,6 @@ GPS 无信号	Нет сигнала GPS	GPS no signal
 %d 条未读	Непрочитанных: %d	%d unread
 消息	Сообщения	Messages
 没有消息	Нет сообщений	No messages
-开	Вкл.	On
-关	Выкл.	Off
 新任务目标	Новые цели	New objectives
 目标完成或失败	Итоги целей	Objective results
 角色升级	Новый уровень	Level ups
@@ -886,6 +898,7 @@ QQ音乐	QQ Music	QQ Music
 星际地产	Settled Realty	Settled Realty
 星联执法 · 通缉查询	Закон Заселённых систем · награды	Settled Systems Law · bounties
 星球天气	Погода на планете	Planet Weather
+让对方传送到你身边	Переносит их к вам	Brings them to where you are
 原图	Оригинал	Original
 黑白	Ч/Б	Mono
 怀旧	Сепия	Sepia
@@ -1106,6 +1119,7 @@ QQ音乐	QQ Music	QQ Music
 返回星友圈	Назад в Crewline	Back to Crewline
 可以回复	Можно ответить	You can reply
 已回复	Есть ответ	Replied
+刷新	Обновить	Refresh
 等对方回复	Ждём ответа	Waiting for an answer
 对方还没有回复，过一会儿再来看看。	Ответа пока нет. Загляните чуть позже.	No answer yet. Check back in a while.
 评论	Комментарии	Comments
@@ -1298,6 +1312,7 @@ SSNN 报道了：{headline} 这事你们怎么看？	SSNN сообщает: {hea
 在信息中发消息	писать в «Сообщения»	post in Messages
 把同伴叫到你身边	вызывать к вам спутников	call companions to you
 从你的账户扣除或存入信用币	списывать или начислять кредиты	take or add credits
+%s 来电：按 %s 接听	Звонит %s: нажмите %s, чтобы ответить	%s is calling: press %s to answer
 把物品放进你的背包	класть предметы в ваш рюкзак	put items in your pack
 从你的背包拿走物品	забирать предметы из вашего рюкзака	take items from your pack
 新闻讨论	Обсуждение новостей	News talk
@@ -1540,7 +1555,6 @@ Eleos 疗养院	Убежище «Элеос»	Eleos Retreat
 贸易塔公寓	Квартира в Торговой башне	Trade Tower apartment
 睡眠舱	Спальная капсула	Sleepcrate
 Bayu 顶层公寓	Пентхаус Баю	Bayu's penthouse
-刷新	Обновить	Refresh
 SSNN 新闻	Новости SSNN	SSNN News
 定居新闻台：头条 · 滚动新闻 · 专栏	Новостная сеть Заселённых систем: главное, новости, колонки	Settled Systems News Network: headlines, news, columns
 专栏	Колонки	Columns

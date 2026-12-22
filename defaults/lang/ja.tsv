@@ -62,6 +62,15 @@
 自上次充满	フル充電以降	Since full charge
 电池消耗已关闭（设置）	バッテリー消費はオフです（設定）	Battery drain is off (Settings)
 还没有用过电	まだバッテリーを使用していません	No battery used yet
+通话音量	通話音量	Call volume
+同伴来电	コンパニオンからの着信	Calls from companions
+开	オン	On
+关	オフ	Off
+叫过来	呼び寄せる	Come here
+接听	応答	Answer
+拒接	拒否	Decline
+回拨	かけ直す	Call back
+再次呼叫	もう一度かける	Call again
 正在请求…	リクエスト中…	Requesting…
 选择	選択	Select
 呼叫	発信	Call
@@ -72,11 +81,17 @@
 没有船员	クルーがいません	No crew
 家园飞船的船员和跟随你的同伴会出现在这里	ホームシップのクルーと同行中の仲間がここに表示されます	Ship crew and companions appear here
 已阵亡	死亡	Dead
-叫过来	呼び寄せる	Come here
+想和你当面谈谈	直接会って話したいそうです	Wants to talk in person
+确定	OK	OK
 挂断	終了	Hang up
+跳过	スキップ	Skip
 无法接通	応答なし	Unreachable
 通话中…	通話中…	In call…
-让对方传送到你身边	相手をあなたのもとへ転送します	Brings them to where you are
+来电…	着信中…	Incoming call…
+正在呼叫…	発信中…	Calling…
+未接来电	不在着信	Missed call
+通话已结束	通話終了	Call ended
+你：	あなた：	You: 
 设为头像	アイコンに設定	Set as photo
 选择头像	アイコンを選択	Choose a photo
 还没有照片	写真はまだありません	No photos yet
@@ -100,7 +115,6 @@
 切换	切替	Switch
 输入	入力	Type
 打开	開く	Open
-确定	OK	OK
 应用权限	アプリの権限	App permissions
 想要：	要求：	Wants to: 
 允许	許可	Allow
@@ -128,8 +142,6 @@ GPS 无信号	GPS信号なし	GPS no signal
 %d 条未读	未読 %d 件	%d unread
 消息	メッセージ	Messages
 没有消息	メッセージはありません	No messages
-开	オン	On
-关	オフ	Off
 新任务目标	新しい目標	New objectives
 目标完成或失败	目標の達成・失敗	Objective results
 角色升级	レベルアップ	Level ups
@@ -886,6 +898,7 @@ QQ音乐	QQ Music	QQ Music
 星际地产	Settled Realty	Settled Realty
 星联执法 · 通缉查询	入植星系法執行局 · 指名手配照会	Settled Systems Law · bounties
 星球天气	惑星の天気	Planet Weather
+让对方传送到你身边	相手をあなたのもとへ転送します	Brings them to where you are
 原图	オリジナル	Original
 黑白	モノクロ	Mono
 怀旧	セピア	Sepia
@@ -1106,6 +1119,7 @@ QQ音乐	QQ Music	QQ Music
 返回星友圈	Crewline へ戻る	Back to Crewline
 可以回复	返信できます	You can reply
 已回复	返信済み	Replied
+刷新	更新	Refresh
 等对方回复	返事待ち	Waiting for an answer
 对方还没有回复，过一会儿再来看看。	まだ返事がありません。しばらくしてからまた見てください。	No answer yet. Check back in a while.
 评论	コメント	Comments
@@ -1298,6 +1312,7 @@ SSNN 报道了：{headline} 这事你们怎么看？	SSNN の報道：{headline}
 在信息中发消息	メッセージに投稿	post in Messages
 把同伴叫到你身边	仲間を呼び寄せる	call companions to you
 从你的账户扣除或存入信用币	クレジットを引き出す・入金する	take or add credits
+%s 来电：按 %s 接听	%s から着信：%s で応答	%s is calling: press %s to answer
 把物品放进你的背包	バックパックにアイテムを入れる	put items in your pack
 从你的背包拿走物品	バックパックからアイテムを取り出す	take items from your pack
 新闻讨论	ニュース談話	News talk
@@ -1540,7 +1555,6 @@ Eleos 疗养院	エレオス・リトリート	Eleos Retreat
 贸易塔公寓	トレードタワーのアパート	Trade Tower apartment
 睡眠舱	スリープクレート	Sleepcrate
 Bayu 顶层公寓	バユのペントハウス	Bayu's penthouse
-刷新	更新	Refresh
 SSNN 新闻	SSNNニュース	SSNN News
 定居新闻台：头条 · 滚动新闻 · 专栏	入植星系ニュースネットワーク：トップ・ニュース・コラム	Settled Systems News Network: headlines, news, columns
 专栏	コラム	Columns

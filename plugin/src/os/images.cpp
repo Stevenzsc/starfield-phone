@@ -1,6 +1,7 @@
 #include "os/images.h"
 
 #include "gallery.h"
+#include "gamefiles.h"
 
 #include <algorithm>
 #include <atomic>
@@ -61,7 +62,10 @@ namespace
 			}
 			auto img = std::make_shared<Images::Image>();
 			const auto& [path, maxW, maxH] = key;
-			if (!Gallery::Load(path, maxW, maxH, img->px, img->w, img->h)) *img = {};
+			// "game:<companion>" = the game's own portrait of them, else a photo's path
+			const bool ok = path.starts_with(L"game:") ? GameFiles::Portrait({ path.begin() + 5, path.end() }, std::max(maxW, maxH), img->px, img->w, img->h) :
+			                                             Gallery::Load(path, maxW, maxH, img->px, img->w, img->h);
+			if (!ok) *img = {};
 			{
 				std::lock_guard lk(g_lock);
 				if (g_cache.contains(key)) continue;  // decoded meanwhile by an earlier request

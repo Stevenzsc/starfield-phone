@@ -17,6 +17,7 @@
 #include "pch.h"
 #include "lang.h"
 #include "stats.h"
+#include "call.h"
 #include "chatter.h"
 #include "ledger.h"
 #include "feed.h"
@@ -24,6 +25,7 @@
 #include "net.h"
 #include "quests.h"
 #include "ui.h"
+#include "wem.h"
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +36,7 @@
 #include <fstream>
 #include <map>
 #include <set>
+#include <utility>
 
 namespace
 {
@@ -492,6 +495,25 @@ namespace
 	}
 
 	bool IsHuman(void* a_actor);  // below, with the other keyword checks
+
+	// what a call to them needs: their base NPC, whether the phone knows their conversation, and whether they wait to
+	// say something in person (the companion quest's "talk to" objective)
+	void CallInfo(void* a_ref, Ui::Contact& a_c)
+	{
+		struct Wants
+		{
+			std::uint32_t npc, quest;
+			std::uint16_t objective;
+		};
+		constexpr Wants kWants[] = { { 0x5983, 0x9E99, 10 }, { 0x5999, 0x26C5ED, 10 }, { 0x59A7, 0x23DF2A, 10 }, { 0x5787, 0x1C7187, 900 } };
+		const auto* npc = At<const void*>(a_ref, 0x98);
+		if (!npc) return;
+		a_c.npc = FormID(npc);
+		a_c.talk = Call::Has(a_c.npc);
+		for (const auto& w : kWants) {
+			if (w.npc == a_c.npc) a_c.wants = Quests::ObjectiveOpen(w.quest, w.objective);
+		}
+	}
 }
 
 namespace Stats
@@ -542,6 +564,28 @@ namespace Stats
 
 	Gallery::Geo CurrentGeo() { return GeoWith(nullptr); }
 
+	std::vector<Ui::Contact> CompanionsWaiting()
+	{
+		std::vector<Ui::Contact> out;
+		auto*                    p = Player();
+		if (!p) return out;
+		for (const std::uint32_t id : { 0x5986u, 0x29D488u, 0x59A9u, 0x5788u }) {  // Sarah, Sam, Andreja, Barrett
+			auto* ref = static_cast<void*>(RE::TESForm::LookupByID(id));
+			if (!ref || At<std::uint8_t>(ref, 0x2E) != kTypeACHR) continue;
+			Ui::Contact c;
+			c.formID = id;
+			CallInfo(ref, c);
+			if (!c.wants || !c.talk || IsDead(ref)) continue;
+			c.name = RefName(ref);
+			const auto high = HighActors();
+			const bool loaded = std::any_of(high.begin(), high.end(), [&](std::uint32_t h) { return RefPtr(h).ref == ref; });
+			if (loaded && PlanetOf(ref) == PlanetOf(p)) c.distance = Distance(PosOf(ref), PosOf(p));
+			c.where = c.distance >= 0 ? Tr("附近 ") + Meters(c.distance) : Place(ref);
+			out.push_back(std::move(c));
+		}
+		return out;
+	}
+
 	std::vector<Ui::Contact> Contacts()
 	{
 		std::vector<Ui::Contact> out;
@@ -567,6 +611,7 @@ namespace Stats
 			c.name = RefName(a.ref);
 			if (c.name.empty() || c.name == "Crew" || c.name == "船员") continue;  // unnamed (generic or temporary) followers
 			c.dead = IsDead(a.ref);
+			CallInfo(a.ref, c);
 			const bool loaded = std::find(high.begin(), high.end(), h) != high.end();
 			if (loaded && PlanetOf(a.ref) == myPlanet) {
 				c.distance = Distance(PosOf(a.ref), me);
@@ -1093,6 +1138,62 @@ namespace
 		return langs;
 	}
 
+	// ---- phone calls (call.h) ----
+	// the audio codebooks of the voice files, copied out of the game once: 599 pointers (the last = the end) to about
+	// 72 KB of constant data, one codebook after another. Without them a call has text only.
+	constexpr REL::ID kCodebooks{ 772530 };
+
+	void LoadCodebooks()
+	{
+		static bool tried = false;
+		if (std::exchange(tried, true)) return;
+		const auto  base = kCodebooks.address() - kCodebooks.offset();
+		const auto  size = std::uintptr_t(At<std::uint32_t>(reinterpret_cast<const void*>(base + At<std::uint32_t>(reinterpret_cast<const void*>(base), 0x3C)), 0x50));
+		const auto* at = reinterpret_cast<const std::uintptr_t*>(kCodebooks.address());
+		bool        ok = true;
+		for (std::size_t i = 0; ok && i <= Wem::kCodebooks; ++i) {
+			ok = at[i] >= base && at[i] < base + size && (i == 0 || at[i] > at[i - 1]) && at[i] - at[0] < 100000;
+		}
+		if (ok) {
+			std::vector<std::uint32_t> starts;
+			for (std::size_t i = 0; i <= Wem::kCodebooks; ++i) starts.push_back(std::uint32_t(at[i] - at[0]));
+			const auto* data = reinterpret_cast<const std::uint8_t*>(at[0]);
+			ok = Wem::SetCodebooks({ data, data + starts.back() }, starts);
+		}
+		REX::INFO("call: voice codebooks {}", ok ? "read" : "not found; calls have text only");
+	}
+
+	// is a call condition (call.h, Terms) true now?
+	bool CallTerm(void* a_ref, const std::string& a_term)
+	{
+		char*      end = nullptr;
+		const auto id = std::uint32_t(std::strtoul(a_term.c_str() + 1, &end, 16));
+		if (a_term[0] == 's' && *end == ':') {
+			const auto stage = std::uint32_t(std::strtoul(end + 1, &end, 10));
+			return *end == '=' && StageDone(id, stage) == (end[1] == '1');
+		}
+		if (a_term[0] == 'q' && *end == '=') {
+			const auto* q = RE::TESForm::LookupByID(id);
+			const bool  done = q && At<std::uint8_t>(q, 0x2E) == 0x5B && ((At<std::uint32_t>(q, 0x114) >> 1) & 1);
+			return done == (end[1] == '1');
+		}
+		if (a_term[0] != 'a' || !*end) return false;
+		const char  op = *end++;
+		const float have = Value(a_ref, id);
+		const auto* cal = RE::Calendar::GetSingleton();
+		const float want = *end == 'D' ? (cal ? cal->GetDaysPassedExact() : 0.0f) : float(std::atof(end));
+		if (!std::isfinite(have)) return false;
+		switch (op) {
+		case '=': return have == want;
+		case '!': return have != want;
+		case '>': return have > want;
+		case '}': return have >= want;
+		case '<': return have < want;
+		case '{': return have <= want;
+		default: return false;
+		}
+	}
+
 	// stories seen unlocked, with the game date they were first seen (PhoneBank\<character>\ssnn.tsv)
 	struct Seen
 	{
@@ -1134,6 +1235,31 @@ namespace
 
 namespace Stats
 {
+	bool StartCall(std::uint32_t a_formID, bool a_incoming)
+	{
+		auto* ref = static_cast<void*>(RE::TESForm::LookupByID(a_formID));
+		if (!ref || At<std::uint8_t>(ref, 0x2E) != kTypeACHR || IsDead(ref)) return false;
+		const auto* npc = At<const void*>(ref, 0x98);
+		if (!npc || !Call::Has(FormID(npc))) return false;
+		LoadCodebooks();
+		Call::Setup s;
+		s.id = a_formID;
+		s.npc = FormID(npc);
+		s.player = PlayerName();
+		s.data = "Data";
+		s.langs = NewsLangs();
+		s.incoming = a_incoming;
+		Ui::Contact info;
+		CallInfo(ref, info);
+		s.wants = info.wants;
+		const auto terms = Call::Terms(s.npc);
+		for (const auto& t : terms) {
+			if (CallTerm(ref, t)) s.holds.insert(t);
+		}
+		REX::INFO("call: {:08X} '{}' npc {:08X}, {} of {} conditions hold", a_formID, RefName(ref), s.npc, s.holds.size(), terms.size());
+		return Call::Start(std::move(s));
+	}
+
 	Signal LocationNetwork()
 	{
 		auto* p = Player();

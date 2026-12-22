@@ -1,8 +1,12 @@
-// Contacts app: the crew of the home ship (where they are, alive or not); a call can bring one to the player
-// (the game side handles the "summon:<form ID>" command and answers with Ui::SetCallResult). Each contact can have a
-// photo from the Gallery as their avatar (Data\SFSE\Plugins\PhoneTest\avatars.tsv: form ID -> picture path).
+// Contacts app: the crew of the home ship (where they are, alive or not). Enter calls them: named crew and companions
+// talk on the phone (call.h; the game side handles "call:<form ID>"), and a call can bring one to the player
+// ("summon:<form ID>", answered with Ui::SetCallResult). A companion who waits to talk in person calls the player
+// (Ui::ShowIncoming). Each contact can have a photo from the Gallery as their avatar
+// (Data\SFSE\Plugins\PhoneTest\avatars.tsv: form ID -> picture path); without one the four companions show the
+// game's own portrait.
 
 #include "apps/apps.h"
+#include "call.h"
 #include "gallery.h"
 #include "lang.h"
 #include "os/app.h"
@@ -11,9 +15,11 @@
 #include "os/kit.h"
 #include "os/log.h"
 #include "os/os.h"
+#include "os/svc/settings.h"
 #include "ui.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -89,6 +95,15 @@ namespace
 		}
 	};
 
+	// the game's portrait of a companion (os/images.h), nullptr for anyone else
+	const std::wstring* Portrait(std::uint32_t a_npc)
+	{
+		static const std::map<std::uint32_t, std::wstring> kPortraits{ { 0x5983, L"game:sarahmorgan" }, { 0x5999, L"game:samcoe" },
+			{ 0x59A7, L"game:andreja" }, { 0x5787, L"game:barrett" } };
+		const auto it = kPortraits.find(a_npc);
+		return it != kPortraits.end() ? &it->second : nullptr;
+	}
+
 	// a contact's avatar: the photo (decoded at about twice the drawn size) or the first letter of the name on a disc
 	void Avatar(Canvas& c, float a_cx, float a_cy, float a_r, const std::wstring* a_photo, const std::string& a_name, Rgb a_bg)
 	{
@@ -115,9 +130,36 @@ namespace
 			m_sel = 0;
 			m_first = 0;
 			m_avatars.Load();  // here, not on the render thread
+			if (m_incoming) {
+				m_incoming = false;
+				Push(kCall);
+			} else {
+				HangUp();
+			}
 		}
 
-		unsigned Seq() const override { return Images::Seq(); }  // an avatar or a photo finished decoding
+		void OnClose() override { HangUp(); }
+
+		// an avatar or a photo finished decoding, or the call goes on
+		unsigned Seq() const override { return Images::Seq() + Call::Seq(); }
+
+		void Options(std::vector<std::pair<std::string, std::string>>& a_rows) const override
+		{
+			const auto& v = Svc::Settings::Get();
+			a_rows.emplace_back(Tr("通话音量"), std::to_string(v.callVolume) + "%");
+			a_rows.emplace_back(Tr("同伴来电"), v.callIn ? Tr("开") : Tr("关"));
+		}
+
+		void ChangeOption(int a_row, int a_dir) override
+		{
+			auto v = Svc::Settings::Get();
+			if (a_row == 0) v.callVolume = std::clamp(v.callVolume + 10 * a_dir, 0, 100);
+			else if (a_row == 1) v.callIn = !v.callIn;
+			else return;
+			Svc::Settings::Set(v);
+			Svc::Settings::Changed();
+			OS::Invalidate();
+		}
 
 		void Wants(std::vector<std::string>& a_topics) const override
 		{
@@ -126,6 +168,10 @@ namespace
 
 		bool OnPoint(int a_id) override
 		{
+			if (Screen() == kCall && a_id >= 0 && a_id < int(CallRows().size())) {
+				m_callSel = a_id;
+				return true;
+			}
 			if (Screen() != kList || a_id < 0 || a_id >= int(m_list.size())) return false;
 			m_sel = a_id;
 			return true;
@@ -157,6 +203,17 @@ namespace
 		}
 		void SetResult(std::string a_text) { m_result = std::move(a_text); }
 
+		// their call rings: this app opens on it
+		void Incoming(const Ui::Contact& a_who)
+		{
+			m_callee = a_who;
+			m_result.clear();
+			m_callSel = 0;
+			if (OS::Shown() == this) return;
+			m_incoming = true;
+			OS::Launch(*this);
+		}
+
 	private:
 		std::vector<Ui::Contact>  m_list;
 		bool                      m_loaded = false;
@@ -164,6 +221,12 @@ namespace
 		int                       m_first = 0;  // top row of the list in view
 		Ui::Contact               m_callee;  // on the call and pick screens
 		std::string               m_result;  // Tr("“收到，马上到。”") etc.
+		bool                      m_incoming = false;  // OnOpen goes to the call screen
+		int                       m_callSel = 0;       // call screen: selected row
+		int                       m_callTop = 0;       // first row shown
+		int                       m_menu = 0;          // Call::View::menu m_callSel belongs to
+		Call::Phase               m_phase = Call::Phase::kNone;  // as last seen
+		std::chrono::steady_clock::time_point m_quietUntil{};    // rows that came by themselves: no Enter until then
 		Avatars                   m_avatars;
 		std::vector<std::wstring> m_photos;      // pick screen: display paths, newest first
 		int                       m_pick = 0;    // selected tile (0 = "no photo" when the contact has one)
@@ -183,6 +246,7 @@ namespace
 				if (!n) return false;
 				m_callee = m_list[std::size_t(std::clamp(m_sel, 0, n - 1))];
 				m_result.clear();
+				if (m_callee.talk && !m_callee.dead) Dial();
 				Push(kCall);
 				return true;
 			case OS::Key::kRight:  // choose their avatar
@@ -194,17 +258,134 @@ namespace
 			}
 		}
 
+		const std::wstring* Photo(const Ui::Contact& a_c) const
+		{
+			const auto* own = m_avatars.Find(a_c.formID);
+			return own ? own : Portrait(a_c.npc);
+		}
+
+		void Command(const char* a_what)
+		{
+			char cmd[24];
+			std::snprintf(cmd, sizeof(cmd), "%s:%08X", a_what, m_callee.formID);
+			OS::Send(cmd);
+		}
+
+		void Dial()
+		{
+			m_result.clear();
+			m_callSel = m_callTop = m_menu = 0;
+			Command("call");
+		}
+
+		// the app leaves the screen or the player hangs up; a call still ringing for the player goes on ringing
+		static void HangUp()
+		{
+			if (Call::Get().phase != Call::Phase::kIncoming) Call::Stop();
+		}
+
+		// the call of the contact on the call screen (nothing yet: the game side has not started it)
+		Call::View View() const
+		{
+			auto v = Call::Get();
+			return v.id == m_callee.formID ? v : Call::View{};
+		}
+
+		// the call screen's rows
+		enum class Do
+		{
+			kSay,  // a menu option: Row::option
+			kAnswer,
+			kDecline,
+			kSummon,
+			kAgain,
+		};
+		struct Row
+		{
+			Do          act;
+			std::string text;
+			int         option = 0;
+		};
+		std::vector<Row> CallRows() const { return CallRows(View()); }
+		std::vector<Row> CallRows(const Call::View& a_v) const
+		{
+			std::vector<Row> rows;
+			if (m_callee.dead || !m_callee.formID) return rows;
+			if (!m_result.empty() || !m_callee.talk) {
+				if (m_result.empty()) rows.push_back({ Do::kSummon, Tr("叫过来") });
+				return rows;
+			}
+			switch (a_v.phase) {
+			case Call::Phase::kIncoming:
+				rows.push_back({ Do::kAnswer, Tr("接听") });
+				rows.push_back({ Do::kDecline, Tr("拒接") });
+				break;
+			case Call::Phase::kMenu:
+				for (int i = 0; i < int(a_v.options.size()); ++i) rows.push_back({ Do::kSay, a_v.options[std::size_t(i)], i });
+				rows.push_back({ Do::kSummon, Tr("叫过来") });
+				break;
+			case Call::Phase::kEnded:
+				rows.push_back({ Do::kAgain, a_v.incoming ? Tr("回拨") : Tr("再次呼叫") });
+				rows.push_back({ Do::kSummon, Tr("叫过来") });
+				break;
+			default: break;
+			}
+			return rows;
+		}
+
+		// the call went on by itself: the selection starts at the top, and an Enter meant for the line before (skip it,
+		// answer the phone) must not pick one of the new rows
+		void Follow(const Call::View& a_v)
+		{
+			if (a_v.menu == m_menu && a_v.phase == m_phase) return;
+			if (m_phase == Call::Phase::kTalking || m_phase == Call::Phase::kIncoming) {
+				m_quietUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(350);
+			}
+			m_menu = a_v.menu;
+			m_phase = a_v.phase;
+			m_callSel = m_callTop = 0;
+		}
+
 		bool CallKey(OS::Key a_key)
 		{
-			if (a_key == OS::Key::kRight) {
-				OpenPick();
+			const auto view = View();
+			const auto rows = CallRows(view);
+			const int  n = int(rows.size());
+			Follow(view);
+			switch (a_key) {
+			case OS::Key::kRight: OpenPick(); return true;
+			case OS::Key::kBack: Call::Stop(); return false;  // the system leaves the screen
+			case OS::Key::kUp:
+				if (n) m_callSel = (std::clamp(m_callSel, 0, n - 1) + n - 1) % n;
+				return n > 0;
+			case OS::Key::kDown:
+				if (n) m_callSel = (std::clamp(m_callSel, 0, n - 1) + 1) % n;
+				return n > 0;
+			case OS::Key::kEnter: break;
+			default: return false;
+			}
+			if (!n) {
+				if (view.phase != Call::Phase::kTalking) return false;
+				Call::Skip();
 				return true;
 			}
-			if (a_key != OS::Key::kEnter || m_callee.dead || !m_callee.formID) return false;
-			char cmd[24];
-			std::snprintf(cmd, sizeof(cmd), "summon:%08X", m_callee.formID);
-			OS::Send(cmd);
-			m_result = Tr("正在请求…");
+			if (std::chrono::steady_clock::now() < m_quietUntil) return true;
+			const auto& row = rows[std::size_t(std::clamp(m_callSel, 0, n - 1))];
+			m_callSel = 0;
+			switch (row.act) {
+			case Do::kSay: Call::Choose(row.option); break;
+			case Do::kAnswer: Call::Answer(); break;
+			case Do::kDecline:
+				Call::Stop();
+				Pop();
+				break;
+			case Do::kSummon:
+				Call::Stop();
+				Command("summon");
+				m_result = Tr("正在请求…");
+				break;
+			case Do::kAgain: Dial(); break;
+			}
 			return true;
 		}
 
@@ -281,45 +462,124 @@ namespace
 				Hit(i, { pad, y, c.w - 2 * pad, rowH - 4 });
 				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
 				const int ax = pad + inner, ay = y + (rowH - 4 - av) / 2;
-				Avatar(c, ax + av / 2.0f, ay + av / 2.0f, av / 2.0f, m_avatars.Find(ct.formID), ct.name,
+				Avatar(c, ax + av / 2.0f, ay + av / 2.0f, av / 2.0f, Photo(ct), ct.name,
 					ct.dead ? kDim : (ct.distance >= 0 ? kStripe[3] : kPanel));
 				const int tx = ax + av + inner;
 				Text(c, tx, y + int(H * 0.008f), Fit(ct.name, f, c.w - pad - inner - tx).c_str(), f, fg);
-				const std::string where = ct.dead ? Tr("已阵亡") : ct.where;
+				const std::string where = ct.dead ? Tr("已阵亡") : ct.wants ? Tr("想和你当面谈谈") : ct.where;
 				Text(c, tx, y + int(H * 0.008f) + int(f * 1.35f), Fit(where, sf, c.w - pad - inner - tx).c_str(), sf,
-					ct.distance >= 0 && !on ? kStripe[3] : dim);
+					ct.wants && !ct.dead && !on ? kGold : ct.distance >= 0 && !on ? kStripe[3] : dim);
 				y += rowH;
 			}
 		}
 
+		// the call: portrait with a ring that moves with the voice, name, what is said, and the choices along the bottom
 		void DrawCall(Canvas& c, int a_y)
 		{
 			const float H = float(c.h), W = float(c.w);
 			const auto& ct = m_callee;
-			Prompts(c, { { "Enter", ct.dead ? "—" : Tr("叫过来") }, { "→", Tr("头像") }, { Tr("退格"), Tr("挂断") } });
-			const float big = std::max(18.0f, H * 0.065f), f = std::max(13.0f, H * 0.04f);
-			const int   av = int(std::min(W * 0.4f, H * 0.2f));
-			const int   cy = a_y + int(H * 0.1f) + av / 2;
-			Ring(c, c.w / 2.0f, float(cy), av / 2.0f + av * 0.12f, 3, kStripe[1], 0.8f);
-			Avatar(c, c.w / 2.0f, float(cy), av / 2.0f, m_avatars.Find(ct.formID), ct.name, ct.dead ? kDim : kStripe[3]);
-			int y = cy + av / 2 + int(av * 0.25f);
-			TextCentered(c, c.w / 2, y, Fit(ct.name, big, c.w - 2 * Pad(c)).c_str(), big, kText);
-			y += int(big * 1.5f);
-			TextCentered(c, c.w / 2, y, Fit(ct.dead ? Tr("已阵亡") : ct.where, f, c.w - 2 * Pad(c)).c_str(), f, kDim);
-			y += int(f * 2.2f);
-			const std::string status = ct.dead ? Tr("无法接通") : (m_result.empty() ? Tr("通话中…") : m_result);
-			TextCentered(c, c.w / 2, y, status.c_str(), f, ct.dead ? kWarn : kGold);
-			// connected, not yet summoned: a button that says what Enter does (the prompt bar alone was missed)
-			if (!ct.dead && m_result.empty()) {
-				y += int(f * 2.4f);
-				const std::string label = std::string(PromptKey("Enter")) + "   " + Tr("叫过来");
-				const float       bf = f * 1.1f;
-				const int         bw = std::max(int(W * 0.6f), TextWidth(label.c_str(), bf) + int(bf * 2.0f)), bh = int(bf * 2.2f);
-				Rect(c, c.w / 2 - bw / 2, y, bw, bh, kSelBg);
-				TextCentered(c, c.w / 2, y + (bh - int(bf * 1.3f)) / 2, label.c_str(), bf, kSelText);
-				y += bh + int(f * 0.7f);
-				TextCentered(c, c.w / 2, y, Tr("让对方传送到你身边"), f * 0.85f, kDim);
+			const int   pad = Pad(c);
+			const auto  view = View();
+			const auto  rows = CallRows(view);
+			const int   n = int(rows.size());
+			Follow(view);
+			const bool  talking = view.phase == Call::Phase::kTalking;
+			const int   bottom = n ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("确定") }, { Tr("退格"), Tr("挂断") } }) :
+			              talking ? Prompts(c, { { "Enter", Tr("跳过") }, { Tr("退格"), Tr("挂断") } }) :
+			                        Prompts(c, { { "→", Tr("头像") }, { Tr("退格"), Tr("挂断") } });
+			const float big = std::max(18.0f, H * 0.058f), f = std::max(13.0f, H * 0.038f), rf = f * 0.95f;
+
+			// the rows from the bottom up: as many as fit under the smallest top part, the selected one always
+			struct Shown
+			{
+				std::vector<std::string> lines;
+				int                      h = 0;
+			};
+			const int          rowPad = int(rf * 0.45f), gap = std::max(2, int(H * 0.006f)), inner = int(W * 0.035f);
+			const int          sel = std::clamp(m_callSel, 0, std::max(0, n - 1));
+			std::vector<Shown> items;
+			for (const auto& r : rows) {
+				Shown s;
+				s.lines = Wrap(r.text, rf, c.w - 2 * pad - 2 * inner);
+				if (s.lines.size() > 3) s.lines.resize(3);
+				s.h = int(s.lines.size()) * int(rf * 1.35f) + 2 * rowPad;
+				items.push_back(std::move(s));
 			}
+			const int room = int((bottom - a_y) * (n > 2 ? 0.52f : 0.4f));
+			auto      height = [&](int a_from, int a_to) {
+				int h = 0;
+				for (int i = a_from; i <= a_to; ++i) h += items[std::size_t(i)].h + gap;
+				return h;
+			};
+			m_callTop = std::clamp(m_callTop, 0, sel);
+			while (m_callTop < sel && height(m_callTop, sel) > room) ++m_callTop;
+			int last = m_callTop - 1;
+			while (last + 1 < n && (last < m_callTop || height(m_callTop, last + 1) <= room)) ++last;
+			while (m_callTop > 0 && last == n - 1 && height(m_callTop - 1, last) <= room) --m_callTop;
+			const int listH = n ? height(m_callTop, last) : 0;
+			const int listY = bottom - int(H * 0.012f) - listH;
+
+			// portrait, name, status
+			const bool ringing = view.phase == Call::Phase::kRinging || view.phase == Call::Phase::kIncoming;
+			const int  av = int(std::min(W * 0.5f, H * (n > 2 ? 0.17f : 0.24f)));
+			const int  cy = a_y + int(H * 0.035f) + av / 2 + int(av * 0.1f);
+			const Rgb  ring = ct.dead ? kDim : ct.wants ? kGold : kStripe[1];
+			Ring(c, c.w / 2.0f, float(cy), av / 2.0f + av * (0.07f + 0.09f * std::clamp(view.level, 0.0f, 1.0f)), 3, ring, ringing ? 0.45f : 0.85f);
+			Avatar(c, c.w / 2.0f, float(cy), av / 2.0f, Photo(ct), ct.name, ct.dead ? kDim : kStripe[3]);
+			int y = cy + av / 2 + int(av * 0.18f);
+			TextCentered(c, c.w / 2, y, Fit(ct.name, big, c.w - 2 * pad).c_str(), big, kText);
+			y += int(big * 1.4f);
+			std::string status;
+			if (ct.dead) status = Tr("无法接通");
+			else if (!m_result.empty()) status = m_result;
+			else if (!ct.talk) status = Tr("通话中…");
+			else if (view.phase == Call::Phase::kIncoming) status = Tr("来电…");
+			else if (view.phase == Call::Phase::kRinging || view.phase == Call::Phase::kNone) status = Tr("正在呼叫…");
+			else if (view.phase == Call::Phase::kEnded) status = view.missed ? Tr("未接来电") : Tr("通话已结束");
+			else status = Tr("通话中…");
+			TextCentered(c, c.w / 2, y, Fit(status, f, c.w - 2 * pad).c_str(), f, ct.dead ? kWarn : kGold);
+			y += int(f * 1.7f);
+			const bool saying = view.phase == Call::Phase::kTalking || view.phase == Call::Phase::kMenu;
+			if (!saying) {
+				const char* note = ct.dead ? Tr("已阵亡") : ct.wants ? Tr("想和你当面谈谈") : ct.where.c_str();
+				TextCentered(c, c.w / 2, y, Fit(note, f * 0.9f, c.w - 2 * pad).c_str(), f * 0.9f, kDim);
+				y += int(f * 1.5f);
+			}
+
+			// what is said: smaller until it fits
+			if (saying && m_result.empty() && !view.line.empty()) {
+				const std::string text = view.player ? Tr("你：") + view.line : view.line;
+				const int         area = (n ? listY : bottom) - y - int(H * 0.01f);
+				float             tf = f * 1.05f;
+				auto              lines = Wrap(text, tf, c.w - 2 * pad);
+				while (tf > 11.0f && int(lines.size()) * int(tf * 1.4f) > area) {
+					tf *= 0.93f;
+					lines = Wrap(text, tf, c.w - 2 * pad);
+				}
+				for (const auto& l : lines) {
+					if (y + int(tf * 1.4f) > (n ? listY : bottom)) break;
+					TextCentered(c, c.w / 2, y, l.c_str(), tf, view.player ? kDim : kText);
+					y += int(tf * 1.4f);
+				}
+			}
+
+			for (int i = m_callTop, yy = listY; i <= last; ++i) {
+				const auto& s = items[std::size_t(i)];
+				const bool  on = i == sel;
+				Hit(i, { pad, yy, c.w - 2 * pad, s.h });
+				if (on) Rect(c, pad, yy, c.w - 2 * pad, s.h, kSelBg);
+				else Rect(c, pad, yy, c.w - 2 * pad, s.h, kPanel, 0.85f);
+				const bool own = rows[std::size_t(i)].act != Do::kSay;  // the phone's own actions stand out from what the player says
+				int        ty = yy + rowPad;
+				for (const auto& l : s.lines) {
+					if (own) TextCentered(c, c.w / 2, ty, l.c_str(), rf, on ? kSelText : kGold);
+					else Text(c, pad + inner, ty, l.c_str(), rf, on ? kSelText : kText);
+					ty += int(rf * 1.35f);
+				}
+				yy += s.h + gap;
+			}
+			if (m_callTop > 0) TextCentered(c, c.w - pad / 2, listY, "↑", f * 0.7f, kDim);
+			if (last < n - 1) TextCentered(c, c.w - pad / 2, bottom - int(f * 1.4f), "↓", f * 0.7f, kDim);
 		}
 
 		// a grid of the Gallery's photos, square tiles (centre cropped)
@@ -382,6 +642,13 @@ namespace Ui
 	{
 		std::lock_guard lk(OS::Lock());
 		Instance().Set(std::move(a_list));
+		OS::Invalidate();
+	}
+
+	void ShowIncoming(const Contact& a_who)
+	{
+		std::lock_guard lk(OS::Lock());
+		Instance().Incoming(a_who);
 		OS::Invalidate();
 	}
 

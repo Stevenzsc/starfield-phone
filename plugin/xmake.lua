@@ -45,6 +45,16 @@ target("UiPreview")
     add_packages("stb", "nlohmann_json", "zlib")
     add_cxflags("/utf-8")
 
+-- CallTest: the phone call table (defaults/web/calls.tsv, src/call.cpp); run by CI. With a dump of the game's audio
+-- codebooks it also decodes voice files, and it can read a voice or a portrait out of an installed game (test/call_test.cpp)
+target("CallTest")
+    set_kind("binary")
+    add_files("src/call.cpp", "src/wem.cpp", "src/gamefiles.cpp", "src/ssnn.cpp", "src/lang.cpp", "test/call_test.cpp")
+    add_includedirs("src")
+    add_syslinks("winmm")
+    add_packages("stb", "zlib")
+    add_cxflags("/utf-8")
+
 -- LedgerTest: the bank ledger's branch and segment logic (src/ledger.cpp) on scripted save loads; run by CI
 target("LedgerTest")
     set_kind("binary")

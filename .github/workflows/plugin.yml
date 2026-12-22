@@ -6,6 +6,7 @@ on:
       - "plugin/**"
       - "defaults/lang/**"
       - "defaults/reviews/**"
+      - "defaults/web/calls.tsv"
       - "tools/lang_strings.py"
       - "tools/review_strings.py"
       - ".github/workflows/plugin.yml"
@@ -14,6 +15,7 @@ on:
       - "plugin/**"
       - "defaults/lang/**"
       - "defaults/reviews/**"
+      - "defaults/web/calls.tsv"
       - "tools/lang_strings.py"
       - "tools/review_strings.py"
       - ".github/workflows/plugin.yml"
@@ -76,6 +78,13 @@ jobs:
           & $exe.FullName defaults/reviews
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: call test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter CallTest.exe | Select-Object -First 1
+          & $exe.FullName defaults/web/calls.tsv
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: translation check
         shell: pwsh
         run: |
@@ -118,6 +127,7 @@ jobs:
           New-Item -ItemType Directory -Force preview | Out-Null
           $exe = Get-ChildItem plugin/build -Recurse -Filter UiPreview.exe | Select-Object -First 1
           & $exe.FullName preview
+          Get-ChildItem plugin/build -Recurse -Include CallTest.exe | Copy-Item -Destination preview
           Get-ChildItem preview
 
       - name: upload preview

@@ -752,6 +752,19 @@ namespace Quests
 		return q && Read<std::uint8_t>(q, 0x2E) == kQuestType && !TallyOf(q).open.empty();
 	}
 
+	bool ObjectiveOpen(std::uint32_t a_formID, std::uint16_t a_index)
+	{
+		auto* q = RE::TESForm::LookupByID(a_formID);
+		if (!q || Read<std::uint8_t>(q, 0x2E) != kQuestType) return false;
+		const auto count = Read<std::uint32_t>(q, kObjCount);
+		const auto objs = Read<const void* const*>(q, kObjArray);
+		if (!objs || count > 1024) return false;
+		for (std::uint32_t k = 0; k < count; ++k) {
+			if (objs[k] && Read<std::uint16_t>(objs[k], 0x24) == a_index) return ShownState(Read<int>(objs[k], kObjState)) == 1;
+		}
+		return false;
+	}
+
 	std::vector<Web::Block> Boards()
 	{
 		if (!g_scanned) {

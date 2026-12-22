@@ -170,44 +170,50 @@ namespace
 		return key;
 	}
 
-	// the first of a_langs whose strings file can be read
-	void LoadText(fs::path a_ba2, std::vector<std::string> a_langs, std::set<std::uint32_t> a_ids)
+	// the first of a_langs whose strings file can be read and has any of a_ids; "" or why there is none
+	std::string ReadText(const fs::path& a_ba2, const std::vector<std::string>& a_langs, const std::set<std::uint32_t>& a_ids,
+		std::unordered_map<std::uint32_t, std::string>& a_text, std::string& a_from)
 	{
 		std::vector<char> data;
 		std::string       err;
+		for (const auto& lang : a_langs) {
+			std::string from, e;
+			data.clear();
+			if (!ReadStrings(a_ba2, lang, data, from, e)) {
+				Log("ssnn: starfield_%s.ilstrings: %s", lang.c_str(), e.c_str());
+				err = e;
+				continue;
+			}
+			std::uint32_t count = 0;
+			if (data.size() >= 8) std::memcpy(&count, data.data(), 4);
+			const std::size_t base = 8 + std::size_t(count) * 8;
+			for (std::uint32_t i = 0; base <= data.size() && i < count; ++i) {
+				std::uint32_t id = 0, off = 0;
+				std::memcpy(&id, data.data() + 8 + std::size_t(i) * 8, 4);
+				std::memcpy(&off, data.data() + 12 + std::size_t(i) * 8, 4);
+				if (!a_ids.count(id) || base + off + 4 > data.size()) continue;
+				std::uint32_t len = 0;
+				std::memcpy(&len, data.data() + base + off, 4);
+				if (base + off + 4 + len > data.size()) continue;
+				std::string s(data.data() + base + off + 4, len);
+				while (!s.empty() && s.back() == '\0') s.pop_back();
+				a_text[id] = std::move(s);
+			}
+			a_from = "starfield_" + lang + ".ilstrings, " + from;
+			if (!a_text.empty()) return {};
+			err = "no text in starfield_" + lang + ".ilstrings";
+		}
+		return err;
+	}
+
+	void LoadText(fs::path a_ba2, std::vector<std::string> a_langs, std::set<std::uint32_t> a_ids)
+	{
+		std::string                                    err, from;
 		std::unordered_map<std::uint32_t, std::string> text;
 		// a worker thread: an exception leaving it (out of memory on a damaged file) would end the game
 		try {
-			for (const auto& lang : a_langs) {
-				std::string from, e;
-				data.clear();
-				if (!ReadStrings(a_ba2, lang, data, from, e)) {
-					Log("ssnn: starfield_%s.ilstrings: %s", lang.c_str(), e.c_str());
-					err = e;
-					continue;
-				}
-				std::uint32_t count = 0;
-				if (data.size() >= 8) std::memcpy(&count, data.data(), 4);
-				const std::size_t base = 8 + std::size_t(count) * 8;
-				for (std::uint32_t i = 0; base <= data.size() && i < count; ++i) {
-					std::uint32_t id = 0, off = 0;
-					std::memcpy(&id, data.data() + 8 + std::size_t(i) * 8, 4);
-					std::memcpy(&off, data.data() + 12 + std::size_t(i) * 8, 4);
-					if (!a_ids.count(id) || base + off + 4 > data.size()) continue;
-					std::uint32_t len = 0;
-					std::memcpy(&len, data.data() + base + off, 4);
-					if (base + off + 4 + len > data.size()) continue;
-					std::string s(data.data() + base + off + 4, len);
-					while (!s.empty() && s.back() == '\0') s.pop_back();
-					text[id] = std::move(s);
-				}
-				Log("ssnn: %zu of %zu lines read from starfield_%s.ilstrings (%s)", text.size(), a_ids.size(), lang.c_str(), from.c_str());
-				if (!text.empty()) {
-					err.clear();
-					break;
-				}
-				err = "no news text in starfield_" + lang + ".ilstrings";
-			}
+			err = ReadText(a_ba2, a_langs, a_ids, text, from);
+			Log("ssnn: %zu of %zu lines read (%s)", text.size(), a_ids.size(), from.c_str());
 		} catch (const std::exception& e) {
 			text.clear();
 			err = std::string("cannot read the news text: ") + e.what();
@@ -230,6 +236,12 @@ namespace Ssnn
 	bool ReadArchive(const std::filesystem::path& a_ba2, const std::string& a_name, std::vector<char>& a_out, std::string& a_err)
 	{
 		return ReadFromBa2(a_ba2, a_name, a_out, a_err);
+	}
+
+	std::string ReadLines(const fs::path& a_ba2, const std::vector<std::string>& a_langs, const std::set<std::uint32_t>& a_ids,
+		std::unordered_map<std::uint32_t, std::string>& a_text, std::string& a_from)
+	{
+		return ReadText(a_ba2, a_langs, a_ids, a_text, a_from);
 	}
 
 	bool LoadTable(const fs::path& a_tsv)

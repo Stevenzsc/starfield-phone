@@ -17,7 +17,7 @@ namespace Images
 		int                       w = 0, h = 0;
 	};
 
-	// a_path fitted into a_maxW x a_maxH (aspect kept), or nullptr while it is being decoded (queued by this call)
+	// a_path (or "game:sarahmorgan", gamefiles.h) fitted into a_maxW x a_maxH (aspect kept), or nullptr while it is being decoded (queued by this call)
 	std::shared_ptr<const Image> Get(const std::wstring& a_path, int a_maxW, int a_maxH);
 	unsigned                     Seq();
 	// drop every cached size of a_path (the file changed or was deleted)

@@ -45,6 +45,38 @@
 #include <thread>
 #include <vector>
 
+#include "call.h"
+#include "gamefiles.h"
+
+// ---- phone call stubs: the test sets what the call looks like (the engine is src/call.cpp, tested by CallTest) ----
+namespace
+{
+	Call::View g_callView;
+	unsigned   g_callSeq = 0;
+	void       SetCall(Call::View a_v) { g_callView = std::move(a_v), ++g_callSeq; }
+}
+namespace Call
+{
+	View     Get() { return g_callView; }
+	unsigned Seq() { return g_callSeq; }
+	void     Stop() { SetCall({}); }
+	void     Skip() {}
+	void     Answer() {}
+	void     Choose(int) {}
+	void     SetVolume(int) {}
+}
+namespace GameFiles
+{
+	bool Portrait(const std::string&, int a_max, std::vector<std::uint8_t>& a_rgba, int& a_w, int& a_h)
+	{
+		a_w = a_h = a_max;
+		a_rgba.assign(std::size_t(a_max) * a_max * 4, 255);
+		for (int y = 0; y < a_max; ++y)
+			for (int x = 0; x < a_max; ++x) a_rgba[(std::size_t(y) * a_max + x) * 4] = std::uint8_t(120 + 100 * y / a_max);
+		return true;
+	}
+}
+
 // ---- Gallery stubs: 14 made-up photos over 3 days, mixed aspects; "decoding" paints a gradient ----
 namespace
 {
@@ -754,6 +786,70 @@ int main(int argc, char** argv)
 	Press(Ui::Key::kEnter);  // the call screen with the photo
 	Settle();
 	Sheet(out + "/y2-contacts-call.png", 6, 40);
+	// calls: ringing, a line, a menu longer than the screen, the end; an incoming call
+	{
+		const Ui::Contact sarah{ "莎拉·摩根", "飞船，加加林星", 0x5986, -1.0f, false, 0x5983, true, true };
+		Press(Ui::Key::kBack);
+		Settle();
+		Ui::SetContacts({ sarah, { "萨姆·科尔", "附近 52 m", 0x29D488, 52.0f, false, 0x5999, true, false } });
+		Settle();
+		Settle();
+		Sheet(out + "/y3-contacts-wants.png", 6, 40);
+		Press(Ui::Key::kEnter);
+		Settle();
+		Call::View v;
+		v.id = 0x5986;
+		v.phase = Call::Phase::kRinging;
+		SetCall(v);
+		Settle();
+		Settle();
+		Sheet(out + "/y4-call-ringing.png", 6, 40);
+		v.phase = Call::Phase::kTalking;
+		v.level = 0.8f;
+		v.line = "I have never been surrounded by such a remarkable group of people, present company included. It has been a very long time "
+				 "since I have been someplace that felt so much like a home, and I would rather not lose it again.";
+		SetCall(v);
+		Settle();
+		Sheet(out + "/y5-call-line.png", 6, 40);
+		v.phase = Call::Phase::kMenu;
+		v.level = 0;
+		v.menu = 1;
+		v.options = { "就这些了。", "我想更多地了解瓦鲁恩家族。", "你在定居星系里最喜欢的地方是哪里？", "Do you ever want to captain your own ship, or are you happy flying with me across the Settled Systems?",
+			"你空闲的时候喜欢做什么？", "在星座组织待得还习惯吗？" };
+		SetCall(v);
+		Settle();
+		Sheet(out + "/y6-call-menu.png", 6, 40);
+		for (int i = 0; i < 5; ++i) Press(Ui::Key::kDown);
+		Settle();
+		Sheet(out + "/y7-call-menu-end.png", 6, 40);
+		v.phase = Call::Phase::kEnded;
+		v.options.clear();
+		SetCall(v);
+		Settle();
+		Sheet(out + "/y8-call-ended.png", 6, 40);
+		Press(Ui::Key::kBack);
+		Settle();
+		{
+			std::lock_guard lk(OS::Lock());
+			OS::GoHome();
+		}
+		OS::Pump(false);
+		Ui::OnOpen();
+		v = {};
+		v.id = 0x5986;
+		v.phase = Call::Phase::kIncoming;
+		v.incoming = true;
+		SetCall(v);
+		Ui::ShowIncoming(sarah);
+		OS::Pump(true);
+		Settle();
+		Settle();
+		Sheet(out + "/y9-call-incoming.png", 6, 40);
+		Press(Ui::Key::kDown);
+		Press(Ui::Key::kEnter);  // declined
+		Settle();
+		if (Call::Get().phase != Call::Phase::kNone) std::printf("PROBLEM: a declined call goes on\n");
+	}
 	{
 		std::lock_guard lk(OS::Lock());
 		if (auto* app = OS::Find("music")) OS::Launch(*app);
