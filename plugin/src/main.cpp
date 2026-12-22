@@ -400,9 +400,15 @@ namespace
 		// Favorites alone did not stop the controller's quick menu (D-pad): every menu and action the pad could reach is
 		// off; the FavoritesMenu is also closed if it opens anyway (Tick)
 		const auto other = OF::Activate | OF::Favorites | OF::HandScanner | OF::VATS | OF::CamSwitch | OF::Journal | OF::FastTravel |
-		                   OF::PipboyLight | OF::ZKey | OF::Takeoff | OF::Inventory | OF::GravJump | OF::FarTravel;
+		                   OF::PipboyLight | OF::ZKey | OF::Takeoff | OF::Inventory | OF::GravJump;
 		g_inputLayer->EnableUserEvent(user, !a_block, RE::USER_EVENT_SENDER_ID::Script);
 		g_inputLayer->EnableOtherEvent(other, !a_block, RE::USER_EVENT_SENDER_ID::Script);
+		// FarTravel must stay enabled: the game ends cruise mode as soon as a layer disables it (FUN_1413FDA60, checked
+		// on every cruise update), unless some layer turned off "cruise mode requires far travel" (the SFBGS050
+		// incursion quest does). Up to 1.5.3 the phone disabled it, so a restore still enables it: a save may hold it off.
+		if (!a_block) {
+			g_inputLayer->EnableOtherEvent(OF::FarTravel, true, RE::USER_EVENT_SENDER_ID::Script);
+		}
 		g_inputBlocked = a_block;
 		REX::INFO("input: game controls {} (layer {})", a_block ? "blocked" : "restored", g_inputLayer->GetLayerID());
 	}
