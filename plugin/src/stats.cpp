@@ -1066,6 +1066,7 @@ namespace
 		int          level = 0;
 		bool         hasAffinity = false;
 		bool         dead = false;
+		std::uint32_t npc = 0;  // base NPC: whose lines they say (chatter.h)
 	};
 
 	Mate MateOf(const Feed::Person& a_p)
@@ -1078,6 +1079,7 @@ namespace
 			m.affinity = std::isfinite(a) ? a : 0;
 			m.level = std::isfinite(l) ? std::clamp(int(l), 0, 3) : 0;
 			m.dead = IsDead(ref);
+			if (const auto* npc = At<const void*>(ref, 0x98)) m.npc = FormID(npc);
 			m.person.robot = m.person.robot || IsRobot(ref);
 		}
 		return m;
@@ -1636,6 +1638,19 @@ namespace
 		return out;
 	}
 
+	// serious people do not offer rounds of drinks or brag: the next template of the kind instead
+	std::uint32_t SoberTemplate(const std::string& a_kind, std::uint32_t a_tmpl)
+	{
+		static const std::map<std::string, std::set<std::uint32_t>> party = {
+			{ "quest_done", { 1, 2 } }, { "level", { 3 } }, { "arrive", { 2, 4 } } };
+		const auto n = std::uint32_t(Templates(a_kind).size());
+		const auto it = party.find(a_kind);
+		if (it == party.end() || n == 0) return a_tmpl;
+		auto i = a_tmpl % n;
+		while (it->second.contains(i)) i = (i + 1) % n;
+		return i;
+	}
+
 	void Write(const Mate& a_m, const std::string& a_kind, std::uint32_t a_tmpl, const std::string& a_a, const std::string& a_b,
 		const Gallery::Geo& a_geo, double a_hours)
 	{
@@ -1646,7 +1661,7 @@ namespace
 		p.kind = a_kind;
 		p.author = a_m.person.id;
 		p.authorName = a_m.person.name;
-		p.tmpl = a_tmpl;
+		p.tmpl = Chatter::Serious(a_m.npc) ? SoberTemplate(a_kind, a_tmpl) : a_tmpl;
 		p.a = a_a;
 		p.b = a_b;
 		Feed::Add(std::move(p));
@@ -1713,9 +1728,18 @@ namespace
 		const auto mates = Posters();
 		if (mates.empty()) return;
 		const auto geo = Stats::CurrentGeo();
+		bool       marked = false;
 		for (const auto& m : mates) {
 			const auto h = Mix(m.person.id, std::uint64_t(day));
 			if (h % 3 == 0) continue;  // not everybody posts every day
+			// some of them say something of their own instead; not the first, whose "daily" post marks the day as done
+			if (marked && (h >> 4) % 2 == 0) {
+				if (const int own = Chatter::PickOwn(m.hasAffinity ? m.level : 0, h >> 8, Feed::Used("chat"), m.npc); own >= 0) {
+					Write(m, "chat", std::uint32_t(own), m.person.where, "", geo, hours);
+					continue;
+				}
+			}
+			marked = true;
 			const std::string kind = m.person.crew ? "daily" + std::to_string(m.hasAffinity ? m.level : 0) : "daily_acq";
 			Write(m, kind, h >> 8, m.person.where, "", geo, hours);
 		}
@@ -1754,7 +1778,7 @@ namespace
 			const auto& from = others.empty() || (!crew.empty() && Mix(seed, 20) % 3 != 0) ? crew : others;
 			if (from.empty()) return;
 			const auto& m = *from[Mix(seed, 21) % from.size()];
-			const int   line = Chatter::Pick(m.person.crew, m.hasAffinity ? m.level : 0, !m.person.where.empty(), Mix(seed, 22), Feed::Used("chat"));
+			const int   line = Chatter::Pick(m.person.crew, m.hasAffinity ? m.level : 0, !m.person.where.empty(), Mix(seed, 22), Feed::Used("chat"), m.npc);
 			if (line >= 0) Write(m, "chat", std::uint32_t(line), m.person.where, "", geo, hours - 0.01 * (due - 1 - i));
 		}
 	}

@@ -15,6 +15,8 @@ namespace Chatter
 		kAnyone,        // everybody
 		kClose,         // companions with affection or more
 		kAcquaintance,  // people met elsewhere; may use {where}, the place they were met
+		kOwn,           // one person only (Line::npc): written for their character and past
+		kOwnFriend,     // the same, once they trust the player (affinity level 1 or more)
 	};
 
 	struct Reply
@@ -28,6 +30,7 @@ namespace Chatter
 		Who         who;
 		const char *zh, *en;
 		Reply       replies[2];  // zh = nullptr: the post cannot be answered
+		std::uint32_t npc = 0;   // kOwn, kOwnFriend: the author's base NPC
 	};
 
 	const std::vector<Line>& Lines();
@@ -36,7 +39,15 @@ namespace Chatter
 	// a line for an author (a_level = affinity level 0..3, a_hasWhere = {where} is known). a_used = lines of the posts
 	// so far, newest first: a line comes back only after all the author could say were used, the oldest first. One the player can
 	// answer is taken when neither of the last two posts was one and such a line is left. -1 if none
-	int Pick(bool a_crew, int a_level, bool a_hasWhere, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used);
+	// a_npc = the author's base NPC. Somebody with lines of their own mostly says those while they are fresh; a line of
+	// their own comes back after 30 other posts at the earliest. Serious people do not say the silly lines, and the
+	// Adoring Fan never makes fun of the player
+	int Pick(bool a_crew, int a_level, bool a_hasWhere, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used, std::uint32_t a_npc = 0);
+
+	// a fresh line of the author's own, -1 if there is none
+	int PickOwn(int a_level, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used, std::uint32_t a_npc);
+
+	bool Serious(std::uint32_t a_npc);
 
 	// game hours until the author of post a_n answers the player's reply: 1/3 to 2, always the same for one post
 	double AnswerDelay(std::uint64_t a_n);

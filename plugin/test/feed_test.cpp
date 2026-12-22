@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 
@@ -76,6 +77,47 @@ int main(int argc, char** argv)
 	for (std::uint32_t seed = 0; seed < 300; ++seed) {
 		const int n = Chatter::Pick(false, 0, false, seed, {});
 		if (n < 0 || std::string(lines[std::size_t(n)].zh).find("{where}") != std::string::npos) Check(false, "no {where} without a place");
+	}
+
+	{  // lines of one person: only that person says them, mostly while they are fresh, and they rest in between
+		std::map<std::uint32_t, std::size_t> own;
+		for (std::size_t i = 0; i < lines.size(); ++i) {
+			const bool mine = lines[i].who == Chatter::Who::kOwn || lines[i].who == Chatter::Who::kOwnFriend;
+			Check(mine == (lines[i].npc != 0) && (mine || i < 200), "lines of one person name them and come after the old table");
+			if (mine) ++own[lines[i].npc];
+		}
+		Check(own.size() == 28, "28 people with lines of their own");
+		for (const auto& [npc, n] : own) {
+			Check(n >= 3, "three lines each");
+			std::vector<std::uint32_t> used;
+			std::set<int>              said;
+			std::map<int, int>         last;
+			for (int i = 0; i < 400; ++i) {
+				const int k = Chatter::Pick(true, 1, true, std::uint32_t(i * 2654435761u + npc), used, npc);
+				if (k < 0) {
+					Check(false, "somebody with lines of their own always has something to say");
+					break;
+				}
+				const auto& l = lines[std::size_t(k)];
+				Check(l.npc == 0 || l.npc == npc, "nobody says somebody else's lines");
+				if (l.npc) {
+					Check(!last.contains(k) || i - last[k] > 30, "a line of one's own rests");
+					last[k] = i;
+					said.insert(k);
+				}
+				used.insert(used.begin(), std::uint32_t(k));
+			}
+			Check(said.size() == n, "all lines of their own are said");
+		}
+		for (std::uint32_t seed = 0; seed < 3000; ++seed) {
+			const int k = Chatter::Pick(true, 0, true, seed * 2654435761u, {}, 0x5983);
+			if (k < 0 || lines[std::size_t(k)].who == Chatter::Who::kOwnFriend) Check(false, "personal lines need trust");
+			if (Chatter::Pick(true, 3, true, seed * 2654435761u, {}) >= 200) Check(false, "strangers have only the common lines");
+			const int f = Chatter::Pick(true, 3, true, seed * 2654435761u, {}, 0xEFF66);
+			if (f >= 0 && f < 200 && std::string(lines[std::size_t(f)].zh).find("{name}") != std::string::npos) Check(false, "the fan does not mock");
+		}
+		Check(Chatter::PickOwn(0, 5, {}, 0x17628) >= 200 && Chatter::PickOwn(0, 5, {}, 0x1A93A5) >= 200, "the other self, whichever body");
+		Check(std::string(lines[0].zh).starts_with("谁把三明治") && std::string(lines[199].zh).starts_with("今天{where}一切正常"), "the old table is where it was");
 	}
 
 	const fs::path dir = argc > 1 ? argv[1] : "feed-scratch";

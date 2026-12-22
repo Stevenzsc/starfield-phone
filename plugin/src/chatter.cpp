@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <utility>
 
 namespace Chatter
@@ -666,25 +667,694 @@ namespace Chatter
 				"If you pass through {where}, bring me something fresh. Fresh gossip will do.", {} },
 			{ Who::kAcquaintance, "今天{where}一切正常。我把这句话写下来，因为没人会相信。",
 				"Everything was normal in {where} today. I'm writing it down because nobody will believe me.", {} },
+
+			// what only one person would post; the last field is their base NPC
+			// Sarah Morgan
+			{ Who::kOwn, "今晚把跃迁航线重新算了两遍。第一遍已经对了，第二遍是为了睡得着。",
+				"Ran the grav jump numbers twice tonight. The first pass was right. The second was so I could sleep.",
+				{
+					{ "你该休息了。", "You should get some rest.",
+						"等下一颗星球的数据回来就休息。……好吧，现在就去。", "As soon as the next survey comes in. ...All right. Going now." },
+					{ "要不要算第三遍？", "Want to run them a third time?",
+						"别诱惑我。", "Don't tempt me." } },
+				0x005983 },
+			{ Who::kOwn, "在石缝里发现一株从没登记过的植物。没有名字，没有用途，只是活着。我蹲在那儿看了二十分钟。",
+				"Found a plant growing in a crack that isn't in any catalog. No name, no known use, simply alive. I sat with it for twenty minutes.",
+				{
+					{ "用你的名字命名吧。", "Name it after yourself.",
+						"绝对不行。不过我可以考虑用你的。它也长在不该长的地方。", "Absolutely not. I might consider yours, though. It also turns up where it shouldn't." },
+					{ "能吃吗？", "Can you eat it?",
+						"这正是我随队的原因：拦着你们。", "And this is why I come along: to stop you all." } },
+				0x005983 },
+			{ Who::kOwn, "当主席五年，学到一件事：会议超过一小时，讨论的就不是探索，是椅子。",
+				"Five years as chair taught me one thing: once a meeting runs past an hour, it's no longer about exploration. It's about the chairs.",
+				{},
+				0x005983 },
+			{ Who::kOwn, "服役时教官说，恐惧是数据，记下来，然后继续走。现在我还是这么做，只是走得慢一点，看得多一点。",
+				"An instructor in the Navy told me fear is data: note it and keep moving. I still do. I just move slower now, and look around more.",
+				{},
+				0x005983 },
+			{ Who::kOwn, "很多人问探索到底有什么用。我的回答一直是：去看看再问我。",
+				"People keep asking what exploration is for. My answer hasn't changed: go and look, then ask me again.",
+				{},
+				0x005983 },
+			{ Who::kOwn, "找到一段上学时乐队的录音。鼓手抢拍了。鼓手是我。这段录音不会公开。",
+				"Found a recording of my old school-days band. The drummer rushes. I was the drummer. It will not be shared.",
+				{
+					{ "求你放一下。", "Please play it.",
+						"等你把上次欠的考察报告交了再谈。", "We can discuss it once you hand in that survey report." },
+					{ "我会打鼓吗？教我。", "Teach me to drum.",
+						"第一课：别抢拍。我花了二十年才学会。", "Lesson one: don't rush. It took me twenty years." } },
+				0x005983 },
+			{ Who::kOwn, "今天有人称赞我“从不出错”。我列了张清单给他。他读到第二页就道歉了。",
+				"Someone said today that I never make mistakes. I gave them a list. They apologized around page two.",
+				{},
+				0x005983 },
+			{ Who::kOwnFriend, "{name}，你上次的野外记录写得很好。我没有当面说，所以写在这里。",
+				"{name}, your last field notes were very good. I didn't say so in person, so I'm saying it here.",
+				{},
+				0x005983 },
+			// Sam Coe
+			{ Who::kOwn, "科拉这周读完了四本书，还问我第三本里的天体物理推导对不对。我说看着挺对。她说不对。",
+				"Cora finished four books this week and asked if the astrophysics in the third one checks out. I said it looked fine. She said it wasn't.",
+				{
+					{ "她随你。", "She takes after you.",
+						"谢谢你撒谎。", "I appreciate the lie." },
+					{ "我下次再给她带几本。", "I'll bring her more books.",
+						"带重一点的。我想争取点时间。", "Bring thick ones. I need to buy some time." } },
+				0x005999 },
+			{ Who::kOwn, "阿基拉的老规矩：出门看墙，进门擦靴子。前半句是怕阿什塔，后半句是怕我爸。",
+				"Old Akila rule: check the wall going out, wipe your boots coming in. First part's for the ashta. Second part's for my father.",
+				{},
+				0x005999 },
+			{ Who::kOwn, "姓科尔有个坏处：每座雕像都在用我祖宗的眼神看我。",
+				"Trouble with being a Coe: every statue in town gives me my ancestor's disappointed look.",
+				{},
+				0x005999 },
+			{ Who::kOwn, "煮咖啡的正确方法：水烧开，粉放多，然后别听任何人的意见。",
+				"How to make coffee: boil the water, use too much coffee, ignore everybody's opinion.",
+				{
+					{ "你的咖啡能当燃料。", "Your coffee could fuel a ship.",
+						"试过。飞得还挺稳。", "Tried it. She flew pretty smooth." },
+					{ "给我也来一杯。", "Pour me one.",
+						"早倒好了。勺子还立在里面呢。", "Already did. The spoon's standing up in it." } },
+				0x005999 },
+			{ Who::kOwn, "当过游骑兵，也跑过不太合法的货。两边教我的是同一件事：先数清楚出口。",
+				"Been a Ranger, hauled a few things I shouldn't have. Both jobs taught me the same lesson: count the exits first.",
+				{},
+				0x005999 },
+			{ Who::kOwn, "今天的降落点没人来过。没有脚印，没有垃圾，没有信号。就冲这个，我能再飞四十年。",
+				"Nobody's ever set down where we did today. No tracks, no trash, no signal. That right there is worth another forty years of flying.",
+				{},
+				0x005999 },
+			{ Who::kOwn, "女儿问我以前是不是很酷。我说现在也很酷。她去问别人了。",
+				"My daughter asked if I used to be cool. I told her I still am. She went to get a second opinion.",
+				{
+					{ "你一直很酷。", "You're still cool.",
+						"截图了。今晚给她看。", "Saving that. She's seeing it tonight." },
+					{ "我站你女儿那边。", "I'm with your daughter.",
+						"这船上就没人站我这边。", "Nobody on this ship is ever on my side." } },
+				0x005999 },
+			{ Who::kOwn, "{name}，帽子我可以借你。枪不行，咖啡看情况。",
+				"{name}, you can borrow the hat. Not the rifle. The coffee, we'll see.",
+				{},
+				0x005999 },
+			// Andreja
+			{ Who::kOwn, "有人要我谈谈自己。我说我擅长安静。谈话就此结束。我认为很成功。",
+				"I was asked to speak about myself. I said that I am good at silence. The conversation ended there. I consider it a success.",
+				{
+					{ "你不说我也懂。", "I understand you anyway.",
+						"……是的。这正是我还在这里的原因之一。", "...Yes. It is one of the reasons I am still here." },
+					{ "那讲个笑话。", "Then tell a joke.",
+						"我刚才已经讲了。", "I just did." } },
+				0x0059A7 },
+			{ Who::kOwn, "你们把匕首叫做“备用武器”。我不明白这个说法。",
+				"You all call a knife a 'backup weapon'. I do not understand this expression.",
+				{},
+				0x0059A7 },
+			{ Who::kOwn, "地球人留下的歌里，有一半在唱想回家。我以为只有我会这样。",
+				"Half of the songs that Earth left behind are about wanting to go home. I had thought it was only me.",
+				{},
+				0x0059A7 },
+			{ Who::kOwn, "今天我练习了两个小时格斗，然后有人教我什么是“午睡”。两者都需要纪律。",
+				"I trained for two hours today. Then someone explained the 'nap' to me. Both require discipline.",
+				{},
+				0x0059A7 },
+			{ Who::kOwn, "在一个地方待久了，人们会开始记住你喝什么。我还不习惯。但我没有换饮料。",
+				"If one stays long enough, people begin to remember what one drinks. I am not used to it. But I have not changed my drink.",
+				{
+					{ "我也记住了。", "I remember it too.",
+						"我知道。昨天那杯是你放的。谢谢。", "I know. It was you who left the cup yesterday. Thank you." },
+					{ "要不要试点新的？", "Want to try something new?",
+						"不。让我先拥有一样旧的。", "No. Let me first have something old." } },
+				0x0059A7 },
+			{ Who::kOwn, "星空并不安静。只是大多数人没有等到它开口。",
+				"The stars are not silent. Most people simply do not wait long enough.",
+				{},
+				0x0059A7 },
+			{ Who::kOwnFriend, "有人问我是否信任船上的人。我睡觉时背对着门。这就是答案。",
+				"Someone asked whether I trust the people I travel with. I sleep with my back to the door. That is my answer.",
+				{},
+				0x0059A7 },
+			{ Who::kOwn, "{name}今天让我先走。我检查了三遍有没有陷阱。后来我明白了，那叫礼貌。",
+				"{name} let me go first today. I checked for traps three times. Then I understood that it was courtesy.",
+				{
+					{ "下次我走前面。", "I'll go first next time.",
+						"不必。我已经开始喜欢了。", "There is no need. I have begun to enjoy it." },
+					{ "那扇门真的有陷阱。", "That door did have a trap.",
+						"……我没有查到。请告诉我在哪里。现在。", "...I did not find it. Please show me where. Now." } },
+				0x0059A7 },
+			// Barrett
+			{ Who::kOwn, "科学进展：我按了那个按钮。科学退步：灯全灭了。总体来说，打平。",
+				"Scientific progress: I pressed the button. Scientific setback: no more lights. Overall, I'd call it even.",
+				{
+					{ "哪个按钮？", "Which button?",
+						"现在太黑，看不清。", "Too dark to tell now." },
+					{ "别再按了。", "Don't press it again.",
+						"可是科学要求可重复性啊！", "But science demands repeatability!" } },
+				0x005787 },
+			{ Who::kOwn, "我跟瓦斯科讲了个笑话。他说“已记录”。三天后他在走廊里说：“我明白了。”最漫长的包袱。",
+				"Told Vasco a joke. He said 'logged'. Three days later, in the hallway: 'I understand now.' Longest setup of my career.",
+				{},
+				0x005787 },
+			{ Who::kOwn, "奶酪、好星星、会听你讲完废话的朋友。人这一辈子要的真不多。",
+				"Cheese, a good sky, and a friend who lets you finish your rambling. A person doesn't need much more.",
+				{},
+				0x005787 },
+			{ Who::kOwn, "今天跟海盗聊了半小时，他最后决定转行种地。我没开枪，只是问他睡得好不好。",
+				"Talked to a pirate for half an hour. He's decided to try farming. I never fired a shot. I just asked how he'd been sleeping.",
+				{
+					{ "你应该收咨询费。", "You should charge for that.",
+						"他付了。用一颗土豆。首批收成。", "He paid. One potato. First harvest." },
+					{ "那我睡得好不好？", "Ask me how I sleep.",
+						"我听得见你半夜翻箱子。过来聊聊吧，土矿仔。", "I can hear you digging through crates at night. Come talk, Dusty." } },
+				0x005787 },
+			{ Who::kOwn, "我不害怕未知。好吧，有一点。但好奇心走得比较快，害怕总是追不上。",
+				"I'm not afraid of the unknown. Okay, a little. But curiosity walks faster, and fear never quite catches up.",
+				{},
+				0x005787 },
+			{ Who::kOwn, "修反应堆的诀窍：先安慰它，再安慰自己，最后看说明书。",
+				"The trick to fixing a reactor: comfort the reactor, comfort yourself, then read the manual.",
+				{},
+				0x005787 },
+			{ Who::kOwnFriend, "有些人走了以后，你会在每片陌生的天空下跟他说“你看”。我今天说了三次。",
+				"When someone's gone, you catch yourself saying 'look at that' to them under every new sky. I said it three times today.",
+				{
+					{ "他一定看到了。", "I'm sure he saw it.",
+						"我也这么想。谢谢你，土矿仔。", "I like to think so. Thank you, Dusty." },
+					{ "下次也喊我一起看。", "Call me over next time.",
+						"一言为定。带上奶酪。", "Deal. Bring cheese." } },
+				0x005787 },
+			{ Who::kOwn, "提醒大家：如果{name}说“这里很安全”，请先系好安全带，再微笑点头。",
+				"A reminder: when {name} says 'it's perfectly safe', buckle up first, then smile and nod.",
+				{},
+				0x005787 },
+			// Lin
+			{ Who::kOwn, "矿工守则第一条：先查支架，再谈感情。第二条同上。",
+				"Miner's rule one: check the supports, then talk about your feelings. Rule two: see rule one.",
+				{},
+				0x005638 },
+			{ Who::kOwn, "靴子里有灰，口袋里有信用币，今天就算没白过。",
+				"Dust in my boots, credits in my pocket. That's a day's work.",
+				{
+					{ "歇一天吧。", "Take a day off.",
+						"歇过一次。无聊。", "Tried that once. Boring." },
+					{ "还缺人手吗？", "Need another pair of hands?",
+						"你？先学会轻拿轻放，新来的。", "Yours? Learn to put things down gently first, dusty." } },
+				0x005638 },
+			{ Who::kOwn, "海勒以前总把石头塞进船员的储物柜。我让他清出来，他说它们有名字。",
+				"Heller used to fill the crew lockers with rocks. I told him to clear them out. He said they had names.",
+				{},
+				0x005638 },
+			// Heller
+			{ Who::kOwn, "今天捡到一块带条纹的玄武岩。条纹！别人看到石头，我看到四亿年的八卦。",
+				"Picked up a banded basalt today. Banded! You see a rock, I see four hundred million years of gossip.",
+				{
+					{ "给我看看。", "Show me.",
+						"来我铺位，带手电。准备好待一个小时。", "My bunk, bring a flashlight. Clear your next hour." },
+					{ "它只是石头。", "It's just a rock.",
+						"别听他的，条纹。", "Don't listen to them, Stripes." } },
+				0x00563A },
+			{ Who::kOwn, "土卫六长大的好处：别人说“今天有点冷”，你可以笑一整天。",
+				"The good part of growing up on Titan: someone says 'chilly today' and you get to laugh till dinner.",
+				{},
+				0x00563A },
+			{ Who::kOwn, "给我妈发了条消息，说一切都好，没有爆炸。严格来说第二句是昨天的事。",
+				"Messaged my mom that everything's fine and nothing exploded. Technically the second part was true yesterday.",
+				{},
+				0x00563A },
+			// Adoring Fan
+			{ Who::kOwn, "今天{name}看了我一眼！零点八秒！比上周整整长了零点二秒！",
+				"{name} looked at me today! Zero point eight seconds! That's a full zero point two longer than last week!",
+				{
+					{ "我只是在看墙。", "I was looking at the wall.",
+						"多么幸运的墙！我每天都会擦它！", "What a lucky wall! I shall polish it daily!" },
+					{ "继续保持。", "Keep it up.",
+						"保持什么？！不重要！我会保持一切！", "Keep what up?! It doesn't matter! I'll keep up everything!" } },
+				0x0EFF66 },
+			{ Who::kOwn, "《{name}传》第十四卷动笔了。本卷内容：早餐。",
+				"Work has begun on volume fourteen of the {name} chronicles. Subject of this volume: breakfast.",
+				{},
+				0x0EFF66 },
+			{ Who::kOwn, "有人问我有没有自己的爱好。当然有！仰慕！还有洗头发。",
+				"Someone asked if I have hobbies of my own. Of course! Admiring! Also, hair care.",
+				{},
+				0x0EFF66 },
+			// Amelia Earhart
+			{ Who::kOwn, "天哪，今天的日落有两个太阳！我差点忘了自己还握着操纵杆。",
+				"Gosh, two suns in one sunset today! I nearly forgot I was holding the stick.",
+				{
+					{ "下次让我开。", "Let me fly next time.",
+						"行，船长。不过日落时段归我。", "Sure, Captain. But sunsets are mine." },
+					{ "专心开船。", "Eyes on the controls.",
+						"一只眼睛看着呢！", "One of them was!" } },
+				0x299F6F },
+			{ Who::kOwn, "旧式飞机只有几块仪表和一副好胆量。现在仪表多了几百块，胆量还是得自带。",
+				"The old planes had a few gauges and a lot of nerve. Now there are hundreds of gauges. You still bring your own nerve.",
+				{},
+				0x299F6F },
+			{ Who::kOwn, "要是哪天我先踏上一颗没人去过的星球，名字早就想好了。保密！",
+				"If I'm ever first to set foot on a new world, I've got the name picked out. It's a secret!",
+				{},
+				0x299F6F },
+			// Andromeda Kepler
+			{ Who::kOwn, "古人看着星星问命运，我们飞到星星旁边，问的还是同一个问题。",
+				"The ancients looked up at the stars and asked about fate. We fly right up to them and ask the same thing.",
+				{
+					{ "你找到答案了吗？", "Have you found the answer?",
+						"找到了一个更好的问题。对学者来说，这就算收获。", "I found a better question. For a scholar, that counts." },
+					{ "我不信命运。", "I don't believe in fate.",
+						"那么你会写进第三章：反方意见。", "Then you belong in chapter three: the counterargument." } },
+				0x16B3D3 },
+			{ Who::kOwn, "书稿又删掉一页。原稿写的是“必然”，我改成了“也许”。整章都变好了。",
+				"Cut another page of the manuscript. I had written 'inevitably'. I changed it to 'perhaps'. The whole chapter improved.",
+				{},
+				0x16B3D3 },
+			{ Who::kOwn, "退休计划：回阿瓦隆，一间书房，一扇朝东的窗。但不是今年。",
+				"Retirement plan: Avalon, a study, one window facing east. Not this year, though.",
+				{},
+				0x16B3D3 },
+			// Autumn MacMillan
+			{ Who::kOwn, "在飞船上长大的人，落地第一晚永远睡不好。太安静了，没有引擎哄你。",
+				"Grow up on a ship and your first night planetside is always lousy. Too quiet. No engine to sing you to sleep.",
+				{},
+				0x27AB15 },
+			{ Who::kOwn, "今天有人在航道上抢道，我只是礼貌地亮了一下游骑兵徽章。他把道让出来了，还让出了旁边两条。",
+				"Somebody cut us off in the spacelane, so I politely flashed the Ranger badge. They gave us the lane. And the two next to it.",
+				{
+					{ "滥用职权。", "That's abuse of power.",
+						"这叫航道安全，菜鸟。", "It's called spacelane safety, rookie." },
+					{ "徽章借我用用。", "Can I borrow the badge?",
+						"想都别想，菜鸟。", "Not a chance, rookie." } },
+				0x27AB15 },
+			{ Who::kOwn, "带新人的规矩：宁可让他抱怨训练太长，也别让他太早进驾驶舱。这条是我用教训换来的。",
+				"My rule for new pilots: better they gripe about too much training than climb in the cockpit too soon. I learned that one the hard way.",
+				{},
+				0x27AB15 },
+			// Betty Howser
+			{ Who::kOwn, "有人在酒吧问我是不是退休了。我问他是不是想当最后一单。他请我喝了酒。",
+				"Guy at the bar asked if I'd retired. I asked if he wanted to be my last job. He bought me a drink.",
+				{},
+				0x14E865 },
+			{ Who::kOwn, "干这行能活到我这岁数，靠的不是枪法，是脾气差。没人想靠近。",
+				"You don't get to my age in this business by being a good shot. You get there by being unpleasant. Nobody wants to come close.",
+				{
+					{ "我觉得你人挺好。", "I think you're nice.",
+						"再说一遍，我就从你工资里扣子弹钱。", "Say that again and the bullets come out of your pay." },
+					{ "这倒是真的。", "That checks out.",
+						"总算有个说实话的，孩子。", "Finally, some honesty, kid." } },
+				0x14E865 },
+			{ Who::kOwn, "好船跟好搭档一样：会漏油，会骂人，但从来不丢下你。敬好运小露。",
+				"A good ship's like a good partner. She leaks, she complains, and she never leaves you behind. Here's to Lucky Lu.",
+				{},
+				0x14E865 },
+			// Dani Garcia
+			{ Who::kOwn, "企业说神经增幅器能让人更聪明。那为什么他们的密码还是产品名加生日？",
+				"The corporations say neuroamps make you smarter. So why are their passwords still the product name plus a birthday?",
+				{
+					{ "你怎么知道的？", "How do you know that?",
+						"理论研究。纯理论。别截图。", "Theoretical research. Purely theoretical. Don't save this." },
+					{ "我得去改个密码。", "I need to change a password.",
+						"已经太晚了，不过精神可嘉。", "Too late, but I admire the spirit." } },
+				0x1CDAFD },
+			{ Who::kOwn, "爸妈寄来一张豪华邮轮的船票，附言“回家吧”。我把票卖了，买了一箱旧电路板。",
+				"My parents sent a luxury liner ticket with a note: 'come home'. I sold it and bought a crate of old circuit boards.",
+				{},
+				0x1CDAFD },
+			{ Who::kOwn, "关于我在研究什么：什么都没研究。谢谢关心。请不要再问那台腿很长的东西。",
+				"About what I'm researching: nothing. Thanks for asking. Please stop asking about the thing with the long legs.",
+				{},
+				0x1CDAFD },
+			// Erick von Price
+			{ Who::kOwn, "今、今天的降落是我自己完成的！没人尖叫！好吧，我叫了一声。",
+				"I d-did today's landing all by myself! Nobody screamed! Okay, I screamed once.",
+				{
+					{ "降得很漂亮。", "It was a great landing.",
+						"真、真的吗？我要告诉我爸们！", "R-really? I'm telling my dads!" },
+					{ "下次别叫。", "No screaming next time.",
+						"我尽量小声一点。", "I'll t-try to do it quietly." } },
+				0x255D1D },
+			{ Who::kOwn, "老毛病：雷达上一有光点，我就开始数逃生舱。今天那个光点是颗小行星。它很友好。",
+				"Old habit: a blip on the scanner and I start counting escape pods. Today's blip was an asteroid. It was very polite.",
+				{},
+				0x255D1D },
+			{ Who::kOwn, "总有一天我要开着自己的船降落在阿基拉的停机坪上，看我爸们的表情。先攒钱。先攒胆子。",
+				"Someday I'm setting my own ship down at the Akila spaceport just to see my dads' faces. First, save credits. First-first, save courage.",
+				{},
+				0x255D1D },
+			// Ezekiel
+			{ Who::kOwn, "今天对着舷窗祷告时，一颗流星划过去。我姐姐以前会说，那叫回信。",
+				"A meteor went by while I was praying at the viewport. My sister would have called that a reply.",
+				{},
+				0x17A867 },
+			{ Who::kOwn, "船上有人问信仰有什么用。我说，它不修引擎，但修引擎的人会用得上。",
+				"Someone on the ship asked what faith is good for. I said it won't fix the engine, but it helps whoever's fixing it.",
+				{
+					{ "说得好。", "Well said.",
+						"是埃米琳说得好。我只是记住了。", "Emmeline said it well. I only remembered it." },
+					{ "我修引擎靠扳手。", "I use a wrench.",
+						"扳手也是被创造出来的，船长。", "A wrench was created too, Captain." } },
+				0x17A867 },
+			{ Who::kOwn, "很多年我都不敢再上飞船。现在每晚都在星星中间睡着。人是会变的，慢慢来。",
+				"For years I couldn't bring myself to board a ship. Now I fall asleep among the stars every night. People change. Give it time.",
+				{},
+				0x17A867 },
+			// Gideon Aker
+			{ Who::kOwn, "三个女儿轮流问我：“爸爸，你见到外星人了吗？”见到了。它吃了我的午饭。",
+				"My kids take turns asking: 'Dad, did you see an alien?' I did. It ate my lunch.",
+				{
+					{ "告诉他们它很可爱。", "Tell them it was cute.",
+						"说了。现在她们想养一只。谢谢你啊。", "Did that. Now they want one. Thanks a lot." },
+					{ "我分你一半午饭。", "You can have half of mine.",
+						"你是好人，船长。别让凯琳达知道我又没带饭。", "You're good people, Captain. Don't tell Kalinda I forgot mine again." } },
+				0x014E5B },
+			{ Who::kOwn, "在深井区住过的人都会一样本事：五个人在一间屋里走动，谁也不撞谁。飞船厨房对我来说就是豪宅。",
+				"Live in the Well and you learn how to move a whole family around one room without a collision. This ship's galley is a mansion to me.",
+				{},
+				0x014E5B },
+			{ Who::kOwn, "别欠贸易管理局的钱。他们的微笑是按日计息的。",
+				"Never owe the Trade Authority money. Even their smiles charge daily interest.",
+				{},
+				0x014E5B },
+			// Hadrian
+			{ Who::kOwn, "今日观察记录：一只三米长的捕食者，对我的样本箱表现出浓厚兴趣。对我更浓。",
+				"Field log: one predator, three meters long, showed great interest in my sample case. Greater interest in me.",
+				{
+					{ "你没事吧？", "Are you all right?",
+						"没事。它的唾液样本也没事。绝佳的一天。", "I'm fine. So is the saliva sample. Excellent day." },
+					{ "你应该跑。", "You should have run.",
+						"跑会触发追逐本能。站着不动只是让它困惑。大多数时候。", "Running triggers the chase instinct. Standing still merely confuses it. Usually." } },
+				0x29C17F },
+			{ Who::kOwn, "珀西瓦里来信问我有没有按时吃饭。信的附件是十四篇论文。典型的关心。",
+				"Percival wrote to ask whether I'm eating properly. Attached: fourteen papers. That is how he worries.",
+				{},
+				0x29C17F },
+			{ Who::kOwn, "战争故事没有好听的，只有讲故事的人还在。别的我不想多说。",
+				"There are no good war stories. Only people still around to tell them. I'll leave it at that.",
+				{},
+				0x29C17F },
+			// Jessamine Griffin
+			{ Who::kOwn, "声明：今天丢东西的那位先生，我只是帮你检查了口袋的安全性。结论：很差。",
+				"Statement for the gentleman missing a few items: I was testing your pocket security. The result was poor.",
+				{
+					{ "还给人家。", "Give it back.",
+						"还了呀！大部分。钱包特别空，我还倒贴了五块。", "I did! Mostly. The wallet was so empty I put five credits in." },
+					{ "五五分成。", "Fifty-fifty.",
+						"我就知道跟对了船长。", "I knew I picked the right captain." } },
+				0x1D8990 },
+			{ Who::kOwn, "加加林着陆点的孩子学会的第一句话不是“妈妈”，是“不是我”。",
+				"First words of a Gagarin street kid aren't 'mama'. They're 'wasn't me'.",
+				{},
+				0x1D8990 },
+			{ Who::kOwn, "走私课堂：最好的藏货地点，是写着“脏衣服”的箱子。没有哪个安检员领那么高的工资。",
+				"Smuggling class: the best hiding place is a crate marked 'dirty laundry'. No inspector gets paid enough.",
+				{},
+				0x1D8990 },
+			// Lyle Brewer
+			{ Who::kOwn, "我爸说农活能磨炼性格。我性格磨得太好了，所以离家去开飞船。",
+				"My old man says farm work builds character. Built mine so well I left to go live on a ship.",
+				{},
+				0x1C50E1 },
+			{ Who::kOwn, "今晚在酒吧讲了阿基拉阿什塔的故事。上回是一头，今天是四头。观众很满意，阿什塔没意见。",
+				"Told the ashta story at the bar tonight. Last time there was one. Tonight there were four. Crowd loved it. The ashta didn't object.",
+				{
+					{ "到底有几头？", "How many were there really?",
+						"半头。它在睡觉。这事你知我知，老板。", "Half of one. It was asleep. That stays between us, boss." },
+					{ "下次说是我打的。", "Say I shot them next time.",
+						"行，你打两头，我负责好看。", "Deal. You shoot two, I'll handle looking good." } },
+				0x1C50E1 },
+			{ Who::kOwn, "洗了头，刮了脸，换了衬衫。船上没有人注意到。这就是太空的残酷。",
+				"Washed my hair, shaved, put on the good shirt. Nobody on board noticed. Space is cruel.",
+				{},
+				0x1C50E1 },
+			// Marika Boros
+			{ Who::kOwn, "霍普镇的广告牌写着“一起创造未来”。我在那儿长大，未来一直是按小时计薪的。",
+				"HopeTown's billboards say 'Building the future together'. I grew up there. The future was paid by the hour.",
+				{},
+				0x0143A0 },
+			{ Who::kOwn, "自由星系联盟说人人自由，联殖说人人安全。我两边都干过，建议先问问住在底层的人。",
+				"The Freestar Collective says everyone's free. The UC says everyone's safe. I've worked for both. Ask the people at the bottom first.",
+				{
+					{ "那你信什么？", "So what do you believe in?",
+						"信眼前这船人。不大，但说话算数。", "This crew. It's small, but it keeps its word." },
+					{ "我们能改变点什么。", "We can change some of it.",
+						"所以我才上船。别让我后悔。", "That's why I signed on. Don't make me regret it." } },
+				0x0143A0 },
+			{ Who::kOwn, "今天给一个小镇送了三箱药，没收钱。账本上写的是“运输损耗”。别举报我。",
+				"Dropped three crates of meds at a settlement today. No charge. The ledger says 'lost in transit'. Don't report me.",
+				{},
+				0x0143A0 },
+			// Mathis Castillo
+			{ Who::kOwn, "我坐过两座监狱，评分如下：霓虹城三星，伙食还行。阿基拉一星，看守连笑话都不听。",
+				"Reviews of prisons I've stayed in. Neon: three stars, food's okay. Akila: one star, guards don't even laugh at jokes.",
+				{
+					{ "别再去评第三座了。", "Don't review a third.",
+						"那得看你开船的水平。", "That depends on your flying." },
+					{ "你会说笑话？", "You tell jokes?",
+						"有一个。结尾是我揍你。", "I got one. It ends with me punching you." } },
+				0x018947 },
+			{ Who::kOwn, "谁动了我的酒。我不是在问，我是在给你时间跑。",
+				"Someone touched my bottle. I'm not asking who. I'm giving you a head start.",
+				{},
+				0x018947 },
+			{ Who::kOwn, "有人说我脾气不好。那家伙现在脾气可好了。",
+				"Somebody said I got a bad temper. He's real calm now.",
+				{},
+				0x018947 },
+			// Mickey Caviar
+			{ Who::kOwn, "厨房三大罪：不尝就加盐，边煮边走神，把块餐叫做“食材”。",
+				"Three kitchen sins: salting before tasting, wandering off mid-simmer, and calling Chunks an 'ingredient'.",
+				{
+					{ "块餐挺好吃的。", "Chunks are pretty good.",
+						"把围裙放下，慢慢走出我的厨房。", "Put down the apron and back slowly out of my kitchen." },
+					{ "今晚吃什么？", "What's for dinner?",
+						"奶奶的配方，真番茄，一颗。准备好流泪吧，老板。", "Grandma's recipe. One real tomato. Get ready to cry, boss." } },
+				0x16D16D },
+			{ Who::kOwn, "奶奶说过：贵餐厅卖的是盘子，家里做的才是饭。我当美食评论家这么多年，她一直是对的。",
+				"Grandma used to say fancy restaurants sell you the plate; home sells you the meal. All my years as a food critic, and she's still right.",
+				{},
+				0x16D16D },
+			{ Who::kOwn, "有人认出我，问能不能签个名。我签在了食谱背面。正面是：少放盐。",
+				"Got recognized today. They wanted an autograph. I signed the back of a recipe. The front says: less salt.",
+				{},
+				0x16D16D },
+			// Moara Otero
+			{ Who::kOwn, "先锋队开了十五年船，得出一个结论：海盗的飞行技术跟他们的借口一样烂。",
+				"Fifteen years flying with the Vanguard and my conclusion is this: pirates fly as badly as they lie.",
+				{
+					{ "有没有例外？", "Any exceptions?",
+						"有一个。他现在给我修船。", "One. He fixes my ship now." },
+					{ "你在吹牛。", "You're bragging.",
+						"陈述战绩不叫吹牛，船长。", "Reading out the record isn't bragging, Captain." } },
+				0x015DF3 },
+			{ Who::kOwn, "有人雇杀手来找我。说实话，有点受宠若惊。上次有人为我花这么多钱，还是结婚的时候。",
+				"Somebody hired pros to come after me. Honestly, I'm flattered. Last time anyone spent that much on me, I was getting married.",
+				{},
+				0x015DF3 },
+			{ Who::kOwn, "给年轻飞行员的建议：航线可以重飞，孩子的生日不能。",
+				"Advice to young pilots: you can refly a route. You can't refly your kid's birthday.",
+				{},
+				0x015DF3 },
+			// Omari Hassan
+			{ Who::kOwn, "父亲教我：拧螺丝要用手腕，不用脾气。我教给了船上的每个人。只有扳手听进去了。",
+				"My father taught me to turn a bolt with the wrist, not the temper. I've taught everyone aboard. Only the wrench listened.",
+				{
+					{ "我也在听。", "I was listening.",
+						"那就请您别再踹反应堆了，船长。", "Then please stop kicking the reactor, Captain." },
+					{ "踹一脚也管用。", "Kicking works too.",
+						"……它是会记仇的，船长。", "...It does hold grudges, Captain." } },
+				0x1593FC },
+			{ Who::kOwn, "娜迪娅发来阿基拉的日出。我回了她一片星云。她说我赢了，但她的更暖和。",
+				"Nadiya sent me the sunrise over Akila. I sent her a nebula. She says I win, but hers is warmer.",
+				{},
+				0x1593FC },
+			{ Who::kOwn, "将来的修理铺招牌我画好了，上面是父亲的名字。店面还没有，不过招牌很漂亮。",
+				"I've drawn the sign for my repair shop, with my father's name on it. There's no shop yet. The sign is beautiful, though.",
+				{},
+				0x1593FC },
+			// the other player
+			{ Who::kOwn, "跟自己同船的坏处：没人的笑话是新的。好处：总有人笑。",
+				"Downside of crewing with yourself: no joke is ever new. Upside: somebody always laughs.",
+				{},
+				0x017627 },
+			{ Who::kOwn, "今天和{name}同时伸手拿最后一块三明治。我们对视了很久。我知道你在想什么，因为我也在想。",
+				"{name} and I reached for the last sandwich at the same time. Long stare. I know what you were thinking. I was thinking it too.",
+				{
+					{ "一人一半。", "Split it.",
+						"我就知道你会这么说。", "I knew you'd say that." },
+					{ "我是船长。", "I'm the captain.",
+						"严格来说，我也差一点是。", "Technically, I almost was too." } },
+				0x017627 },
+			{ Who::kOwn, "有时候会想，要是那天在矿里先伸手的是我会怎样。然后看看你的日程表，就不想了。",
+				"Sometimes I wonder what if I'd been the one to reach out first, down in that mine. Then I see your schedule and stop wondering.",
+				{},
+				0x017627 },
+			// Rafael Aguerro
+			{ Who::kOwn, "把船上每一处焊缝都检查了一遍。没有问题。我又检查了一遍。工程师的失眠也算产能。",
+				"Inspected every weld on the ship. No problems. Then I did it again. An engineer's insomnia is still productivity.",
+				{
+					{ "你该睡一觉。", "You need sleep.",
+						"会的，船长。走廊的灯留着就好。", "I will, Captain. Just leave the hallway light on." },
+					{ "谢谢你，拉斐尔。", "Thank you, Rafael.",
+						"有人可以谢，有船可以修。这样很好。", "Someone to thank me, something to fix. That's good." } },
+				0x27E28D },
+			{ Who::kOwn, "小时候我把家里的钟拆了，装回去多出两个零件。钟走得更准了。至今没想通。",
+				"As a boy I took apart the family clock. Two parts were left over when I was done. It kept better time. I still don't know why.",
+				{},
+				0x27E28D },
+			{ Who::kOwn, "实验守则应该加一条：如果结果好得不像真的，先离它远一点。",
+				"Lab safety needs one more rule: if the result looks too good to be true, step away from it first.",
+				{},
+				0x27E28D },
+			// Rosie Tannehill
+			{ Who::kOwn, "医嘱提醒：“只是擦伤”不是诊断，是借口。请来医务舱。",
+				"Doctor's note: 'it's just a scratch' isn't a diagnosis, it's an excuse. Come to the med bay.",
+				{
+					{ "真的只是擦伤。", "It really is a scratch.",
+						"船长，擦伤不会发光！", "Captain, scratches don't glow!" },
+					{ "马上来。", "On my way.",
+						"太好了！我会给您留一颗糖。", "Wonderful! I'll save you a lollipop." } },
+				0x1D635D },
+			{ Who::kOwn, "今天飞船晃得厉害。我一边晕船一边给别人治晕船。职业素养！",
+				"Rough flight today. I treated someone's motion sickness while having motion sickness. Professionalism!",
+				{},
+				0x1D635D },
+			{ Who::kOwn, "给爸妈写了封长信，讲了我们见过的每一颗星球。妈妈只回了一句：吃饱了吗？",
+				"Wrote my parents a long letter about every planet we've seen. Mom wrote back one line: are you eating enough?",
+				{},
+				0x1D635D },
+			// Simeon Bankowski
+			{ Who::kOwn, "在武器测试部上班的日常：“应该是安全的。”说这话的人站在防爆玻璃后面。我站在前面。",
+				"A day in weapons testing: 'It should be safe.' The person saying it stood behind blast glass. I stood in front.",
+				{
+					{ "你还留着眉毛。", "You kept your eyebrows.",
+						"这是第三副。", "Third pair." },
+					{ "想念那份工作吗？", "Do you miss it?",
+						"想念预算，不想念急诊室。", "I miss the budget. Not the emergency room." } },
+				0x014E58 },
+			{ Who::kOwn, "狙击手的耐心是练出来的：我妈让我等全家到齐才能动筷子。我有两个兄弟姐妹，都爱迟到。",
+				"People ask where a sniper learns patience. My mom made us wait for the whole family before eating. Both my siblings are always late.",
+				{},
+				0x014E58 },
+			{ Who::kOwn, "班科夫斯基家的聚餐：一个聊外交，一个聊外星虫子，我聊弹道。甜点时大家都不说话了。这叫家庭和睦。",
+				"Bankowski family dinner: one talks diplomacy, one talks alien bugs, I talk ballistics. By dessert nobody's talking. That's harmony.",
+				{},
+				0x014E58 },
+			// Sophia Grace
+			{ Who::kOwn, "旅行指南读了两百页，今天终于到了一个指南上没写的地方。我自己写了一页。",
+				"After two hundred pages of travel guides, I finally went somewhere that isn't in them. So I wrote my own page.",
+				{
+					{ "写了什么？", "What does it say?",
+						"“没有霓虹灯。能看见星星。五颗星。”", "'No neon signs. You can see the stars. Five stars.'" },
+					{ "下一站你来选。", "You pick the next stop.",
+						"真的？！等等，我有张清单。很长。", "Really?! Hold on, I have a list. It's long." } },
+				0x147958 },
+			{ Who::kOwn, "在潮落区，晚上听到脚步声要躲起来。在船上，那只是有人去偷吃夜宵。我还在习惯。",
+				"In Ebbside, footsteps at night meant hide. On this ship it's just someone raiding the galley. Still getting used to it.",
+				{},
+				0x147958 },
+			{ Who::kOwn, "第一次摸到真正的土。不是花盆里的，是一整颗星球的。我装了一小瓶。",
+				"Touched real dirt for the first time. Not from a flowerpot. A whole planet of it. I kept a little jar.",
+				{},
+				0x147958 },
 		};
 		return t;
 	}
 
 	bool CanReply(const Line& a_line) { return a_line.replies[0].zh != nullptr; }
 
-	int Pick(bool a_crew, int a_level, bool a_hasWhere, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used)
+	namespace
 	{
-		const auto&              lines = Lines();
-		std::vector<std::size_t> age(lines.size(), a_used.size());  // posts since the line was used (never: the most)
-		for (std::size_t i = a_used.size(); i-- > 0;) {
-			if (a_used[i] < age.size()) age[a_used[i]] = i;
+		constexpr std::uint32_t kAdoringFan = 0x0EFF66;
+		// the player's other self is one of three NPCs, by body
+		std::uint32_t Voice(std::uint32_t a_npc) { return a_npc == 0x017628 || a_npc == 0x1A93A5 ? 0x017627 : a_npc; }
+
+		constexpr std::size_t   kOwnRest = 30;  // posts before a line of one's own comes back
+
+		// lines for everybody that a serious person could say too (indexes never change, see chatter.h)
+		constexpr std::uint32_t kSober[] = { 2, 13, 23, 24, 31, 36, 37, 45, 54, 61, 71, 73, 74, 80, 81, 86, 92, 95, 99, 106, 107, 108, 119, 133,
+			158, 161, 162, 163, 164, 167, 168, 171, 173 };
+
+		// posts since each line was used (never: the most)
+		std::vector<std::size_t> Ages(const std::vector<std::uint32_t>& a_used)
+		{
+			std::vector<std::size_t> age(Lines().size(), a_used.size());
+			for (std::size_t i = a_used.size(); i-- > 0;) {
+				if (a_used[i] < age.size()) age[a_used[i]] = i;
+			}
+			return age;
 		}
+
+		int Choose(std::vector<int> a_pick, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used)
+		{
+			const auto& lines = Lines();
+			bool        due = a_used.size() >= 2;
+			for (std::size_t i = 0; i < 2 && i < a_used.size(); ++i) {
+				if (a_used[i] < lines.size() && CanReply(lines[a_used[i]])) due = false;
+			}
+			if (due) {
+				std::vector<int> replyable;
+				for (const int i : a_pick) {
+					if (CanReply(lines[std::size_t(i)])) replyable.push_back(i);
+				}
+				if (!replyable.empty()) a_pick = std::move(replyable);
+			}
+			return a_pick.empty() ? -1 : a_pick[a_seed % a_pick.size()];
+		}
+	}
+
+	bool Serious(std::uint32_t a_npc)
+	{
+		switch (a_npc) {
+		case 0x005983:  // Sarah Morgan
+		case 0x0059A7:  // Andreja
+		case 0x005638:  // Lin
+		case 0x0143A0:  // Marika Boros
+		case 0x018947:  // Mathis Castillo
+		case 0x14E865:  // Betty Howser
+		case 0x1593FC:  // Omari Hassan
+		case 0x16B3D3:  // Andromeda Kepler
+		case 0x17A867:  // Ezekiel
+		case 0x27E28D:  // Rafael Aguerro
+		case 0x29C17F:  // Hadrian
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	int PickOwn(int a_level, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used, std::uint32_t a_npc)
+	{
+		if (!a_npc) return -1;
+		a_npc = Voice(a_npc);
+		const auto&      lines = Lines();
+		const auto       age = Ages(a_used);
+		std::vector<int> pick;
+		for (std::size_t i = 0; i < lines.size(); ++i) {
+			const auto& l = lines[i];
+			if (l.npc != a_npc || (l.who == Who::kOwnFriend && a_level < 1)) continue;
+			const bool never = std::find(a_used.begin(), a_used.end(), std::uint32_t(i)) == a_used.end();
+			if (never || age[i] >= kOwnRest) pick.push_back(int(i));
+		}
+		return Choose(std::move(pick), a_seed, a_used);
+	}
+
+	int Pick(bool a_crew, int a_level, bool a_hasWhere, std::uint32_t a_seed, const std::vector<std::uint32_t>& a_used, std::uint32_t a_npc)
+	{
+		if ((a_seed >> 8) % 3 != 0) {
+			if (const int own = PickOwn(a_level, a_seed, a_used, a_npc); own >= 0) return own;
+		}
+		const auto& lines = Lines();
+		const auto  age = Ages(a_used);
+		const bool  serious = Serious(a_npc);
 		std::vector<int> pick;  // the lines unused for the longest time
 		std::size_t      oldest = 0;
 		for (std::size_t i = 0; i < lines.size(); ++i) {
 			const auto& l = lines[i];
 			const bool  fits = l.who == Who::kAnyone || (l.who == Who::kCrew && a_crew) || (l.who == Who::kClose && a_crew && a_level >= 2) ||
 			                  (l.who == Who::kAcquaintance && !a_crew);
+			if (serious && std::find(std::begin(kSober), std::end(kSober), std::uint32_t(i)) == std::end(kSober)) continue;
+			if (a_npc == kAdoringFan && std::strstr(l.zh, "{name}")) continue;
 			if (!fits || (!a_hasWhere && std::strstr(l.zh, "{where}"))) continue;
 			if (pick.empty() || age[i] > oldest) {
 				pick.clear();
@@ -692,18 +1362,7 @@ namespace Chatter
 			}
 			if (age[i] == oldest) pick.push_back(int(i));
 		}
-		bool due = a_used.size() >= 2;
-		for (std::size_t i = 0; i < 2 && i < a_used.size(); ++i) {
-			if (a_used[i] < lines.size() && CanReply(lines[a_used[i]])) due = false;
-		}
-		if (due) {
-			std::vector<int> replyable;
-			for (const int i : pick) {
-				if (CanReply(lines[std::size_t(i)])) replyable.push_back(i);
-			}
-			if (!replyable.empty()) pick = std::move(replyable);
-		}
-		return pick.empty() ? -1 : pick[a_seed % pick.size()];
+		return Choose(std::move(pick), a_seed, a_used);
 	}
 
 	double AnswerDelay(std::uint64_t a_n)
