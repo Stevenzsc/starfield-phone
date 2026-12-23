@@ -239,7 +239,13 @@ namespace
 			for (int i = 0; i < int(found.size()); ++i) {
 				if (found[std::size_t(i)] == e) m_padSel = kPadKeys + i;
 			}
-			m_openPad = true;
+			if (OS::Shown() == this) {  // open already: Launch would not come through OnOpen
+				HangUp();
+				ResetNav();
+				Push(kPad);
+			} else {
+				m_openPad = true;
+			}
 			OS::Launch(*this);
 			OS::Invalidate();
 			return true;
