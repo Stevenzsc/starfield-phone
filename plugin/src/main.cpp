@@ -1375,6 +1375,7 @@ namespace
 				if (quit && a_event.status == St::kBegin && !g_noWorld.exchange(true)) {
 					// the world goes away after this save: drop our scene references now, like at a load's Begin, and
 					// close the phone (HandleLoad); a save made with the phone out is recovered after the next load
+					Stats::DialDropQuests();
 					REX::INFO("saveload: save and quit; phone work stops until a save is loaded");
 					Screen::SetActive(false);
 					Camera::SetActive(false);
@@ -1696,7 +1697,6 @@ namespace
 		StateTick();  // per-save phone state: before anything reads or writes the character folder
 		if (g_noWorld) {
 			Call::Stop();
-			Stats::DialDropQuests();
 			return;  // save and quit: the world is being torn down (see g_noWorld); keys and feeds wait for a load
 		}
 		CheckBlackScreen();

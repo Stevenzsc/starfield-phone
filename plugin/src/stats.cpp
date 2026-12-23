@@ -1374,9 +1374,9 @@ namespace
 				const auto&              call = e.chapters[std::size_t(g_dialChapter)].name;
 				std::vector<std::string> flags;
 				std::set_difference(r.flags.begin(), r.flags.end(), g_dialFlags.begin(), g_dialFlags.end(), std::back_inserter(flags));
-				QuestEvent(e, call, "heard", flags);
-				// not a second time before the quest says so
+				// not a second time before the quest says so (it may in its answer to the event)
 				if (Dial::Quest q; Dial::QuestOf(e.key, q) && q.call == call) q.call.clear(), Dial::SetQuest(e.key, std::move(q));
+				QuestEvent(e, call, "heard", flags);
 			}
 			REX::INFO("dial: chapter {} of {:08X} heard", g_dialChapter, r.id);
 			g_dialChapter = -1;
