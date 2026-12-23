@@ -472,7 +472,7 @@ namespace
 					ct.dead ? kDim : (ct.distance >= 0 ? kStripe[3] : kPanel));
 				const int tx = ax + av + inner;
 				Text(c, tx, y + int(H * 0.008f), Fit(ct.name, f, c.w - pad - inner - tx).c_str(), f, fg);
-				const std::string where = ct.dead ? Tr("已阵亡") : ct.wants ? Tr("想和你当面谈谈") : ct.where;
+				const std::string where = ct.dead ? Tr("已阵亡") : ct.wants ? Tr("想和你当面谈谈") : ct.talk && !ct.reach ? Tr("超出通话范围：") + ct.where : ct.where;
 				Text(c, tx, y + int(H * 0.008f) + int(f * 1.35f), Fit(where, sf, c.w - pad - inner - tx).c_str(), sf,
 					ct.wants && !ct.dead && !on ? kGold : ct.distance >= 0 && !on ? kStripe[3] : dim);
 				y += rowH;
@@ -541,7 +541,7 @@ namespace
 			else if (!ct.talk) status = Tr("通话中…");
 			else if (view.phase == Call::Phase::kIncoming) status = Tr("来电…");
 			else if (view.phase == Call::Phase::kRinging || view.phase == Call::Phase::kNone) status = Tr("正在呼叫…");
-			else if (view.phase == Call::Phase::kEnded) status = view.missed ? Tr("未接来电") : view.declined ? Tr("对方拒接，TA 就在你身边") : Tr("通话已结束");
+			else if (view.phase == Call::Phase::kEnded) status = view.missed ? Tr("未接来电") : view.declined ? Tr("对方拒接，TA 就在你身边") : view.tooFar ? Tr("距离太远，无法实时通话") : Tr("通话已结束");
 			else status = Tr("通话中…");
 			TextCentered(c, c.w / 2, y, Fit(status, f, c.w - 2 * pad).c_str(), f, ct.dead ? kWarn : kGold);
 			y += int(f * 1.7f);

@@ -511,6 +511,17 @@ namespace
 		return std::any_of(high.begin(), high.end(), [&](std::uint32_t h) { return RefPtr(h).ref == a_ref; });
 	}
 
+	// Nothing is faster than light in this world, so only people close enough for a live talk can be phoned: aboard the
+	// same ship or in the same place, or on / around the same planet. A place the game does not know counts as far.
+	bool InReach(void* a_ref)
+	{
+		auto* p = Player();
+		if (!p || !a_ref || !At<void*>(p, 0xB0)) return false;
+		if (At<void*>(p, 0xB0) == At<void*>(a_ref, 0xB0)) return true;
+		const void* mine = PlanetOf(p);
+		return mine && PlanetOf(a_ref) == mine;
+	}
+
 	// a person takes out a slate, reads and puts it away (the game's own idle, about 6 seconds, which removes the slate
 	// itself). Not while they sit, hold a weapon, or just did it
 	void LookAtSlate(void* a_ref)
@@ -544,6 +555,7 @@ namespace
 		if (!npc) return;
 		a_c.npc = FormID(npc);
 		a_c.talk = Call::Has(a_c.npc);
+		a_c.reach = InReach(a_ref);
 		for (const auto& w : kWants) {
 			if (w.npc == a_c.npc) a_c.wants = Quests::ObjectiveOpen(w.quest, w.objective);
 		}
@@ -1286,6 +1298,8 @@ namespace Stats
 		s.incoming = a_incoming;
 		s.declines = !a_incoming && NextToPlayer(ref, 30.0f);
 		if (s.declines) LookAtSlate(ref);
+		s.tooFar = !InReach(ref);
+		if (s.tooFar && a_incoming) return false;
 		Ui::Contact info;
 		CallInfo(ref, info);
 		s.wants = info.wants;
@@ -1293,7 +1307,7 @@ namespace Stats
 		for (const auto& t : terms) {
 			if (CallTerm(ref, t)) s.holds.insert(t);
 		}
-		REX::INFO("call: {:08X} '{}' npc {:08X}, {} of {} conditions hold", a_formID, RefName(ref), s.npc, s.holds.size(), terms.size());
+		REX::INFO("call: {:08X} '{}' npc {:08X}, {} of {} conditions hold{}", a_formID, RefName(ref), s.npc, s.holds.size(), terms.size(), s.tooFar ? ", too far" : "");
 		return Call::Start(std::move(s));
 	}
 

@@ -127,6 +127,7 @@ namespace Ui
 		std::uint32_t npc = 0;        // base NPC form ID
 		bool          talk = false;   // the phone knows their conversation (call.h): Enter calls them
 		bool          wants = false;  // a companion with something to say in person (the game's own objective)
+		bool          reach = true;   // on the player's world or ship: a live call gets through
 	};
 	void    SetContacts(std::vector<Contact> a_list);  // from the game's task thread
 	void    SetCallResult(std::string a_text);         // line shown on the call screen
