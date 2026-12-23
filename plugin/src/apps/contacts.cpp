@@ -241,6 +241,7 @@ namespace
 			}
 			m_openPad = true;
 			OS::Launch(*this);
+			OS::Invalidate();
 			return true;
 		}
 
@@ -455,7 +456,7 @@ namespace
 			TextCentered(c, c.w / 2, y + int((big - lf) * 0.6f), line.c_str(), lf, n ? kGold : kText);
 			y += int(big * 1.35f);
 			const bool unknown = m_digits.size() == 4 && !n;
-			TextCentered(c, c.w / 2, y, unknown ? Tr("没有这个号码") : n ? "" : Tr("输入四位数字，字母会自动出现"), sf, unknown ? kWarn : kDim);
+			TextCentered(c, c.w / 2, y, Fit(unknown ? Tr("没有这个号码") : n ? "" : Tr("输入四位数字，字母会自动出现"), sf, c.w - 2 * pad).c_str(), sf, unknown ? kWarn : kDim);
 			y += n ? int(H * 0.005f) : int(sf * 1.6f);
 
 			// the numbers found stand under the keys
@@ -486,7 +487,7 @@ namespace
 				Rect(c, x, ky, keyW, keyH, on ? kSelBg : kPanel, on ? 1.0f : 0.85f);
 				const Rgb fg = on ? kSelText : kText, dim = on ? kSelText : kDim;
 				if (i == kPadRecent || i == kPadDelete) {
-					const auto label = Fit(i == kPadRecent ? Tr("最近通话") : Tr("删除"), sf, keyW - 4);
+					const auto label = Fit(i == kPadRecent ? Tr("最近") : Tr("删除"), sf, keyW - 4);
 					TextCentered(c, x + keyW / 2, ky + int(keyH / 2 - sf * 0.65f), label.c_str(), sf, i == kPadRecent && NewsCount() && !on ? kGold : dim);
 					continue;
 				}
