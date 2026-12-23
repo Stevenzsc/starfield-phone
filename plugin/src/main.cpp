@@ -1634,7 +1634,7 @@ namespace
 		});
 		for (const auto& c : waiting) {
 			auto& t = turns[c.formID];
-			if (c.distance >= 0) {  // with the player: they say it themselves
+			if (c.distance >= 0 || !c.reach) {  // with the player: they say it themselves; on another world: no live call
 				t.since = {};
 				continue;
 			}

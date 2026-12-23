@@ -36,6 +36,7 @@ namespace Call
 		std::vector<std::string> langs;    // text languages to try, in order ("zhhans", "en")
 		bool                     wants = false;     // they wait to talk in person and say so (one of the table's W lines)
 		bool                     declines = false;  // they are next to the player: it rings, then they hang up
+		bool                     tooFar = false;    // on another world: the call does not get through
 		bool                     incoming = false;  // they call: rings until Answer (or 30 s), then only that line
 	};
 	bool Start(Setup a_setup);  // ends the running call; false: nothing to say for this person
@@ -61,6 +62,7 @@ namespace Call
 		bool                     incoming = false;
 		bool                     missed = false;   // kEnded: nobody answered
 		bool                     declined = false; // kEnded: they did not take the call
+		bool                     tooFar = false;   // kEnded: out of reach (Setup::tooFar)
 		std::string              line;             // the last thing said (kept while a menu is open)
 		bool                     player = false;   // the player says it
 		std::vector<std::string> options;          // kMenu

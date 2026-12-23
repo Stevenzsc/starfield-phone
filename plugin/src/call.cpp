@@ -300,6 +300,12 @@ namespace
 		void Run()
 		{
 			const bool incoming = m_s->setup.incoming;
+			if (m_s->setup.tooFar) {  // no ring: the network looks for them, then gives up
+				const auto until = Clock::now() + 1500ms;
+				while (Clock::now() < until) Wait(*m_s, 50ms);
+				Show(*m_s, [](Call::View& v) { v.tooFar = true; });
+				return End();
+			}
 			if (m_s->setup.declines) {  // cut off in the second ring, as they look at their slate
 				const auto until = Clock::now() + 3600ms;
 				m_sound.Play(RingTone(false), true);

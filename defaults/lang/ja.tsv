@@ -91,6 +91,8 @@
 正在呼叫…	発信中…	Calling…
 未接来电	不在着信	Missed call
 对方拒接，TA 就在你身边	拒否されました。すぐそばにいます	Declined: they are right next to you
+距离太远，无法实时通话	遠すぎてリアルタイム通話はできません	Too far away for a live call
+超出通话范围：	通話圏外：	Out of call range: 
 通话已结束	通話終了	Call ended
 你：	あなた：	You: 
 设为头像	アイコンに設定	Set as photo
