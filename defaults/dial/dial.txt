@@ -3,7 +3,7 @@
 # run it again after changing an English line.
 
 # ---- 1957:PDIN, "Merc for hire. Have gun, will travel." ----
-N|pdin|1957|PDIN|am_onyx|0.95|保罗·迪恩|Paul Dinn|ポール・ディン|Пол Динн
+N|pdin|1957|PDIN|qwen-pdin|1.0|保罗·迪恩|Paul Dinn|ポール・ディン|Пол Динн
 L|受雇佣兵|Merc for hire|雇われ傭兵|Наёмник
 P|jemison|mars
 C|0
@@ -62,7 +62,7 @@ r|迪恩。不接活了，除非真有人需要。你需要吗？……那就好
 r|泰奥问我，是谁老给我打电话。我说，是个给过我好主意的人。|Teo asked who keeps calling. I told him, somebody who gave me good advice once.|テオに、誰からの電話かと聞かれた。昔いい助言をくれた人だと答えたよ。|Тео спросил, кто мне всё звонит. Я сказал: тот, кто однажды дал мне хороший совет.
 
 # ---- 7312:SVER, the lost earring ----
-N|sver|7312|SVER|bf_emma|1.0|索菲·维恩|Sofie Verne|ソフィー・ヴェルヌ|Софи Верн
+N|sver|7312|SVER|qwen-sver|1.0|索菲·维恩|Sofie Verne|ソフィー・ヴェルヌ|Софи Верн
 L|寻找耳环|Looking for an earring|イヤリングを探しています|Ищет серьгу
 P|jemison
 C|0
@@ -119,7 +119,7 @@ r|你好呀！米拉回舰上了。我们每个星期天都戴着它们，她在
 r|骷髅先生问你好。我是说真的，奥林的女儿让我转告的。|Mister Skull says hello. No, really. Orlin's girl made me promise to pass it on.|ドクロさんがよろしくって。本当よ、オーリンの娘さんに伝言を頼まれたの。|Мистер Череп передаёт привет. Нет, правда. Дочка Орлина взяла с меня слово передать.
 
 # ---- 3010:HELPISHERE, colony war support group ----
-N|help|3010|HELPISHERE|af_sarah|0.92|伊内丝·奥卡福|Ines Okafor|イネス・オカフォー|Инес Окафор
+N|help|3010|HELPISHERE|qwen-help|1.0|伊内丝·奥卡福|Ines Okafor|イネス・オカフォー|Инес Окафор
 L|殖民地战争支援团队|Colony War support group|コロニー戦争支援グループ|Группа поддержки ветеранов Колониальной войны
 P|jemison|akila|mars
 C|0
@@ -177,7 +177,7 @@ r|支援团队，我是伊内丝。那盆植物怎么样了？……好。那你
 r|换新咖啡了。大家都在抱怨，说怀念以前那种难喝的。|We bought new coffee. Everybody's complaining. They miss the awful one.|新しいコーヒーを買ったんです。みんな文句ばかり。前のまずいのが恋しいって。|Мы купили новый кофе. Все жалуются. Скучают по старому, ужасному.
 
 # ---- 1100:ICEWALLED, the Flat Jemison Society ----
-N|flat|1100|ICEWALLED|bm_fable|1.05|布拉姆·托利|Bram Tolley|ブラム・トリー|Брэм Толли
+N|flat|1100|ICEWALLED|qwen-flat|1.0|布拉姆·托利|Bram Tolley|ブラム・トリー|Брэм Толли
 L|平坦杰米森协会|Flat Jemison Society|平らなジェミソン協会|Общество плоского Джемисона
 P|jemison
 C|0
@@ -244,7 +244,7 @@ r|杰米森观景协会！今晚看日落。自带毯子，别带立场。|Jemis
 r|我又上去了一次。还是圆的。我会继续观察的。|I went up again. Still round. I'll keep an eye on it.|また行ってきた。まだ丸かった。引き続き監視する。|Я снова слетал. Всё ещё круглый. Буду наблюдать дальше.
 
 # ---- 7359:PIZZA, the elite Cuisine Delivery Squad ----
-N|pizza|7359|PIZZA|am_puck|1.05|里科·桑托斯|Rico Santos|リコ・サントス|Рико Сантос
+N|pizza|7359|PIZZA|qwen-pizza|1.0|里科·桑托斯|Rico Santos|リコ・サントス|Рико Сантос
 L|精英美食配送小队|Elite Cuisine Delivery Squad|精鋭料理配達部隊|Элитный отряд доставки еды
 P|jemison
 C|0
@@ -293,7 +293,7 @@ r|精英小队！今天没有特价，但有特别的骄傲。|Elite Squad! No s
 r|泰格会敲门了！他敲得太用力，门没了。但是他敲了！|Tag knocked! He knocked too hard, and there's no door now. But he knocked!|タグがノックを覚えた！ 強すぎて扉がなくなったが、ノックはした！|Тэг постучал! Слишком сильно, двери больше нет. Но он постучал!
 
 # ---- CAFFIEND (2233 on the keys), Barista Sciences Institute ----
-N|bsi|2233|=CAFFIEND|bm_george|1.0|莱昂内尔·克雷玛|Lionel Crema|ライオネル・クレマ|Лайонел Крема
+N|bsi|2233|=CAFFIEND|qwen-bsi|1.0|莱昂内尔·克雷玛|Lionel Crema|ライオネル・クレマ|Лайонел Крема
 L|咖啡师科学学院|Barista Sciences Institute|バリスタ科学院|Институт бариста-наук
 P|jemison
 C|0
@@ -357,7 +357,7 @@ r|这里是莱昂内尔。我在休息，十分钟。今天有人说“老样子
 r|学院有两名新生了。他们问我泡沫的事。我讲了四十分钟，没有人离开。|The Institute has two new students. They asked me about foam. I spoke for forty minutes. Nobody left.|学院に新入生が二人。泡について聞かれ、四十分話しました。誰も帰りませんでした。|В институте двое новых студентов. Спросили про пенку. Я говорил сорок минут. Никто не ушёл.
 
 # ---- 1327:HCHA, the office of Helena Chambers (she is a person of the game: only her assistant answers) ----
-N|hcha|1327|HCHA|bm_daniel|0.95|埃利斯·马尔|Ellis Marr|エリス・マー|Эллис Марр
+N|hcha|1327|HCHA|qwen-hcha|1.0|埃利斯·马尔|Ellis Marr|エリス・マー|Эллис Марр
 L|钱伯斯行政官办公室|Office of Administrator Chambers|チェンバース管理官事務所|Офис администратора Чемберс
 P|jemison
 C|0
@@ -404,7 +404,7 @@ r|我在公园里。这里有湖，湖里有东西在游。我以前每天从旁
 r|您好，我是埃利斯。没有什么要归档的。真好。|Hello, this is Ellis. There's nothing to file. It's lovely.|もしもし、エリスです。綴じる書類がありません。いいものですね。|Здравствуйте, это Эллис. Подшивать нечего. Как же хорошо.
 
 # ---- 3974:CMSTFE13, Consolidated Mining, iron orders ----
-N|iron|3974|CMSTFE13|af_nova|1.0|格蕾塔·霍尔|Greta Hall|グレタ・ホール|Грета Холл
+N|iron|3974|CMSTFE13|qwen-iron|1.0|格蕾塔·霍尔|Greta Hall|グレタ・ホール|Грета Холл
 L|联合采矿公司 铁矿订单|Consolidated Mining, iron orders|コンソリデーテッド鉱業 鉄の受注|«Консолидейтед Майнинг», заказы железа
 P|mars
 C|0
@@ -456,7 +456,7 @@ r|铁矿订单，我是格蕾塔。我现在多了一项职责：每次关站前
 r|您猜谁当上了主管？不是我。但是新主管会先问我。|Guess who made supervisor? Not me. But the new one asks me first.|誰が主任になったと思う？ 私じゃないわ。でも新しい主任は、まず私に聞くの。|Угадайте, кто теперь начальник? Не я. Но новый сначала спрашивает меня.
 
 # ---- 3974:CMSTW5, Consolidated Mining, tungsten orders: only a machine ----
-N|tungsten|3974|CMSTW5|af_kore|0.95|自动应答|Automated line|自動応答|Автоответчик
+N|tungsten|3974|CMSTW5|qwen-tungsten|1.0|自动应答|Automated line|自動応答|Автоответчик
 L|联合采矿公司 钨矿订单|Consolidated Mining, tungsten orders|コンソリデーテッド鉱業 タングステンの受注|«Консолидейтед Майнинг», заказы вольфрама
 P|*
 E
@@ -465,7 +465,7 @@ r|您的订单状态是：等待批准。批准状态是：等待批准。谢谢
 r|如需报告矿站被遗忘，请改拨铁矿订单，找格蕾塔。这条留言未经授权。|To report a forgotten station, please call iron orders, and ask for Greta. This message was not authorised.|忘れられた採掘所のご連絡は、鉄の受注係、グレタまで。このメッセージは承認されていません。|Чтобы сообщить о забытой станции, позвоните в отдел железа и спросите Грету. Это сообщение не согласовано.
 
 # ---- 2535:SSMST227, Six Sisters Mining ----
-N|sisters|2535|SSMST227|bf_lily|0.95|朱诺·阿赫特贝里|Juno Achterberg|ユノ・アハターベルク|Юнона Ахтерберг
+N|sisters|2535|SSMST227|qwen-sisters|1.0|朱诺·阿赫特贝里|Juno Achterberg|ユノ・アハターベルク|Юнона Ахтерберг
 L|六姐妹采矿公司 227号站|Six Sisters Mining, station 227|シックス・シスターズ鉱業 第227基地|«Сикс Систерс», станция 227
 P|mars
 C|0
@@ -520,14 +520,14 @@ r|二二七号站，番茄热线。开玩笑的。不完全是。|Station two tw
 r|新矿点，新石头。这块话特别多。我得挂了，它正说到精彩的地方。|New site, new rocks. This one's a talker. I have to go, it's getting to the good part.|新しい採掘地、新しい石。この子はおしゃべりなの。もう切るわ、今いいところだから。|Новое место, новые камни. Этот болтливый. Мне пора, он дошёл до самого интересного.
 
 # ---- numbers from adverts: recordings, reached everywhere ----
-N|wash|2468|SHIPSHAPE|am_michael|1.05|录音留言|Recording|録音メッセージ|Запись
+N|wash|2468|SHIPSHAPE|qwen-wash|1.0|录音留言|Recording|録音メッセージ|Запись
 L|船型亮 船体清洗|Shipshape Hull Wash|シップシェイプ船体洗浄|«Шипшейп», мойка корпусов
 P|*
 E
 r|船型亮船体清洗！陨石坑、烧蚀痕、不明黏液，一次搞定！加急服务请在尖叫声后留言。|Shipshape Hull Wash! Micrometeorites, scorch marks, unidentified slime, all gone in one go! For rush service, leave a message after the scream.|シップシェイプ船体洗浄！ 微小隕石、焦げ跡、正体不明の粘液も一度で解決！ お急ぎの方は悲鳴の後にメッセージを。|«Шипшейп», мойка корпусов! Метеоритные царапины, подпалины, неопознанная слизь, всё за один раз! Срочный заказ? Оставьте сообщение после крика.
 r|本周特惠：洗左舷，送右舷！请注意，本公司不清洗正在移动的飞船。上次的教训够了。|This week only, we wash your port side, and starboard's free! Please note, we no longer wash ships in motion. We've learned.|今週限定、左舷を洗えば右舷は無料！ なお、航行中の船の洗浄は中止しました。懲りました。|Только на этой неделе: моем левый борт, правый бесплатно! Внимание: на ходу корабли больше не моем. Нам хватило.
 r|所有技师都在忙。准确地说，两位技师都在忙。请稍后再拨。|All our technicians are busy. To be precise, both of them. Please call back later.|技術者は全員作業中です。正確には、二人とも。後ほどおかけ直しください。|Все наши техники заняты. Точнее, оба. Перезвоните позже.
-N|stars|5550|STARSIGN|af_nicole|1.0|录音留言|Recording|録音メッセージ|Запись
+N|stars|5550|STARSIGN|qwen-stars|1.0|录音留言|Recording|録音メッセージ|Запись
 L|每日星象热线|Daily Star Sign line|今日の星占い|Гороскоп на каждый день
 P|*
 E
@@ -535,7 +535,7 @@ r|今天，群星建议你多带一个医疗包。群星不肯说为什么。|To
 r|你会遇见一位背着太多东西的旅人。照照镜子。|You will meet a traveller carrying far too much. Look in a mirror.|荷物を持ちすぎた旅人に出会うでしょう。鏡をご覧ください。|Вы встретите путника, который несёт слишком много. Посмотрите в зеркало.
 r|今天适合跳跃，不适合落地。请安排好先后顺序。|A fine day for jumping. A poor day for landing. Plan accordingly.|ジャンプには吉、着陸には凶。順番にご注意を。|Хороший день для прыжка. Плохой для посадки. Планируйте с умом.
 r|在你出生的星系里，你的星座看起来像一把椅子。这没有任何意义。祝你愉快。|Seen from where you were born, your sign looks like a chair. This means nothing. Have a lovely day.|あなたの生まれた星系から見ると、あなたの星座は椅子に見えます。意味はありません。良い一日を。|Оттуда, где вы родились, ваше созвездие похоже на стул. Это ничего не значит. Хорошего дня.
-N|pets|4141|LOSTPAWS|af_heart|0.98|录音留言|Recording|録音メッセージ|Запись
+N|pets|4141|LOSTPAWS|qwen-pets|1.0|录音留言|Recording|録音メッセージ|Запись
 L|走失宠物热线|Lost pets line|迷子ペット相談室|Линия потерянных питомцев
 P|*
 E
