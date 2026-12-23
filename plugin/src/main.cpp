@@ -2128,6 +2128,9 @@ namespace
 		static bool wasNoGame = false;
 		if (noGame && !wasNoGame) {
 			Quests::Reset();  // scan again once a game runs: the forms may have been rebuilt meanwhile
+			if (const auto v = Call::Get(); !g_caller.dial.empty() && v.id == g_caller.formID && v.phase == Call::Phase::kIncoming) {
+				Stats::DialRing(g_caller.dial);  // still ringing at a loading screen: a quest's call rings again after it
+			}
 			Call::Stop();
 			g_caller = {};
 			HudCard::Hide();
