@@ -956,7 +956,7 @@ namespace
 			{ "对方在", "They are at " },
 			{ "。飞到那里再打。", ". Fly there, then call." },
 			{ "信使飞船还在途中。对方的位置一到，手机会通知你。", "The courier ship is still on its way. The phone tells you when their position arrives." },
-			{ "信使飞船已带着你的位置出发，约 2 小时后带回对方的位置。", "A courier ship has left with your position. It brings theirs back in about 2 hours." },
+			{ "信使飞船已带着你的位置出发，约 30 分钟后带回对方的位置。", "A courier ship has left with your position. It brings theirs back in about 30 minutes." },
 			{ "信使带回了位置：", "The courier brought my position: " },
 			{ "。到了再打给我。", ". Call me when you get here." },
 			{ "按 %s 接听", "Press %s to answer" },

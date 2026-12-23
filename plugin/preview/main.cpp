@@ -924,7 +924,7 @@ int main(int argc, char** argv)
 		v.id = Dial::Find("flat")->Id();
 		v.phase = Call::Phase::kEnded;
 		v.tooFar = true;
-		v.line = Tr("信使飞船已带着你的位置出发，约 2 小时后带回对方的位置。");
+		v.line = Tr("信使飞船已带着你的位置出发，约 30 分钟后带回对方的位置。");
 		SetCall(v);
 		Settle();
 		Sheet(out + "/y19-dial-courier.png", 6, 40);

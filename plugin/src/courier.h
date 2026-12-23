@@ -1,7 +1,7 @@
 #pragma once
 
 // Courier ships. Nothing is faster than light but a grav jump, so somebody in another star system cannot be phoned:
-// the call sends a courier with the player's position instead, and some game hours later it is back with theirs. Then
+// the call sends a courier with the player's position instead, and half a game hour later it is back with theirs. Then
 // the player can fly there and call.
 //
 // Kept in the character folder (courier.tsv), so it follows the save (savestate.h). For the game thread. This file does
@@ -14,7 +14,7 @@
 
 namespace Courier
 {
-	inline constexpr double kHours = 2.0;  // there and back
+	inline constexpr double kHours = 0.5;  // there and back
 
 	void Open(const std::filesystem::path& a_characterDir);
 	void Close();

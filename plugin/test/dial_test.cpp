@@ -85,14 +85,14 @@ namespace
 	{
 		Check(!Courier::Send("dial:a", 10) && Courier::Back(100).empty(), "no courier without a character");
 		Courier::Open(a_dir);
-		Check(Courier::Send("dial:a", 10) && !Courier::Send("dial:a", 10.5) && Courier::OnWay("dial:a"), "one courier at a time");
-		Check(Courier::Send("crew:0029D488", 11) && !Courier::Knows("dial:a", 0), "nothing is known yet");
+		Check(Courier::Send("dial:a", 10) && !Courier::Send("dial:a", 10.1) && Courier::OnWay("dial:a"), "one courier at a time");
+		Check(Courier::Send("crew:0029D488", 10.3) && !Courier::Knows("dial:a", 0), "nothing is known yet");
 		Courier::Open(a_dir);  // the game was closed and started again
-		Check(Courier::Back(11.9).empty(), "on its way");
-		auto back = Courier::Back(12.1);
-		Check(back.size() == 1 && back[0] == "dial:a" && Courier::Back(12.1).empty(), "the first is back, once");
+		Check(Courier::Back(10.4).empty(), "on its way");
+		auto back = Courier::Back(10.6);
+		Check(back.size() == 1 && back[0] == "dial:a" && Courier::Back(10.6).empty(), "the first is back, once");
 		Courier::Learned("dial:a", 0);
-		Check(Courier::Back(13).size() == 1, "the second is back");
+		Check(Courier::Back(10.9).size() == 1, "the second is back");
 		Courier::Learned("crew:0029D488", 0x3F5A1);
 		Courier::Open(a_dir);
 		Check(Courier::Knows("dial:a", 0) && Courier::Knows("crew:0029D488", 0x3F5A1), "both are known, also after a restart");

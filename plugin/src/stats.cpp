@@ -583,7 +583,7 @@ namespace
 		if (Courier::OnWay(a_who)) return Tr("信使飞船还在途中。对方的位置一到，手机会通知你。");
 		if (!Courier::Send(a_who, GameHours())) return {};
 		REX::INFO("courier: sent to {}", a_who);
-		return Tr("信使飞船已带着你的位置出发，约 2 小时后带回对方的位置。");
+		return Tr("信使飞船已带着你的位置出发，约 30 分钟后带回对方的位置。");
 	}
 
 	// a person takes out a slate, reads and puts it away (the game's own idle, about 6 seconds, which removes the slate
