@@ -109,7 +109,13 @@ namespace Stats
 	// dial pad (dial.h): the numbers as this character knows them; call one ("pdin"), false: no such number; and once a
 	// second: chapters that were heard, parcels that reach the ship
 	std::vector<Ui::DialState> DialStates();
-	bool                       DialCall(const std::string& a_key);
+	bool                       DialCall(const std::string& a_key, bool a_incoming = false);
+	// numbers of quests (dial.h). Ring, text and drop: any thread; the rest: game thread
+	void DialRing(const std::string& a_key);   // they call the player as soon as it can ring
+	void DialText(const std::string& a_key, std::string a_zh, std::string a_en);
+	bool DialCaller(Ui::Contact& a_out);       // who waits to call and can be reached now
+	void DialMissed(const std::string& a_key);  // the player did not take their call
+	void DialDropQuests();                     // a save is loading
 	void                       DialTick();
 	// whole-game fade to black (a_out) and back, Papyrus Game.FadeOutGame. The native's Address Library ID comes from
 	// fade_id= in PhoneTest.ini (SetFadeNative); with no ID it does nothing and returns false.

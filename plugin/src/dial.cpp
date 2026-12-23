@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <mutex>
 #include <random>
 #include <string_view>
 
@@ -24,6 +25,9 @@ namespace
 	std::filesystem::path    g_folder;
 	std::vector<Dial::Entry> g_entries;  // not changed after Load
 	std::vector<std::string> g_faults;   // lines Load could not use
+
+	std::mutex                         g_questLock;
+	std::map<std::string, Dial::Quest> g_quests;  // in service now
 
 	struct Progress
 	{
@@ -67,6 +71,14 @@ namespace
 		return !a_out.t[Dial::kEn].empty();
 	}
 
+	std::string Lower(std::string a_s)
+	{
+		for (char& ch : a_s) {
+			if (ch >= 'A' && ch <= 'Z') ch = char(ch + 32);
+		}
+		return a_s;
+	}
+
 	std::string ClipName(const Dial::Entry& a_e, const Dial::Text& a_text)
 	{
 		char hash[24];
@@ -104,6 +116,10 @@ namespace
 			if (g_entries.empty()) return false;
 			auto& e = g_entries.back();
 			if (kind == "L") return TextAt(f, 1, e.label);
+			if (kind == "Q" && f.size() == 1 && e.chapters.empty()) {
+				e.quest = true;
+				return true;
+			}
 			if (kind == "P") {
 				e.places.assign(f.begin() + 1, f.end());
 				return !e.places.empty();
@@ -114,7 +130,8 @@ namespace
 			}
 			if (kind == "C") {
 				e.chapters.emplace_back();
-				e.chapters.back().wait = f.size() > 1 ? std::atof(f[1].c_str()) : 0;
+				if (f.size() > 1 && f[1][0] == '@') e.chapters.back().name = Lower(f[1].substr(1));
+				else e.chapters.back().wait = f.size() > 1 ? std::atof(f[1].c_str()) : 0;
 				in = In::kChapter;
 				return true;
 			}
@@ -128,16 +145,31 @@ namespace
 			}
 			if (e.chapters.empty() || (in != In::kChapter && in != In::kMenu)) return false;
 			auto& c = e.chapters.back();
+			if (kind == ":") {
+				return in == In::kChapter && f.size() == 2 && !f[1].empty() && f[1] != "end" && c.labels.emplace(f[1], int(c.steps.size())).second;
+			}
+			if (kind == ">") {
+				if (in != In::kChapter || f.size() != 2 || f[1].empty()) return false;
+				Dial::Step jump;
+				jump.say.need = need;
+				jump.go = f[1];
+				c.steps.push_back(std::move(jump));
+				return true;
+			}
 			if (kind == "n") {
 				if (in == In::kMenu || !TextAt(f, 1, say.text)) return false;
 				say.clip = ClipName(e, say.text);
-				c.steps.push_back({ std::move(say), {} });
+				c.steps.push_back({ std::move(say), {}, {} });
 				return true;
 			}
 			if (kind == "o") {
 				Dial::Option o;
-				const bool   flag = f.size() == 2 + Dial::kLangs && !f[1].empty() && f[1][0] == '+';
-				if (flag) o.flag = f[1].substr(1);
+				const bool   flag = f.size() == 2 + Dial::kLangs && !f[1].empty() && (f[1][0] == '+' || f[1][0] == '>');
+				if (flag) {
+					const auto to = f[1].find('>');
+					if (f[1][0] == '+') o.flag = f[1].substr(1, to == std::string::npos ? to : to - 1);
+					if (to != std::string::npos) o.go = f[1].substr(to + 1);
+				}
 				if (!TextAt(f, flag ? 2 : 1, o.text)) return false;
 				if (in != In::kMenu) c.steps.emplace_back();
 				in = In::kMenu;
@@ -171,9 +203,41 @@ namespace
 		}
 	};
 
+	// the step a label stands for
+	int StepOf(const Dial::Chapter& a_c, const std::string& a_label)
+	{
+		if (a_label.empty()) return -1;
+		const auto it = a_c.labels.find(a_label);
+		return it == a_c.labels.end() ? int(a_c.steps.size()) : it->second;
+	}
+
+	void ReadFile(const std::filesystem::path& a_file)
+	{
+		std::ifstream     in(a_file, std::ios::binary);
+		Reader            reader;
+		int               n = 0;
+		const auto        first = g_entries.size();
+		const std::string file = a_file.filename().string();
+		for (std::string line; std::getline(in, line);) {
+			++n;
+			if (!line.empty() && line.back() == '\r') line.pop_back();
+			if (line.empty() || line[0] == '#') continue;
+			// a line before the file's first number does not belong to the file read before
+			if ((g_entries.size() == first && line.rfind("N|", 0) != 0) || !reader.Line(line)) {
+				g_faults.push_back(file + " line " + std::to_string(n) + ": " + line.substr(0, 60));
+			}
+		}
+	}
+
 	// the chapter to hear now, -1: not yet, or none left
 	int Ready(const Dial::Entry& a_e, double a_hours)
 	{
+		if (a_e.quest) {
+			Dial::Quest q;
+			if (!Dial::QuestOf(a_e.key, q) || q.call.empty()) return -1;
+			const auto it = std::find_if(a_e.chapters.begin(), a_e.chapters.end(), [&](const Dial::Chapter& c) { return c.name == q.call; });
+			return it == a_e.chapters.end() ? -1 : int(it - a_e.chapters.begin());
+		}
 		const auto it = g_progress.find(a_e.key);
 		const int  n = it == g_progress.end() ? 0 : it->second.chapter;
 		if (n >= int(a_e.chapters.size())) return -1;
@@ -236,18 +300,82 @@ namespace Dial
 		g_folder = a_folder;
 		g_entries.clear();
 		g_faults.clear();
-		std::ifstream in(a_folder / "dial.txt", std::ios::binary);
-		Reader        reader;
-		int           n = 0;
-		for (std::string line; std::getline(in, line);) {
-			++n;
-			if (!line.empty() && line.back() == '\r') line.pop_back();
-			if (line.empty() || line[0] == '#') continue;
-			if (!reader.Line(line)) g_faults.push_back("line " + std::to_string(n) + ": " + line.substr(0, 60));
+		ReadFile(a_folder / "dial.txt");
+		// other mods' numbers, in a fixed order; one that is there already keeps its place
+		std::error_code                    ec;
+		std::vector<std::filesystem::path> more;
+		for (std::filesystem::directory_iterator it(a_folder, ec), end; !ec && it != end; it.increment(ec)) {
+			const auto name = Lower(it->path().filename().string());
+			if (name.rfind("quest_", 0) == 0 && name.ends_with(".txt")) more.push_back(it->path());
 		}
+		std::sort(more.begin(), more.end());
+		for (const auto& file : more) LoadFile(file);
 		for (const auto& f : g_faults) Log("dial: " + f);
 		Log("dial: " + std::to_string(g_entries.size()) + " numbers");
 		return !g_entries.empty();
+	}
+
+	bool LoadFile(const std::filesystem::path& a_file)
+	{
+		const auto first = g_entries.size();
+		ReadFile(a_file);
+		for (auto i = first; i < g_entries.size();) {
+			const auto& e = g_entries[i];
+			const bool  twice = std::any_of(g_entries.begin(), g_entries.begin() + std::ptrdiff_t(i), [&](const Entry& o) { return o.key == e.key || o.Id() == e.Id(); });
+			if (e.quest && !twice && e.key == Lower(e.key)) {
+				++i;
+				continue;
+			}
+			g_faults.push_back(a_file.filename().string() + ": " + e.key + (twice ? " is there twice" : " is no quest's number (Q), or its key has capitals"));
+			g_entries.erase(g_entries.begin() + std::ptrdiff_t(i));
+		}
+		return g_entries.size() > first;
+	}
+
+	bool SetQuest(const std::string& a_key, Quest a_quest)
+	{
+		const auto  key = Lower(a_key);  // Papyrus does not keep the case of a string
+		const auto* e = Find(key);
+		if (!e || !e->quest) return false;
+		a_quest.call = Lower(a_quest.call);
+		std::set<std::string> flags;
+		for (const auto& f : a_quest.flags) flags.insert(Lower(f));
+		a_quest.flags = std::move(flags);
+		if (!a_quest.call.empty() && std::none_of(e->chapters.begin(), e->chapters.end(), [&](const Chapter& c) { return c.name == a_quest.call; })) {
+			Log("dial: " + key + " has no call " + a_quest.call);
+			return false;
+		}
+		std::lock_guard lk(g_questLock);
+		g_quests[key] = std::move(a_quest);
+		return true;
+	}
+
+	bool QuestOf(const std::string& a_key, Quest& a_out)
+	{
+		std::lock_guard lk(g_questLock);
+		const auto      it = g_quests.find(Lower(a_key));
+		if (it == g_quests.end()) return false;
+		a_out = it->second;
+		return true;
+	}
+
+	bool InService(const Entry& a_e)
+	{
+		if (!a_e.quest) return true;
+		std::lock_guard lk(g_questLock);
+		return g_quests.contains(a_e.key);
+	}
+
+	void DropQuest(const std::string& a_key)
+	{
+		std::lock_guard lk(g_questLock);
+		g_quests.erase(Lower(a_key));
+	}
+
+	void DropQuests()
+	{
+		std::lock_guard lk(g_questLock);
+		g_quests.clear();
 	}
 
 	const std::vector<Entry>& Entries() { return g_entries; }
@@ -262,7 +390,7 @@ namespace Dial
 	{
 		std::vector<const Entry*> out;
 		for (const auto& e : g_entries) {
-			if (e.digits == a_digits) out.push_back(&e);
+			if (e.digits == a_digits && InService(e)) out.push_back(&e);
 		}
 		return out;
 	}
@@ -301,7 +429,13 @@ namespace Dial
 
 	State StateOf(const Entry& a_e, double a_hours)
 	{
-		State      s;
+		State s;
+		if (a_e.quest) {
+			Quest q;
+			s.called = QuestOf(a_e.key, q) && q.known;
+			s.news = s.called && Ready(a_e, a_hours) >= 0;
+			return s;
+		}
 		const auto it = g_progress.find(a_e.key);
 		s.called = it != g_progress.end();
 		s.over = s.called && it->second.chapter >= int(a_e.chapters.size());
@@ -316,6 +450,7 @@ namespace Dial
 		s.name = a_e.key;
 		a_chapter = Ready(a_e, a_hours);
 		if (const auto it = g_progress.find(a_e.key); it != g_progress.end()) s.flags = it->second.flags;
+		if (Quest q; a_e.quest && QuestOf(a_e.key, q)) s.flags = std::move(q.flags);
 		if (a_chapter < 0) {
 			const auto& lines = StateOf(a_e, a_hours).over || a_e.chapters.empty() ? a_e.over : a_e.idle;
 			if (lines.empty()) return s;
@@ -325,14 +460,17 @@ namespace Dial
 			auto                                      was = last.find(a_e.key);
 			if (was != last.end() && was->second == pick) pick = (pick + 1) % lines.size();
 			last[a_e.key] = pick;
-			s.steps.push_back({ LineOf(lines[pick]), {} });
+			s.steps.push_back({ LineOf(lines[pick]), {}, -1 });
 			return s;
 		}
-		for (const auto& step : a_e.chapters[std::size_t(a_chapter)].steps) {
+		const auto& c = a_e.chapters[std::size_t(a_chapter)];
+		for (const auto& step : c.steps) {
 			Call::Script::Step out;
-			if (step.options.empty()) out.line = LineOf(step.say);
+			out.go = StepOf(c, step.go);
+			if (!step.go.empty()) out.line.need = step.say.need;
+			else if (step.options.empty()) out.line = LineOf(step.say);
 			for (const auto& o : step.options) {
-				Call::Script::Option opt{ o.text.Get(), o.flag, {} };
+				Call::Script::Option opt{ o.text.Get(), o.flag, {}, StepOf(c, o.go) };
 				for (const auto& r : o.replies) opt.replies.push_back(LineOf(r));
 				out.options.push_back(std::move(opt));
 			}
@@ -343,12 +481,12 @@ namespace Dial
 
 	void Called(const Entry& a_e)
 	{
-		if (g_open && g_progress.try_emplace(a_e.key).second) Save();
+		if (g_open && !a_e.quest && g_progress.try_emplace(a_e.key).second) Save();
 	}
 
 	void Heard(const Entry& a_e, int a_chapter, const std::set<std::string>& a_flags, double a_hours)
 	{
-		if (!g_open || a_chapter < 0 || a_chapter >= int(a_e.chapters.size())) return;
+		if (!g_open || a_e.quest || a_chapter < 0 || a_chapter >= int(a_e.chapters.size())) return;
 		auto& p = g_progress[a_e.key];
 		if (p.chapter != a_chapter) return;  // heard already
 		p.chapter = a_chapter + 1;
@@ -384,33 +522,61 @@ namespace Dial
 		for (const auto& e : g_entries) {
 			std::set<std::string> flags, needs;
 			auto                  text = [&](const Text& a_t) {
-				for (const auto& t : a_t.t) {
-					if (t.empty()) bad(e, "a language is missing: " + a_t.t[kEn]);
+				for (int i = 0; i < kLangs; ++i) {
+					if (a_t.t[i].empty() && !(e.quest && (i == kJa || i == kRu))) bad(e, "a language is missing: " + a_t.t[kEn]);
 				}
 			};
 			auto say = [&](const Say& a_s) {
 				text(a_s.text);
-				if (!a_s.need.empty()) needs.insert(a_s.need);
+				if (!a_s.need.empty()) needs.insert(a_s.need[0] == '!' ? a_s.need.substr(1) : a_s.need);
 				++clips;
 				if (std::error_code ec; !std::filesystem::exists(g_folder / "voice" / a_s.clip, ec)) bad(e, "no recording " + a_s.clip + " of: " + a_s.text.t[kEn]);
 			};
 			if (!keys.insert(e.key).second || !numbers.insert(e.Number()).second || !ids.insert(e.Id()).second) bad(e, "there twice");
 			if (e.digits.find_first_not_of("0123456789") != std::string::npos) bad(e, "digits");
-			if (e.digits == "4393") bad(e, "this number is kept for a quest of its own");
+			if (e.digits == "4393" && !e.quest) bad(e, "this number is kept for a quest of its own");
 			text(e.name);
 			text(e.label);
 			if (e.places.empty()) bad(e, "no place");
-			if (e.over.empty() || (e.chapters.size() > 1 && e.idle.empty())) bad(e, "nothing to say between chapters or at the end");
+			if (!e.quest && (e.over.empty() || (e.chapters.size() > 1 && e.idle.empty()))) bad(e, "nothing to say between chapters or at the end");
 			for (const auto& s : e.idle) say(s);
 			for (const auto& s : e.over) say(s);
 			for (const auto& c : e.chapters) {
 				if (c.steps.empty()) bad(e, "an empty chapter");
+				if (e.quest == c.name.empty()) bad(e, e.quest ? "a chapter without a name" : "a named chapter");
+				if (e.quest && !c.reward.items.empty()) bad(e, "a quest gives its rewards itself");
+				if (std::count_if(e.chapters.begin(), e.chapters.end(), [&](const Chapter& o) { return e.quest && o.name == c.name; }) > 1) bad(e, "two chapters " + c.name);
+				auto lands = [&](const std::string& a_go) {
+					if (!a_go.empty() && a_go != "end" && !c.labels.contains(a_go)) bad(e, "no label " + a_go);
+				};
+				// from every step the call can end
+				const int         n = int(c.steps.size());
+				std::vector<char> ends(std::size_t(n) + 1, 0);
+				ends[std::size_t(n)] = 1;
+				auto out = [&](const std::string& a_go, int a_i) { return ends[std::size_t(a_go.empty() ? a_i + 1 : StepOf(c, a_go))] != 0; };
+				for (bool more = true; more;) {
+					more = false;
+					for (int i = 0; i < n; ++i) {
+						const auto& s = c.steps[std::size_t(i)];
+						if (ends[std::size_t(i)]) continue;
+						const bool can = s.options.empty() ? out(s.go, i) || (!s.go.empty() && !s.say.need.empty() && out({}, i)) :
+						                                     std::any_of(s.options.begin(), s.options.end(), [&](const Option& o) { return out(o.go, i); });
+						if (can) ends[std::size_t(i)] = 1, more = true;
+					}
+				}
+				if (std::find(ends.begin(), ends.end(), 0) != ends.end()) bad(e, "a call that cannot end: " + c.name);
 				for (const auto& s : c.steps) {
+					lands(s.go);
+					for (const auto& o : s.options) lands(o.go);
+					if (!s.go.empty()) {
+						if (!s.say.need.empty()) needs.insert(s.say.need[0] == '!' ? s.say.need.substr(1) : s.say.need);
+						continue;
+					}
 					if (s.options.empty()) say(s.say);
 					if (s.options.size() == 1) bad(e, "a choice of one");
 					for (const auto& o : s.options) {
 						text(o.text);
-						if (o.replies.empty()) bad(e, "no answer to: " + o.text.t[kEn]);
+						if (o.replies.empty() && o.go.empty()) bad(e, "no answer to: " + o.text.t[kEn]);
 						if (!o.flag.empty()) flags.insert(o.flag);
 						for (const auto& r : o.replies) say(r);
 					}
@@ -418,7 +584,7 @@ namespace Dial
 				if (!c.reward.items.empty()) text(c.reward.what);
 			}
 			for (const auto& n : needs) {
-				if (!flags.contains(n)) bad(e, "nothing sets " + n);
+				if (!flags.contains(n) && !e.quest) bad(e, "nothing sets " + n);  // a quest may set it itself
 			}
 		}
 		return clips;

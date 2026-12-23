@@ -263,7 +263,7 @@ namespace
 		void Incoming(const Ui::Contact& a_who)
 		{
 			m_callee = a_who;
-			m_dialKey.clear();
+			m_dialKey = a_who.dial;
 			m_result.clear();
 			m_callSel = 0;
 			if (OS::Shown() == this) return;

@@ -129,6 +129,7 @@ namespace Ui
 		bool          wants = false;  // a companion with something to say in person (the game's own objective)
 		bool          reach = true;   // on the player's world or ship: a live call gets through
 		bool          far = false;    // in another star system: a call sends a courier (courier.h); where says what is known
+		std::string   dial;           // a number of the dial pad instead (dial.h), formID is its Id
 	};
 	void    SetContacts(std::vector<Contact> a_list);  // from the game's task thread
 	void    SetCallResult(std::string a_text);         // line shown on the call screen

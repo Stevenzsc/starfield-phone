@@ -1375,6 +1375,7 @@ namespace
 				if (quit && a_event.status == St::kBegin && !g_noWorld.exchange(true)) {
 					// the world goes away after this save: drop our scene references now, like at a load's Begin, and
 					// close the phone (HandleLoad); a save made with the phone out is recovered after the next load
+					Stats::DialDropQuests();
 					REX::INFO("saveload: save and quit; phone work stops until a save is loaded");
 					Screen::SetActive(false);
 					Camera::SetActive(false);
@@ -1395,6 +1396,7 @@ namespace
 				Tuner::ForgetForLoad();
 				Quests::Reset();
 				Shops::Forget();
+				Stats::DialDropQuests();  // the loaded save's scripts put their numbers in service again
 				g_loadBegun = true;
 				g_loadQuiet = true;
 			} else if (a_event.status == St::kLoadSucceeded) {
@@ -1583,7 +1585,7 @@ namespace
 		std::snprintf(text, sizeof(text), Tr("按 %s 接听"), key);
 		card.tag = text;
 		card.name = g_caller.name;
-		card.score = Tr("想和你当面谈谈");
+		card.score = g_caller.dial.empty() ? std::string(Tr("想和你当面谈谈")) : g_caller.where;
 		if (image && !image->px.empty()) card.face = image->px, card.faceW = image->w, card.faceH = image->h;
 		if (HudCard::Show(std::move(card), 30000)) return;
 		std::snprintf(text, sizeof(text), Tr("%s 来电：按 %s 接听"), g_caller.name.c_str(), key);  // no HUD to draw on
@@ -1618,17 +1620,49 @@ namespace
 				if (++beat % 2) Buzz(0.35f, 0.35f, 0.25f);
 				return;
 			}
-			auto& t = turns[g_caller.formID];
-			t.next = now + std::chrono::minutes(ours && !v.missed ? 90 : 30);  // answered, else missed, declined or cut off
 			nextCall = now + std::chrono::minutes(5);
-			if (ours && v.missed) Ui::PushMessage(Tr("未接来电"), g_caller.name + Tr("想和你当面谈谈"));
+			if (g_caller.dial.empty()) {
+				auto& t = turns[g_caller.formID];
+				t.next = now + std::chrono::minutes(ours && !v.missed ? 90 : 30);  // answered, else missed, declined or cut off
+				if (ours && v.missed) Ui::PushMessage(Tr("未接来电"), g_caller.name + Tr("想和你当面谈谈"));
+			} else if (!ours || v.missed) {  // a quest's number: it stays ready, the player can call back
+				if (ours) Ui::PushMessage(Tr("未接来电"), g_caller.name + " " + g_caller.where);
+				Stats::DialMissed(g_caller.dial);
+			}
 			REX::INFO("call: from {:08X} {}", g_caller.formID, !ours ? "declined or cut off" : v.missed ? "missed" : "answered");
 			g_caller = {};
 			g_callCard = 0;
 			HudCard::Hide();
 			return;
 		}
-		if (a_quiet || !Ui::GetSettings().callIn) return;
+		if (a_quiet) return;
+		// not in a fight or crouched, in a menu or a conversation, on another call, or while an app is used
+		auto busy = [] {
+			return Stats::WeaponState() != 0 || Stats::IsSneaking() || GameMenuOpen() || Call::Active() || !g_steps.empty() || (g_open && !Ui::AtHome()) ||
+			       (Ui::GetSettings().battery != Battery::kOff && Battery::Percent() <= 0);
+		};
+		auto ring = [](const Ui::Contact& a_who) {
+			g_caller = a_who;
+			REX::INFO("call: {:08X} '{}' calls the player", a_who.formID, a_who.name);
+			if (g_open) {
+				Ui::ShowIncoming(a_who);
+			} else {
+				g_callCard = 1;
+				CallCard();
+			}
+		};
+		// somebody of a quest (dial.h): the quest asked for it, so it waits for a quiet moment and nothing else
+		if (Ui::Contact who; Stats::DialCaller(who)) {
+			if (!Ui::GetSettings().callIn) {  // the player wants no calls: only the note that they tried
+				Ui::PushMessage(Tr("未接来电"), who.name + " " + who.where);
+				Stats::DialMissed(who.dial);
+			} else if (!busy()) {
+				if (Stats::DialCall(who.dial, true)) ring(who);
+				else Stats::DialMissed(who.dial);
+			}
+			return;
+		}
+		if (!Ui::GetSettings().callIn) return;
 		static int tick = 0;
 		if (++tick % 5) return;
 		const auto waiting = Stats::CompanionsWaiting();
@@ -1643,22 +1677,12 @@ namespace
 			}
 			if (t.since == Clock::time_point{}) t.since = now;
 			if (now - t.since < std::chrono::seconds(60) || now < t.next || now < nextCall) continue;
-			// not in a fight or crouched, in a menu or a conversation, on another call, or while an app is used
-			if (Stats::WeaponState() != 0 || Stats::IsSneaking() || GameMenuOpen() || Call::Active() || !g_steps.empty()) return;
-			if (g_open && !Ui::AtHome()) return;
-			if (Ui::GetSettings().battery != Battery::kOff && Battery::Percent() <= 0) return;
+			if (busy()) return;
 			if (!Stats::StartCall(c.formID, true)) {
 				t.next = now + std::chrono::minutes(30);
 				continue;
 			}
-			g_caller = c;
-			REX::INFO("call: {:08X} '{}' calls the player", c.formID, c.name);
-			if (g_open) {
-				Ui::ShowIncoming(c);
-			} else {
-				g_callCard = 1;
-				CallCard();
-			}
+			ring(c);
 			return;
 		}
 	}
@@ -2104,6 +2128,9 @@ namespace
 		static bool wasNoGame = false;
 		if (noGame && !wasNoGame) {
 			Quests::Reset();  // scan again once a game runs: the forms may have been rebuilt meanwhile
+			if (const auto v = Call::Get(); !g_caller.dial.empty() && v.id == g_caller.formID && v.phase == Call::Phase::kIncoming) {
+				Stats::DialRing(g_caller.dial);  // still ringing at a loading screen: a quest's call rings again after it
+			}
 			Call::Stop();
 			g_caller = {};
 			HudCard::Hide();

@@ -320,7 +320,12 @@ namespace
 				return End();
 			}
 			if (m_s->scripted) {
-				RingThere();
+				if (incoming) RingHere();
+				else RingThere();
+				if (incoming && !Answered()) {
+					Show(*m_s, [](Call::View& v) { v.missed = true; });
+					return End();
+				}
 				Show(*m_s, [](Call::View& v) { v.phase = Call::Phase::kTalking; });
 				ScriptedTalk();
 				return End();
@@ -499,9 +504,28 @@ namespace
 			m_s->skip = false;
 		}
 
+		// they call: until the player answers, or 30 s
+		void RingHere()
+		{
+			m_sound.Play(RingTone(true), true);
+			std::unique_lock lk(m_s->lock);
+			m_s->wake.wait_for(lk, 30s, [&] { return m_s->stop || m_s->answered; });
+			if (m_s->stop) throw HungUp{};
+			m_s->skip = false;
+			lk.unlock();
+			m_sound.Close();
+			Wait(*m_s, 350ms);
+		}
+
+		static bool Said(const Call::Script::Line& a_line, const std::set<std::string>& a_flags)
+		{
+			if (a_line.need.empty()) return true;
+			return a_line.need[0] == '!' ? !a_flags.contains(a_line.need.substr(1)) : a_flags.contains(a_line.need);
+		}
+
 		void SayClip(const Call::Script::Line& a_line, const std::set<std::string>& a_flags)
 		{
-			if (!a_line.need.empty() && !a_flags.contains(a_line.need)) return;
+			if (a_line.text.empty() || !Said(a_line, a_flags)) return;
 			Wem::Pcm                pcm;
 			std::ifstream           in(a_line.clip, std::ios::binary);
 			const std::vector<char> ogg{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
@@ -513,19 +537,42 @@ namespace
 		{
 			const auto& script = m_s->script;
 			auto        flags = script.flags;
-			for (std::size_t i = 0; i < script.steps.size(); ++i) {
+			const auto  size = script.steps.size();
+			auto        after = [&](int a_go, std::size_t a_i) { return a_go < 0 ? a_i + 1 : std::min(std::size_t(a_go), size); };
+			bool        counted = false;
+			// is there nothing more to hear from this step on? (jumps, and lines whose flag does not hold, are nothing)
+			auto over = [&](std::size_t a_i) {
+				for (int n = 0; a_i < size && n < 1000; ++n) {
+					const auto& s = script.steps[a_i];
+					const bool  holds = Said(s.line, flags);
+					if (!s.options.empty() || (holds && !s.line.text.empty())) return false;
+					a_i = after(holds ? s.go : -1, a_i);
+				}
+				return true;
+			};
+			int silent = 0;  // steps since the last thing said
+			for (std::size_t i = 0; i < size;) {
 				const auto& step = script.steps[i];
-				const bool  last = i + 1 == script.steps.size();
 				if (step.options.empty()) {
-					if (last) Finished(flags);
+					const bool holds = Said(step.line, flags);
+					const auto to = after(holds ? step.go : -1, i);
+					if (!counted && over(to)) counted = true, Finished(flags);
+					silent = holds && !step.line.text.empty() ? 0 : silent + 1;
+					if (silent > 1000) {
+						Log("call: %s: goes in circles at %zu", script.name.c_str(), i);
+						break;
+					}
 					SayClip(step.line, flags);
+					i = to;
 					continue;
 				}
+				silent = 0;
 				std::vector<std::string> options;
 				for (const auto& o : step.options) options.push_back(o.text);
 				const auto& chosen = step.options[std::size_t(Ask(std::move(options)))];
 				if (!chosen.flag.empty()) flags.insert(chosen.flag);
-				if (last) Finished(flags);
+				i = after(chosen.go, i);
+				if (!counted && over(i)) counted = true, Finished(flags);
 				for (const auto& r : chosen.replies) SayClip(r, flags);
 			}
 		}
@@ -724,9 +771,11 @@ namespace Call
 		auto s = std::make_shared<Session>();
 		s->who = std::make_shared<Person>();
 		s->scripted = true;
-		s->view.phase = Phase::kRinging;
+		s->view.phase = a_script.incoming ? Phase::kIncoming : Phase::kRinging;
 		s->view.id = a_script.id;
+		s->view.incoming = a_script.incoming;
 		s->setup.id = a_script.id;
+		s->setup.incoming = a_script.incoming;
 		s->setup.tooFar = a_script.tooFar;
 		s->setup.farNote = a_script.farNote;
 		s->script = std::move(a_script);

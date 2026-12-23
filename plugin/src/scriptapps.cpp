@@ -14,6 +14,7 @@
 #include "pch.h"
 #include "scriptapps.h"
 
+#include "dial.h"
 #include "stats.h"
 #include "ui.h"
 
@@ -23,6 +24,7 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -81,6 +83,46 @@ namespace
 		return a_text;
 	}
 
+	// numbers of the dial pad that belong to a quest (dial.h)
+	bool NumberCommand(const std::vector<std::string>& f, const std::string& a_line)
+	{
+		const auto& cmd = f[0];
+		if (cmd != "number" && cmd != "nonumber" && cmd != "call" && cmd != "ring" && cmd != "text") return false;
+		auto        arg = [&](std::size_t i) -> std::string { return i < f.size() ? f[i] : std::string{}; };
+		const auto  key = arg(1);
+		Dial::Quest q;
+		const bool  known = Dial::QuestOf(key, q);
+		bool        ok = true;
+		if (cmd == "number") {
+			// number|<key>|<Script>|<known 0/1>
+			q.script = arg(2);
+			q.known = arg(3) == "1";
+			ok = ValidScript(q.script) && Dial::SetQuest(key, std::move(q));
+			if (ok) REX::INFO("starphone: number '{}' in service for {}", key, arg(2));
+		} else if (cmd == "nonumber") {
+			Dial::DropQuest(key);
+		} else if (!known) {
+			ok = false;
+		} else if (cmd == "call") {
+			// call|<key>|<call, "" = none>|<flag>,<flag>...
+			q.call = arg(2);
+			q.flags.clear();
+			std::string flag;
+			for (const char ch : arg(3) + ",") {
+				if (ch != ',') flag += ch;
+				else if (!flag.empty()) q.flags.insert(std::exchange(flag, {}));
+			}
+			ok = Dial::SetQuest(key, std::move(q));
+		} else if (cmd == "ring") {
+			Stats::DialRing(key);
+		} else {
+			// text|<key>|<zh>|<en>
+			Stats::DialText(key, arg(2), arg(3));
+		}
+		if (!ok) REX::WARN("starphone: no such number, call or script: {}", a_line);
+		return true;
+	}
+
 	void Run(const std::string& a_line)
 	{
 		const auto f = Split(a_line, a_line.rfind("page|", 0) == 0 ? 3 : 16);
@@ -115,6 +157,7 @@ namespace
 			REX::INFO("starphone: script app '{}' ({}) registered as {}", id, script, h);
 			return;
 		}
+		if (NumberCommand(f, a_line)) return;
 		const int h = Handle(arg(1));
 		if (h < 0) {
 			REX::WARN("starphone: '{}' is not registered ({})", arg(1), cmd);
