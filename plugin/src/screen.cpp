@@ -503,6 +503,35 @@ namespace
 		return true;
 	}
 
+	// References to the screen texture, ours included (0: no texture). Call with g_lock held.
+	ULONG TargetRefs()
+	{
+		if (!g_target) {
+			return 0;
+		}
+		g_target->AddRef();
+		return g_target->Release();
+	}
+
+	// Is the screen texture still the game's? Once only our reference is left the game has freed it, and its place in
+	// the game's texture heap goes to other textures: writing there painted the world (yellow fog, black ground) until
+	// a restart. So a freed texture is never written, and dropped once the GPU is done with our last copy into it.
+	// Call with g_lock held.
+	bool TargetAlive()
+	{
+		const auto refs = TargetRefs();
+		if (refs != 1) {
+			return refs > 1;
+		}
+		if (g_w.ok && g_w.fence->GetCompletedValue() + 1 < g_w.nextFence) {
+			return false;
+		}
+		g_target->Release();
+		g_target = nullptr;
+		Log("screen texture freed by the game; waiting for a new one");
+		return false;
+	}
+
 	// Animated test pattern: colour bands that scroll down, a white frame, and a moving square.
 	void FillPattern(std::uint8_t* a_dst, std::uint32_t a_frame)
 	{
@@ -619,7 +648,7 @@ namespace
 
 		if (g_active.load() && a_this->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT) {
 			std::unique_lock lk(g_lock, std::try_to_lock);
-			if (lk.owns_lock() && g_target && InitWriter(g_target)) {
+			if (lk.owns_lock() && TargetAlive() && InitWriter(g_target)) {
 				if (!g_workerOn.exchange(true)) std::thread(RenderWorker).detach();
 				const int s = g_ready.load(std::memory_order_acquire);
 				if (s >= 0) {
@@ -768,7 +797,7 @@ namespace Screen
 		Diagnosis d;
 		{
 			std::lock_guard lk(g_lock);
-			if (g_target) {
+			if (TargetAlive()) {
 				d.cause = Diagnosis::kCaptured;
 				return d;
 			}
@@ -792,20 +821,13 @@ namespace Screen
 
 	void SetActive(bool a_active)
 	{
+		// The texture is kept while the phone is away: usually the game frees it and makes a new one on the next open, but
+		// after a save was loaded with the phone out it kept the old one and made no other, and a phone that had forgotten
+		// it stayed frozen on its last frame. TargetAlive drops it if the game did free it.
+		std::lock_guard lk(g_lock);
+		const bool      alive = TargetAlive();
 		g_active = a_active;
-		Log("screen writer %s (texture %s, matches %u, writes %u)", a_active ? "ON" : "OFF",
-			g_target ? "captured" : "NOT captured", g_matches.load(), g_writes.load());
-		if (!a_active) {
-			// The game makes a new screen texture on every open and frees the old one once the phone is away. Our
-			// reference keeps the resource object, not its place in the game's texture heap: that memory goes to other
-			// textures. Writing there on the next open (before the new texture is caught) painted the world (yellow
-			// fog, black ground) until a restart. So forget the texture here; the next open writes only once its own
-			// texture is caught.
-			std::lock_guard lk(g_lock);
-			if (g_target) {
-				g_target->Release();
-				g_target = nullptr;
-			}
-		}
+		Log("screen writer %s (texture %s, refs %lu, matches %u, writes %u)", a_active ? "ON" : "OFF",
+			alive ? "captured" : "NOT captured", (unsigned long)TargetRefs(), g_matches.load(), g_writes.load());
 	}
 }
