@@ -1445,7 +1445,7 @@ namespace
 			if (name.empty() || where.empty()) continue;  // not to be found now: the next call sends another one
 			Courier::Learned(who, place);
 			const auto text = Tr("信使带回了位置：") + where + Tr("。到了再打给我。");
-			HudNotify(name + Tr("：") + text);
+			Stats::HudNotify(name + Tr("：") + text);
 			Ui::PushMessage(name, text);
 		}
 	}
