@@ -1427,6 +1427,9 @@ namespace
 			REX::INFO("phone: save loaded (phone was {} before); restoring controls, putting away a slate the save may hold",
 				g_recoverAfterLoad ? "out" : "away");
 			g_recoverAfterLoad = false;
+			// what companions waited for or were told belongs to the game before the load
+			g_callTurns.clear();
+			g_nextCall = {};
 			BlockGameInput(false, true);
 			g_recoverTries = 5;
 			RecoverClose(std::chrono::milliseconds(1500));
@@ -1571,19 +1574,27 @@ namespace
 		Stats::HudNotify(text);
 	}
 
+	struct CallTurn
+	{
+		std::chrono::steady_clock::time_point since{}, next{};  // waiting since; not before
+	};
+	std::map<std::uint32_t, CallTurn>     g_callTurns;  // by companion; empty again after a save load (HandleLoad)
+	std::chrono::steady_clock::time_point g_nextCall{};  // between two companions
+
 	// A companion who waits to talk in person (the game shows their quest's "talk to" objective then) and is not close by
 	// calls the player: the phone rings for 30 s, answering plays one of the lines the game has for this. Nothing in
 	// the game is changed; the talk itself happens in person. Once a second, game thread.
 	void CompanionCalls(bool a_quiet)
 	{
 		using Clock = std::chrono::steady_clock;
-		struct Turn
-		{
-			Clock::time_point since{}, next{};  // waiting since; not before
-		};
-		static std::map<std::uint32_t, Turn> turns;
-		static Clock::time_point             nextCall{};  // between two companions
-		const auto                           now = Clock::now();
+		auto&      turns = g_callTurns;
+		auto&      nextCall = g_nextCall;
+		const auto now = Clock::now();
+		// the player just talked to them on the phone: they do not call right after
+		if (const auto v = Call::Get(); v.id && !v.incoming && (v.phase == Call::Phase::kTalking || v.phase == Call::Phase::kMenu)) {
+			auto& t = turns[v.id];
+			t.next = std::max(t.next, now + std::chrono::minutes(10));
+		}
 		if (g_caller.formID) {
 			const auto v = Call::Get();
 			const bool ours = v.incoming && v.id == g_caller.formID;
