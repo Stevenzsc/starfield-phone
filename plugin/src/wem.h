@@ -22,4 +22,5 @@ namespace Wem
 		std::vector<std::int16_t> samples;  // interleaved
 	};
 	bool Decode(const std::vector<char>& a_wem, Pcm& a_out, const char** a_err = nullptr);
+	bool DecodeOgg(const std::vector<char>& a_ogg, Pcm& a_out);  // a normal Ogg Vorbis file (the phone's own recordings)
 }

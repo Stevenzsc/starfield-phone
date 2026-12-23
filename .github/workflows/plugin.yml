@@ -7,6 +7,7 @@ on:
       - "defaults/lang/**"
       - "defaults/reviews/**"
       - "defaults/web/calls.tsv"
+      - "defaults/dial/**"
       - "tools/lang_strings.py"
       - "tools/review_strings.py"
       - ".github/workflows/plugin.yml"
@@ -16,6 +17,7 @@ on:
       - "defaults/lang/**"
       - "defaults/reviews/**"
       - "defaults/web/calls.tsv"
+      - "defaults/dial/**"
       - "tools/lang_strings.py"
       - "tools/review_strings.py"
       - ".github/workflows/plugin.yml"
@@ -85,6 +87,13 @@ jobs:
           & $exe.FullName defaults/web/calls.tsv
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: dial test
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem plugin/build -Recurse -Filter DialTest.exe | Select-Object -First 1
+          & $exe.FullName defaults/dial dial-scratch
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
       - name: translation check
         shell: pwsh
         run: |
@@ -100,6 +109,7 @@ jobs:
           Get-ChildItem plugin/build -Recurse -Include PhoneTest.dll,PhoneTest.pdb | Copy-Item -Destination out
           Copy-Item defaults/PhoneTest_arm_pose.txt,defaults/PhoneTest_camera_offset.txt -Destination out
           Copy-Item -Recurse defaults/lang -Destination out/lang
+          Copy-Item -Recurse defaults/dial -Destination out/dial
           New-Item -ItemType Directory -Force out/reviews | Out-Null
           Copy-Item defaults/reviews/*.tsv,defaults/reviews/README.txt -Destination out/reviews
           python -I tools/review_strings.py defaults/reviews out/reviews/TRANSLATE_starspot.txt

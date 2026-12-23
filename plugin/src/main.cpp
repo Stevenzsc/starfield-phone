@@ -24,6 +24,7 @@
 #include "pch.h"
 #include "lang.h"
 #include "call.h"
+#include "dial.h"
 #include "camera.h"
 #include "hudcard.h"
 #include "gamepad.h"
@@ -1424,6 +1425,8 @@ namespace
 			g_steps.clear();
 			g_holstering = false;
 			g_screenCheckAt = {};
+			Call::Stop();  // a story heard in the game before the load does not count in the loaded one
+			for (Call::Result r; Call::TakeResult(r);) {}
 		}
 		if (g_loadDone.exchange(false)) {
 			// the loaded save may have been made with the phone out, whatever our state was before the load (seen in
@@ -2142,6 +2145,7 @@ namespace
 			Stats::BankTick(silent);  // SolNet bank ledger
 			Stats::FeedTick(silent);  // Crewline
 			Stats::MarketTick();      // second-hand market sales
+			Stats::DialTick();        // dial pad: chapters heard, parcels for the ship
 			// StarSpot: the shop the player is in. Silent on a clock jump only: walking through a door into a shop's own
 			// cell shows a loading screen and is an arrival; a save load is Shops::Forget's
 			Shops::Tick(g_open, clockJump, gameHoursWas < 0);
@@ -2256,6 +2260,10 @@ namespace
 			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 5, nullptr, 16));
 			if (!Stats::StartCall(id)) Ui::SetCallResult(Tr("无法接通"));
 		});
+		// or a number of the dial pad ("dial:<key>", dial.h)
+		OS::Handle("dial:", [](const std::string& a_cmd) {
+			if (!Stats::DialCall(a_cmd.substr(5))) Ui::SetCallResult(Tr("无法接通"));
+		});
 		// or bring the crew member to the player
 		OS::Handle("summon:", [](const std::string& a_cmd) {
 			const auto id = std::uint32_t(std::strtoul(a_cmd.c_str() + 7, nullptr, 16));
@@ -2354,6 +2362,10 @@ namespace
 			Ui::SetContacts(Stats::Contacts());
 			return 2000;
 		});
+		OS::Provide("dialpad", [](const std::string&) {
+			Ui::SetDial(Stats::DialStates());
+			return 2000;
+		});
 		OS::Provide("radar:", [](const std::string& a_topic) {
 			Ui::SetRadar(Stats::Radar(float(std::atoi(a_topic.c_str() + 6))));
 			return 250;
@@ -2435,6 +2447,8 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface* a_sfse)
 	Ssnn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Call::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Call::LoadTable("Data\\SFSE\\Plugins\\PhoneTest\\web\\calls.tsv");
+	Dial::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
+	Dial::Load("Data\\SFSE\\Plugins\\PhoneTest\\dial");
 	Music::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	TextIn::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });
 	Media::SetLog([](const char* a_msg) { REX::INFO("{}", a_msg); });

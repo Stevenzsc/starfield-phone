@@ -40,6 +40,41 @@ namespace Call
 		bool                     incoming = false;  // they call: rings until Answer (or 30 s), then only that line
 	};
 	bool Start(Setup a_setup);  // ends the running call; false: nothing to say for this person
+	// a call to somebody of the phone's own (dial.h): the lines are given here, with recordings of ours (Ogg Vorbis)
+	struct Script
+	{
+		struct Line
+		{
+			std::string           text;
+			std::filesystem::path clip;
+			std::string           need;  // only said when this flag is set ("" = always)
+		};
+		struct Option
+		{
+			std::string       text;
+			std::string       flag;  // set when chosen
+			std::vector<Line> replies;
+		};
+		struct Step  // a line, or a menu when it has options
+		{
+			Line                line;
+			std::vector<Option> options;
+		};
+		std::uint32_t         id = 0;  // given back by Get
+		std::string           name;    // for the log
+		std::vector<Step>     steps;
+		std::set<std::string> flags;  // set already
+		bool                  tooFar = false;
+	};
+	bool StartScript(Script a_script);
+	// a script came to its last line (hanging up in that line is fine); each is given once
+	struct Result
+	{
+		std::uint32_t         id = 0;
+		std::set<std::string> flags;  // all that are set
+	};
+	bool TakeResult(Result& a_out);
+
 	void Stop();                // hang up; Get then gives kNone
 	void Answer();              // an incoming call
 	void Skip();                // the line being said

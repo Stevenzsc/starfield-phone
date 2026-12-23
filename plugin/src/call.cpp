@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <exception>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -140,6 +141,8 @@ namespace
 	{
 		Call::Setup                   setup;
 		std::shared_ptr<const Person> who;
+		bool                          scripted = false;  // says script, who is nobody
+		Call::Script                  script;
 
 		std::mutex              lock;  // everything below
 		std::condition_variable wake;
@@ -152,6 +155,9 @@ namespace
 	std::shared_ptr<Session> g_session;
 	std::atomic_uint         g_seq{ 0 };
 	std::atomic_int          g_volume{ 100 };
+
+	std::mutex                g_resultLock;
+	std::vector<Call::Result> g_results;  // scripts heard to the end
 
 	std::shared_ptr<Session> Now()
 	{
@@ -313,6 +319,12 @@ namespace
 				Show(*m_s, [](Call::View& v) { v.declined = true; });
 				return End();
 			}
+			if (m_s->scripted) {
+				RingThere();
+				Show(*m_s, [](Call::View& v) { v.phase = Call::Phase::kTalking; });
+				ScriptedTalk();
+				return End();
+			}
 			Ring();
 			if (incoming && !Answered()) {
 				Show(*m_s, [](Call::View& v) { v.missed = true; });
@@ -445,27 +457,83 @@ namespace
 					if (err) Log("call: voice %08X: %s", static_cast<unsigned>(l.voice), err);
 				}
 				if (text.empty() && pcm.samples.empty()) continue;
-				Show(*m_s, [&](Call::View& v) {
-					v.line = text;
-					v.player = a_row.who == 'p';
-				});
-				if (!err && m_sound.Play(std::move(pcm), false)) {
-					// a device that stops answering must not hold the call: the line's length and a second
-					const auto until = Clock::now() + m_sound.Length() + 1s;
-					while (!m_sound.Done() && Clock::now() < until) {
-						if (Wait(*m_s, 90ms)) break;
-						const float level = m_sound.Level();
-						Show(*m_s, [&](Call::View& v) { v.level = level; });
-					}
-					m_sound.Close();
-					Show(*m_s, [](Call::View& v) { v.level = 0; });
-					Wait(*m_s, 180ms);
-				} else {
-					// time to read: about 16 letters a second, a CJK character (3 bytes) as three letters
-					const auto ms = 900 + int(text.size()) * 60;
-					Wait(*m_s, std::chrono::milliseconds(std::clamp(ms, 1400, a_row.who == 'p' ? 3500 : 12000)));
-				}
+				if (err) pcm.samples.clear();
+				Speak(text, a_row.who == 'p', std::move(pcm));
 			}
+		}
+
+		// show a line and play its voice, or without one leave time to read it
+		void Speak(const std::string& a_text, bool a_player, Wem::Pcm a_pcm)
+		{
+			Show(*m_s, [&](Call::View& v) {
+				v.line = a_text;
+				v.player = a_player;
+			});
+			if (m_sound.Play(std::move(a_pcm), false)) {
+				// a device that stops answering must not hold the call: the line's length and a second
+				const auto until = Clock::now() + m_sound.Length() + 1s;
+				while (!m_sound.Done() && Clock::now() < until) {
+					if (Wait(*m_s, 90ms)) break;
+					const float level = m_sound.Level();
+					Show(*m_s, [&](Call::View& v) { v.level = level; });
+				}
+				m_sound.Close();
+				Show(*m_s, [](Call::View& v) { v.level = 0; });
+				Wait(*m_s, 180ms);
+			} else {
+				// time to read: about 16 letters a second, a CJK character (3 bytes) as three letters
+				const auto ms = 900 + int(a_text.size()) * 60;
+				Wait(*m_s, std::chrono::milliseconds(std::clamp(ms, 1400, a_player ? 3500 : 12000)));
+			}
+		}
+
+		// ---- a script (Call::Script) ----
+		void RingThere()
+		{
+			const auto until = Clock::now() + 3200ms;  // into the pause after the second ring
+			m_sound.Play(RingTone(false), true);
+			while (Clock::now() < until) Wait(*m_s, 50ms);
+			m_sound.Close();
+			Wait(*m_s, 350ms);
+			std::lock_guard lk(m_s->lock);
+			m_s->skip = false;
+		}
+
+		void SayClip(const Call::Script::Line& a_line, const std::set<std::string>& a_flags)
+		{
+			if (!a_line.need.empty() && !a_flags.contains(a_line.need)) return;
+			Wem::Pcm                pcm;
+			std::ifstream           in(a_line.clip, std::ios::binary);
+			const std::vector<char> ogg{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+			if (!Wem::DecodeOgg(ogg, pcm)) Log("call: %s: no recording %s", m_s->script.name.c_str(), a_line.clip.filename().string().c_str());
+			Speak(a_line.text, false, std::move(pcm));
+		}
+
+		void ScriptedTalk()
+		{
+			const auto& script = m_s->script;
+			auto        flags = script.flags;
+			for (std::size_t i = 0; i < script.steps.size(); ++i) {
+				const auto& step = script.steps[i];
+				const bool  last = i + 1 == script.steps.size();
+				if (step.options.empty()) {
+					if (last) Finished(flags);
+					SayClip(step.line, flags);
+					continue;
+				}
+				std::vector<std::string> options;
+				for (const auto& o : step.options) options.push_back(o.text);
+				const auto& chosen = step.options[std::size_t(Ask(std::move(options)))];
+				if (!chosen.flag.empty()) flags.insert(chosen.flag);
+				if (last) Finished(flags);
+				for (const auto& r : chosen.replies) SayClip(r, flags);
+			}
+		}
+
+		void Finished(const std::set<std::string>& a_flags)
+		{
+			std::lock_guard lk(g_resultLock);
+			g_results.push_back({ m_s->script.id, a_flags });
 		}
 
 		// waits for the choice; nullptr when no option holds
@@ -481,16 +549,23 @@ namespace
 				options.push_back(std::move(text));
 			}
 			if (rows.empty()) return nullptr;
+			return rows[std::size_t(Ask(std::move(options)))];
+		}
+
+		// opens a menu and waits for the choice
+		int Ask(std::vector<std::string> a_options)
+		{
+			const int n = int(a_options.size());
 			Show(*m_s, [&](Call::View& v) {
 				m_s->choice = -1;
 				v.phase = Call::Phase::kMenu;
-				v.options = std::move(options);
+				v.options = std::move(a_options);
 				++v.menu;
 			});
 			int choice = -1;
 			{
 				std::unique_lock lk(m_s->lock);
-				m_s->wake.wait(lk, [&] { return m_s->stop || (m_s->choice >= 0 && m_s->choice < int(rows.size())); });
+				m_s->wake.wait(lk, [&] { return m_s->stop || (m_s->choice >= 0 && m_s->choice < n); });
 				if (m_s->stop) throw HungUp{};
 				choice = m_s->choice;
 				m_s->skip = false;
@@ -500,7 +575,7 @@ namespace
 				v.options.clear();
 				v.line.clear();
 			});
-			return rows[std::size_t(choice)];
+			return choice;
 		}
 
 		void Conversation()
@@ -611,17 +686,8 @@ namespace Call
 		return p ? p->voice : std::string{};
 	}
 
-	bool Start(Setup a_setup)
+	static bool Launch(std::shared_ptr<Session> s)
 	{
-		Stop();
-		const auto who = Find(a_setup.npc);
-		if (!who) return false;
-		auto s = std::make_shared<Session>();
-		s->who = who;
-		s->view.phase = a_setup.incoming ? Phase::kIncoming : Phase::kRinging;
-		s->view.id = a_setup.id;
-		s->view.incoming = a_setup.incoming;
-		s->setup = std::move(a_setup);
 		{
 			std::lock_guard lk(g_lock);
 			g_session = s;
@@ -634,6 +700,44 @@ namespace Call
 			Stop();
 			return false;
 		}
+		return true;
+	}
+
+	bool Start(Setup a_setup)
+	{
+		Stop();
+		const auto who = Find(a_setup.npc);
+		if (!who) return false;
+		auto s = std::make_shared<Session>();
+		s->who = who;
+		s->view.phase = a_setup.incoming ? Phase::kIncoming : Phase::kRinging;
+		s->view.id = a_setup.id;
+		s->view.incoming = a_setup.incoming;
+		s->setup = std::move(a_setup);
+		return Launch(std::move(s));
+	}
+
+	bool StartScript(Script a_script)
+	{
+		Stop();
+		if (a_script.steps.empty() && !a_script.tooFar) return false;
+		auto s = std::make_shared<Session>();
+		s->who = std::make_shared<Person>();
+		s->scripted = true;
+		s->view.phase = Phase::kRinging;
+		s->view.id = a_script.id;
+		s->setup.id = a_script.id;
+		s->setup.tooFar = a_script.tooFar;
+		s->script = std::move(a_script);
+		return Launch(std::move(s));
+	}
+
+	bool TakeResult(Result& a_out)
+	{
+		std::lock_guard lk(g_resultLock);
+		if (g_results.empty()) return false;
+		a_out = std::move(g_results.front());
+		g_results.erase(g_results.begin());
 		return true;
 	}
 

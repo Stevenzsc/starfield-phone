@@ -670,6 +670,22 @@ namespace Web
 						{ "缴清罚款后通缉即刻清除，不需要坐牢。",
 						  "Once the fine is paid the bounty is cleared at once. No jail time." } },
 					{ "查询通缉", "Look up bounties" }, "bounty:" },
+				{ { "船型亮船体清洗：2468:SHIPSHAPE", "Shipshape Hull Wash: 2468:SHIPSHAPE" }, { "洗左舷，送右舷", "Wash port, get starboard free" },
+					{ { "陨石坑、烧蚀痕、不明黏液，一次搞定。两位资深技师，三十年经验（合计）。", "Micrometeorites, scorch marks, unidentified slime, all gone in one go. Two senior technicians with thirty years of experience between them." },
+						{ "请注意：本公司不再清洗正在移动的飞船。", "Please note that we no longer wash ships in motion." } },
+					{ "拨打这个号码", "Call this number" }, "app:dial/wash" },
+				{ { "每日星象热线：5550:STARSIGN", "Daily Star Sign line: 5550:STARSIGN" }, { "群星知道，但不解释", "The stars know. They won't explain" },
+					{ { "今天宜跳跃，还是宜落地？拨打之前别起飞。", "Is today a day for jumping or for landing? Call before you take off." },
+						{ "录音服务，全星系可用。结果不作为飞行计划依据。", "A recorded service, available in every system. Not to be used as a flight plan." } },
+					{ "拨打这个号码", "Call this number" }, "app:dial/stars" },
+				{ { "咖啡师科学学院：致电 CAFFIEND", "Barista Sciences Institute: call CAFFIEND" }, { "一份香气扑鼻的事业", "A career with an aroma" },
+					{ { "厌倦了枪林弹雨？改学奶泡吧。保证安置，全额还清学费（详见条款）。", "Tired of being shot at? Learn to foam milk. Placement guaranteed, full tuition payoff (terms apply)." },
+						{ "号码里没有数字？按键上有字母：CAFF 就是 2233。", "No digits in the number? The keys have letters: CAFF is 2233." } },
+					{ "拨打这个号码", "Call this number" }, "app:dial/bsi" },
+				{ { "精英美食配送小队：7359:PIZZA", "Elite Cuisine Delivery Squad: 7359:PIZZA" }, { "披萨不会自己穿过火线", "Pizza won't cross the line of fire by itself" },
+					{ { "我们送到你的飞船，无论它停在哪儿，无论谁在开枪。", "We deliver to your ship, wherever it's parked, and whoever is shooting." },
+						{ "小队正在招募，也接受多余的信用币。", "The squad is recruiting. Spare credits are welcome too." } },
+					{ "拨打这个号码", "Call this number" }, "app:dial/pizza" },
 			};
 			for (std::size_t i = 0; i < v.size(); ++i) v[i].target = "ads:" + std::to_string(i);
 			return v;

@@ -368,6 +368,22 @@ namespace Wem
 		std::free(pcm);
 		return true;
 	}
+
+	bool DecodeOgg(const std::vector<char>& a_ogg, Pcm& a_out)
+	{
+		if (a_ogg.empty()) return false;
+		short*    pcm = nullptr;
+		int       ch = 0, hz = 0;
+		const int got = stb_vorbis_decode_memory(reinterpret_cast<const std::uint8_t*>(a_ogg.data()), int(a_ogg.size()), &ch, &hz, &pcm);
+		const bool ok = got > 0 && pcm && ch > 0 && hz > 0;
+		if (ok) {
+			a_out.rate = hz;
+			a_out.channels = ch;
+			a_out.samples.assign(pcm, pcm + std::size_t(got) * std::size_t(ch));
+		}
+		std::free(pcm);
+		return ok;
+	}
 }
 
 // the decoder itself (public domain), last: it defines short macros

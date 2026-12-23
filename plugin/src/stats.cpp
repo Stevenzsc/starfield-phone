@@ -19,6 +19,7 @@
 #include "stats.h"
 #include "call.h"
 #include "chatter.h"
+#include "dial.h"
 #include "ledger.h"
 #include "feed.h"
 #include "ssnn.h"
@@ -1310,6 +1311,114 @@ namespace Stats
 		REX::INFO("call: {:08X} '{}' npc {:08X}, {} of {} conditions hold{}", a_formID, RefName(ref), s.npc, s.holds.size(), terms.size(), s.tooFar ? ", too far" : "");
 		return Call::Start(std::move(s));
 	}
+}
+
+namespace
+{
+	// ---- dial pad ----
+	struct DialPlace
+	{
+		const char*   name;
+		std::uint32_t planet;
+	};
+	constexpr DialPlace kDialPlaces[] = { { "jemison", 0x3F5A1 }, { "mars", 0x3F59A }, { "akila", 0x5E2B6 } };
+
+	// the call that runs: the number and the chapter it tells (-1: nothing that counts)
+	std::uint32_t g_dialId = 0;
+	int           g_dialChapter = -1;
+
+	// a live call needs the player on one of their worlds or around it (see InReach)
+	bool DialReach(const Dial::Entry& a_e, void* a_planet)
+	{
+		const auto id = a_planet ? FormID(a_planet) : 0;
+		return std::any_of(a_e.places.begin(), a_e.places.end(), [&](const std::string& p) {
+			return p == "*" || std::any_of(std::begin(kDialPlaces), std::end(kDialPlaces), [&](const DialPlace& d) { return p == d.name && id == d.planet; });
+		});
+	}
+
+	// a chapter that was heard to its last line
+	void DialResults()
+	{
+		for (Call::Result r; Call::TakeResult(r);) {
+			if (r.id != g_dialId || g_dialChapter < 0) continue;
+			for (const auto& e : Dial::Entries()) {
+				if (e.Id() == r.id) Dial::Heard(e, g_dialChapter, r.flags, GameHours());
+			}
+			REX::INFO("dial: chapter {} of {:08X} heard", g_dialChapter, r.id);
+			g_dialChapter = -1;
+		}
+	}
+}
+
+namespace Stats
+{
+	std::vector<Ui::DialState> DialStates()
+	{
+		std::vector<Ui::DialState> out;
+		auto*                      p = Player();
+		void*                      planet = p && At<void*>(p, 0xB0) ? PlanetOf(p) : nullptr;
+		const double               hours = GameHours();
+		for (const auto& e : Dial::Entries()) {
+			const auto    s = Dial::StateOf(e, hours);
+			Ui::DialState d;
+			d.key = e.key;
+			d.called = s.called;
+			d.news = s.news;
+			d.reach = DialReach(e, planet);
+			for (const auto& name : e.places) {
+				for (const auto& place : kDialPlaces) {
+					if (name != place.name) continue;
+					if (!d.where.empty()) d.where += " / ";
+					d.where += Name(RE::TESForm::LookupByID(place.planet));
+				}
+			}
+			out.push_back(std::move(d));
+		}
+		return out;
+	}
+
+	bool DialCall(const std::string& a_key)
+	{
+		const auto* e = Dial::Find(a_key);
+		auto*       p = Player();
+		if (!e || !p || !At<void*>(p, 0xB0) || !Dial::IsOpen()) return false;
+		Call::Stop();
+		DialResults();  // the call before this one
+		int  chapter = -1;
+		auto script = Dial::Make(*e, GameHours(), chapter);
+		script.tooFar = !DialReach(*e, PlanetOf(p));
+		g_dialId = script.id;
+		g_dialChapter = script.tooFar ? -1 : chapter;
+		REX::INFO("dial: {} ({}), chapter {}{}", e->Number(), a_key, chapter, script.tooFar ? ", too far" : "");
+		if (!script.tooFar) Dial::Called(*e);
+		return Call::StartScript(std::move(script));
+	}
+
+	void DialTick()
+	{
+		if (!Dial::IsOpen()) return;
+		DialResults();
+		auto* p = Player();
+		if (!p || !At<void*>(p, 0xB0)) return;
+		HomeShip ship;
+		if (!ship.ref) return;  // no ship: the parcel waits
+		for (const auto& d : Dial::Due(GameHours())) {
+			const auto to = Hex8(FormID(ship.ref));
+			for (const auto& [item, count] : d.what->items) {
+				if (!RE::TESForm::LookupByID(item)) {
+					REX::WARN("dial: no item {:08X}", item);
+					continue;
+				}
+				RunNative(kExecuteConsole, to + ".additem " + Hex8(item) + " " + std::to_string(count));
+			}
+			const auto shipName = RefName(ship.ref);
+			const auto where = (shipName.empty() ? std::string(Tr("家园飞船")) : shipName) + Tr(" 货舱");
+			const auto text = d.what->what.Get() + Tr("，已送到") + where;
+			REX::INFO("dial: parcel from {} -> {}", d.from->key, to);
+			HudNotify(d.from->name.Get() + Tr("：") + text);
+			Ui::PushMessage(d.from->name.Get(), text);
+		}
+	}
 
 	Signal LocationNetwork()
 	{
@@ -1389,6 +1498,7 @@ namespace Stats
 			g_charDir = root / L"PhoneBank" / std::filesystem::path(key);
 			Feed::Open(g_charDir);
 			Net::Open(g_charDir);
+			Dial::Open(g_charDir);
 			{
 				const auto u8 = (g_charDir / L"messages.tsv").u8string();
 				Ui::SetMessageFile(std::string(u8.begin(), u8.end()));
@@ -3533,6 +3643,7 @@ namespace Stats
 		g_pendingAmount = 0;
 		Feed::Close();  // FeedTick (Crewline, SSNN), FeedEvent and SolNet wait for BankTick to open them again
 		Net::Close();
+		Dial::Close();
 		g_offered.clear();
 		g_seen.clear();
 		g_seenBaseline = false;

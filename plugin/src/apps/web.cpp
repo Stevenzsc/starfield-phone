@@ -555,6 +555,7 @@ namespace
 					const auto rest = link->target.substr(4);
 					const auto slash = rest.find('/');
 					if (slash == std::string::npos && Apps::OpenHidden(rest)) return true;
+					if (rest.rfind("dial/", 0) == 0 && Apps::OpenDialPad(rest.substr(5))) return true;  // "app:dial/<key>": a phone number
 					if (!Ui::ExtOpenAppLocked(rest.substr(0, slash), slash == std::string::npos ? std::string{} : rest.substr(slash + 1))) {
 						OS::Log("web: app link '%s': no such app", link->target.c_str());
 					}

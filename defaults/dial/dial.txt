@@ -1,0 +1,544 @@
+# Numbers of the dial pad and their stories (plugin/src/dial.cpp reads this file; format: dial.h). Fields are split by |,
+# texts are zh|en|ja|ru. The voices (voice\<key>_<hash of the English text>.ogg) are made by tools/make_dial_voices.py:
+# run it again after changing an English line.
+
+# ---- 1957:PDIN, "Merc for hire. Have gun, will travel." ----
+N|pdin|1957|PDIN|am_onyx|0.95|保罗·迪恩|Paul Dinn|ポール・ディン|Пол Динн
+L|受雇佣兵|Merc for hire|雇われ傭兵|Наёмник
+P|jemison|mars
+C|0
+n|我是迪恩。有枪，肯出远门。如果是讨债的活，打错了；如果是救人的活，请讲。|Dinn speaking. Have gun, will travel. If it's debt collecting, you've got the wrong number. If somebody needs help, go ahead.|ディンだ。銃あり、どこへでも行く。借金の取り立てなら番号違いだ。人助けなら、話を聞こう。|Динн слушает. Есть ствол, готов к выезду. Если выбивать долги, вы ошиблись номером. Если кому-то нужна помощь, говорите.
+o|我在白板上看到你的号码。|I saw your number on a whiteboard.|ホワイトボードで番号を見た。|Ваш номер был на доске.
+a|那字条我贴了十九张。你是头一个打来却不问价钱的。|I put up nineteen of those. You're the first caller who didn't open with the price.|あれは十九枚貼った。値段より先に話をしたのは、あんたが初めてだ。|Я развесил девятнадцать таких. Вы первый, кто не начал с цены.
+o|你收费多少？|What do you charge?|料金は？|Сколько берёте?
+a|看雇主是谁。有钱人付双倍，农夫管顿饭就行。|Depends who's asking. Rich folks pay double. Farmers pay in supper.|相手による。金持ちは倍額、農夫なら晩飯でいい。|Смотря кто просит. Богатые платят вдвое. Фермеры кормят ужином.
+-
+n|既然你在线上，帮我拿个主意。桌上有两份活。一份是黯星佣兵团的，钱很多，不许问问题。|Since I have you, help me choose. Two jobs on the table. One's from the Ecliptic. Big money, no questions allowed.|せっかくだ、知恵を貸してくれ。仕事が二つある。一つはエクリプティック。大金だが、質問は禁止だ。|Раз уж вы на линии, помогите выбрать. На столе две работы. Одна от «Эклиптики»: деньги большие, вопросов не задавать.
+n|另一份是个拓荒的父亲，家里有三个孩子，附近有太空流寇。他只付得起一箱土豆。|The other's a homesteader. Three kids, Spacers in the hills. He can pay me one crate of potatoes.|もう一つは開拓者の父親だ。子供が三人、丘にはスペーサー。払えるのは芋一箱だと。|Другая от поселенца. Трое детей, в холмах спейсеры. Заплатить может ящиком картошки.
+o|+potato|接土豆那份。|Take the potatoes.|芋のほうだ。|Берите картошку.
+a|我也这么想。只是想听别人先说出来。|That's what I figured. I just wanted to hear somebody else say it.|俺もそう思ってた。誰かの口から聞きたかっただけさ。|Я так и думал. Просто хотел услышать это от другого.
+o|+ecliptic|钱多的先做，再去帮农夫。|Take the money, then help the farmer.|金を稼いでから農夫を助けろ。|Сначала деньги, потом помогите фермеру.
+a|讲究实际。行，我先去听听他们不许我问什么。|Practical. All right. I'll go and hear what it is I'm not allowed to ask.|現実的だな。よし、何を聞いちゃいけないのか、聞いてくるとしよう。|Практично. Ладно, схожу узнаю, о чём мне нельзя спрашивать.
+-
+n|过一天再打来吧。要是没人接，就当我说过，土豆归你。|Call me in a day or so. If nobody picks up, you can have the potatoes.|一日ほどしたらかけてくれ。誰も出なかったら、芋はあんたのものだ。|Позвоните через денёк. Если никто не ответит, картошка ваша.
+C|24
+n|迪恩。还活着，左边袖子没了。|Dinn. Still breathing. Down one sleeve.|ディンだ。生きてる。左の袖はなくしたが。|Динн. Живой. Без одного рукава.
+n?ecliptic|黯星那份活，是要我烧掉一座农舍。你猜是谁家的？就是那个付土豆的。|The Ecliptic job was to burn down a farmhouse. Guess whose. The man with the potatoes.|エクリプティックの仕事は、農家を焼くことだった。誰の家だと思う？ 芋の親父のだ。|Работа от «Эклиптики» была сжечь ферму. Угадайте чью. Того самого, с картошкой.
+n?ecliptic|于是我把定金退了，走到门廊的另一边坐下。|So I handed back the advance, walked round the porch, and sat down on the other side of it.|だから前金を返して、ポーチの反対側に座り直した。|Я вернул задаток, обошёл крыльцо и сел с другой стороны.
+n?potato|那位父亲没说全。流寇不是路过，是有人花钱请来的，想要那块地。|The father hadn't told me everything. Those Spacers weren't passing through. Somebody paid them. Somebody wants that land.|親父さんは全部は話してなかった。スペーサーは通りすがりじゃない。土地を欲しがる誰かが雇ったんだ。|Отец рассказал не всё. Спейсеры там не случайно. Им кто-то заплатил, кому-то нужна эта земля.
+n|来了六个人。跑了四个，躺下一个，还有一个坐在谷仓里哭。他叫泰奥，十七岁。|Six came. Four ran, one won't, and one's sitting in the barn, crying. Name's Teo. He's seventeen.|六人来た。四人は逃げ、一人は倒れ、一人は納屋で泣いてる。テオ、十七歳だ。|Пришли шестеро. Четверо сбежали, один уже не встанет, а один сидит в амбаре и плачет. Зовут Тео, ему семнадцать.
+o|十七岁也开枪了。|Seventeen or not, he came with a gun.|十七でも、銃を持って来たんだ。|Семнадцать или нет, он пришёл с оружием.
+a|没错。枪是空的。他们给了他枪，没给他子弹。|He did. It was empty. They gave the boy a gun and didn't tell him it had no rounds.|ああ。だが空だった。弾がないことも教えずに持たせたのさ。|Пришёл. С пустым. Парню дали ствол и не сказали, что патронов нет.
+o|他有家人吗？|Does he have family?|家族は？|У него есть семья?
+a|他说没有。说得太快了，那就是有。|He says no. He says it too fast, so that's a yes.|いないと言う。即答だった。つまり、いるってことだ。|Говорит, нет. Слишком быстро говорит, значит, есть.
+-
+n|我得想想拿他怎么办。你也想想，回头告诉我。|I have to work out what to do with him. You think on it too, and call me back.|こいつをどうするか考えなきゃならん。あんたも考えて、またかけてくれ。|Надо решить, что с ним делать. Подумайте и вы, а потом перезвоните.
+C|30
+n|迪恩。泰奥还在这儿。早上他把谷仓扫了，没人叫他扫。|Dinn. Teo's still here. He swept the barn this morning. Nobody asked him to.|ディンだ。テオはまだいる。今朝、納屋を掃除してた。誰も頼んでないのにな。|Динн. Тео ещё здесь. Утром подмёл амбар. Никто его не просил.
+n|联殖保安部明天有巡逻艇过来。我可以把他交出去，也可以说我没见过他。|There's a UC Security patrol due tomorrow. I can hand him over, or I can say I never saw him.|明日、UC警備隊の巡視艇が来る。引き渡すか、見なかったと言うかだ。|Завтра прилетает патруль Службы безопасности ОК. Могу сдать его, а могу сказать, что никого не видел.
+o|+law|让他自己去把事情说清楚，你陪他去。|Let him tell it himself, and go with him.|本人に話させろ。あんたも付き添って。|Пусть сам всё расскажет. А вы пойдите с ним.
+a|陪他去。嗯。换作二十年前，我真希望有人对我说这句话。|Go with him. Huh. Twenty years back, I could have used somebody saying that about me.|付き添う、か。二十年前、誰かが俺にもそう言ってくれていたらな。|Пойти с ним. Хм. Лет двадцать назад мне бы пригодился такой человек.
+o|+work|给他一份活干，别交出去。|Give him work. Don't hand him over.|仕事をやれ。引き渡すな。|Дайте ему работу. Не сдавайте.
+a|农夫也这么说。你知道吗，差点挨他枪的，就是那个农夫。|The farmer said the same thing. And he's the one the boy nearly shot.|農夫も同じことを言った。撃たれかけた当人がだ。|Фермер сказал то же самое. А ведь это в него парень чуть не выстрелил.
+-
+n|打仗那会儿，双方都给十七岁的孩子发枪，还说那叫荣誉。我不想再学一遍。|In the war, both sides handed rifles to seventeen-year-olds and called it an honour. I don't care to learn that twice.|戦争中はどっちの側も十七の子に銃を渡して、名誉だと言った。もう一度やる気はない。|На войне обе стороны давали винтовки семнадцатилетним и называли это честью. Второй раз мне этот урок не нужен.
+n|两天后再聊。到时候我应该已经知道自己是不是傻瓜了。|Give me two days. I ought to know by then if I'm a fool.|二日くれ。その頃には、自分が馬鹿かどうか分かるはずだ。|Дайте мне два дня. К тому времени станет ясно, дурак я или нет.
+C|48
+n|是你啊。我正想着你该来电话了。|It's you. I was just thinking you were about due.|あんたか。そろそろだと思ってた。|А, это вы. Я как раз думал, что пора бы.
+n?law|泰奥把雇他们的人供了出来。他要做两百小时社区劳动。那个想要地的人，要坐的可久多了。|Teo named the man who hired them. The boy got two hundred hours of community work. The man who wanted the land got a good deal longer.|テオは雇い主の名を明かした。あの子は奉仕活動二百時間。土地を狙った男はもっと長い。|Тео назвал того, кто их нанял. Парню дали двести часов общественных работ. Тому, кто хотел землю, куда больше.
+n?work|泰奥现在管土豆。他给他妈写了信。我说吧，他有家人。|Teo runs the potatoes now. He wrote to his mother. Told you he had family.|テオは今、芋畑の担当だ。母親に手紙も書いた。ほらな、家族がいただろう。|Тео теперь заведует картошкой. Написал матери. Я же говорил, семья есть.
+n|我把那十八张字条撕了，就留了你看到的那张。总得让人找得到我。|I took down eighteen of those notes. Left the one you saw. A man should be findable.|貼り紙は十八枚剥がした。あんたが見た一枚だけ残してある。連絡はつくようにしておかないとな。|Восемнадцать записок я снял. Оставил ту, что видели вы. Человека должны иметь возможность найти.
+o|那把枪呢？|What about the gun?|銃はどうする？|А ствол?
+a|旧地球的老家伙，保养得比我好。我决定换个轻点的行李。送你了，快递会放到你船上。|An Old Earth piece, in better shape than I am. I've decided to travel lighter. It's yours. I'll have it sent to your ship.|旧地球の骨董さ。俺より手入れがいい。荷を軽くすることにした。あんたにやる。船に届けさせよう。|Старая земная вещь, сохранилась лучше меня. Решил путешествовать налегке. Он ваш, доставят на корабль.
+o|你保重。|Take care of yourself.|達者でな。|Берегите себя.
+a|你也是。我给你船上寄了件旧地球的老东西。需要的时候，它还能响。|You too. I'm sending something from Old Earth to your ship. It still speaks up when it has to.|あんたもな。旧地球の古いやつを船に送った。いざという時は、まだちゃんと吠える。|И вы себя. Отправил вам на корабль кое-что со старой Земли. Когда надо, оно ещё подаёт голос.
+-
+g|3|0026D96C:1,0000ABF9:3|旧地球手枪和医疗包|An Old Earth Pistol and med packs|旧地球のピストルとメドパック|Старый земной пистолет и аптечки
+I
+r|是我。还没有消息。土豆倒是熟了。再等等。|It's me. No news yet. Potatoes are done, though. Give it time.|俺だ。まだ何もない。芋は煮えたがな。もう少し待て。|Это я. Новостей пока нет. Картошка, правда, сварилась. Подождите ещё.
+r|现在不方便说话。晚点再打。没事，只是有人在睡觉。|Can't talk now. Call later. Nothing's wrong. Somebody's asleep, is all.|今は話せない。後でかけてくれ。心配ない、寝てる奴がいるだけだ。|Сейчас не могу говорить. Перезвоните позже. Всё в порядке, просто тут спят.
+E
+r|迪恩。不接活了，除非真有人需要。你需要吗？……那就好。|Dinn. I'm not taking work, unless somebody truly needs it. Do you? Good. That's good.|ディンだ。もう仕事は受けない。本当に困ってる奴がいれば別だが。あんたは？ ……ならいい。|Динн. Работу не беру, если только кому-то не нужно позарез. Вам нужно? Нет? Вот и хорошо.
+r|泰奥问我，是谁老给我打电话。我说，是个给过我好主意的人。|Teo asked who keeps calling. I told him, somebody who gave me good advice once.|テオに、誰からの電話かと聞かれた。昔いい助言をくれた人だと答えたよ。|Тео спросил, кто мне всё звонит. Я сказал: тот, кто однажды дал мне хороший совет.
+
+# ---- 7312:SVER, the lost earring ----
+N|sver|7312|SVER|bf_emma|1.0|索菲·维恩|Sofie Verne|ソフィー・ヴェルヌ|Софи Верн
+L|寻找耳环|Looking for an earring|イヤリングを探しています|Ищет серьгу
+P|jemison
+C|0
+n|喂？你是为耳环打来的吗？玫瑰金，中间一颗蓝宝石。求你告诉我是。|Hello? Is this about the earring? Rose gold, sapphire in the middle? Please say yes.|もしもし？ イヤリングの件ですか？ ローズゴールドで、真ん中にサファイアの。お願い、そうだと言って。|Алло? Вы насчёт серьги? Розовое золото, в центре сапфир? Пожалуйста, скажите, что да.
+o|还没找到，但我想帮忙。|I haven't found it, but I'd like to help.|まだ見つけていないけど、手伝いたい。|Она пока не нашлась, но я хочу помочь.
+a|哦。……谢谢你。大多数人打来只是问它值多少钱。|Oh. Thank you. Mostly people call to ask what it's worth.|ああ……ありがとう。たいていの人は、いくらの物かを聞くためにかけてくるの。|Ох. Спасибо. Обычно звонят спросить, сколько она стоит.
+o|它为什么是个骷髅？|Why is it shaped like a skull?|どうしてドクロの形なの？|Почему она в форме черепа?
+a|你看到我画的了！姐姐和我那年十四岁，觉得骷髅特别酷。爷爷一句话没说，就照着做了。|You saw my drawing! My sister and I were fourteen and thought skulls were the height of style. Grandfather made them without a word.|絵を見たのね！ 姉と私は十四歳で、ドクロが最高にお洒落だと思ってた。祖父は何も言わず作ってくれたの。|Вы видели мой рисунок! Нам с сестрой было четырнадцать, и черепа казались верхом стиля. Дедушка сделал их, не сказав ни слова.
+-
+n|石头是合成的，不值钱。但爷爷只做了一对，米拉和我一人一只。|The stone's synthetic. It isn't worth anything. But he only ever made the one pair. Mila has hers, and I had mine.|石は合成で、価値なんてない。でも祖父が作ったのは一組だけ。ミラと私で一つずつなの。|Камень синтетический, он ничего не стоит. Но дедушка сделал всего одну пару. Одна у Милы, другая была у меня.
+n|米拉在警戒号上服役，下个月回家。我们说好那天都戴上。|Mila's serving aboard the Vigilance. She's home on leave soon, and we promised we'd both be wearing them.|ミラはヴィジランスに乗っているの。もうすぐ休暇で帰ってくる。その日は二人で着けるって約束した。|Мила служит на «Бдительности». Скоро приедет в отпуск, и мы обещали друг другу обе их надеть.
+o|+cafe|你那天去过哪里？|Where were you that day?|その日はどこに行った？|Где вы были в тот день?
+a|地球经典咖啡，捷运，然后上班。……我在捷运上睡着了。我还没查过捷运！|TerraBrew, the NAT, then work. And I fell asleep on the NAT. I never checked the NAT!|テラブリュー、NAT、それから仕事。NATで寝ちゃって……NATはまだ調べてない！|«ТерраБрю», НАТ, потом работа. А в НАТ я уснула. Я же не проверила НАТ!
+o|+notes|多贴几张启事，别写详细特征。|Put up more notes, but leave out the details.|貼り紙を増やして。でも細かい特徴は書かないで。|Развесьте ещё объявления, но без подробностей.
+a|这样我就能分辨谁真的捡到了。真聪明。我怎么没想到。|So I can tell who really has it. That's clever. Why didn't I think of that?|それなら本当に拾った人が分かるのね。賢いわ。どうして思いつかなかったんだろう。|Чтобы понять, у кого она на самом деле. Умно. Почему я сама не догадалась?
+-
+n|明天再打给我好吗？跟你说话，感觉它没有真的丢掉。|Would you call again tomorrow? Talking to you, it feels a bit less lost.|明日またかけてくれる？ あなたと話すと、本当になくしたわけじゃない気がするの。|Позвоните завтра ещё раз? Когда говорю с вами, кажется, что она не совсем потеряна.
+C|24
+n|你打来得正好！有人联系我，说耳环在他手上。他要五千信用币。|Perfect timing! Somebody got in touch. He says he has it. And he wants five thousand credits.|ちょうどよかった！ 連絡があったの。持ってるって。五千クレジットを払えって。|Как вы вовремя! Со мной связались. Говорит, серьга у него. И хочет пять тысяч кредитов.
+o|+asked|先问他，耳环背面刻了什么。|Ask him what's engraved on the back.|裏に何が彫ってあるか聞いてみて。|Спросите, что выгравировано сзади.
+a|背面什么都没刻……哦。哦！他要是编一个出来，就露馅了。你真狡猾，我喜欢。|There's nothing on the back. Oh. Oh! And if he makes something up, we've got him. You're devious. I like it.|裏には何も……ああ。ああ！ 適当に答えたら嘘だって分かる。ずるいわね。気に入った。|Сзади ничего нет... О. О! А если он что-то выдумает, он попался. Какое коварство. Мне нравится.
+o|+paid|五千买不来那对耳环。值得就付。|There's no other pair. Pay, if it's worth it to you.|代わりはないんだ。それだけの価値があるなら払えばいい。|Другой пары нет. Если она того стоит, платите.
+a|我有三千，是攒着给米拉办接风宴的。……也许他肯还价。|I have three thousand. I was saving it for Mila's welcome dinner. Maybe he'll haggle.|三千ならある。ミラの歓迎会のために貯めてたの。……値切れるかも。|У меня есть три тысячи. Копила на ужин в честь Милы. Может, он поторгуется.
+-
+n|他一会儿就打来。我手都在抖。祝我好运吧。|He's calling back any minute. My hands are shaking. Wish me luck.|もうすぐ彼からかかってくる。手が震えてる。幸運を祈って。|Он вот-вот перезвонит. У меня руки трясутся. Пожелайте мне удачи.
+C|20
+n?asked|他说背面刻着“永远爱你”！我笑得太大声，他直接挂了。|He said it reads "love, always"! I laughed so hard that he hung up on me.|「永遠の愛を」って彫ってあるって！ 大笑いしたら、切られちゃった。|Он сказал, там написано «с любовью, навсегда»! Я так хохотала, что он бросил трубку.
+n?paid|我付了一千定金，然后他就没影了。我真是个傻瓜。|I paid a thousand up front, and he vanished. I feel like such an idiot.|手付けに千払ったら、消えちゃった。私、本当に馬鹿みたい。|Я заплатила тысячу вперёд, и он исчез. Чувствую себя полной дурой.
+n?paid|不过保安部说，他用同一个号码骗了六个人。他们已经找到他了，钱会退回来。|But Security says he used the same line on six other people. They've found him already. I'll get it back.|でも警備隊によると、同じ手口で六人騙してたって。もう捕まったから、お金は戻るそうよ。|Но в Службе безопасности говорят, он так обманул ещё шестерых. Его уже нашли. Деньги вернут.
+n?cafe|还有，我去了捷运的失物招领处。清洁工奥林说，他好像记得一个骷髅。好像！|And I went to the NAT lost and found. The cleaner there, Orlin, thinks he remembers a skull. Thinks!|それと、NATの遺失物係に行ったの。清掃員のオーリンが、ドクロを見た気がするって。気がする、よ！|А ещё я сходила в бюро находок НАТ. Уборщик Орлин вроде бы помнит какой-то череп. Вроде бы!
+n?notes|还有，新启事有用了！捷运的清洁工奥林打来，没等我问，他就说：“是个骷髅，对吧？”|And the new notes worked! A cleaner on the NAT, Orlin, called. Before I could ask, he said, "It's a skull, isn't it?"|それと、新しい貼り紙が効いたの！ NATの清掃員オーリンが、聞く前に「ドクロでしょう？」って。|А новые объявления сработали! Позвонил уборщик НАТ, Орлин. Я и спросить не успела, а он: «Это ведь череп?»
+o|那他把它放哪儿了？|So where did he put it?|それで、どこに置いたって？|И куда он её дел?
+a|他女儿的玩具盒里。他以为是玩具。他今晚回家去找。|In his daughter's toy box. He took it for a toy. He's going to look tonight.|娘さんのおもちゃ箱。おもちゃだと思ったんですって。今夜探してくれるって。|В коробку с игрушками дочки. Решил, что это игрушка. Сегодня вечером поищет.
+o|别抱太大希望。|Don't get your hopes too high.|期待しすぎないで。|Не обнадёживайтесь слишком.
+a|太晚了。它们已经在轨道上了。|Too late. They're already in orbit.|もう遅いわ。期待は軌道まで上がっちゃった。|Поздно. Надежды уже на орбите.
+-
+n|米拉后天到家。拜托，拜托，一定要在那个盒子里。|Mila's home the day after tomorrow. Please, please let it be in that box.|ミラは明後日帰ってくる。お願い、どうか箱の中にありますように。|Мила приезжает послезавтра. Только бы она была в этой коробке.
+C|48
+n|它在我耳朵上！现在！就在我说话的时候！|It's on my ear! Right now! While I'm talking to you!|今、着けてるの！ この耳に！ あなたと話してる今！|Она у меня в ухе! Прямо сейчас! Пока я с вами говорю!
+n|奥林的女儿六岁。她不肯白给，说骷髅先生需要一个朋友。于是我拿毛绒猫换的。|Orlin's girl is six. She wouldn't just hand it over. She said Mister Skull needed a friend. So we traded, for a plushie cat.|オーリンの娘さんは六歳。ただじゃ渡さないって。ドクロさんには友達が必要なんですって。だからぬいぐるみの猫と交換したの。|Дочке Орлина шесть. Просто так не отдала. Сказала, мистеру Черепу нужен друг. Мы поменялись на плюшевого кота.
+n|米拉一下船就看见了。她还是哭了，她说警戒号上没人知道她会哭。|Mila saw it the moment she stepped off. She cried. She says nobody aboard the Vigilance knows she can.|ミラは降りてすぐ気づいた。泣いてたわ。ヴィジランスの誰も、彼女が泣けるなんて知らないそうよ。|Мила увидела её, едва сошла с трапа. И расплакалась. Говорит, на «Бдительности» никто не знает, что она умеет.
+o|你爷爷会高兴的。|Your grandfather would be glad.|お祖父さんも喜ぶよ。|Дедушка был бы рад.
+a|他会说，十四岁的品味，三十岁还戴。然后偷偷笑。|He'd say, the taste of a fourteen-year-old, at thirty. And then he'd hide a smile.|「三十にもなって十四歳の趣味か」って言うわ。それから、こっそり笑うの。|Он бы сказал: вкус как в четырнадцать, а самой тридцать. И спрятал бы улыбку.
+o|那场接风宴呢？|And the welcome dinner?|歓迎会は？|А как же ужин?
+a|花光了！值得。你也有一份。|Spent every credit! Worth it. And there's a share for you.|全部使い切った！ 後悔なし。あなたの分もあるの。|Потратили всё до кредита! Оно того стоило. И для вас есть доля.
+-
+n|米拉说，要请一直接我电话的人喝一杯。我们把东西寄到你船上了。猫是一对的，另一只在奥林女儿那里。|Mila says we owe a drink to the one who kept calling. It's on its way to your ship. The cat's one of a pair. Orlin's girl has the other.|ミラが、電話をくれた人に一杯おごらなきゃって。船に送ったわ。猫は二匹で一組。もう一匹はオーリンの娘さんのところよ。|Мила говорит, мы должны угостить того, кто всё это время звонил. Посылка уже летит на ваш корабль. Кот из пары, второй у дочки Орлина.
+g|4|0012DFFD:1,0003614C:2|毛绒玩具银河猫和两瓶威士忌|A Plushie Galacticat and two bottles of whiskey|ギャラクティキャットのぬいぐるみとウイスキー二本|Плюшевый галактикот и две бутылки виски
+I
+r|还没有消息。我把沙发又翻了一遍。你知道沙发里有多少东西吗？|Nothing yet. I searched the sofa again. Do you know how much lives inside a sofa?|まだ何も。ソファをもう一度調べたの。ソファの中ってどれだけ物があるか知ってる？|Пока ничего. Я снова обыскала диван. Вы знаете, сколько всего живёт в диване?
+r|啊，是你！我以为是耳环。……这话听起来很怪。晚点再打给我。|Oh, it's you! I thought it was the earring. That came out strange. Call me a bit later.|あ、あなただったの！ イヤリングかと思った。……変な言い方ね。また後でかけて。|А, это вы! Я думала, это серьга. Странно прозвучало. Перезвоните чуть позже.
+E
+r|你好呀！米拉回舰上了。我们每个星期天都戴着它们，她在那边，我在这边。|Hello, you! Mila's back aboard. We both wear them on Sundays. She's up there, I'm down here.|あら、こんにちは！ ミラは艦に戻ったわ。日曜は二人とも着けるの。あの子は宇宙で、私はここで。|Привет-привет! Мила вернулась на борт. По воскресеньям мы обе их носим: она там, я здесь.
+r|骷髅先生问你好。我是说真的，奥林的女儿让我转告的。|Mister Skull says hello. No, really. Orlin's girl made me promise to pass it on.|ドクロさんがよろしくって。本当よ、オーリンの娘さんに伝言を頼まれたの。|Мистер Череп передаёт привет. Нет, правда. Дочка Орлина взяла с меня слово передать.
+
+# ---- 3010:HELPISHERE, colony war support group ----
+N|help|3010|HELPISHERE|af_sarah|0.92|伊内丝·奥卡福|Ines Okafor|イネス・オカフォー|Инес Окафор
+L|殖民地战争支援团队|Colony War support group|コロニー戦争支援グループ|Группа поддержки ветеранов Колониальной войны
+P|jemison|akila|mars
+C|0
+n|殖民地战争支援团队，我是伊内丝。这里免费，也保密。你不用报名字，也不用先想好要说什么。|Colony War support group, this is Ines. It's free, and it's confidential. You don't have to give a name, or know what to say.|コロニー戦争支援グループ、イネスです。無料で、秘密は守ります。名前も、話す準備もいりません。|Группа поддержки ветеранов Колониальной войны, я Инес. Это бесплатно и конфиденциально. Можно не называть имени и не знать, с чего начать.
+o|+self|我见过一些忘不掉的事。|I've seen things I can't put down.|忘れられないものを見てきた。|Есть вещи, которые меня не отпускают.
+a|谢谢你说出来。不用今天就放下它。先让它待在桌上，我们一起看着就好。|Thank you for telling me. You don't have to put it down today. We can leave it on the table, and just look at it together.|話してくれてありがとう。今日手放さなくていいんです。机の上に置いて、一緒に眺めましょう。|Спасибо, что сказали. Не обязательно отпускать это сегодня. Пусть полежит на столе, а мы посмотрим вместе.
+o|+other|我是替别人打听的。|I'm asking for somebody else.|ほかの人のために聞いている。|Я спрашиваю за другого.
+a|好多人都这么开头，也有不少是真的。不管是哪种，都欢迎。|A lot of calls begin that way, and some of them even are. Either way, you're welcome here.|そう切り出す方は多いんです。本当にそういう方も。どちらでも歓迎しますよ。|Многие так начинают, и у некоторых это правда. В любом случае вам здесь рады.
+o|+curious|仗打完快二十年了，还有人来吗？|The war's been over nearly twenty years. Do people still come?|終戦から二十年近い。まだ来る人がいるの？|Война кончилась почти двадцать лет назад. К вам ещё ходят?
+a|上星期来了十一个。停战协定签的是日期，不是人心。|Eleven, last week. An armistice has a date on it. People don't.|先週は十一人。休戦協定には日付があります。人の心にはありません。|На прошлой неделе одиннадцать. У перемирия есть дата. У людей её нет.
+-
+n|我们每周聚一次。这边是联殖的老兵，那边是自由星的老兵，中间是咖啡壶。目前只有咖啡壶两边都说话。|We meet once a week. UC veterans on one side of the room, Freestar on the other, coffee pot in the middle. So far only the pot talks to both.|週に一度集まります。片側にUCの元兵士、反対側にフリースター、真ん中にコーヒーポット。両方と話すのは、今のところポットだけ。|Мы собираемся раз в неделю. С одной стороны ветераны ОК, с другой Фристара, посередине кофейник. Пока с обеими сторонами общается только он.
+n|过一两天再打来，好吗？说什么都行，安静一会儿也行。|Call again in a day or two, would you? About anything. Quiet is fine too.|一日か二日したら、またかけてくださいね。何の話でも。黙っていても構いません。|Позвоните через день-другой, хорошо? О чём угодно. Помолчать тоже можно.
+C|30
+n|支援团队，我是伊内丝。啊，我记得你的声音。这两天过得怎么样？|Support group, this is Ines. Ah, I remember your voice. How have the last few days been?|支援グループ、イネスです。ああ、覚えていますよ。この数日はいかがでした？|Группа поддержки, Инес. А, я помню ваш голос. Как прошли эти дни?
+o|还行。一天一天过。|All right. One day at a time.|まあまあ。一日ずつ。|Нормально. День за днём.
+a|这是很好的速度。没有谁能一次过两天。|That's a good speed. Nobody has ever managed two at once.|それがちょうどいい速さです。二日まとめて生きた人はいませんから。|Хорошая скорость. Два дня сразу ещё никому не удавалось.
+o|不太好。|Not great.|あまり良くない。|Не очень.
+a|那今天能打来就很不容易了。喝口水，慢慢呼吸。我不赶时间。|Then calling today took something. Have some water. Breathe slowly. I'm in no hurry.|それなのに、かけてくれたんですね。お水を飲んで、ゆっくり息をして。急ぎませんから。|Тогда позвонить сегодня было непросто. Выпейте воды. Дышите медленно. Я не спешу.
+-
+n|我想问问你的看法。团队里有两个人，阿贝尔和鲁思。阿贝尔开过机甲，鲁思在涅伊拉星修过通讯塔。|I'd like your view on something. Two of our people, Abel and Ruth. He piloted a mech. She kept a comm tower running on Niira.|ご意見を聞かせてください。アベルとルースという二人がいます。彼はメックのパイロット、彼女はニイラで通信塔を守っていました。|Хочу спросить вашего мнения. У нас есть Абель и Рут. Он был пилотом меха. Она обслуживала узел связи на Ниире.
+n|他们刚发现，两人打过同一场仗，隔着同一条山脊。从那以后，鲁思就没来过。|They've just found out they were in the same battle, on two sides of one ridge. Ruth hasn't been back since.|二人は同じ戦いで、同じ尾根の両側にいたと知ったんです。それ以来、ルースは来ていません。|Они только что узнали, что были в одном бою, по разные стороны одного хребта. С тех пор Рут не приходила.
+o|+letter|让阿贝尔给她写封信，不用等回信。|Have Abel write to her, and expect no answer.|アベルに手紙を書いてもらおう。返事は期待せずに。|Пусть Абель напишет ей и не ждёт ответа.
+a|不求回信的信。是啊，这样她收下时就不欠什么。|A letter that asks for nothing. Yes. She could take that without owing him.|何も求めない手紙。ええ、それなら負い目なく受け取れますね。|Письмо, которое ничего не просит. Да. Такое можно принять и не остаться в долгу.
+o|+space|给她时间，把她的椅子留着。|Give her time. Keep her chair.|時間をあげて。椅子はそのままに。|Дайте ей время. И сохраните её стул.
+a|把椅子留着。我今晚就在椅背上贴上她的名字。|Keep her chair. I'll put her name on the back of it tonight.|椅子をそのままに。今夜、背もたれに名前を貼っておきます。|Сохранить стул. Сегодня же повешу на спинку её имя.
+-
+n|谢谢你。你瞧，你打来电话，帮上忙的却是你。|Thank you. You see? You're the one who called, and you're the one who helped.|ありがとう。ほら、電話をくれたあなたが、助けてくれました。|Спасибо. Видите? Позвонили вы, и помогли тоже вы.
+C|40
+n|我正盼着你打来。鲁思回来了。|I was hoping you'd call. Ruth came back.|お電話を待っていました。ルースが戻ってきたんです。|Я надеялась, что вы позвоните. Рут вернулась.
+n?letter|她手里拿着阿贝尔的信，折得很小。她说：“你的字真难看。”他说：“我那时候戴着手套。”|She had Abel's letter, folded very small. She said, "Your handwriting is awful." He said, "I was wearing gloves."|小さく折った手紙を持って、「ひどい字ね」と。彼は「手袋をしてたんだ」って。|С письмом Абеля, сложенным совсем мелко. Сказала: «Ужасный у вас почерк». А он: «Я был в перчатках».
+n?space|她看见了椅背上的名字，站了好一会儿。然后她把椅子搬到了咖啡壶的另一边。|She saw her name on the chair and stood there a good while. Then she carried it round to the other side of the coffee pot.|椅子の名前を見て、しばらく立っていました。それから、その椅子をポットの反対側へ運んだんです。|Увидела своё имя на стуле и долго стояла. А потом перенесла стул на другую сторону от кофейника.
+n|他们没有谈那场仗。他们谈了一个小时的咖啡有多难喝。|They didn't talk about the battle. They talked for an hour about how bad the coffee is.|戦いの話はしませんでした。一時間、コーヒーがどれほどまずいか話していました。|О бое они не говорили. Целый час обсуждали, какой плохой у нас кофе.
+o|这算有进展吗？|Is that progress?|それは前進？|Это прогресс?
+a|我做这行九年了。这是我见过最大的进展。|Nine years I've done this. It's the most progress I've ever seen.|この仕事を九年していますが、これほどの前進は初めてです。|Я занимаюсь этим девять лет. Большего прогресса я не видела.
+o|咖啡真有那么难喝？|Is the coffee that bad?|そんなにまずいの？|Кофе и правда такой плохой?
+a|它是停战那年买的。我说的不是咖啡壶，是咖啡。|It dates from the armistice. I don't mean the pot. I mean the coffee.|休戦の年のものなんです。ポットじゃなくて、コーヒーが。|Он времён перемирия. Я не про кофейник. Я про кофе.
+-
+n|两人打算在屋外种点东西。说是需要一件要天天照看、又不会顶嘴的事。过几天再打来，我告诉你长得怎么样。|They want to plant something outside. Something to look after every day that doesn't argue back. Call in a few days, and I'll tell you how it grows.|二人は外に何か植えるそうです。毎日世話ができて、口答えしないものを。数日したらまたかけて。育ち具合をお話しします。|Они хотят посадить что-нибудь во дворе. Чтобы каждый день ухаживать и чтобы не спорило. Позвоните через несколько дней, расскажу, как растёт.
+C|60
+n|你好。你听，那是笑声。他们在为浇水的事吵架。|Hello. Listen, that's laughter. They're arguing about the watering.|こんにちは。聞こえますか、笑い声が。水やりのことで言い合ってるんです。|Здравствуйте. Слышите? Это смех. Они спорят о поливе.
+n|那盆多肉活了，还分了好几株。鲁思说，每一个打过电话的人都该有一盆。|The little plant took. It's already made more of itself. Ruth says everybody who ever called should have one.|あの多肉植物、根づいて株が増えたんです。ルースが、電話をくれた人みんなに一鉢あげようって。|Растение прижилось и уже дало отростки. Рут говорит, у каждого, кто нам звонил, должно быть такое.
+o|我会好好养的。|I'll look after it.|大事に育てるよ。|Я буду о нём заботиться.
+a|别浇太多水。阿贝尔说，大多数东西都死于过分用心。|Not too much water. Abel says most things die of being fussed over.|水は控えめに。アベルが言うには、たいていのものは構いすぎて枯れるそうです。|Не заливайте. Абель говорит, большинство гибнет от излишней заботы.
+o|谢谢你一直接电话。|Thank you for always picking up.|いつも出てくれてありがとう。|Спасибо, что всегда берёте трубку.
+a|这就是整份工作：电话响了，就接。大多数时候，这就够了。|That's the whole job, you know. It rings, and somebody answers. Most days, that's enough.|それがこの仕事のすべてです。鳴ったら、誰かが出る。たいていは、それで足りるんです。|В этом вся работа. Телефон звонит, и кто-то отвечает. Чаще всего этого достаточно.
+-
+n|包裹已经寄往你的船，里面还放了些急救用品。照顾好自己，也照顾好你船上的人。|It's on its way to your ship, with a few medical supplies. Look after yourself. And whoever flies with you.|船に送りました。救急用品も少し入れて。ご自分を大切に。一緒に飛ぶ仲間も。|Посылка уже летит на ваш корабль, с ней немного медикаментов. Берегите себя. И тех, кто летает с вами.
+g|4|0000DEC2:1,002A9DE8:2|一盆多肉植物和急救包|A succulent and emergency kits|多肉植物と救急キット|Суккулент и наборы первой помощи
+I
+r|支援团队，我是伊内丝。今天没什么新鲜事，但线路是通的。你要是需要，我在。|Support group, this is Ines. Nothing new today, but the line's open. I'm here if you need me.|支援グループ、イネスです。今日は変わりありませんが、回線は開いています。必要ならここにいますよ。|Группа поддержки, Инес. Сегодня ничего нового, но линия открыта. Если нужно, я здесь.
+r|啊，是你。团队正在开会，我不能聊太久。你还好吗？……好。明天再打来吧。|Ah, it's you. The group's meeting right now, so I can't stay long. Are you all right? Good. Call tomorrow.|ああ、あなたでしたか。今ちょうど会の最中で、長くは話せないんです。大丈夫ですか？ ……よかった。また明日。|А, это вы. У нас как раз встреча, долго не могу. Вы в порядке? Хорошо. Позвоните завтра.
+E
+r|支援团队，我是伊内丝。那盆植物怎么样了？……好。那你呢？|Support group, this is Ines. How's the plant? Good. And how are you?|支援グループ、イネスです。植物は元気ですか？ ……よかった。それで、あなたは？|Группа поддержки, Инес. Как растение? Хорошо. А вы как?
+r|换新咖啡了。大家都在抱怨，说怀念以前那种难喝的。|We bought new coffee. Everybody's complaining. They miss the awful one.|新しいコーヒーを買ったんです。みんな文句ばかり。前のまずいのが恋しいって。|Мы купили новый кофе. Все жалуются. Скучают по старому, ужасному.
+
+# ---- 1100:ICEWALLED, the Flat Jemison Society ----
+N|flat|1100|ICEWALLED|bm_fable|1.05|布拉姆·托利|Bram Tolley|ブラム・トリー|Брэм Толли
+L|平坦杰米森协会|Flat Jemison Society|平らなジェミソン協会|Общество плоского Джемисона
+P|jemison
+C|0
+n|平坦杰米森协会！诚心者请讲，联殖探员请自己挂断。|Flat Jemison Society! Serious inquiries, speak up. UC agents, kindly hang up on yourselves.|平らなジェミソン協会だ！ 真剣な方はどうぞ。UCの工作員は自分で切ってくれ。|Общество плоского Джемисона! Серьёзные люди, говорите. Агенты ОК, повесьте трубку сами.
+o|我从轨道上看过杰米森星。它是圆的。|I've seen Jemison from orbit. It's round.|軌道からジェミソンを見た。丸かったよ。|С орбиты видно: Джемисон круглый.
+a|透过舷窗看的吧？那舷窗是谁造的？造船厂！你开始明白了。|Through a window, yes? And who made the window? A shipyard! Now you're beginning to see.|窓越しにだろう？ その窓を作ったのは？ 造船所だ！ ほら、分かってきたな。|Через иллюминатор, да? А кто сделал иллюминатор? Верфь! Вот вы и начинаете понимать.
+o|+believe|说来听听。|I'm listening.|聞かせてもらおう。|Я слушаю.
+a|好！一个开放的头脑！上一位来电的只有七秒。|Splendid! An open mind! The last one stayed open for seven seconds.|素晴らしい！ 開かれた心だ！ 前の人は七秒しか開いていなかった。|Прекрасно! Открытый ум! Предыдущий был открыт семь секунд.
+-
+n|事实是这样：杰米森星是个圆盘，四周围着冰墙。联殖知道，地产商也知道。边缘的海景房，懂吗？|The facts. Jemison is a disc, with a wall of ice around the rim. The UC knows. The realtors know. Edge-front property, do you follow?|事実はこうだ。ジェミソンは円盤で、縁を氷の壁が囲んでいる。UCも不動産屋も知っている。「縁沿い物件」だ、分かるな？|Факты таковы. Джемисон это диск, по краю ледяная стена. ОК знает. Риелторы знают. Недвижимость с видом на край, понимаете?
+o|那别的星球呢？|What about other planets?|ほかの惑星は？|А другие планеты?
+a|哦，别的星球当然是圆的。我们又不是疯子。|Oh, other planets are round, naturally. We're not lunatics.|ああ、ほかはもちろん丸い。我々は変人じゃない。|О, остальные, конечно, круглые. Мы же не сумасшедшие.
+o|协会有多少会员？|How many members do you have?|会員は何人？|Сколько у вас членов?
+a|四位。算上我和我表弟，还有两位可能是探员。|Four. That's counting me, my cousin, and two who may be agents.|四人だ。私と従弟、それに工作員かもしれない二人を入れて。|Четверо. Это я, мой кузен и ещё двое, возможно, агенты.
+-
+n|我们要远征冰墙。明天出发。你再打来，就能见证历史！|We're mounting an expedition to the wall. We leave tomorrow. Call again, and you'll be a witness to history!|壁への遠征隊を出す。明日出発だ。またかけてくれ。歴史の証人になれるぞ！|Мы снаряжаем экспедицию к стене. Выступаем завтра. Позвоните ещё, станете свидетелем истории!
+C|24
+n|托利，前线报告！风很大！冰很多！这说明我们是对的！|Tolley, reporting from the front! Very windy! A great deal of ice! Which proves we're right!|トリー、前線より報告！ 強風だ！ 氷だらけだ！ つまり我々は正しい！|Толли, докладываю с передовой! Очень ветрено! Очень много льда! Значит, мы правы!
+o|那叫南极。|That's called the south pole.|それは南極って言うんだ。|Это называется южный полюс.
+a|“极”！圆盘哪来的极？他们连词都给你准备好了。|A "pole"! What would a disc want with a pole? They've even supplied you with the words.|「極」だと！ 円盤に極があるか？ 言葉まで吹き込まれているんだな。|«Полюс»! Зачем диску полюс? Они вам даже слова подобрали.
+o|你看见墙了吗？|Can you see the wall?|壁は見えた？|Стену видите?
+a|看见一面很长的冰坡。我表弟说是山。他肚子饿，判断力受影响。|I see a long slope of ice. My cousin calls it a hill. He's hungry, it affects his judgment.|長い氷の斜面が見える。従弟は丘だと言う。腹が減って判断力が鈍ってるんだ。|Вижу длинный ледяной склон. Кузен говорит, холм. Он голодный, это влияет на суждения.
+-
+n|问题来了。物资只够一个方向。一直往前走，还是沿着墙走？|Now, a decision. We've supplies for one direction only. Straight on, or along the wall?|さて、決断の時だ。物資は片道分。まっすぐ進むか、壁沿いに行くか？|Теперь решение. Припасов хватит только в одну сторону. Прямо или вдоль стены?
+o|+straight|一直往前。别拐弯。|Straight on. Don't turn.|まっすぐだ。曲がるな。|Прямо. Не сворачивайте.
+a|越过边缘！你比我还有胆量。记下来，表弟！|Over the very edge! You've more nerve than I have. Write that down, cousin!|縁の向こうへ！ 私より度胸があるな。書き留めろ、従弟よ！|За самый край! Да вы смелее меня. Запиши это, кузен!
+o|+along|沿着墙走。总会回到原点。|Along the wall. You'll end up where you started.|壁沿いに。いずれ出発点に戻る。|Вдоль стены. Вернётесь туда, откуда вышли.
+a|当然会回到原点，圆盘的边就是圆的！终于有人懂几何了。|Of course we will. The rim of a disc is a circle! At last, somebody with geometry.|当然だ、円盤の縁は円だからな！ ようやく幾何学の分かる人が現れた。|Разумеется, край диска это окружность! Наконец-то человек, знающий геометрию.
+-
+n|信号要断了，八成是他们干的。两天后再打来！|The signal's going. That'll be them. Call again in two days!|電波が切れそうだ。奴らの仕業だな。二日後にかけてくれ！|Связь пропадает. Это они. Позвоните через два дня!
+C|44
+n|托利。……我们回来了。你先坐下。|Tolley. We're back. You had better sit down.|トリーだ。……戻った。まあ座ってくれ。|Толли. Мы вернулись. Вам лучше сесть.
+n?straight|我们一直往前走，一次弯都没拐。十一天的路，搭了一段巡逻艇。然后，我们从另一边回到了新亚特兰蒂斯城。|We went straight on. Not one turn. We even hitched a ride with a patrol. And we came into New Atlantis from the other side.|まっすぐ進んだ。一度も曲がらずに。途中、巡視艇にも乗せてもらった。そして反対側からニューアトランティスに着いた。|Мы шли прямо. Ни одного поворота. Нас даже подвёз патруль. И вошли в Новую Атлантиду с другой стороны.
+n?along|我们沿着墙走了一圈。地图上说，那一圈该有整个星球那么长。我们四个小时就走完了。|We followed the wall all the way round. By my map, that's the rim of the whole world. It took us four hours.|壁沿いに一周した。私の地図では世界の縁のはずだ。四時間で終わった。|Мы обошли стену кругом. По моей карте это край всего мира. Управились за четыре часа.
+o|所以……？|And so...?|つまり……？|И что это значит?
+a|所以，圆盘会折叠！我一夜没睡，画了六张图。|And so the disc folds! I haven't slept. I've drawn six diagrams.|つまり、円盤は折れ曲がる！ 寝ずに図を六枚描いた。|Диск складывается! Я не спал. Начертил шесть схем.
+o|布拉姆。你知道答案的。|Bram. You know the answer.|ブラム。答えは分かってるはずだ。|Брэм. Вы знаете ответ.
+a|……我表弟也是这么说的。用的也是这种温柔的语气。我不喜欢。|My cousin said that too. In that same gentle voice. I didn't care for it.|……従弟にもそう言われた。同じ優しい声でな。気に食わん。|Кузен сказал то же самое. Тем же ласковым голосом. Мне не понравилось.
+-
+n|其实，我从没上过太空。怕高。你说可笑不可笑？|The truth is, I've never been up. To space. I'm afraid of heights. Isn't that ridiculous?|実はな、宇宙に出たことがないんだ。高い所が怖くて。笑えるだろう？|По правде говоря, я ни разу не был там. В космосе. Боюсь высоты. Смешно, правда?
+o|不可笑。去看一眼吧，我陪你说话。|It isn't. Go and look. You can tell me about it.|笑わないよ。見ておいで。話を聞くから。|Нет. Слетайте и посмотрите. А потом расскажете мне.
+a|只看一眼。为了科学。|One look. For science.|一目だけだ。科学のために。|Один взгляд. Ради науки.
+o|有一点。但你可以去看看。|A bit. But you could go and see.|少しね。でも見に行けばいい。|Немного. Но можно ведь слетать и посмотреть.
+a|你很诚实。协会缺的就是这个。|You're honest. The Society's been short of that.|正直だな。協会に足りなかったものだ。|Вы честны. Обществу этого не хватало.
+-
+n|有班航天飞机，靠窗的位子。三天后再打来。要是我还敢说话的话。|There's a shuttle. A window seat. Call me in three days, if I can still speak.|シャトル便がある。窓側の席だ。三日後にかけてくれ。まだ口が利ければな。|Есть шаттл. Место у окна. Позвоните через три дня, если я ещё смогу говорить.
+C|70
+n|是你吗？我是布拉姆。我上去了。|Is that you? It's Bram. I went up.|あんたか？ ブラムだ。行ってきたよ。|Это вы? Это Брэм. Я слетал.
+n|它是圆的。|It's round.|丸かった。|Он круглый.
+n|它是圆的，蓝色的，那么亮。我哭得太厉害，空乘给了我两份花生。|It's round, and blue, and so terribly bright. I wept so hard that the steward gave me two bags of peanuts.|丸くて、青くて、まぶしいほど明るかった。泣きすぎて、乗務員がピーナッツを二袋くれた。|Круглый, синий и такой яркий. Я так рыдал, что стюард дал мне два пакетика арахиса.
+o|你还好吗？|Are you all right?|大丈夫か？|Вы в порядке?
+a|再好不过了。人活到五十一岁，居然还能看见新东西！|Never better. Fifty-one years old, and there was still something new to see!|最高の気分だ。五十一にもなって、まだ初めて見るものがあったとは！|Лучше не бывает. Пятьдесят один год, а ещё нашлось что-то новое!
+o|那协会怎么办？|What about the Society?|協会はどうする？|А что с Обществом?
+a|改名了：杰米森观景协会。会员三十一位。两位探员也留下了，人很好。|Renamed. The Jemison Viewing Society. Thirty-one members. The two agents stayed on. Lovely people.|改名した。「ジェミソン眺望協会」だ。会員三十一人。工作員の二人も残った。いい人たちだよ。|Переименовано. Общество любования Джемисоном. Тридцать один член. Оба агента остались. Милейшие люди.
+-
+n|给你寄了一份赔罪礼。是个星球仪，圆的，我亲自检查过。|I've sent you an apology. It's a globe. It's round. I checked it myself.|お詫びの品を送った。地球儀だ。丸い。自分で確かめた。|Я отправил вам извинение. Это глобус. Круглый. Я лично проверил.
+n|不过，加加林星可就不好说了。那地方我怎么看怎么可疑。……开玩笑的。大概。|Now, Gagarin, on the other hand. There's something fishy about Gagarin. I'm joking. Probably.|ただし、ガガーリンはどうかな。どうも怪しい。……冗談だ。たぶん。|А вот Гагарин, между прочим... С ним что-то нечисто. Шучу. Наверное.
+g|3|0038A4CD:1,002C7219:1|桌上星球雕塑和一箱威士忌|A desktop globe and a drink pack of whiskey|卓上の惑星儀とウイスキー|Настольный глобус и виски
+I
+r|嘘。线路可能被监听。……也可能只是杂音。晚点再打。|Hush. The line may be tapped. Or it's only static. Call later.|しっ。盗聴されているかもしれん。……ただの雑音かも。後でかけてくれ。|Тсс. Линию могут прослушивать. Или это просто помехи. Позвоните позже.
+r|托利正忙着打包！你知道圆盘边上该穿什么袜子吗？我也不知道！回头聊！|Tolley here, packing! Do you know what socks one wears at the edge of the world? Nor do I! Call later!|トリーは荷造り中だ！ 世界の縁ではどんな靴下を履く？ 私も知らん！ また後で！|Толли, собираю вещи! Знаете, какие носки надевают на край света? Вот и я не знаю! Позвоните позже!
+E
+r|杰米森观景协会！今晚看日落。自带毯子，别带立场。|Jemison Viewing Society! We're watching the sunset tonight. Bring a blanket. Leave your opinions at home.|ジェミソン眺望協会です！ 今夜は夕日を見る会だ。毛布持参、持論は不要。|Общество любования Джемисоном! Сегодня смотрим закат. Возьмите плед. Убеждения оставьте дома.
+r|我又上去了一次。还是圆的。我会继续观察的。|I went up again. Still round. I'll keep an eye on it.|また行ってきた。まだ丸かった。引き続き監視する。|Я снова слетал. Всё ещё круглый. Буду наблюдать дальше.
+
+# ---- 7359:PIZZA, the elite Cuisine Delivery Squad ----
+N|pizza|7359|PIZZA|am_puck|1.05|里科·桑托斯|Rico Santos|リコ・サントス|Рико Сантос
+L|精英美食配送小队|Elite Cuisine Delivery Squad|精鋭料理配達部隊|Элитный отряд доставки еды
+P|jemison
+C|0
+n|精英美食配送小队，我是队长里科！请说出你的口味，还有你的胆量！|Elite Cuisine Delivery Squad, Captain Rico speaking! State your topping, and your courage!|精鋭料理配達部隊、隊長のリコだ！ 好きな具と、覚悟を述べよ！|Элитный отряд доставки еды, капитан Рико! Назовите начинку и степень вашей отваги!
+o|小队有几个人？|How many are in the squad?|部隊は何人？|Сколько человек в отряде?
+a|算上我？一个。可是士气非常高。|Counting me? One. But morale is excellent.|俺を入れて？ 一人だ。だが士気は高い。|Считая меня? Один. Зато боевой дух отличный.
+o|字条上说你还缺信用币。|Your note said you could use some credits.|メモに、金が要ると書いてあった。|В записке сказано, что вам нужны кредиты.
+a|“有多余的信用币就帮一把”，对。那不是乞讨，那是第一轮融资。|"Spare some credits," yes. That's not begging. That's our first round of funding.|「余ったクレジットを」だな。あれは物乞いじゃない。初回の資金調達だ。|«Поделитесь кредитами», да. Это не попрошайничество. Это первый раунд инвестиций.
+-
+n|听着，你是我的第一位客户。真正的第一位。别人不是打错了，就是我妈。|Listen. You're my first customer. The real first. The others were wrong numbers, or my mother.|聞いてくれ。あんたは最初の客だ。本物の。今までのは間違い電話か、母さんだった。|Слушайте. Вы мой первый клиент. Настоящий. Остальные ошиблись номером или были моей мамой.
+n|披萨方块，半人马磨坊出品，送到你的飞船。现在是关键问题：怎么送？|One Pizza Square, by Centauri Mills, delivered to your ship. Now the vital question. How?|セントーリ・ミルズのピザスクエアを、あんたの船まで。さて、肝心なのは方法だ。|Пицца от «Центавр Миллс» прямо на ваш корабль. Теперь главный вопрос. Как?
+o|+fast|越快越好，趁热。|Fast. While it's hot.|速さだ。熱いうちに。|Быстро. Пока горячая.
+a|速度！我就知道你是个战士。我去借我表姐的船。她还不知道。|Speed! I knew you were a warrior. I'll borrow my cousin's ship. She doesn't know yet.|速さ！ 戦士だと思ったよ。従姉の船を借りよう。本人はまだ知らないが。|Скорость! Я знал, что вы воин. Возьму корабль кузины. Она пока не знает.
+o|+safe|稳一点。完整送到就行。|Safely. In one piece.|安全に。形が崩れなければいい。|Аккуратно. Главное, целой.
+a|谨慎。明智。我给盒子系安全带，我自己可以不系。|Caution. Wise. I'll buckle in the box. I can go without.|慎重だ。賢明だな。箱にシートベルトをする。俺はなくてもいい。|Осторожность. Мудро. Пристегну коробку. Сам обойдусь.
+-
+n|小队出发！过一天打给我，听战报！|Squad moving out! Call me in a day for the battle report!|部隊、出撃！ 一日したら戦況を聞きにかけてくれ！|Отряд выступает! Позвоните через день, доложу обстановку!
+C|24
+n|队长里科。声音要小。我在一只箱子里。|Captain Rico. Keep your voice down. I'm inside a crate.|隊長リコだ。声を落としてくれ。箱の中にいる。|Капитан Рико. Говорите тише. Я в ящике.
+n?fast|表姐的船很快。快到飞过了头，停在了三个太空流寇旁边。|My cousin's ship is fast. So fast that I overshot, and parked next to three Spacers.|従姉の船は速かった。速すぎて行き過ぎ、スペーサー三人の隣に停まった。|Корабль кузины быстрый. Такой быстрый, что я проскочил и встал рядом с тремя спейсерами.
+n?safe|我飞得又慢又稳。慢到三个太空流寇以为我抛锚了，过来“帮忙”。|I flew slow and steady. So slow that three Spacers took me for a wreck and came to "help."|ゆっくり慎重に飛んだ。遅すぎて、スペーサー三人が難破船だと思って「助けに」来た。|Я летел медленно и ровно. Так медленно, что три спейсера приняли меня за обломки и прилетели «помочь».
+n|他们没动钱箱。他们想要披萨。这就是产品的力量。|They didn't touch the cashbox. They want the pizza. That's the power of the product.|奴らは金庫に目もくれない。欲しいのはピザだ。これが商品の力だ。|Кассу они не тронули. Им нужна пицца. Вот она, сила продукта.
+o|+share|分他们一半，交个朋友。|Give them half. Make friends.|半分やって、友達になれ。|Отдайте им половину. Подружитесь.
+a|外交配送。教科书里没有这一章。我来写。|Diplomatic delivery. That's not in the manual. I'll write it.|外交的配達。手引きにはない章だ。俺が書こう。|Дипломатическая доставка. В уставе такого нет. Я допишу.
+o|+run|抱着披萨跑！|Take the pizza and run!|ピザを抱えて逃げろ！|Хватайте пиццу и бегите!
+a|绝不抛下一块方块。好。我数到三。|No square left behind. Right. On three.|一切れたりとも見捨てない。よし、三つ数えたらだ。|Своих кусков не бросаем. Так. На счёт три.
+-
+n|要是我没能回来，告诉我妈，那是战斗，不是逃单。|If I don't make it, tell my mother it was combat, and not an unpaid bill.|戻らなかったら、母さんには戦闘だったと伝えてくれ。食い逃げじゃないと。|Если не вернусь, скажите маме, что это был бой, а не неоплаченный счёт.
+C|30
+n|精英美食配送小队！请稍等……泰格，那是配料，不是弹药！|Elite Cuisine Delivery Squad! One moment. Tag, those are toppings, not ammunition!|精鋭料理配達部隊！ 少々お待ちを。タグ、それは具だ、弾薬じゃない！|Элитный отряд доставки! Минуту. Тэг, это начинка, а не патроны!
+n?share|那三个流寇吃完，沉默了很久。然后其中一个问：“你们招人吗？”|The three of them ate, and went very quiet. Then one asked, "Are you hiring?"|三人は食べ終えて、長いこと黙っていた。そして一人が言った。「人は募集してるか？」|Те трое поели и надолго замолчали. А потом один спросил: «У вас есть вакансии?»
+n?run|我跑了四百米。他们追上来，累得喘不过气，说：“你跑得真快。你们招人吗？”|I ran four hundred metres. They caught up, gasping, and said, "You're quick. Are you hiring?"|四百メートル走った。追いついた奴らは息を切らして言った。「速いな。人は募集してるか？」|Я пробежал четыреста метров. Они догнали меня, еле дыша, и говорят: «Быстрый. У вас есть вакансии?»
+n|所以现在小队有四个人。其中三个人还得学会先敲门。|So the squad is four now. Three of them are still learning to knock first.|というわけで部隊は四人になった。うち三人は、まずノックする練習中だ。|Так что нас теперь четверо. Трое ещё учатся сначала стучать.
+o|那我的披萨呢？|And my pizza?|それで、ピザは？|А моя пицца?
+a|出发了！全队护送。盒子有一点凹，那是荣誉的凹痕。|On its way! Full escort. The box has a dent. It's a dent of honour.|出発した！ 全員で護衛だ。箱が少しへこんでるが、名誉のへこみだ。|Уже в пути! С полным эскортом. На коробке вмятина. Почётная.
+o|恭喜你，队长。|Congratulations, Captain.|おめでとう、隊長。|Поздравляю, капитан.
+a|……从来没有人这么叫过我。除了我自己。谢谢。|Nobody's ever called me that before. Except me. Thank you.|……そう呼ばれたのは初めてだ。自分以外にはな。ありがとう。|Меня так ещё никто не называл. Кроме меня самого. Спасибо.
+-
+n|船上见披萨！还有一顶帽子。小队荣誉队员都有。其实就你一个。|Look for it on your ship! There's a cap, too. All honorary members get one. That's only you, so far.|船で受け取ってくれ！ 帽子もある。名誉隊員全員に贈ってる。今のところ、あんただけだ。|Ждите на корабле! Там ещё кепка. Её получают все почётные бойцы. Пока это только вы.
+g|3|002C7233:4,002456F3:1|四份披萨方块和一顶帽子|Four Pizza Squares and a cap|ピザスクエア四枚と帽子|Четыре пиццы и кепка
+I
+r|队长里科，任务中！披萨在移动！我也在移动！晚点打！|Captain Rico, on a mission! The pizza is moving! I am moving! Call later!|隊長リコ、任務中だ！ ピザは移動中！ 俺も移動中！ 後でかけてくれ！|Капитан Рико, на задании! Пицца движется! Я движусь! Позвоните позже!
+r|嘘……隐蔽中。没有消息就是好消息。也可能不是。|Shh. Under cover. No news is good news. Possibly.|しっ……潜伏中だ。便りがないのは良い便り。たぶんな。|Тсс. Я в укрытии. Нет новостей, значит, хорошие новости. Наверное.
+E
+r|精英小队！今天没有特价，但有特别的骄傲。|Elite Squad! No specials today. Only special pride.|精鋭部隊だ！ 今日は特売はないが、特別な誇りがある。|Элитный отряд! Скидок сегодня нет. Есть только особая гордость.
+r|泰格会敲门了！他敲得太用力，门没了。但是他敲了！|Tag knocked! He knocked too hard, and there's no door now. But he knocked!|タグがノックを覚えた！ 強すぎて扉がなくなったが、ノックはした！|Тэг постучал! Слишком сильно, двери больше нет. Но он постучал!
+
+# ---- CAFFIEND (2233 on the keys), Barista Sciences Institute ----
+N|bsi|2233|=CAFFIEND|bm_george|1.0|莱昂内尔·克雷玛|Lionel Crema|ライオネル・クレマ|Лайонел Крема
+L|咖啡师科学学院|Barista Sciences Institute|バリスタ科学院|Институт бариста-наук
+P|jemison
+C|0
+n|咖啡师科学学院，招生处。我是克雷玛教授。您闻到了吗？那是前途的香气。|Barista Sciences Institute, admissions. Professor Crema speaking. Do you smell that? That is the aroma of a career.|バリスタ科学院、入学課のクレマ教授です。香りませんか？ 将来の香りです。|Институт бариста-наук, приёмная комиссия, профессор Крема. Чувствуете? Это аромат карьеры.
+o|真的保证能进地球经典咖啡？|Is a job at TerraBrew really guaranteed?|本当にテラブリューに就職できる？|Работа в «ТерраБрю» правда гарантирована?
+a|保证“安置”。去年我们把两位毕业生安置在一家店里。他们坐在窗边。|Placement is guaranteed. Last year we placed two graduates in a TerraBrew. By the window. As customers.|「配置」は保証します。昨年は卒業生二人を店に配置しました。窓際の席に、お客として。|Размещение гарантировано. В прошлом году мы разместили в «ТерраБрю» двух выпускников. У окна. Как посетителей.
+o|全额还清学费是怎么回事？|What does full tuition payoff mean?|学費全額返済って？|Что значит полная оплата обучения?
+a|意思是，学费由您全额付清。广告是我侄子写的，他学的是法律。|It means that you pay the tuition off, in full. My nephew wrote the advertisement. He studies law.|あなたが全額お支払いになる、という意味です。広告は甥が書きました。法律を学んでおりまして。|Это значит, что вы полностью оплачиваете обучение. Рекламу писал племянник. Он учится на юриста.
+-
+n|不过您运气好。电话试听课免费。第一题：顾客说“老样子”，可您从没见过他。怎么办？|But you're in luck. Our telephone course is free. Question one. A customer says, "The usual." You've never seen him before. What do you do?|ですが幸運です。電話講座は無料。第一問。客が「いつもの」と言う。初対面です。どうします？|Но вам повезло. Телефонный курс бесплатный. Вопрос первый. Клиент говорит: «Как обычно». Вы видите его впервые. Ваши действия?
+o|+classic|微笑，给他一杯经典。|Smile, and pour him a Classic.|微笑んで、クラシックを出す。|Улыбнуться и налить классический.
+a|出色！十个人里九个喝经典。第十个太不好意思，不会说。|Superb! Nine in ten drink the Classic. The tenth is too embarrassed to say so.|お見事！ 十人中九人はクラシックです。十人目は恥ずかしくて言い出せない。|Превосходно! Девять из десяти пьют классический. Десятый постесняется сказать.
+o|+ask|承认不认识他，问他要什么。|Admit it, and ask him.|正直に言って、注文を聞く。|Признаться и спросить.
+a|诚实！在这一行很少见。我不确定教材允不允许，但我很感动。|Honesty! Rare in the trade. I'm not sure the textbook allows it, but I'm moved.|正直！ この業界では珍しい。教科書的にはどうか分かりませんが、感動しました。|Честность! Редкость в нашем деле. Не уверен, что учебник это допускает, но я тронут.
+-
+n|第一课通过。明天是第二课：牛奶。请做好情绪准备。|Lesson one, passed. Tomorrow, lesson two. Milk. Prepare yourself emotionally.|第一課、合格。明日は第二課、ミルクです。心の準備を。|Урок первый сдан. Завтра урок второй. Молоко. Подготовьтесь морально.
+C|24
+n|第二课。牛奶。仔细听……您听到了吗？那是六十五度。再热一度，就是犯罪。|Lesson two. Milk. Listen closely. Do you hear it? That's sixty-five degrees. One more would be a crime.|第二課、ミルク。よく聴いて……聞こえますか？ 六十五度の音です。あと一度で犯罪です。|Урок второй. Молоко. Прислушайтесь. Слышите? Это шестьдесят пять градусов. Ещё градус, и это преступление.
+o|教授，您在哪家店当过咖啡师？|Professor, where did you work as a barista?|教授はどちらの店でバリスタを？|Профессор, а где вы работали бариста?
+a|啊。这个。我……申请过。十一次。他们说我“对泡沫太投入”。|Ah. Well. I applied. Eleven times. They said I was "too intense about foam."|ああ。その。応募はしました。十一回。「泡への情熱が強すぎる」と言われまして。|А. Ну. Я подавал заявление. Одиннадцать раз. Сказали, я «слишком серьёзно отношусь к пенке».
+o|我好像听到了警报声。|I think I hear an alarm.|警報が聞こえる気がする。|Кажется, я слышу сигнализацию.
+a|那是实验室。也是我的厨房。没事，只是肉桂着火了。|That's the laboratory. It's also my kitchen. It's fine. The cinnamon's on fire.|研究室です。私の台所でもあります。大丈夫、シナモンが燃えているだけです。|Это лаборатория. Она же моя кухня. Всё в порядке. Просто горит корица.
+-
+n|第二题。高峰时间，队伍排到门外，机器坏了。您救谁？机器，还是顾客？|Question two. Rush hour, a line out of the door, and the machine dies. Whom do you save? The machine, or the customers?|第二問。混雑時、列は店の外まで。そこで機械が故障。救うのは機械か、客か？|Вопрос второй. Час пик, очередь до улицы, и машина ломается. Кого вы спасаете? Машину или клиентов?
+o|+people|顾客。跟他们聊聊天。|The customers. Talk to them.|客だ。話しかける。|Клиентов. Поговорю с ними.
+a|聊天……是啊。也许他们来，从来就不只是为了咖啡。我要把这句话写进教材。|Talk to them. Yes. Perhaps they never came only for the coffee. That's going into the textbook.|話しかける……そう。お客はコーヒーのためだけに来るのではないのかも。教科書に載せましょう。|Поговорить. Да. Возможно, они приходили не только за кофе. Внесу это в учебник.
+o|+machine|机器。没有它，谁都没咖啡喝。|The machine. No machine, no coffee.|機械だ。なければ誰も飲めない。|Машину. Без неё кофе не будет ни у кого.
+a|工程师的头脑。冷静，正确，有点吓人。非常适合早班。|An engineer's mind. Calm, correct, slightly frightening. Ideal for the morning shift.|技術者の頭脳ですね。冷静で正しく、少し怖い。早番向きです。|Ум инженера. Спокойный, верный, слегка пугающий. Идеально для утренней смены.
+-
+n|合格。明天是毕业考试。我去开窗。|Passed. Your final examination is next. I'll go and open a window.|合格です。次は卒業試験。では、窓を開けてまいります。|Сдано. Дальше выпускной экзамен. Пойду открою окно.
+C|24
+n|毕业考试。在开始之前，我得坦白一件事。学院没有别的学生。从来没有。|Your final examination. Before we begin, a confession. The Institute has no other students. It never has.|卒業試験です。その前に告白を。当学院にほかの学生はいません。一度も。|Выпускной экзамен. Прежде чем начать, признаюсь. Других студентов в институте нет. И не было.
+o|我猜到了。|I guessed.|そんな気がしていた。|Так мне и казалось.
+a|而您还是打来了。您可真是……好。我们继续。|And you called all the same. You really are... Well. Let us continue.|それでもかけてくださった。あなたという方は……では、続けましょう。|И всё равно позвонили. Вы просто... Что ж. Продолжим.
+o|那我就是年级第一了。|Then I'm top of the class.|じゃあ、私が首席だ。|Значит, у меня первое место на курсе.
+a|哈！也是倒数第一。可是我们不必写在证书上。|Ha! And bottom of it. But we needn't put that on the certificate.|ははっ！ 最下位でもあります。証書には書かずにおきましょう。|Ха! И худший тоже. Но в дипломе это писать не обязательно.
+-
+n|最后一题，没有标准答案。一杯好咖啡，是什么？|The last question has no key. What is a good cup of coffee?|最後の問いに正解はありません。良い一杯のコーヒーとは、何でしょう？|На последний вопрос нет правильного ответа. Что такое хорошая чашка кофе?
+o|+home|让人觉得到家了的那一杯。|The one that feels like home.|家に帰った気がする一杯。|Та, с которой чувствуешь себя дома.
+a|……请等一下。没事，是蒸汽。蒸汽进眼睛了。|One moment. It's nothing. It's steam. There's steam in my eye.|……少々お待ちを。何でもありません。湯気です。湯気が目に。|Одну минуту. Ничего. Это пар. Пар в глаз попал.
+o|+hot|热的，而且有人替你做。|Hot, and made by somebody else.|熱くて、誰かがいれてくれた一杯。|Горячая и сваренная кем-то другим.
+a|有人替你做。对。咖啡师这一行，原来就是这么一句话。|Made by somebody else. Yes. There it is, the whole profession in four words.|誰かがいれてくれた。そうです。この仕事は、その一言に尽きます。|Сваренная кем-то другим. Да. Вот и вся профессия в трёх словах.
+-
+n|满分。您毕业了。明天请再打来，有个消息，我得先坐下来想想。|Full marks. You've graduated. Do call tomorrow. I've had some news, and I need to sit down with it.|満点です。ご卒業おめでとう。明日またお電話を。知らせが届いて、少し考えたいのです。|Высший балл. Вы выпускник. Позвоните завтра. Пришли новости, мне нужно их осмыслить.
+C|30
+n|第十二次。我第十二次申请了。面试的时候，他们问我，一杯好咖啡是什么。|Twelve. I applied a twelfth time. And at the interview they asked me what a good cup of coffee is.|十二回目。十二回目の応募をしました。面接で聞かれたのです、良い一杯とは何かと。|Двенадцать. Я подал заявление в двенадцатый раз. И на собеседовании меня спросили, что такое хорошая чашка кофе.
+n?home|我说了您的答案。经理沉默了一会儿，说：“星期一，六点。”|I gave them your answer. The manager was silent for a while. Then she said, "Monday, six o'clock."|あなたの答えを言いました。店長はしばらく黙って、「月曜の六時に」と。|Я ответил вашими словами. Управляющая помолчала и сказала: «В понедельник, в шесть».
+n?hot|我说了您的答案。经理笑了，她说今天还没人替她做过一杯。我就做了一杯。星期一上班。|I gave them your answer. The manager laughed, and said nobody had made her one all day. So I did. I start on Monday.|あなたの答えを言いました。店長は笑って、今日は誰もいれてくれていないと。だから私がいれました。月曜から勤務です。|Я ответил вашими словами. Управляющая засмеялась: ей за весь день никто не сварил кофе. Я сварил. Выхожу в понедельник.
+o|那学院怎么办？|And the Institute?|学院はどうなる？|А институт?
+a|周末授课。这一次，广告上写的都是真话：“老师在地球经典咖啡工作”。|Weekend classes. And this time the advertisement will be true. "Taught by a working TerraBrew barista."|週末に開講します。今度の広告に嘘はありません。「講師は現役のテラブリュー店員」。|Занятия по выходным. И теперь реклама не соврёт: «Преподаёт действующий бариста „ТерраБрю“».
+o|恭喜你，克雷玛教授。|Congratulations, Professor Crema.|おめでとう、クレマ教授。|Поздравляю, профессор Крема.
+a|请叫我莱昂内尔。胸牌上是这么写的。我有胸牌了！|Lionel, please. That's what it says on my name tag. I have a name tag!|ライオネルとお呼びください。名札にそうあります。名札があるんですよ！|Просто Лайонел. Так написано на бейдже. У меня есть бейдж!
+-
+n|您的毕业礼服已经寄到船上，还有杯子和咖啡。唯一的一届，第一名。|Your graduation gown is on its way to your ship, with a mug and some coffee. First in the only class we ever had.|卒業式の礼服を船に送りました。マグとコーヒーも。唯一の卒業生にして、首席です。|Ваша выпускная мантия уже летит на корабль, а с ней кружка и кофе. Лучшему в единственном выпуске.
+g|3|003CF431:1,00066800:1,0029B04B:3|咖啡师服装、马克杯和子弹咖啡|A barista outfit, a mug and Bullet Coffee|バリスタの制服、マグ、バレットコーヒー|Форма бариста, кружка и кофе
+I
+r|学院现在课间休息。教授也在休息。教授需要休息。|The Institute is at recess. So is the Professor. The Professor needs it.|ただいま休み時間です。教授も休んでおります。教授には休みが必要なのです。|В институте перемена. У профессора тоже. Профессору она нужна.
+r|还没到上课时间。请复习牛奶。|Class isn't until later. Please review milk.|授業はまだです。ミルクの復習をお願いします。|Занятие позже. Повторите, пожалуйста, молоко.
+E
+r|这里是莱昂内尔。我在休息，十分钟。今天有人说“老样子”。我真的知道是什么！|Lionel here. I'm on my break. Ten minutes. Somebody said "the usual" today, and I knew what it was!|ライオネルです。休憩中、十分だけ。今日「いつもの」と言われて、本当に分かったんです！|Это Лайонел. У меня перерыв, десять минут. Сегодня сказали «как обычно», и я знал, что это!
+r|学院有两名新生了。他们问我泡沫的事。我讲了四十分钟，没有人离开。|The Institute has two new students. They asked me about foam. I spoke for forty minutes. Nobody left.|学院に新入生が二人。泡について聞かれ、四十分話しました。誰も帰りませんでした。|В институте двое новых студентов. Спросили про пенку. Я говорил сорок минут. Никто не ушёл.
+
+# ---- 1327:HCHA, the office of Helena Chambers (she is a person of the game: only her assistant answers) ----
+N|hcha|1327|HCHA|bm_daniel|0.95|埃利斯·马尔|Ellis Marr|エリス・マー|Эллис Марр
+L|钱伯斯行政官办公室|Office of Administrator Chambers|チェンバース管理官事務所|Офис администратора Чемберс
+P|jemison
+C|0
+n|钱伯斯行政官办公室，我是她的助理埃利斯。行政官无法接听。请不要问我她在哪儿，我没有可以说的消息。|Office of Administrator Chambers. This is Ellis, her assistant. The Administrator is unavailable. Please don't ask me where she is. I've nothing I can share.|チェンバース管理官事務所、助手のエリスです。管理官は電話に出られません。居場所はお聞きにならないでください。お話しできることはありません。|Офис администратора Чемберс, я Эллис, её помощник. Администратор недоступна. Не спрашивайте, где она. Мне нечего вам сообщить.
+o|这是关于星际站RE-939的事吗？|Is this about Starstation RE-939?|星間ステーションRE-939のこと？|Это из-за станции RE-939?
+a|……自从遇袭的消息传出来，每一通电话都是为了它。我接了两百一十四通。|Since word of the attack got out, every call is. I've taken two hundred and fourteen.|……襲撃の知らせ以来、どの電話もそれです。二百十四件受けました。|С тех пор как стало известно о нападении, все звонки о ней. Я принял двести четырнадцать.
+o|你听起来很累。|You sound tired.|疲れているようだね。|У вас усталый голос.
+a|您是第一个这么说的人。大多数人只想大喊大叫。我不怪他们。|You're the first to say so. Most people want to shout. I don't blame them.|そう言ってくださったのは、あなたが初めてです。たいていの方は怒鳴ります。責められません。|Вы первый это заметили. Большинству хочется кричать. Я их не виню.
+-
+n|我从没上过那座空间站。我只负责归档。休假申请、投诉、疏散规程。全都经过我的手。|I never set foot on that station. I did the filing. Leave requests, complaints, evacuation protocols. All of it came through my hands.|私はあのステーションに行ったことがありません。書類係でした。休暇願、苦情、避難手順。すべて私の手を通りました。|Я ни разу не был на той станции. Я вёл архив. Заявления на отпуск, жалобы, порядок эвакуации. Всё прошло через мои руки.
+n|昨晚我又把它们看了一遍。被驳回的休假申请，有三十一份。我一份一份盖的章。|I read them again last night. Thirty-one requests for leave, refused. I stamped each one.|昨夜、読み返しました。却下された休暇願が三十一通。一つずつ、私が判を押しました。|Вчера я их перечитал. Тридцать один отказ в отпуске. На каждом моя печать.
+o|+duty|你只是在做你的工作。|You were doing your job.|仕事をしていただけだ。|Вы делали свою работу.
+a|是的。我也是这么跟自己说的。奇怪，从别人嘴里说出来，反而更不像样。|Yes. That's what I tell myself. Strange. It sounds worse when somebody else says it.|ええ。自分にもそう言っています。不思議ですね、人から聞くと余計につらい。|Да. Я и сам себе так говорю. Странно. Из чужих уст звучит ещё хуже.
+o|+names|那些名字，你还留着吗？|Do you still have the names?|その名前は残っている？|У вас сохранились имена?
+a|都留着。每一个。……您为什么这么问？不，别说。让我自己想。|All of them. Every one. Why do you ask? No, don't tell me. Let me think it through.|すべて残っています。……なぜお聞きに？ いえ、言わないで。自分で考えます。|Все до единого. Почему вы спрашиваете? Нет, не говорите. Дайте подумать самому.
+-
+n|办公室要关了。如果您愿意，明天再打来。这部电话总得有人接。|The office is closing for the day. Call tomorrow, if you like. Somebody ought to answer this phone.|今日はもう閉めます。よろしければ、また明日。誰かがこの電話に出なければ。|Офис закрывается. Позвоните завтра, если хотите. Кто-то ведь должен брать здесь трубку.
+C|28
+n|钱伯斯行政官办——哦，是您。我有件事想问您，我没有别人可问。|Office of Admin... Oh. It's you. There's something I'd like to ask, and I've nobody else to ask it of.|チェンバース管理官事務……ああ、あなたでしたか。お聞きしたいことがあります。ほかに聞ける人がいません。|Офис админи... А, это вы. Я хочу кое-что спросить, а больше некого.
+n|文件里有新旧两版疏散规程。旧版里，警报一响，所有人都有座位。新版里，官员先走，有护卫。|There are two evacuation protocols on file. Under the old one, everybody had a seat. Under the new one, officials leave first, with an escort.|避難手順には新旧二つの版があります。旧版では全員に席がありました。新版では、役職者が先に、護衛つきで。|В архиве два порядка эвакуации. По старому место было у каждого. По новому первыми, с охраной, уходят чиновники.
+n|上面要我把文件“整理”好。他们没有说要我扔掉旧版。他们说的是“整理”。|I've been asked to tidy the files. Nobody said to throw the old version away. They said "tidy."|書類を「整理」しろと言われています。旧版を捨てろとは言われていません。「整理」です。|Меня попросили навести порядок в архиве. Никто не велел выбросить старую версию. Сказали «навести порядок».
+o|+mast|把两版都交给三头同盟的调查人员。|Give both to the investigators at MAST.|両方をMASTの調査官に渡して。|Отдайте обе следователям в МАСТ.
+a|正式渠道，附编号，一式三份。……我很擅长这个。原来这也能算是勇气。|Proper channels, numbered, in triplicate. I'm good at that. I hadn't thought it could count as courage.|正規の手続きで、番号をつけて、三部。得意分野です。これも勇気のうちだとは知りませんでした。|По инстанциям, с номером, в трёх экземплярах. Это я умею. Не думал, что это может считаться смелостью.
+o|+families|先告诉那些家属。|Tell the families first.|まず遺族に伝えて。|Сначала скажите семьям.
+a|我有他们的地址。紧急联系人那一栏。这么多年，没有人用过那一栏。|I have their addresses. The emergency contact field. In all these years, nobody's ever used that field.|住所はあります。緊急連絡先の欄。長年、誰も使ったことのない欄です。|У меня есть адреса. Графа «экстренная связь». За все годы ею никто ни разу не воспользовался.
+-
+n|谢谢您。我需要一两天。还有很多信封。|Thank you. I'll need a day or two. And a great many envelopes.|ありがとうございます。一日二日ください。それと、封筒をたくさん。|Спасибо. Мне понадобится день-другой. И очень много конвертов.
+C|48
+n|您好，我是埃利斯。只是埃利斯，这里已经不是办公室了。|Hello, this is Ellis. Only Ellis. It isn't an office any more.|もしもし、エリスです。ただのエリスです。もう事務所ではありませんので。|Здравствуйте, это Эллис. Просто Эллис. Офиса больше нет.
+n?mast|调查人员给了我收据。两版规程都进了档案，谁都不能再“整理”它们了。|The investigators gave me a receipt. Both versions are in the record now, where nobody can tidy them.|調査官から受領証をもらいました。両方とも正式な記録です。もう誰にも「整理」できません。|Следователи выдали мне расписку. Обе версии теперь в деле, и никто уже не наведёт там порядок.
+n?families|我写了三十一封信。回了十九封。有一封只写了一句：“谢谢您还记得她的名字。”|I wrote thirty-one letters. Nineteen have answered. One of them had a single line. "Thank you for remembering her name."|手紙を三十一通書き、十九通の返事が来ました。一通はただ一行、「あの子の名を覚えていてくれてありがとう」。|Я написал тридцать одно письмо. Ответили девятнадцать. В одном была единственная строчка: «Спасибо, что помните её имя».
+o|你接下来打算做什么？|What will you do now?|これからどうする？|Что теперь будете делать?
+a|休假。我查过了，我从没给自己批过一天。今天我盖了章。|Take leave. I looked it up. I'd never approved a day of my own. I stamped it this morning.|休暇を取ります。調べたら、自分には一日も許可していませんでした。今朝、判を押しました。|Возьму отпуск. Проверил: себе я не одобрил ни дня. Сегодня утром поставил печать.
+o|你做了对的事。|You did the right thing.|正しいことをしたよ。|Вы поступили правильно.
+a|做得晚了。但有人告诉我，晚了也还是算数。|I did it late. I'm told that late still counts.|遅くなりました。でも、遅くても意味はあるそうです。|С опозданием. Но, говорят, и с опозданием считается.
+-
+n|桌子清空的时候，抽屉里有些东西，是我自己的。我想让它们去点远地方。已经寄给您的飞船了。|When I cleared my desk, there were a few things in the drawer. My own things. I'd like them to see somewhere far away. They're on their way to your ship.|机を片づけたら、引き出しに私物が少し。どこか遠くを見せてやりたくて、あなたの船に送りました。|Когда я освобождал стол, в ящике нашлись кое-какие вещи. Мои собственные. Хочу, чтобы они повидали дальние края. Отправил на ваш корабль.
+g|5|00140219:1,00185A67:1,0029A847:2|星球雕塑、联殖帽子和创伤包|A globe sculpture, a UC cap and trauma packs|惑星の彫刻、UCの帽子、トラウマパック|Скульптура-глобус, кепка ОК и травмпакеты
+I
+r|埃利斯。今天还没有进展。我还在看文件。请明天再打来。|This is Ellis. Nothing to report yet. I'm still reading. Please call tomorrow.|エリスです。まだ進展はありません。書類を読んでいます。また明日お願いします。|Это Эллис. Пока ничего нового. Я всё ещё читаю. Позвоните завтра, пожалуйста.
+r|对不起，另一条线在响。总是在响。晚些时候再说，好吗？|I'm sorry, the other line's ringing. It's always ringing. Later, if you don't mind?|すみません、別の電話が鳴っていて。いつも鳴っているんです。後ほどでもよろしいですか？|Простите, звонит другая линия. Она всегда звонит. Давайте позже?
+E
+r|我在公园里。这里有湖，湖里有东西在游。我以前每天从旁边走过，从来没停下来看。|I'm in the park. There's a lake here. I walked past it every day for years, and never stopped to look.|公園にいます。湖があるんです。何年も毎日横を通っていたのに、立ち止まったことがなかった。|Я в парке. Здесь есть озеро. Годами ходил мимо каждый день и ни разу не остановился посмотреть.
+r|您好，我是埃利斯。没有什么要归档的。真好。|Hello, this is Ellis. There's nothing to file. It's lovely.|もしもし、エリスです。綴じる書類がありません。いいものですね。|Здравствуйте, это Эллис. Подшивать нечего. Как же хорошо.
+
+# ---- 3974:CMSTFE13, Consolidated Mining, iron orders ----
+N|iron|3974|CMSTFE13|af_nova|1.0|格蕾塔·霍尔|Greta Hall|グレタ・ホール|Грета Холл
+L|联合采矿公司 铁矿订单|Consolidated Mining, iron orders|コンソリデーテッド鉱業 鉄の受注|«Консолидейтед Майнинг», заказы железа
+P|mars
+C|0
+n|联合采矿公司，铁矿订单，我是格蕾塔。请报订单号。没有订单号，请报您的耐心程度。|Consolidated Mining, iron orders, Greta speaking. Order number, please. If you have none, tell me how patient you are.|コンソリデーテッド鉱業、鉄の受注係、グレタです。注文番号をどうぞ。ない方は、我慢強さのほどを。|«Консолидейтед Майнинг», заказы железа, Грета. Номер заказа? Если нет, назовите уровень терпения.
+o|我没有订单，只是看到了这个号码。|No order. I just came across the number.|注文はない。番号を見かけただけだ。|Заказа нет. Просто попался ваш номер.
+a|一个不生气的来电者！别挂，我想好好享受一下。|A caller who isn't angry! Stay on. I want to enjoy this.|怒っていない電話！ 切らないで、少し味わわせて。|Звонящий, который не злится! Не вешайте трубку, дайте насладиться.
+o|FE13是什么意思？|What does FE13 stand for?|FE13って何？|Что значит FE13?
+a|FE是铁，十三是矿站。十三号站两个月前关了，因为不赚钱。|FE is iron, thirteen's the station. Station thirteen closed two months ago. It wasn't profitable.|FEは鉄、十三は採掘所。十三番は二か月前に閉鎖されたの。儲からないって。|FE это железо, тринадцать номер станции. Тринадцатую закрыли два месяца назад. Невыгодная.
+-
+n|正好，您帮我看件怪事。昨天系统里进来一张订单：咖啡，两箱；空气滤芯，十二个。发件方是十三号站。|Since you're here, something odd. An order came in yesterday. Two crates of coffee, twelve air filters. From station thirteen.|ちょうどいいわ、変な話があるの。昨日注文が入った。コーヒー二箱、空気フィルター十二個。発注元は十三番。|Раз уж вы здесь, есть странность. Вчера пришёл заказ. Два ящика кофе, двенадцать воздушных фильтров. Со станции тринадцать.
+n|关掉的矿站，要空气滤芯做什么？|Now, what does a closed station want with air filters?|閉鎖した採掘所が、どうして空気フィルターなんて頼むの？|Зачем закрытой станции воздушные фильтры?
+o|+check|那里可能还有人。去查查。|Somebody may still be there. Check.|まだ人がいるかもしれない。調べて。|Там могли остаться люди. Проверьте.
+a|……我正怕您会这么说。我也是这么想的，所以昨晚没睡着。|I was afraid you'd say that. I thought so too. That's why I didn't sleep.|……そう言われるのが怖かった。私もそう思って、昨夜眠れなかったの。|Этого я и боялась. Я тоже так подумала. Потому и не спала.
+o|+error|也许是系统出错了？|A system error, maybe?|システムの不具合では？|Может, ошибка системы?
+a|主管也这么说。可是系统不会在备注栏里写“请快一点”。|That's what my supervisor says. But systems don't write "please hurry" in the comments.|主任もそう言うの。でも、システムは備考欄に「急いでください」なんて書かない。|Начальник так и говорит. Но система не пишет в примечании «пожалуйста, скорее».
+-
+n|我去翻翻人事记录，趁没人注意。明天打给我。别跟总机说是什么事。|I'm going to look through the personnel records, while nobody's watching. Call tomorrow. Don't tell the switchboard why.|人事記録を調べてみる。誰も見ていないうちに。明日かけて。交換台には用件を言わないで。|Посмотрю кадровые записи, пока никто не видит. Позвоните завтра. На коммутаторе не говорите зачем.
+C|24
+n|是我。小声点。十三号站的撤离名单上有二十个人。上船的有十四个。|It's me. Quietly. There were twenty names on the evacuation list for thirteen. Fourteen got aboard.|私よ。小声でね。十三番の撤収名簿には二十人。船に乗ったのは十四人。|Это я. Тише. В списке на эвакуацию с тринадцатой двадцать человек. На борт сели четырнадцать.
+n|剩下六个，备注写着“下一班”。没有下一班。从来就没排过。|The other six are marked "next transport." There is no next transport. There never was one.|残り六人は「次の便」とある。次の便なんてない。最初から予定になかったの。|У остальных шести пометка «следующий рейс». Следующего рейса нет. Его и не было.
+o|你的主管怎么说？|What does your supervisor say?|主任は何て？|Что говорит начальник?
+a|他说，派船去的费用高于十三号站的剩余价值。他说的是矿站的价值。我问的是人。|He says sending a ship costs more than thirteen's remaining value. He meant the station. I was asking about the people.|船を出す費用が十三番の残存価値を上回るって。彼は施設の話。私は人の話をしてたのに。|Говорит, послать корабль дороже остаточной стоимости тринадцатой. Он о станции. А я спрашивала о людях.
+o|他们还能撑多久？|How long can they last?|あとどれくらいもつ？|Сколько они продержатся?
+a|他们要了十二个滤芯。六个人，那就是两个星期。订单是三天前写的。|They asked for twelve filters. For six people, that's two weeks. And the order was three days old.|フィルター十二個。六人なら二週間分。注文は三日前のものよ。|Они просили двенадцать фильтров. На шестерых это две недели. А заказу уже три дня.
+-
+n|有一艘货船，明天空舱经过那个星系。我能改它的航线。用我的工号，我会被查到的。|There's a hauler passing through that system tomorrow, empty. I can change its route. It'll be under my number. They'll know it was me.|明日、空荷の貨物船があの星系を通る。航路は私が変えられる。私の番号でね。誰がやったかはばれる。|Завтра через ту систему идёт пустой грузовик. Я могу изменить маршрут. Под своим номером. Они узнают, что это я.
+o|+route|改吧。值得。|Change it. It's worth it.|変えよう。その価値はある。|Меняйте. Оно того стоит.
+a|是啊。我已经打好字了，就差按下去。……按了。哦，天哪。我按了。|It is. It's all typed in. I only have to press it. There. Oh, my. I pressed it.|そうよね。もう入力はしてあるの。あとは押すだけ。……押した。ああ、どうしよう。押しちゃった。|Да. Всё уже набрано, осталось нажать. Вот. Ой, мамочки. Нажала.
+o|+order|就按订单办。他们订了货，你送货。|Fill the order. They ordered, you deliver.|注文どおりに。頼まれた品を届けるだけだ。|Выполните заказ. Они заказали, вы доставляете.
+a|订单FE13，咖啡两箱，滤芯十二个，派船送达。返程……载客六名。完全符合规定。您真是个天才。|Order FE13. Two coffee, twelve filters, by ship. Return load, six passengers. Entirely within the rules. You're a genius.|注文FE13。コーヒー二箱、フィルター十二個、船便。帰り荷、乗客六名。完全に規定どおり。あなた天才ね。|Заказ FE13. Два ящика кофе, двенадцать фильтров, кораблём. Обратный груз: шесть пассажиров. Всё по правилам. Вы гений.
+-
+n|两天。往返要两天。请您到时候打来。我不想一个人听结果。|Two days. It takes two days, there and back. Please call then. I don't want to hear it alone.|二日。往復で二日。その頃にかけて。一人で結果を聞きたくないの。|Два дня. Туда и обратно два дня. Позвоните тогда. Не хочу узнавать одна.
+C|48
+n|六个！六个都在！刚刚靠港！有一个人问我是谁，我说：“我是铁矿订单。”|Six! All six! They've just docked! One of them asked who I was, and I said, "I'm iron orders!"|六人！ 六人全員！ 今入港したの！ 誰だと聞かれて、「鉄の受注係です」って答えちゃった！|Шестеро! Все шестеро! Только что пристыковались! Один спросил, кто я, а я говорю: «Я заказы железа!»
+n?route|主管叫我去谈话了。我还没坐下，六个矿工就站到了我身后。他决定不谈了。|My supervisor called me in. Before I could sit, six miners came and stood behind me. He decided it could wait.|主任に呼ばれたの。座る前に、六人の鉱員が私の後ろに並んで立った。話はまた今度になったわ。|Начальник вызвал меня. Не успела я сесть, как шесть шахтёров встали у меня за спиной. Он решил, что это подождёт.
+n?order|主管把订单看了三遍，想找出毛病。最后他签了字。规定就是规定。|My supervisor read the order three times, looking for a mistake. Then he signed it. Rules are rules.|主任は間違いを探して注文書を三回読んだ。そして署名した。規則は規則だもの。|Начальник трижды перечитал заказ, искал ошибку. А потом подписал. Правила есть правила.
+o|他们现在怎么样？|How are they?|みんなの様子は？|Как они?
+a|很瘦，很吵，在食堂里。他们说那咖啡是全星系最好的。那是我们最便宜的一种。|Thin, loud, and in the canteen. They say it's the best coffee in the Settled Systems. It's our cheapest.|痩せて、騒がしくて、食堂にいる。居住星系一のコーヒーだって。うちで一番安いやつなのに。|Худые, шумные, сидят в столовой. Говорят, лучший кофе в Обжитых системах. Это наш самый дешёвый.
+o|你救了六条命，格蕾塔。|You saved six lives, Greta.|六人の命を救ったんだ、グレタ。|Вы спасли шесть жизней, Грета.
+a|我改了一张表格。……好吧。也许表格有时候就是这么回事。|I changed a form. Well. Maybe that's what a form is, sometimes.|書類を一枚直しただけ。……そうね。書類って、時にはそういうものかも。|Я изменила бланк. Ну. Может, иногда бланк это оно и есть.
+-
+n|他们六个凑了一份礼物给您，都是矿工能送的东西。我按规定登记成了“样品”。|The six of them put together a present for you. It's what miners have to give. I've booked it as "samples." By the rules.|六人からあなたに贈り物よ。鉱員らしい品ばかり。規則どおり「サンプル」で登録しておいたわ。|Эти шестеро собрали вам подарок. Что есть у шахтёров, то и подарили. Я оформила как «образцы». По правилам.
+g|4|0026D8AA:1,0000556E:30,00005573:5|矿工安全帽制服、铁和铂|A miner hard hat outfit, iron and platinum|鉱員の作業服、鉄、プラチナ|Шахтёрская форма, железо и платина
+I
+r|联合采矿公司，铁矿订单。……是您啊。现在有人站在我后面。您的“货”还在路上，先生或女士。|Consolidated Mining, iron orders. Oh, it's you. Somebody's standing behind me. Your order is still in transit, dear customer.|コンソリデーテッド鉱業、鉄の受注係です。……あなたね。今、後ろに人がいるの。ご注文の品は輸送中でございます。|«Консолидейтед Майнинг», заказы железа. А, это вы. У меня за спиной стоят. Ваш заказ ещё в пути, уважаемый клиент.
+r|还没有消息。我每隔五分钟刷新一次屏幕。请晚点打来。|No word yet. I refresh the screen every five minutes. Call a bit later.|まだ連絡はないわ。五分おきに画面を更新してる。もう少し後でかけて。|Пока ничего. Обновляю экран каждые пять минут. Позвоните позже.
+E
+r|铁矿订单，我是格蕾塔。我现在多了一项职责：每次关站前，数人头。两遍。|Iron orders, Greta. I've a new duty now. Before any station closes, I count heads. Twice.|鉄の受注係、グレタです。新しい仕事が増えたの。閉鎖の前に人数を数える。二回ね。|Заказы железа, Грета. У меня новая обязанность. Перед закрытием станции я пересчитываю людей. Дважды.
+r|您猜谁当上了主管？不是我。但是新主管会先问我。|Guess who made supervisor? Not me. But the new one asks me first.|誰が主任になったと思う？ 私じゃないわ。でも新しい主任は、まず私に聞くの。|Угадайте, кто теперь начальник? Не я. Но новый сначала спрашивает меня.
+
+# ---- 3974:CMSTW5, Consolidated Mining, tungsten orders: only a machine ----
+N|tungsten|3974|CMSTW5|af_kore|0.95|自动应答|Automated line|自動応答|Автоответчик
+L|联合采矿公司 钨矿订单|Consolidated Mining, tungsten orders|コンソリデーテッド鉱業 タングステンの受注|«Консолидейтед Майнинг», заказы вольфрама
+P|*
+E
+r|感谢致电联合采矿公司，钨矿订单。您的来电对我们很重要。您前面还有四百零二位来电者。|Thank you for calling Consolidated Mining, tungsten orders. Your call is important to us. There are four hundred and two callers ahead of you.|コンソリデーテッド鉱業、タングステン受注係です。お客様のお電話は大切です。ただいま四百二名様がお待ちです。|Спасибо за звонок в «Консолидейтед Майнинг», заказы вольфрама. Ваш звонок важен для нас. Перед вами четыреста два абонента.
+r|您的订单状态是：等待批准。批准状态是：等待批准。谢谢。|Your order status is, pending approval. Your approval status is, pending approval. Thank you.|ご注文の状況は「承認待ち」です。承認の状況は「承認待ち」です。ありがとうございました。|Статус вашего заказа: ожидает одобрения. Статус одобрения: ожидает одобрения. Спасибо.
+r|如需报告矿站被遗忘，请改拨铁矿订单，找格蕾塔。这条留言未经授权。|To report a forgotten station, please call iron orders, and ask for Greta. This message was not authorised.|忘れられた採掘所のご連絡は、鉄の受注係、グレタまで。このメッセージは承認されていません。|Чтобы сообщить о забытой станции, позвоните в отдел железа и спросите Грету. Это сообщение не согласовано.
+
+# ---- 2535:SSMST227, Six Sisters Mining ----
+N|sisters|2535|SSMST227|bf_lily|0.95|朱诺·阿赫特贝里|Juno Achterberg|ユノ・アハターベルク|Юнона Ахтерберг
+L|六姐妹采矿公司 227号站|Six Sisters Mining, station 227|シックス・シスターズ鉱業 第227基地|«Сикс Систерс», станция 227
+P|mars
+C|0
+n|六姐妹采矿公司，二二七号站，朱诺。我是勘测员，不是客服，所以我可能会真的帮上忙。|Six Sisters Mining, station two two seven, Juno. I'm a surveyor, not customer service, so I may actually be of use.|シックス・シスターズ鉱業、二二七基地、ユノです。測量士で窓口係じゃないから、本当に役に立つかも。|«Сикс Систерс», станция два-два-семь, Юнона. Я геолог, а не служба поддержки, так что могу и правда помочь.
+o|真的有六个姐妹吗？|Are there really six sisters?|本当に六人姉妹がいるの？|Сестёр правда шесть?
+a|我入职时也问过。得到了四种答案。最好的一种说，其中一位是船。|I asked that when I joined. I got four different answers. In the best one, one of the sisters is a ship.|入社した時に私も聞いた。答えは四通り。一番いいのは、姉妹の一人は船だって話。|Я тоже спросила, когда пришла. Получила четыре ответа. В лучшем из них одна из сестёр это корабль.
+o|你们很会找矿点，对吧？|You're known for finding good sites.|いい採掘地を見つけるので有名だね。|Говорят, вы умеете находить места.
+a|诀窍是坐下来，安静一小时。石头很害羞。|The trick is to sit down and be quiet for an hour. Rocks are shy.|こつは、座って一時間静かにしてること。石は恥ずかしがり屋なの。|Секрет в том, чтобы сесть и час помолчать. Камни застенчивые.
+-
+n|我现在就坐在一块上面。这里的铂多得能让公司笑一年。可是有个问题。|I'm sitting on one now. There's enough platinum under here to keep the company smiling for a year. But there's a snag.|今も一つに座ってる。この下には、会社が一年笑っていられるだけのプラチナがある。でも、困ったことがあって。|Я сейчас на одном сижу. Платины под ним столько, что компания будет улыбаться год. Но есть загвоздка.
+n|矿脉正上方有个石堆。七块石头，叠得整整齐齐。那不是风干的。|Right over the seam there's a cairn. Seven stones, stacked just so. The wind didn't do that.|鉱脈の真上に、石積みがあるの。七つ、きちんと積んである。風の仕業じゃない。|Прямо над жилой сложена пирамидка. Семь камней, ровно один на другом. Это не ветер.
+o|+grave|也许是一座坟。|It may be a grave.|お墓かもしれない。|Может, это могила.
+a|我也想到了。我给它让了座，自己挪到了旁边。|That crossed my mind. I've moved over, to give it some room.|私もそう思った。だから場所を譲って、横に移ったわ。|Мне тоже пришло в голову. Я отсела, чтобы не мешать.
+o|+marker|也许是别的勘测员留的标记。|Another surveyor's marker, maybe.|別の測量士の目印かも。|Может, метка другого геолога.
+a|有可能。可是勘测员用旗子。会叠石头的人，是有时间的人。|Could be. But surveyors use flags. People who stack stones have time on their hands.|かもね。でも測量士は旗を使う。石を積むのは、時間のある人よ。|Возможно. Но геологи ставят флажки. Камни складывает тот, у кого есть время.
+-
+n|今晚我把望远镜架起来，陪它坐一会儿。明天告诉你我找到了什么。|I'll set up my telescope tonight and keep it company. Call tomorrow, and I'll tell you what I find.|今夜は望遠鏡を立てて、そばにいてあげる。明日かけて。何か分かったら話すわ。|Сегодня поставлю телескоп и составлю ей компанию. Позвоните завтра, расскажу, что нашла.
+C|26
+n|朱诺。我找到东西了。石堆底下压着一个锡盒，里面有一张手写的名单。|Juno here. I found something. Under the stones was a tin, and in the tin, a list. Handwritten.|ユノよ。見つけたの。石の下に缶があって、中に手書きの名簿が。|Это Юнона. Я кое-что нашла. Под камнями была жестянка, а в ней список. От руки.
+n|七个名字，一个日期。他们比公司早来了一百年，在这里种过番茄。旁边写着“第一茬”。|Seven names and a date. They were here a century before us, and they grew tomatoes. It says, "First crop."|七人の名前と日付。会社より百年も前に、ここでトマトを育ててた。「初収穫」って書いてある。|Семь имён и дата. Они были здесь за сто лет до нас и растили помидоры. Там написано: «Первый урожай».
+n?grave|所以不是坟。是庆祝。我坐在那儿笑，像个傻瓜。|So it isn't a grave. It's a celebration. I sat there grinning like a fool.|だからお墓じゃない。お祝いなの。ばかみたいに座ってにこにこしてたわ。|Так что это не могила. Это праздник. Я сидела и улыбалась как дурочка.
+n?marker|你说对了一半：是标记。只不过标的不是矿，是番茄。|You were half right. It is a marker. Only it doesn't mark ore. It marks tomatoes.|半分当たり。目印だった。ただし鉱石じゃなくて、トマトのね。|Вы были правы наполовину. Это метка. Только отмечает она не руду, а помидоры.
+o|那铂矿怎么办？|What about the platinum?|プラチナはどうする？|А как же платина?
+a|就在番茄下面，两米深。明天报告要交。奖金够我买一架真正的望远镜。|Two metres under the tomatoes. My report's due tomorrow. The bonus would buy me a proper telescope.|トマトの二メートル下。報告書は明日が締め切り。ボーナスで立派な望遠鏡が買えるの。|В двух метрах под помидорами. Отчёт сдавать завтра. Премии хватит на настоящий телескоп.
+o|有人记得他们吗？|Does anybody remember them?|覚えている人はいる？|Их кто-нибудь помнит?
+a|现在有两个人了。你和我。|Two people, as of now. You and me.|今は二人。あなたと私。|Теперь двое. Вы и я.
+-
+n|我可以报告石堆，那整个矿点会冻结。我也可以把钻孔往东挪三百米，少挖一点。|I could report the cairn, and the whole site gets frozen. Or I could move the borehole three hundred metres east, and we dig a little less.|石積みを報告すれば、採掘地ごと凍結。あるいは掘削孔を三百メートル東へ。採れる量は少し減る。|Могу доложить о пирамидке, и весь участок заморозят. Или сдвину скважину на триста метров к востоку, и добудем чуть меньше.
+o|+report|报上去。应该让大家知道他们。|Report it. People should know about them.|報告しよう。みんなが知るべきだ。|Доложите. О них должны знать.
+a|连名字一起。我会一个字母一个字母地拼对。|With the names. I'll spell every one of them right.|名前も一緒にね。一文字も間違えずに書くわ。|Вместе с именами. Перепишу без единой ошибки.
+o|+move|挪三百米。两边都留得住。|Move it east. Everybody keeps something.|東へずらそう。どちらも残せる。|Сдвиньте. Так каждый что-то сохранит.
+a|石头不会介意，番茄也不会。我喜欢你的地质学。|The rock won't mind, and neither will the tomatoes. I like your kind of geology.|石は気にしないし、トマトもね。あなたの地質学、好きよ。|Камень не обидится, и помидоры тоже. Мне нравится ваша геология.
+-
+n|那就这么办。给我两天，公司的回信很慢。|That's settled, then. Give me two days. The company answers slowly.|決まりね。二日ちょうだい。会社の返事は遅いの。|Значит, решено. Дайте мне два дня. Компания отвечает медленно.
+C|48
+n|二二七号站，朱诺。请先问我，我手里拿着什么。|Station two two seven, Juno. Ask me what I'm holding.|二二七基地、ユノ。私が今、何を持ってるか聞いて。|Станция два-два-семь, Юнона. Спросите, что у меня в руках.
+o|你手里拿着什么？|What are you holding?|何を持ってるの？|Что у вас в руках?
+a|一个番茄！红的！那个锡盒里还有种子。一百年了，它居然还想长。|A tomato! A red one! There were seeds in that tin. After a hundred years, it still wanted to grow.|トマト！ 真っ赤な！ 缶に種も入ってたの。百年たっても、まだ育ちたかったのね。|Помидор! Красный! В той жестянке были семена. Сто лет прошло, а он всё равно хотел расти.
+o|不会是望远镜吧？|Not the telescope?|まさか望遠鏡？|Неужели телескоп?
+a|比望远镜好！是番茄！我把锡盒里的种子放到了温室灯下面。它真的长了！|Better! A tomato! I put the seeds from the tin under the greenhouse lamps, and it grew!|もっといい物！ トマトよ！ 缶の種を温室の明かりに当てたら、本当に育ったの！|Лучше! Помидор! Я положила семена из жестянки под лампы теплицы, и он вырос!
+-
+n?report|公司冻结了矿点，然后又收到了四十封信，都是想来看看的人。现在那里有块牌子，写着七个名字。|The company froze the site. Then it got forty letters from people who wanted to visit. There's a sign there now. Seven names on it.|採掘地は凍結。すると見学したいという手紙が四十通。今は看板が立ってる。七人の名前入りで。|Компания заморозила участок. А потом пришло сорок писем от желающих приехать. Теперь там табличка. Семь имён.
+n?move|东边三百米的矿脉更厚。公司说我有天赋。我说，是番茄告诉我的。|The seam's thicker, three hundred metres east. The company says I have a gift. I said the tomatoes told me.|三百メートル東のほうが、鉱脈が厚かったの。会社は才能だって。トマトに聞いたと答えておいた。|В трёхстах метрах к востоку жила оказалась толще. В компании говорят, у меня дар. Я сказала, помидоры подсказали.
+n|我们这一班给它起了名字，叫“第一茬”。你的那份在路上了：一点铂，一把好用的切割器。|The crew's named the place First Crop. Your share is on its way. A little platinum, and a good cutter.|みんなでこの場所を「初収穫」と名づけたの。あなたの分も送ったわ。プラチナ少しと、いいカッターよ。|Бригада назвала это место «Первый урожай». Ваша доля уже в пути. Немного платины и хороший резак.
+n|番茄我自己吃了。对不起。它太好吃了。|I ate the tomato myself. I'm sorry. It was too good.|トマトは私が食べちゃった。ごめんね。おいしすぎて。|Помидор я съела сама. Простите. Он был слишком вкусный.
+g|5|00005573:10,0000558A:10,00016758:1|铂、铱和一把切割器|Platinum, iridium and a cutter|プラチナ、イリジウム、カッター|Платина, иридий и резак
+I
+r|朱诺，在户外。这里风很大！过些时候再打，我告诉你后来怎么样了！|Juno, out in the field. It's windy here! Call in a while, and I'll tell you the rest!|ユノ、野外にいるの。風がすごくて！ また後でかけて。続きを話すから！|Юнона, я в поле. Тут ветер! Позвоните попозже, расскажу, что дальше!
+r|还没有回信。我在看星星。土星今晚很漂亮，不过它天天都漂亮。|No answer yet. I'm looking at the stars. Saturn's lovely tonight. Then again, it always is.|まだ返事はないわ。星を見てるの。今夜の土星はきれい。まあ、いつもきれいだけど。|Ответа пока нет. Смотрю на звёзды. Сатурн сегодня прекрасен. Впрочем, как всегда.
+E
+r|二二七号站，番茄热线。开玩笑的。不完全是。|Station two two seven, tomato hotline. I'm joking. Mostly.|二二七基地、トマト相談室です。冗談よ。半分は。|Станция два-два-семь, горячая линия по помидорам. Шучу. Почти.
+r|新矿点，新石头。这块话特别多。我得挂了，它正说到精彩的地方。|New site, new rocks. This one's a talker. I have to go, it's getting to the good part.|新しい採掘地、新しい石。この子はおしゃべりなの。もう切るわ、今いいところだから。|Новое место, новые камни. Этот болтливый. Мне пора, он дошёл до самого интересного.
+
+# ---- numbers from adverts: recordings, reached everywhere ----
+N|wash|2468|SHIPSHAPE|am_michael|1.05|录音留言|Recording|録音メッセージ|Запись
+L|船型亮 船体清洗|Shipshape Hull Wash|シップシェイプ船体洗浄|«Шипшейп», мойка корпусов
+P|*
+E
+r|船型亮船体清洗！陨石坑、烧蚀痕、不明黏液，一次搞定！加急服务请在尖叫声后留言。|Shipshape Hull Wash! Micrometeorites, scorch marks, unidentified slime, all gone in one go! For rush service, leave a message after the scream.|シップシェイプ船体洗浄！ 微小隕石、焦げ跡、正体不明の粘液も一度で解決！ お急ぎの方は悲鳴の後にメッセージを。|«Шипшейп», мойка корпусов! Метеоритные царапины, подпалины, неопознанная слизь, всё за один раз! Срочный заказ? Оставьте сообщение после крика.
+r|本周特惠：洗左舷，送右舷！请注意，本公司不清洗正在移动的飞船。上次的教训够了。|This week only, we wash your port side, and starboard's free! Please note, we no longer wash ships in motion. We've learned.|今週限定、左舷を洗えば右舷は無料！ なお、航行中の船の洗浄は中止しました。懲りました。|Только на этой неделе: моем левый борт, правый бесплатно! Внимание: на ходу корабли больше не моем. Нам хватило.
+r|所有技师都在忙。准确地说，两位技师都在忙。请稍后再拨。|All our technicians are busy. To be precise, both of them. Please call back later.|技術者は全員作業中です。正確には、二人とも。後ほどおかけ直しください。|Все наши техники заняты. Точнее, оба. Перезвоните позже.
+N|stars|5550|STARSIGN|af_nicole|1.0|录音留言|Recording|録音メッセージ|Запись
+L|每日星象热线|Daily Star Sign line|今日の星占い|Гороскоп на каждый день
+P|*
+E
+r|今天，群星建议你多带一个医疗包。群星不肯说为什么。|Today, the stars suggest that you carry an extra med pack. The stars won't say why.|今日の星のお告げ。メドパックを一つ多めに。理由は星も教えてくれません。|Сегодня звёзды советуют взять с собой лишнюю аптечку. Почему, звёзды не говорят.
+r|你会遇见一位背着太多东西的旅人。照照镜子。|You will meet a traveller carrying far too much. Look in a mirror.|荷物を持ちすぎた旅人に出会うでしょう。鏡をご覧ください。|Вы встретите путника, который несёт слишком много. Посмотрите в зеркало.
+r|今天适合跳跃，不适合落地。请安排好先后顺序。|A fine day for jumping. A poor day for landing. Plan accordingly.|ジャンプには吉、着陸には凶。順番にご注意を。|Хороший день для прыжка. Плохой для посадки. Планируйте с умом.
+r|在你出生的星系里，你的星座看起来像一把椅子。这没有任何意义。祝你愉快。|Seen from where you were born, your sign looks like a chair. This means nothing. Have a lovely day.|あなたの生まれた星系から見ると、あなたの星座は椅子に見えます。意味はありません。良い一日を。|Оттуда, где вы родились, ваше созвездие похоже на стул. Это ничего не значит. Хорошего дня.
+N|pets|4141|LOSTPAWS|af_heart|0.98|录音留言|Recording|録音メッセージ|Запись
+L|走失宠物热线|Lost pets line|迷子ペット相談室|Линия потерянных питомцев
+P|*
+E
+r|走失宠物热线。如果你的宠物走失了，请说出它的名字。如果是你走失了，请待在原地。|Lost pets line. If your pet is lost, say its name. If you are lost, stay where you are.|迷子ペット相談室です。迷子がペットなら、名前をどうぞ。迷子があなたなら、その場を動かないで。|Линия потерянных питомцев. Если потерялся питомец, назовите его имя. Если потерялись вы, оставайтесь на месте.
+r|今日招领：猫一只，毛茸茸，脾气坏。它坚称自己没有走失。|Found today. One cat, fluffy, bad temper. The cat maintains that it is not lost.|本日の保護。猫一匹、ふわふわ、機嫌悪し。本人は迷子ではないと主張しています。|Найден сегодня: кот, пушистый, характер скверный. Кот утверждает, что не терялся.
+r|提醒各位：野生动物不是走失的宠物。请把它放回去。慢慢地。|A reminder. Wild creatures are not lost pets. Please put it back. Slowly.|お願いです。野生の生き物は迷子ではありません。戻してあげてください。ゆっくりと。|Напоминаем: дикие животные не потерянные питомцы. Пожалуйста, верните его на место. Медленно.

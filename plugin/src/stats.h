@@ -105,6 +105,12 @@ namespace Stats
 	// per-save state replaced the character's folder: drop what was read from it (ledger, Crewline, SolNet mail and
 	// forum, messages, SSNN, market listings); BankTick opens it again
 	void ForgetCharacter();
+
+	// dial pad (dial.h): the numbers as this character knows them; call one ("pdin"), false: no such number; and once a
+	// second: chapters that were heard, parcels that reach the ship
+	std::vector<Ui::DialState> DialStates();
+	bool                       DialCall(const std::string& a_key);
+	void                       DialTick();
 	// whole-game fade to black (a_out) and back, Papyrus Game.FadeOutGame. The native's Address Library ID comes from
 	// fade_id= in PhoneTest.ini (SetFadeNative); with no ID it does nothing and returns false.
 	void SetFadeNative(std::uint64_t a_id);

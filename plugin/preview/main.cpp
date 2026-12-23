@@ -46,6 +46,7 @@
 #include <vector>
 
 #include "call.h"
+#include "dial.h"
 #include "gamefiles.h"
 
 // ---- phone call stubs: the test sets what the call looks like (the engine is src/call.cpp, tested by CallTest) ----
@@ -849,6 +850,65 @@ int main(int argc, char** argv)
 		Press(Ui::Key::kEnter);  // declined
 		Settle();
 		if (Call::Get().phase != Call::Phase::kNone) std::printf("PROBLEM: a declined call goes on\n");
+
+		// the dial pad: empty, 3974 (two numbers), unknown, a call, the recent list; opened from a forum link
+		if (!Dial::Load("defaults/dial")) std::printf("PROBLEM: no dial numbers\n");
+		{
+			std::lock_guard lk(OS::Lock());
+			OS::GoHome();
+			if (auto* app = OS::Find("contacts")) OS::Launch(*app);
+		}
+		OS::Pump(true);
+		Ui::SetContacts({ sarah });
+		Ui::SetDial({ { "pdin", "杰米森星 / 火星", true, true, true }, { "sver", "杰米森星", true, false, true }, { "iron", "火星", true, true, false },
+			{ "tungsten", "", false, false, true } });
+		Press(Ui::Key::kUp);
+		Settle();
+		Sheet(out + "/y10-dial-row.png", 6, 40);
+		Press(Ui::Key::kEnter);
+		Settle();
+		Sheet(out + "/y11-dial-pad.png", 6, 40);
+		auto digit = [](int a_id) {  // as a click on that key
+			std::lock_guard lk(OS::Lock());
+			auto*           app = OS::Shown();
+			if (app && app->OnPoint(a_id)) app->OnKey(OS::Key::kEnter);
+			OS::Invalidate();
+		};
+		for (const int id : { 2, 8, 6, 3 }) digit(id);
+		Settle();
+		Sheet(out + "/y12-dial-found.png", 6, 40);
+		for (const int id : { 3, 2, 8, 2 }) digit(id);
+		Settle();
+		Sheet(out + "/y13-dial-unknown.png", 6, 40);
+		{
+			std::lock_guard lk(OS::Lock());
+			OS::GoHome();
+			if (!Apps::OpenDialPad("pdin") || Apps::OpenDialPad("nobody")) std::printf("PROBLEM: a link to the dial pad\n");
+		}
+		OS::Pump(true);
+		Settle();
+		Sheet(out + "/y14-dial-link.png", 6, 40);
+		Press(Ui::Key::kEnter);
+		v = {};
+		v.id = Dial::Find("pdin")->Id();
+		v.phase = Call::Phase::kMenu;
+		v.menu = 9;
+		v.line = Dial::Find("pdin")->chapters[0].steps[0].say.text.Get();
+		for (const auto& o : Dial::Find("pdin")->chapters[0].steps[1].options) v.options.push_back(o.text.Get());
+		SetCall(v);
+		Settle();
+		Sheet(out + "/y15-dial-call.png", 6, 40);
+		v.phase = Call::Phase::kEnded;
+		v.options.clear();
+		SetCall(v);
+		Settle();
+		Sheet(out + "/y16-dial-ended.png", 6, 40);
+		Press(Ui::Key::kBack);
+		Settle();
+		digit(9);
+		Settle();
+		Sheet(out + "/y17-dial-recent.png", 6, 40);
+		SetCall({});
 	}
 	{
 		std::lock_guard lk(OS::Lock());

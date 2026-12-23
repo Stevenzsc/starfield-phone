@@ -36,6 +36,10 @@ namespace Apps
 	void InstallHidden();
 	bool OpenHidden(const std::string& a_id);
 
+	// Contacts opens on its dial pad with this number typed ("" = empty), from a SolNet "app:dial/<key>" link (dial.h);
+	// OS lock held. False: no such number.
+	bool OpenDialPad(const std::string& a_key);
+
 	// dice app, game side (without the OS lock): the player's credits (-1 unknown), and a refused round
 	void DiceSetCredits(long long a_credits);
 	void DiceRefused();

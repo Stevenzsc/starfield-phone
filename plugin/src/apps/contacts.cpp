@@ -1,12 +1,14 @@
 // Contacts app: the crew of the home ship (where they are, alive or not). Enter calls them: named crew and companions
 // talk on the phone (call.h; the game side handles "call:<form ID>"), and a call can bring one to the player
 // ("summon:<form ID>", answered with Ui::SetCallResult). A companion who waits to talk in person calls the player
-// (Ui::ShowIncoming). Each contact can have a photo from the Gallery as their avatar
+// (Ui::ShowIncoming). The first row opens the dial pad: four digits bring up the letters that belong to them, and the
+// number can be called (dial.h; "dial:<key>"); "recent" lists the numbers that were reached. Each contact can have a photo from the Gallery as their avatar
 // (Data\SFSE\Plugins\PhoneTest\avatars.tsv: form ID -> picture path); without one the four companions show the
 // game's own portrait.
 
 #include "apps/apps.h"
 #include "call.h"
+#include "dial.h"
 #include "gallery.h"
 #include "lang.h"
 #include "os/app.h"
@@ -37,7 +39,12 @@ namespace
 		kList = 0,
 		kCall,
 		kPick,  // choose the avatar photo
+		kPad,
+		kRecent,
 	};
+
+	// the pad's keys, three in a row
+	constexpr int kPadKeys = 12, kPadCols = 3, kPadRecent = 9, kPadZero = 10, kPadDelete = 11;
 
 	constexpr const char* kAvatarFile = "Data\\SFSE\\Plugins\\PhoneTest\\avatars.tsv";
 	constexpr int         kPickCols = 3;
@@ -127,12 +134,16 @@ namespace
 		void OnOpen() override
 		{
 			m_loaded = false;  // "loading" until the game side feeds the list
-			m_sel = 0;
+			m_sel = 1;         // the first person; row 0 is the dial pad
 			m_first = 0;
 			m_avatars.Load();  // here, not on the render thread
 			if (m_incoming) {
 				m_incoming = false;
 				Push(kCall);
+			} else if (m_openPad) {
+				m_openPad = false;
+				HangUp();
+				Push(kPad);
 			} else {
 				HangUp();
 			}
@@ -164,6 +175,7 @@ namespace
 		void Wants(std::vector<std::string>& a_topics) const override
 		{
 			if (Screen() == kList) a_topics.emplace_back("contacts");
+			if (Screen() == kList || Screen() == kPad || Screen() == kRecent) a_topics.emplace_back("dialpad");
 		}
 
 		bool OnPoint(int a_id) override
@@ -172,7 +184,15 @@ namespace
 				m_callSel = a_id;
 				return true;
 			}
-			if (Screen() != kList || a_id < 0 || a_id >= int(m_list.size())) return false;
+			if (Screen() == kPad && a_id >= 0 && a_id < kPadKeys + int(Matches().size())) {
+				m_padSel = a_id;
+				return true;
+			}
+			if (Screen() == kRecent && a_id >= 0 && a_id < int(Recent().size())) {
+				m_recentSel = a_id;
+				return true;
+			}
+			if (Screen() != kList || a_id < 0 || a_id > int(m_list.size())) return false;
 			m_sel = a_id;
 			return true;
 		}
@@ -182,6 +202,8 @@ namespace
 			switch (Screen()) {
 			case kCall: return CallKey(a_key);
 			case kPick: return PickKey(a_key);
+			case kPad: return PadKey(a_key);
+			case kRecent: return RecentKey(a_key);
 			default: return ListKey(a_key);
 			}
 		}
@@ -191,6 +213,8 @@ namespace
 			switch (Screen()) {
 			case kCall: DrawCall(c, a_y); break;
 			case kPick: DrawPick(c, a_y); break;
+			case kPad: DrawPad(c, a_y); break;
+			case kRecent: DrawRecent(c, a_y); break;
 			default: DrawList(c, a_y); break;
 			}
 		}
@@ -199,8 +223,27 @@ namespace
 		{
 			m_list = std::move(a_list);
 			m_loaded = true;
-			m_sel = std::clamp(m_sel, 0, std::max(0, int(m_list.size()) - 1));
+			m_sel = std::clamp(m_sel, 0, int(m_list.size()));
 		}
+
+		void SetDial(std::vector<Ui::DialState> a_list) { m_dial = std::move(a_list); }
+
+		// from a link: the pad with a number typed
+		bool OpenPad(const std::string& a_key)
+		{
+			const auto* e = Dial::Find(a_key);
+			if (!e && !a_key.empty()) return false;
+			m_digits = e ? e->digits : "";
+			m_padSel = 4;
+			const auto found = Matches();
+			for (int i = 0; i < int(found.size()); ++i) {
+				if (found[std::size_t(i)] == e) m_padSel = kPadKeys + i;
+			}
+			m_openPad = true;
+			OS::Launch(*this);
+			return true;
+		}
+
 		std::wstring PhotoOf(const Ui::Contact& a_c) const
 		{
 			const auto* p = Photo(a_c);
@@ -213,6 +256,7 @@ namespace
 		void Incoming(const Ui::Contact& a_who)
 		{
 			m_callee = a_who;
+			m_dialKey.clear();
 			m_result.clear();
 			m_callSel = 0;
 			if (OS::Shown() == this) return;
@@ -226,6 +270,12 @@ namespace
 		int                       m_sel = 0;
 		int                       m_first = 0;  // top row of the list in view
 		Ui::Contact               m_callee;  // on the call and pick screens
+		std::string               m_dialKey;  // the callee is this number of the dial pad ("" = one of the crew)
+		std::string               m_digits;   // pad: typed, at most four
+		int                       m_padSel = 4;  // pad: a key, or kPadKeys + a number found
+		int                       m_recentSel = 0, m_recentFirst = 0;
+		bool                      m_openPad = false;  // OnOpen goes to the pad
+		std::vector<Ui::DialState> m_dial;
 		std::string               m_result;  // Tr("“收到，马上到。”") etc.
 		bool                      m_incoming = false;  // OnOpen goes to the call screen
 		int                       m_callSel = 0;       // call screen: selected row
@@ -240,27 +290,254 @@ namespace
 
 		bool ListKey(OS::Key a_key)
 		{
-			const int n = int(m_list.size());
+			const int n = int(m_list.size()) + 1;  // the dial pad, then the crew
+			const int sel = std::clamp(m_sel, 0, n - 1);
 			switch (a_key) {
-			case OS::Key::kUp:
-				if (n) m_sel = (m_sel + n - 1) % n;
-				return true;
-			case OS::Key::kDown:
-				if (n) m_sel = (m_sel + 1) % n;
-				return true;
+			case OS::Key::kUp: m_sel = (sel + n - 1) % n; return true;
+			case OS::Key::kDown: m_sel = (sel + 1) % n; return true;
 			case OS::Key::kEnter:
-				if (!n) return false;
-				m_callee = m_list[std::size_t(std::clamp(m_sel, 0, n - 1))];
+				if (!sel) {
+					m_digits.clear();
+					m_padSel = 4;
+					Push(kPad);
+					return true;
+				}
+				m_callee = m_list[std::size_t(sel - 1)];
+				m_dialKey.clear();
 				m_result.clear();
-				if (m_callee.talk && !m_callee.dead) Dial();
+				if (m_callee.talk && !m_callee.dead) StartCall();
 				Push(kCall);
 				return true;
 			case OS::Key::kRight:  // choose their avatar
-				if (!n) return false;
-				m_callee = m_list[std::size_t(std::clamp(m_sel, 0, n - 1))];
+				if (!sel) return false;
+				m_callee = m_list[std::size_t(sel - 1)];
+				m_dialKey.clear();
 				OpenPick();
 				return true;
 			default: return false;
+			}
+		}
+
+		// ---- the dial pad ----
+		std::vector<const Dial::Entry*> Matches() const { return m_digits.size() == 4 ? Dial::Match(m_digits) : std::vector<const Dial::Entry*>{}; }
+
+		const Ui::DialState* StateOf(const Dial::Entry& a_e) const
+		{
+			const auto it = std::find_if(m_dial.begin(), m_dial.end(), [&](const Ui::DialState& s) { return s.key == a_e.key; });
+			return it == m_dial.end() ? nullptr : &*it;
+		}
+
+		// the numbers that were reached, the ones with more to hear first
+		std::vector<const Dial::Entry*> Recent() const
+		{
+			std::vector<const Dial::Entry*> out;
+			for (const bool news : { true, false }) {
+				for (const auto& e : Dial::Entries()) {
+					if (const auto* s = StateOf(e); s && s->called && s->news == news) out.push_back(&e);
+				}
+			}
+			return out;
+		}
+
+		// "Merc for hire · Jemison / Mars", or why they cannot be reached
+		std::string About(const Dial::Entry& a_e) const
+		{
+			const auto* s = StateOf(a_e);
+			if (s && !s->reach && !s->where.empty()) return Tr("超出通话范围：") + s->where;
+			return s && !s->where.empty() ? a_e.label.Get() + " · " + s->where : a_e.label.Get();
+		}
+
+		void CallNumber(const Dial::Entry& a_e)
+		{
+			m_callee = {};
+			m_callee.name = a_e.name.Get();
+			m_callee.where = a_e.Number() + " · " + a_e.label.Get();
+			m_callee.formID = a_e.Id();
+			m_callee.talk = true;
+			m_dialKey = a_e.key;
+			StartCall();
+			Push(kCall);
+		}
+
+		void Press(int a_key)
+		{
+			if (a_key == kPadRecent) {
+				m_recentSel = m_recentFirst = 0;
+				Push(kRecent);
+				return;
+			}
+			if (a_key == kPadDelete) {
+				if (!m_digits.empty()) m_digits.pop_back();
+				return;
+			}
+			if (m_digits.size() >= 4) m_digits.clear();  // a new number
+			m_digits += a_key == kPadZero ? '0' : char('1' + a_key);
+			if (!Matches().empty()) m_padSel = kPadKeys;  // the letters came up: Enter calls
+		}
+
+		bool PadKey(OS::Key a_key)
+		{
+			const auto found = Matches();
+			const int  n = int(found.size());
+			int        sel = std::clamp(m_padSel, 0, kPadKeys + n - 1);
+			const int  col = sel % kPadCols;
+			switch (a_key) {
+			case OS::Key::kUp:
+				if (sel == kPadKeys) sel = kPadZero;
+				else if (sel > kPadKeys) --sel;
+				else if (sel >= kPadCols) sel -= kPadCols;
+				else sel = n ? kPadKeys + n - 1 : kPadKeys - kPadCols + col;
+				break;
+			case OS::Key::kDown:
+				if (sel >= kPadKeys) sel = sel + 1 < kPadKeys + n ? sel + 1 : 1;
+				else if (sel + kPadCols < kPadKeys) sel += kPadCols;
+				else sel = n ? kPadKeys : col;
+				break;
+			case OS::Key::kLeft:
+				if (sel >= kPadKeys) return true;
+				sel += col ? -1 : kPadCols - 1;
+				break;
+			case OS::Key::kRight:
+				if (sel >= kPadKeys) return true;
+				sel += col < kPadCols - 1 ? 1 : 1 - kPadCols;
+				break;
+			case OS::Key::kEnter:
+				m_padSel = sel;
+				if (sel >= kPadKeys) CallNumber(*found[std::size_t(sel - kPadKeys)]);
+				else Press(sel);
+				return true;
+			case OS::Key::kBack:
+				if (m_digits.empty()) return false;
+				if (sel >= kPadKeys) m_padSel = kPadZero;
+				m_digits.pop_back();
+				return true;
+			default: return false;
+			}
+			m_padSel = sel;
+			return true;
+		}
+
+		bool RecentKey(OS::Key a_key)
+		{
+			const auto list = Recent();
+			const int  n = int(list.size());
+			if (!n) return false;
+			const int sel = std::clamp(m_recentSel, 0, n - 1);
+			switch (a_key) {
+			case OS::Key::kUp: m_recentSel = (sel + n - 1) % n; return true;
+			case OS::Key::kDown: m_recentSel = (sel + 1) % n; return true;
+			case OS::Key::kEnter: CallNumber(*list[std::size_t(sel)]); return true;
+			default: return false;
+			}
+		}
+
+		void DrawPad(Canvas& c, int a_y)
+		{
+			const float H = float(c.h), W = float(c.w);
+			const int   pad = Pad(c);
+			const auto  found = Matches();
+			const int   n = int(found.size());
+			const int   sel = std::clamp(m_padSel, 0, kPadKeys + n - 1);
+			const int   bottom = Prompts(c, { { "↑↓←→", Tr("选择") }, { "Enter", sel >= kPadKeys ? Tr("呼叫") : Tr("输入") },
+                                              { Tr("退格"), m_digits.empty() ? Tr("返回") : Tr("删除") } });
+			int         y = Header(c, a_y, Tr("拨号盘"), "SSCOM");
+			const float f = std::max(13.0f, H * 0.04f), sf = f * 0.8f, big = std::max(24.0f, H * 0.085f);
+
+			// what is typed; the letters come up by themselves after the fourth digit
+			std::string line;
+			for (std::size_t i = 0; i < 4; ++i) line += i < m_digits.size() ? std::string(1, m_digits[i]) : std::string("·");
+			if (n) {
+				const auto& e = *found[std::size_t(sel >= kPadKeys ? sel - kPadKeys : 0)];
+				line = e.Number();
+			}
+			float lf = big;
+			while (lf > 14.0f && Fit(line, lf, c.w - 2 * pad) != line) lf *= 0.92f;
+			TextCentered(c, c.w / 2, y + int((big - lf) * 0.6f), line.c_str(), lf, n ? kGold : kText);
+			y += int(big * 1.35f);
+			const bool unknown = m_digits.size() == 4 && !n;
+			TextCentered(c, c.w / 2, y, unknown ? Tr("没有这个号码") : n ? "" : Tr("输入四位数字，字母会自动出现"), sf, unknown ? kWarn : kDim);
+			y += n ? int(H * 0.005f) : int(sf * 1.6f);
+
+			// the numbers found stand under the keys
+			const int rowH = int(f * 1.3f + sf * 1.35f + H * 0.018f), gap = std::max(3, int(H * 0.008f));
+			const int rowsY = bottom - gap - n * (rowH + gap);
+			for (int i = 0; i < n; ++i) {
+				const auto& e = *found[std::size_t(i)];
+				const int   ry = rowsY + i * (rowH + gap);
+				const bool  on = sel == kPadKeys + i;
+				Hit(kPadKeys + i, { pad, ry, c.w - 2 * pad, rowH });
+				Rect(c, pad, ry, c.w - 2 * pad, rowH, on ? kSelBg : kPanel, on ? 1.0f : 0.85f);
+				const int in = int(W * 0.035f), room = c.w - 2 * pad - 2 * in;
+				const auto title = (n > 1 ? e.Number() : e.name.Get()) + "  " + (n > 1 ? e.name.Get() : std::string{});
+				Text(c, pad + in, ry + int(H * 0.007f), Fit(title, f, room).c_str(), f, on ? kSelText : kText);
+				Text(c, pad + in, ry + int(H * 0.007f) + int(f * 1.3f), Fit(About(e), sf, room).c_str(), sf, on ? kSelText : kDim);
+			}
+
+			static constexpr const char* kKeys[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "" };
+			static constexpr const char* kLetters[] = { "", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "", "", "" };
+			const int                    rows = kPadKeys / kPadCols, bottomKeys = rowsY - gap;
+			const int                    keyH = std::max(8, (bottomKeys - y - (rows - 1) * gap) / rows);
+			const int                    keyW = (c.w - 2 * pad - (kPadCols - 1) * gap) / kPadCols;
+			const float                  kf = std::min(keyH * 0.5f, H * 0.055f), tf = std::min(keyH * 0.24f, sf * 0.75f);
+			for (int i = 0; i < kPadKeys; ++i) {
+				const int  x = pad + (i % kPadCols) * (keyW + gap), ky = y + (i / kPadCols) * (keyH + gap);
+				const bool on = i == sel;
+				Hit(i, { x, ky, keyW, keyH });
+				Rect(c, x, ky, keyW, keyH, on ? kSelBg : kPanel, on ? 1.0f : 0.85f);
+				const Rgb fg = on ? kSelText : kText, dim = on ? kSelText : kDim;
+				if (i == kPadRecent || i == kPadDelete) {
+					const auto label = Fit(i == kPadRecent ? Tr("最近通话") : Tr("删除"), sf, keyW - 4);
+					TextCentered(c, x + keyW / 2, ky + int(keyH / 2 - sf * 0.65f), label.c_str(), sf, i == kPadRecent && NewsCount() && !on ? kGold : dim);
+					continue;
+				}
+				const bool letters = kLetters[i][0] != 0;
+				TextCentered(c, x + keyW / 2, ky + int(keyH * 0.5f - kf * (letters ? 0.85f : 0.65f)), kKeys[i], kf, fg);
+				if (letters) TextCentered(c, x + keyW / 2, ky + int(keyH * 0.5f + kf * 0.4f), kLetters[i], tf, dim);
+			}
+		}
+
+		int NewsCount() const
+		{
+			return int(std::count_if(m_dial.begin(), m_dial.end(), [](const Ui::DialState& s) { return s.news; }));
+		}
+
+		void DrawRecent(Canvas& c, int a_y)
+		{
+			const float H = float(c.h), W = float(c.w);
+			const int   pad = Pad(c);
+			const auto  list = Recent();
+			const int   n = int(list.size());
+			const int   bottom = n ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("呼叫") }, { Tr("退格"), Tr("返回") } }) :
+			                         Prompts(c, { { Tr("退格"), Tr("返回") } });
+			int         y = Header(c, a_y, Tr("最近通话"));
+			const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f;
+			if (!n) {
+				TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("还没有打过电话"), std::max(16.0f, H * 0.05f), kText);
+				int ty = y + int(H * 0.2f);
+				for (const auto& l : Wrap(Tr("墙上、纸条上和广告里都有号码，星际论坛上也有"), sf, c.w - 2 * pad)) {
+					TextCentered(c, c.w / 2, ty, l.c_str(), sf, kDim);
+					ty += int(sf * 1.4f);
+				}
+				return;
+			}
+			const int limit = bottom - int(H * 0.01f), inner = int(W * 0.03f);
+			const int rowH = int(f * 1.35f + sf * 1.35f + H * 0.02f);
+			const int sel = std::clamp(m_recentSel, 0, n - 1), visible = std::max(1, (limit - y) / rowH);
+			m_recentFirst = std::clamp(std::clamp(m_recentFirst, sel - visible + 1, sel), 0, std::max(0, n - visible));
+			ListArea(y, limit + 2);
+			const FRect box = SelBox(SelId(), { pad, y + (sel - m_recentFirst) * rowH, c.w - 2 * pad, rowH - 4 });
+			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
+			for (int i = m_recentFirst; i < n && y + rowH <= limit + 2; ++i, y += rowH) {
+				const auto& e = *list[std::size_t(i)];
+				const auto* s = StateOf(e);
+				const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
+				RowMark(i, y);
+				Hit(i, { pad, y, c.w - 2 * pad, rowH - 4 });
+				const int room = c.w - 2 * pad - 2 * inner;
+				Text(c, pad + inner, y + int(H * 0.008f), Fit(e.name.Get() + "  " + e.Number(), f, room).c_str(), f, on ? kSelText : kText);
+				const bool        news = s && s->news && s->reach;
+				const std::string about = news ? Tr("有新进展") + std::string(" · ") + About(e) : About(e);
+				Text(c, pad + inner, y + int(H * 0.008f) + int(f * 1.35f), Fit(about, sf, room).c_str(), sf, on ? Rgb{ 70, 76, 84 } : news ? kGold : kDim);
 			}
 		}
 
@@ -277,11 +554,12 @@ namespace
 			OS::Send(cmd);
 		}
 
-		void Dial()
+		void StartCall()
 		{
 			m_result.clear();
 			m_callSel = m_callTop = m_menu = 0;
-			Command("call");
+			if (m_dialKey.empty()) Command("call");
+			else OS::Send("dial:" + m_dialKey);
 		}
 
 		// the app leaves the screen or the player hangs up; a call still ringing for the player goes on ringing
@@ -317,6 +595,7 @@ namespace
 		{
 			std::vector<Row> rows;
 			if (m_callee.dead || !m_callee.formID) return rows;
+			const bool crew = m_dialKey.empty();  // only they can come over
 			if (!m_result.empty() || !m_callee.talk) {
 				if (m_result.empty()) rows.push_back({ Do::kSummon, Tr("叫过来") });
 				return rows;
@@ -328,11 +607,11 @@ namespace
 				break;
 			case Call::Phase::kMenu:
 				for (int i = 0; i < int(a_v.options.size()); ++i) rows.push_back({ Do::kSay, a_v.options[std::size_t(i)], i });
-				rows.push_back({ Do::kSummon, Tr("叫过来") });
+				if (crew) rows.push_back({ Do::kSummon, Tr("叫过来") });
 				break;
 			case Call::Phase::kEnded:
 				rows.push_back({ Do::kAgain, a_v.incoming ? Tr("回拨") : Tr("再次呼叫") });
-				rows.push_back({ Do::kSummon, Tr("叫过来") });
+				if (crew) rows.push_back({ Do::kSummon, Tr("叫过来") });
 				break;
 			default: break;
 			}
@@ -390,7 +669,7 @@ namespace
 				Command("summon");
 				m_result = Tr("正在请求…");
 				break;
-			case Do::kAgain: Dial(); break;
+			case Do::kAgain: StartCall(); break;
 			}
 			return true;
 		}
@@ -431,25 +710,22 @@ namespace
 		{
 			const float H = float(c.h), W = float(c.w);
 			const int   pad = Pad(c);
-			const int   n = int(m_list.size());
-			const int   bottom = n ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("呼叫") }, { "→", Tr("头像") }, { Tr("退格"), Tr("返回") } }) :
-			                         Prompts(c, { { Tr("退格"), Tr("返回") } });
+			const int   crew = int(m_list.size()), n = crew + 1;  // row 0: the dial pad
+			const int   bottom = std::clamp(m_sel, 0, n - 1) ? Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("呼叫") }, { "→", Tr("头像") }, { Tr("退格"), Tr("返回") } }) :
+			                                                   Prompts(c, { { "↑↓", Tr("选择") }, { "Enter", Tr("打开") }, { Tr("退格"), Tr("返回") } });
 			char        note[16] = "";
-			if (n) std::snprintf(note, sizeof(note), Tr("%d 人"), n);
-			int         y = Header(c, a_y, Tr("联系人"), n ? note : nullptr);
+			if (crew) std::snprintf(note, sizeof(note), Tr("%d 人"), crew);
+			int         y = Header(c, a_y, Tr("联系人"), crew ? note : nullptr);
 			const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f;
-			if (!m_loaded) {
-				TextCentered(c, c.w / 2, y + int(H * 0.1f), Tr("读取中…"), f, kDim);
-				return;
-			}
-			if (!n) {
-				TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("没有船员"), std::max(16.0f, H * 0.05f), kText);
-				TextCentered(c, c.w / 2, y + int(H * 0.12f) + int(H * 0.08f), Tr("家园飞船的船员和跟随你的同伴会出现在这里"), sf, kDim);
-				return;
-			}
 			const int limit = bottom - int(H * 0.01f);
 			const int inner = int(W * 0.03f);
 			const int rowH = int(f * 1.35f + sf * 1.35f + H * 0.02f);
+			if (!m_loaded) {
+				TextCentered(c, c.w / 2, y + rowH + int(H * 0.1f), Tr("读取中…"), f, kDim);
+			} else if (!crew) {
+				TextCentered(c, c.w / 2, y + rowH + int(H * 0.12f), Tr("没有船员"), std::max(16.0f, H * 0.05f), kText);
+				TextCentered(c, c.w / 2, y + rowH + int(H * 0.12f) + int(H * 0.08f), Tr("家园飞船的船员和跟随你的同伴会出现在这里"), sf, kDim);
+			}
 			const int av = int(rowH * 0.7f);  // avatar size
 			const int sel = std::clamp(m_sel, 0, n - 1);
 			const int visible = std::max(1, (limit - y) / rowH);
@@ -462,12 +738,23 @@ namespace
 			}
 			Rect(c, int(std::lround(box.x)), int(std::lround(box.y)), int(std::lround(box.w)), int(std::lround(box.h)), kSelBg);
 			for (int i = first; i < n && y + rowH <= limit + 2; ++i) {
-				const auto& ct = m_list[i];
 				const bool  on = Covered(box, pad, y, c.w - 2 * pad, rowH - 4);
 				RowMark(i, y);
 				Hit(i, { pad, y, c.w - 2 * pad, rowH - 4 });
 				const Rgb fg = on ? kSelText : kText, dim = on ? Rgb{ 70, 76, 84 } : kDim;
 				const int ax = pad + inner, ay = y + (rowH - 4 - av) / 2;
+				if (!i) {
+					// three by three dots
+					Disc(c, ax + av / 2.0f, ay + av / 2.0f, av / 2.0f, kStripe[1]);
+					for (int d = 0; d < 9; ++d) Disc(c, ax + av * (0.3f + 0.2f * float(d % 3)), ay + av * (0.3f + 0.2f * float(d / 3)), av * 0.055f, kText);
+					const int  tx = ax + av + inner, news = NewsCount();
+					const auto sub = news ? Tr("有新进展：") + std::to_string(news) : std::string(Tr("拨打你见过的号码"));
+					Text(c, tx, y + int(H * 0.008f), Fit(Tr("拨号盘"), f, c.w - pad - inner - tx).c_str(), f, fg);
+					Text(c, tx, y + int(H * 0.008f) + int(f * 1.35f), Fit(sub, sf, c.w - pad - inner - tx).c_str(), sf, news && !on ? kGold : dim);
+					y += rowH;
+					continue;
+				}
+				const auto& ct = m_list[std::size_t(i - 1)];
 				Avatar(c, ax + av / 2.0f, ay + av / 2.0f, av / 2.0f, Photo(ct), ct.name,
 					ct.dead ? kDim : (ct.distance >= 0 ? kStripe[3] : kPanel));
 				const int tx = ax + av + inner;
@@ -639,6 +926,7 @@ namespace
 namespace Apps
 {
 	OS::App& ContactsApp() { return Instance(); }
+	bool     OpenDialPad(const std::string& a_key) { return Instance().OpenPad(a_key); }
 }
 
 // the game side's feed (ui.h)
@@ -648,6 +936,13 @@ namespace Ui
 	{
 		std::lock_guard lk(OS::Lock());
 		Instance().Set(std::move(a_list));
+		OS::Invalidate();
+	}
+
+	void SetDial(std::vector<DialState> a_list)
+	{
+		std::lock_guard lk(OS::Lock());
+		Instance().SetDial(std::move(a_list));
 		OS::Invalidate();
 	}
 
