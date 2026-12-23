@@ -514,11 +514,6 @@ namespace
 			const float f = std::max(13.0f, H * 0.042f), sf = f * 0.78f;
 			if (!n) {
 				TextCentered(c, c.w / 2, y + int(H * 0.12f), Tr("还没有打过电话"), std::max(16.0f, H * 0.05f), kText);
-				int ty = y + int(H * 0.2f);
-				for (const auto& l : Wrap(Tr("墙上、纸条上和广告里都有号码，星际论坛上也有"), sf, c.w - 2 * pad)) {
-					TextCentered(c, c.w / 2, ty, l.c_str(), sf, kDim);
-					ty += int(sf * 1.4f);
-				}
 				return;
 			}
 			const int limit = bottom - int(H * 0.01f), inner = int(W * 0.03f);

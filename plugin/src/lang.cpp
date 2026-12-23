@@ -946,7 +946,6 @@ namespace
 			{ "没有这个号码", "No such number" },
 			{ "输入四位数字，字母会自动出现", "Type four digits, letters follow" },
 			{ "还没有打过电话", "No calls yet" },
-			{ "墙上、纸条上和广告里都有号码，星际论坛上也有", "Numbers are on walls, notes and adverts, and on the forum" },
 			{ "有新进展", "There is more to hear" },
 			{ "有新进展：", "More to hear: " },
 			{ "拨打你见过的号码", "Call a number you have seen" },
