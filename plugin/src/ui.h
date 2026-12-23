@@ -128,16 +128,18 @@ namespace Ui
 		bool          talk = false;   // the phone knows their conversation (call.h): Enter calls them
 		bool          wants = false;  // a companion with something to say in person (the game's own objective)
 		bool          reach = true;   // on the player's world or ship: a live call gets through
+		bool          far = false;    // in another star system: a call sends a courier (courier.h); where says what is known
 	};
 	void    SetContacts(std::vector<Contact> a_list);  // from the game's task thread
 	void    SetCallResult(std::string a_text);         // line shown on the call screen
 	struct DialState  // a number of the dial pad (dial.h) for this character
 	{
 		std::string key;
-		std::string where;           // the world they can be called on, "" = everywhere
+		std::string where;           // the world they can be called on, "" = everywhere; far: what is known of it
 		bool        called = false;
 		bool        news = false;    // called before, and there is more to hear
 		bool        reach = true;    // a live call gets through from here
+		bool        far = false;     // in another star system, see Contact::far
 	};
 	void SetDial(std::vector<DialState> a_list);
 	std::wstring ContactPhoto(const Contact& a_who);   // their avatar for Images::Get: the photo set in Contacts, else the game's portrait

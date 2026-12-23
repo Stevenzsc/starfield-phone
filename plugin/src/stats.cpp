@@ -19,6 +19,7 @@
 #include "stats.h"
 #include "call.h"
 #include "chatter.h"
+#include "courier.h"
 #include "dial.h"
 #include "ledger.h"
 #include "feed.h"
@@ -523,6 +524,68 @@ namespace
 		return mine && PlanetOf(a_ref) == mine;
 	}
 
+	bool        HasKeyword(void* a_form, std::uint32_t a_keyword);  // these three below
+	std::string Hex8(std::uint32_t a_id);
+	double      GameHours();
+
+	// ---- star systems ----
+	struct PlaceStar
+	{
+		std::uint32_t form, star;
+	};
+	constexpr PlaceStar kStars[] = {
+#include "stars.inc"
+	};
+
+	// what stands for the star a planet or a star system's location belongs to, 0 = not in the table
+	std::uint32_t StarOfForm(std::uint32_t a_form)
+	{
+		const auto it = std::lower_bound(std::begin(kStars), std::end(kStars), a_form, [](const PlaceStar& s, std::uint32_t f) { return s.form < f; });
+		return it != std::end(kStars) && it->form == a_form ? it->star + 1 : 0;  // the Sun's ID is 0
+	}
+
+	// the star system a reference is in, 0 = unknown. Worlds of other plugins are not in the table: the star system
+	// among the locations around it stands for them
+	std::uint32_t StarOf(void* a_ref)
+	{
+		if (!a_ref) return 0;
+		if (const auto star = StarOfForm(FormID(PlanetOf(a_ref)))) return star;
+		using fn_t = void* (*)(void*);
+		void* loc = reinterpret_cast<fn_t>(kGetCurrentLocation.address())(a_ref);
+		for (int i = 0; loc && i < 12; ++i, loc = At<void*>(loc, 0xC0)) {
+			if (const auto star = StarOfForm(FormID(loc))) return star;
+			if (HasKeyword(loc, 0x0000149F)) return FormID(loc) | 0x80000000u;  // LocTypeStarSystem
+		}
+		return 0;
+	}
+
+	// known to be in another star system than the player
+	bool OtherSystem(std::uint32_t a_star)
+	{
+		const auto mine = a_star ? StarOf(Player()) : 0;
+		return mine && mine != a_star;
+	}
+
+	// ---- couriers (courier.h) ----
+	std::string CrewId(void* a_ref) { return "crew:" + Hex8(FormID(a_ref)); }
+
+	// what the lists say about somebody in another star system: where they are only after a courier brought it
+	std::string FarText(const std::string& a_who, std::uint32_t a_place, const std::string& a_where)
+	{
+		if (Courier::OnWay(a_who)) return Tr("不在本星系，信使在途中");
+		return Courier::Knows(a_who, a_place) ? Tr("不在本星系：") + a_where : std::string(Tr("不在本星系，位置未知"));
+	}
+
+	// a call to them: what happens instead of it, for the call screen
+	std::string FarCall(const std::string& a_who, std::uint32_t a_place, const std::string& a_where)
+	{
+		if (Courier::Knows(a_who, a_place)) return Tr("对方在") + a_where + Tr("。飞到那里再打。");
+		if (Courier::OnWay(a_who)) return Tr("信使飞船还在途中。对方的位置一到，手机会通知你。");
+		if (!Courier::Send(a_who, GameHours())) return {};
+		REX::INFO("courier: sent to {}", a_who);
+		return Tr("信使飞船已带着你的位置出发，约 2 小时后带回对方的位置。");
+	}
+
 	// a person takes out a slate, reads and puts it away (the game's own idle, about 6 seconds, which removes the slate
 	// itself). Not while they sit, hold a weapon, or just did it
 	void LookAtSlate(void* a_ref)
@@ -557,6 +620,10 @@ namespace
 		a_c.npc = FormID(npc);
 		a_c.talk = Call::Has(a_c.npc);
 		a_c.reach = InReach(a_ref);
+		if (a_c.talk && !a_c.reach && OtherSystem(StarOf(a_ref))) {
+			a_c.far = true;
+			a_c.where = FarText(CrewId(a_ref), FormID(PlanetOf(a_ref)), Place(a_ref));
+		}
 		for (const auto& w : kWants) {
 			if (w.npc == a_c.npc) a_c.wants = Quests::ObjectiveOpen(w.quest, w.objective);
 		}
@@ -626,7 +693,7 @@ namespace Stats
 			c.name = RefName(ref);
 			// next to the player they say it themselves; a follower who fell behind is still with them
 			if (NextToPlayer(ref, IsTeammate(ref) ? 100.0f : 30.0f)) c.distance = Distance(PosOf(ref), PosOf(p));
-			c.where = c.distance >= 0 ? Tr("附近 ") + Meters(c.distance) : Place(ref);
+			if (!c.far) c.where = c.distance >= 0 ? Tr("附近 ") + Meters(c.distance) : Place(ref);
 			out.push_back(std::move(c));
 		}
 		return out;
@@ -662,7 +729,7 @@ namespace Stats
 			if (loaded && PlanetOf(a.ref) == myPlanet) {
 				c.distance = Distance(PosOf(a.ref), me);
 				c.where = Tr("附近 ") + Meters(c.distance);
-			} else {
+			} else if (!c.far) {
 				c.where = Place(a.ref);
 			}
 			out.push_back(std::move(c));
@@ -1301,6 +1368,7 @@ namespace Stats
 		if (s.declines) LookAtSlate(ref);
 		s.tooFar = !InReach(ref);
 		if (s.tooFar && a_incoming) return false;
+		if (s.tooFar && OtherSystem(StarOf(ref))) s.farNote = FarCall(CrewId(ref), FormID(PlanetOf(ref)), Place(ref));
 		Ui::Contact info;
 		CallInfo(ref, info);
 		s.wants = info.wants;
@@ -1336,6 +1404,52 @@ namespace
 		});
 	}
 
+	// their worlds are all in other star systems
+	bool DialFar(const Dial::Entry& a_e)
+	{
+		return std::all_of(a_e.places.begin(), a_e.places.end(), [](const std::string& p) {
+			return std::any_of(std::begin(kDialPlaces), std::end(kDialPlaces), [&](const DialPlace& d) { return p == d.name && OtherSystem(StarOfForm(d.planet)); });
+		});
+	}
+
+	std::string DialWhere(const Dial::Entry& a_e)
+	{
+		std::string out;
+		for (const auto& name : a_e.places) {
+			for (const auto& place : kDialPlaces) {
+				if (name != place.name) continue;
+				if (!out.empty()) out += " / ";
+				out += Name(RE::TESForm::LookupByID(place.planet));
+			}
+		}
+		return out;
+	}
+
+	// couriers that are back: the position is on the phone now
+	void CourierTick()
+	{
+		auto* p = Player();
+		if (!Courier::IsOpen() || !p || !At<void*>(p, 0xB0)) return;
+		for (const auto& who : Courier::Back(GameHours())) {
+			std::string   name, where;
+			std::uint32_t place = 0;
+			if (who.starts_with("dial:")) {
+				if (const auto* e = Dial::Find(who.substr(5))) name = e->name.Get(), where = DialWhere(*e);
+			} else if (who.starts_with("crew:")) {
+				auto* ref = static_cast<void*>(RE::TESForm::LookupByID(std::uint32_t(std::strtoul(who.c_str() + 5, nullptr, 16))));
+				if (ref && At<std::uint8_t>(ref, 0x2E) == kTypeACHR && !IsDead(ref) && PlanetOf(ref)) {
+					name = RefName(ref), where = Place(ref), place = FormID(PlanetOf(ref));
+				}
+			}
+			REX::INFO("courier: back from {}: '{}'", who, where);
+			if (name.empty() || where.empty()) continue;  // not to be found now: the next call sends another one
+			Courier::Learned(who, place);
+			const auto text = Tr("信使带回了位置：") + where + Tr("。到了再打给我。");
+			HudNotify(name + Tr("：") + text);
+			Ui::PushMessage(name, text);
+		}
+	}
+
 	// a chapter that was heard to its last line
 	void DialResults()
 	{
@@ -1365,13 +1479,8 @@ namespace Stats
 			d.called = s.called;
 			d.news = s.news;
 			d.reach = DialReach(e, planet);
-			for (const auto& name : e.places) {
-				for (const auto& place : kDialPlaces) {
-					if (name != place.name) continue;
-					if (!d.where.empty()) d.where += " / ";
-					d.where += Name(RE::TESForm::LookupByID(place.planet));
-				}
-			}
+			d.far = !d.reach && DialFar(e);
+			d.where = d.far ? FarText("dial:" + e.key, 0, DialWhere(e)) : DialWhere(e);
 			out.push_back(std::move(d));
 		}
 		return out;
@@ -1387,6 +1496,7 @@ namespace Stats
 		int  chapter = -1;
 		auto script = Dial::Make(*e, GameHours(), chapter);
 		script.tooFar = !DialReach(*e, PlanetOf(p));
+		if (script.tooFar && DialFar(*e)) script.farNote = FarCall("dial:" + a_key, 0, DialWhere(*e));
 		g_dialId = script.id;
 		g_dialChapter = script.tooFar ? -1 : chapter;
 		REX::INFO("dial: {} ({}), chapter {}{}", e->Number(), a_key, chapter, script.tooFar ? ", too far" : "");
@@ -1396,6 +1506,7 @@ namespace Stats
 
 	void DialTick()
 	{
+		CourierTick();
 		if (!Dial::IsOpen()) return;
 		DialResults();
 		auto* p = Player();
@@ -1499,6 +1610,7 @@ namespace Stats
 			Feed::Open(g_charDir);
 			Net::Open(g_charDir);
 			Dial::Open(g_charDir);
+			Courier::Open(g_charDir);
 			{
 				const auto u8 = (g_charDir / L"messages.tsv").u8string();
 				Ui::SetMessageFile(std::string(u8.begin(), u8.end()));
@@ -3644,6 +3756,7 @@ namespace Stats
 		Feed::Close();  // FeedTick (Crewline, SSNN), FeedEvent and SolNet wait for BankTick to open them again
 		Net::Close();
 		Dial::Close();
+		Courier::Close();
 		g_offered.clear();
 		g_seen.clear();
 		g_seenBaseline = false;

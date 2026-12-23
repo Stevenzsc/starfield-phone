@@ -861,7 +861,8 @@ int main(int argc, char** argv)
 		OS::Pump(true);
 		Ui::SetContacts({ sarah });
 		Ui::SetDial({ { "pdin", "杰米森星 / 火星", true, true, true }, { "sver", "杰米森星", true, false, true }, { "iron", "火星", true, true, false },
-			{ "tungsten", "", false, false, true } });
+			{ "tungsten", "", false, false, true }, { "flat", Tr("不在本星系，位置未知"), false, false, false, true },
+			{ "pizza", Tr("不在本星系，信使在途中"), true, false, false, true } });
 		Press(Ui::Key::kUp);
 		Settle();
 		Sheet(out + "/y10-dial-row.png", 6, 40);
@@ -908,6 +909,25 @@ int main(int argc, char** argv)
 		digit(9);
 		Settle();
 		Sheet(out + "/y17-dial-recent.png", 6, 40);
+
+		// somebody in another star system: a courier goes instead
+		{
+			std::lock_guard lk(OS::Lock());
+			OS::GoHome();
+			Apps::OpenDialPad("flat");
+		}
+		OS::Pump(true);
+		Settle();
+		Sheet(out + "/y18-dial-far.png", 6, 40);
+		Press(Ui::Key::kEnter);
+		v = {};
+		v.id = Dial::Find("flat")->Id();
+		v.phase = Call::Phase::kEnded;
+		v.tooFar = true;
+		v.line = Tr("信使飞船已带着你的位置出发，约 2 小时后带回对方的位置。");
+		SetCall(v);
+		Settle();
+		Sheet(out + "/y19-dial-courier.png", 6, 40);
 		SetCall({});
 	}
 	{

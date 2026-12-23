@@ -3,6 +3,7 @@
 //   DialTest <defaults/dial> <scratch folder>
 
 #include "call.h"
+#include "courier.h"
 #include "dial.h"
 #include "wem.h"
 
@@ -79,6 +80,29 @@ namespace
 		}
 	}
 
+	// a courier goes out once, comes back once, and what it brought holds while they stay there
+	void Couriers(const std::filesystem::path& a_dir)
+	{
+		Check(!Courier::Send("dial:a", 10) && Courier::Back(100).empty(), "no courier without a character");
+		Courier::Open(a_dir);
+		Check(Courier::Send("dial:a", 10) && !Courier::Send("dial:a", 10.5) && Courier::OnWay("dial:a"), "one courier at a time");
+		Check(Courier::Send("crew:0029D488", 11) && !Courier::Knows("dial:a", 0), "nothing is known yet");
+		Courier::Open(a_dir);  // the game was closed and started again
+		Check(Courier::Back(11.9).empty(), "on its way");
+		auto back = Courier::Back(12.1);
+		Check(back.size() == 1 && back[0] == "dial:a" && Courier::Back(12.1).empty(), "the first is back, once");
+		Courier::Learned("dial:a", 0);
+		Check(Courier::Back(13).size() == 1, "the second is back");
+		Courier::Learned("crew:0029D488", 0x3F5A1);
+		Courier::Open(a_dir);
+		Check(Courier::Knows("dial:a", 0) && Courier::Knows("crew:0029D488", 0x3F5A1), "both are known, also after a restart");
+		Check(!Courier::Knows("crew:0029D488", 0x3F59A) && !Courier::Knows("dial:b", 0), "not when they moved on, not somebody else");
+		Check(Courier::Send("crew:0029D488", 20) && !Courier::Knows("crew:0029D488", 0x3F5A1), "ask again");
+		Check(Courier::Back(5).size() == 1, "an older save does not wait for ever");
+		Courier::Close();
+		Check(!Courier::OnWay("dial:a") && !Courier::Knows("dial:a", 0), "closed");
+	}
+
 	// plays a chapter, first choices, lines skipped
 	void Play()
 	{
@@ -103,9 +127,10 @@ namespace
 		std::this_thread::sleep_for(std::chrono::milliseconds(200));
 		Check(!Call::TakeResult(r), "hung up early: does not count");
 		script.tooFar = true;
+		script.farNote = "a courier";
 		Check(Call::StartScript(script), "too far away");
 		for (int i = 0; i < 200 && Call::Active(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
-		Check(Call::Get().tooFar && !Call::TakeResult(r), "does not get through");
+		Check(Call::Get().tooFar && Call::Get().line == "a courier" && !Call::TakeResult(r), "does not get through");
 		Call::Stop();
 	}
 }
@@ -129,6 +154,7 @@ int main(int argc, char** argv)
 	Dial::Open(scratch);
 	Stories(scratch);
 	Dial::Close();
+	Couriers(scratch);
 	Play();
 	std::printf(g_fail ? "%d failed\n" : "ok\n", g_fail);
 	return g_fail ? 1 : 0;

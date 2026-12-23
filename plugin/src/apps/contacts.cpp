@@ -344,6 +344,7 @@ namespace
 		std::string About(const Dial::Entry& a_e) const
 		{
 			const auto* s = StateOf(a_e);
+			if (s && s->far) return s->where;
 			if (s && !s->reach && !s->where.empty()) return Tr("超出通话范围：") + s->where;
 			return s && !s->where.empty() ? a_e.label.Get() + " · " + s->where : a_e.label.Get();
 		}
@@ -755,7 +756,7 @@ namespace
 					ct.dead ? kDim : (ct.distance >= 0 ? kStripe[3] : kPanel));
 				const int tx = ax + av + inner;
 				Text(c, tx, y + int(H * 0.008f), Fit(ct.name, f, c.w - pad - inner - tx).c_str(), f, fg);
-				const std::string where = ct.dead ? Tr("已阵亡") : ct.wants ? Tr("想和你当面谈谈") : ct.talk && !ct.reach ? Tr("超出通话范围：") + ct.where : ct.where;
+				const std::string where = ct.dead ? Tr("已阵亡") : ct.wants ? Tr("想和你当面谈谈") : ct.talk && !ct.reach && !ct.far ? Tr("超出通话范围：") + ct.where : ct.where;
 				Text(c, tx, y + int(H * 0.008f) + int(f * 1.35f), Fit(where, sf, c.w - pad - inner - tx).c_str(), sf,
 					ct.wants && !ct.dead && !on ? kGold : ct.distance >= 0 && !on ? kStripe[3] : dim);
 				y += rowH;
@@ -824,11 +825,12 @@ namespace
 			else if (!ct.talk) status = Tr("通话中…");
 			else if (view.phase == Call::Phase::kIncoming) status = Tr("来电…");
 			else if (view.phase == Call::Phase::kRinging || view.phase == Call::Phase::kNone) status = Tr("正在呼叫…");
-			else if (view.phase == Call::Phase::kEnded) status = view.missed ? Tr("未接来电") : view.declined ? Tr("对方拒接，TA 就在你身边") : view.tooFar ? Tr("距离太远，无法实时通话") : Tr("通话已结束");
+			else if (view.phase == Call::Phase::kEnded) status = view.missed ? Tr("未接来电") : view.declined ? Tr("对方拒接，TA 就在你身边") : view.tooFar ? (view.line.empty() ? Tr("距离太远，无法实时通话") : Tr("不在同一星系，无法实时通话")) : Tr("通话已结束");
 			else status = Tr("通话中…");
 			TextCentered(c, c.w / 2, y, Fit(status, f, c.w - 2 * pad).c_str(), f, ct.dead ? kWarn : kGold);
 			y += int(f * 1.7f);
-			const bool saying = view.phase == Call::Phase::kTalking || view.phase == Call::Phase::kMenu;
+			const bool courier = view.phase == Call::Phase::kEnded && view.tooFar && !view.line.empty();  // the line says what it does
+			const bool saying = view.phase == Call::Phase::kTalking || view.phase == Call::Phase::kMenu || courier;
 			if (!saying) {
 				const char* note = ct.dead ? Tr("已阵亡") : ct.wants ? Tr("想和你当面谈谈") : ct.where.c_str();
 				TextCentered(c, c.w / 2, y, Fit(note, f * 0.9f, c.w - 2 * pad).c_str(), f * 0.9f, kDim);

@@ -58,7 +58,7 @@ target("CallTest")
 -- DialTest: the dial pad's stories and recordings (defaults/dial, src/dial.cpp) and a story in the call engine; run by CI
 target("DialTest")
     set_kind("binary")
-    add_files("src/dial.cpp", "src/call.cpp", "src/wem.cpp", "src/gamefiles.cpp", "src/ssnn.cpp", "src/lang.cpp", "src/os/mosaic.cpp", "test/dial_test.cpp")
+    add_files("src/dial.cpp", "src/courier.cpp", "src/call.cpp", "src/wem.cpp", "src/gamefiles.cpp", "src/ssnn.cpp", "src/lang.cpp", "src/os/mosaic.cpp", "test/dial_test.cpp")
     add_includedirs("src")
     add_syslinks("winmm")
     add_packages("stb", "zlib")
