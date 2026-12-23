@@ -19,7 +19,7 @@ Bitter, quiet outrage.|He did. It was empty. They gave the boy a gun and didn't 
 Fond and knowing, a little amused.|He says no. He says it too fast, so that's a yes.
 Heavy, uncertain, asking for help without saying so.|I have to work out what to do with him. You think on it too, and call me back.
 Wondering, soft, touched.|Dinn. Teo's still here. He swept the barn this morning. Nobody asked him to.
-Torn, slow, weighing each choice.|There's a UC Security patrol due tomorrow. I can hand him over, or I can say I never saw him.
+Torn, thinking it over, in his normal speaking voice.|There's a UC Security patrol due tomorrow. I can hand him over, or I can say I never saw him.
 Caught off guard, moved, a long pause after the first sentence.|Go with him. Huh. Twenty years back, I could have used somebody saying that about me.
 Thoughtful respect.|The farmer said the same thing. And he's the one the boy nearly shot.
 Quiet, bitter, restrained grief, slow with pauses.|In the war, both sides handed rifles to seventeen-year-olds and called it an honour. I don't care to learn that twice.
@@ -100,9 +100,9 @@ Cheerful, then softly caring.|Support group, this is Ines. How's the plant? Good
 Amused, whispering a little secret.|We bought new coffee. Everybody's complaining. They miss the awful one.
 
 V|flat|Man, 51 years old, theatrical eccentric Englishman, plummy tenor full of enthusiasm, an amateur lecturer on the phone.
-Grand, dramatic announcement, then suspicious.|Flat Jemison Society! Serious inquiries, speak up. UC agents, kindly hang up on yourselves.
+Grand and cheerful announcement, then a sly remark.|Flat Jemison Society! Serious inquiries, speak up. UC agents, kindly hang up on yourselves.
 Smug, leading the listener like a prosecutor, triumphant.|Through a window, yes? And who made the window? A shipyard! Now you're beginning to see.
-Overjoyed, exclaiming.|Splendid! An open mind! The last one stayed open for seven seconds.
+Delighted and amused, speaking, not shouting.|Splendid! An open mind! The last one stayed open for seven seconds.
 Conspiratorial lecture, lowering his voice.|The facts. Jemison is a disc, with a wall of ice around the rim. The UC knows. The realtors know. Edge-front property, do you follow?
 Airy, offended dignity.|Oh, other planets are round, naturally. We're not lunatics.
 Awkward, trying to keep his dignity, whispering the last words.|Four. That's counting me, my cousin, and two who may be agents.
@@ -113,25 +113,25 @@ Puzzled but stubborn, a whispered aside about his cousin.|I see a long slope of 
 Solemn, dramatic, important.|Now, a decision. We've supplies for one direction only. Straight on, or along the wall?
 Thrilled, admiring, calling out to someone beside him.|Over the very edge! You've more nerve than I have. Write that down, cousin!
 Delighted, vindicated.|Of course we will. The rim of a disc is a circle! At last, somebody with geometry.
-Urgent, paranoid, hurried.|The signal's going. That'll be them. Call again in two days!
+Hurried and a little worried.|The signal's going. That'll be them. Call again in two days!
 Grave, shaken, quiet.|Tolley. We're back. You had better sit down.
 Bewildered, struggling to understand it.|We went straight on. Not one turn. We even hitched a ride with a patrol. And we came into New Atlantis from the other side.
 Baffled, exhausted, small voice at the end.|We followed the wall all the way round. By my map, that's the rim of the whole world. It took us four hours.
 Manic, sleepless, wild excitement.|And so the disc folds! I haven't slept. I've drawn six diagrams.
 Hurt and sulky.|My cousin said that too. In that same gentle voice. I didn't care for it.
-Vulnerable, ashamed, an embarrassed little laugh.|The truth is, I've never been up. To space. I'm afraid of heights. Isn't that ridiculous?
+Quiet confession, embarrassed, a small laugh at the end.|The truth is, I've never been up. To space. I'm afraid of heights. Isn't that ridiculous?
 Timid, talking himself into it.|One look. For science.
-Humbled, sincere, quiet.|You're honest. The Society's been short of that.
-Frightened but brave, voice trembling slightly.|There's a shuttle. A window seat. Call me in three days, if I can still speak.
+Quiet and sincere, a little humbled.|You're honest. The Society's been short of that.
+Nervous but brave.|There's a shuttle. A window seat. Call me in three days, if I can still speak.
 Very quiet, awed, overwhelmed.|Is that you? It's Bram. I went up.
 Hushed, breathless wonder, almost crying.|It's round.
-Weeping with joy and laughing, deeply moved.|It's round, and blue, and so terribly bright. I wept so hard that the steward gave me two bags of peanuts.
-Radiant, joyful, reborn.|Never better. Fifty-one years old, and there was still something new to see!
+Awed and deeply moved, then laughing at himself.|It's round, and blue, and so terribly bright. I wept so hard that the steward gave me two bags of peanuts.
+Warm, joyful, full of wonder.|Never better. Fifty-one years old, and there was still something new to see!
 Proud, warm, content.|Renamed. The Jemison Viewing Society. Thirty-one members. The two agents stayed on. Lovely people.
 Sheepish and warm, gently joking.|I've sent you an apology. It's a globe. It's round. I checked it myself.
 Sly suspicion, then laughing, then unsure again.|Now, Gagarin, on the other hand. There's something fishy about Gagarin. I'm joking. Probably.
 Whispering, paranoid, then doubtful.|Hush. The line may be tapped. Or it's only static. Call later.
-Busy, cheerful, flustered.|Tolley here, packing! Do you know what socks one wears at the edge of the world? Nor do I! Call later!
+Busy and cheerful, a little flustered.|Tolley here, packing! Do you know what socks one wears at the edge of the world? Nor do I! Call later!
 Happy, relaxed, welcoming.|Jemison Viewing Society! We're watching the sunset tonight. Bring a blanket. Leave your opinions at home.
 Content, twinkling, mock serious.|I went up again. Still round. I'll keep an eye on it.
 
@@ -152,16 +152,16 @@ Whispering, suddenly inspired.|Diplomatic delivery. That's not in the manual. I'
 Whispering, terrified resolve, a deep breath before the last words.|No square left behind. Right. On three.
 Whispering, mock-heroic farewell, voice cracking.|If I don't make it, tell my mother it was combat, and not an unpaid bill.
 Cheerful, then shouting in alarm to someone in the room.|Elite Cuisine Delivery Squad! One moment. Tag, those are toppings, not ammunition!
-Amazed, telling a great story, delighted at the end.|The three of them ate, and went very quiet. Then one asked, "Are you hiring?"
+Telling a good story, amazed at the ending.|The three of them ate, and went very quiet. Then one asked, "Are you hiring?"
 Laughing, out of breath, amazed.|I ran four hundred metres. They caught up, gasping, and said, "You're quick. Are you hiring?"
 Proud, amused, fond.|So the squad is four now. Three of them are still learning to knock first.
 Triumphant, then insisting on dignity.|On its way! Full escort. The box has a dent. It's a dent of honour.
-Deeply touched, voice small, sincere.|Nobody's ever called me that before. Except me. Thank you.
+Touched and sincere, a shy joke in the middle.|Nobody's ever called me that before. Except me. Thank you.
 Excited, generous, shy at the end.|Look for it on your ship! There's a cap, too. All honorary members get one. That's only you, so far.
 Running and out of breath, shouting.|Captain Rico, on a mission! The pizza is moving! I am moving! Call later!
 Whispering, tense, doubtful at the end.|Shh. Under cover. No news is good news. Possibly.
 Snappy, proud, putting on a brave face.|Elite Squad! No specials today. Only special pride.
-Overjoyed, laughing, proud like a father.|Tag knocked! He knocked too hard, and there's no door now. But he knocked!
+Proud and laughing.|Tag knocked! He knocked too hard, and there's no door now. But he knocked!
 
 V|bsi|Man, 58 years old, grandiose Englishman with a rich baritone, a self-styled professor who is passionate about coffee, talking on the phone.
 Pompous, seductive, savouring every word.|Barista Sciences Institute, admissions. Professor Crema speaking. Do you smell that? That is the aroma of a career.
@@ -169,18 +169,18 @@ Boastful, then losing confidence with each sentence.|Placement is guaranteed. La
 Embarrassed, evasive, clearing his throat.|It means that you pay the tuition off, in full. My nephew wrote the advertisement. He studies law.
 Recovering his grandeur, playful quizmaster.|But you're in luck. Our telephone course is free. Question one. A customer says, "The usual." You've never seen him before. What do you do?
 Delighted, applauding.|Superb! Nine in ten drink the Classic. The tenth is too embarrassed to say so.
-Impressed, sincerely moved.|Honesty! Rare in the trade. I'm not sure the textbook allows it, but I'm moved.
+Pleasantly surprised, dignified, moved.|Honesty! Rare in the trade. I'm not sure the textbook allows it, but I'm moved.
 Grave and theatrical, ominous.|Lesson one, passed. Tomorrow, lesson two. Milk. Prepare yourself emotionally.
 Hushed reverence, intense, building passion.|Lesson two. Milk. Listen closely. Do you hear it? That's sixty-five degrees. One more would be a crime.
 Caught out, wounded pride, small voice.|Ah. Well. I applied. Eleven times. They said I was "too intense about foam."
 Pretending to be calm while panicking.|That's the laboratory. It's also my kitchen. It's fine. The cinnamon's on fire.
 Dramatic, urgent, testing.|Question two. Rush hour, a line out of the door, and the machine dies. Whom do you save? The machine, or the customers?
-Slowly struck by a beautiful thought, moved.|Talk to them. Yes. Perhaps they never came only for the coffee. That's going into the textbook.
-Impressed, slightly nervous, approving.|An engineer's mind. Calm, correct, slightly frightening. Ideal for the morning shift.
+Thoughtful, slowly struck by a beautiful idea.|Talk to them. Yes. Perhaps they never came only for the coffee. That's going into the textbook.
+Impressed, weighing each word with relish.|An engineer's mind. Calm, correct, slightly frightening. Ideal for the morning shift.
 Proud, then coughing a little from smoke, hurried.|Passed. Your final examination is next. I'll go and open a window.
 Solemn, then ashamed and vulnerable.|Your final examination. Before we begin, a confession. The Institute has no other students. It never has.
 Overcome with emotion, his voice failing, then pulling himself together.|And you called all the same. You really are... Well. Let us continue.
-Bursting into laughter, warm.|Ha! And bottom of it. But we needn't put that on the certificate.
+A warm chuckle, then discreet.|Ha! And bottom of it. But we needn't put that on the certificate.
 Quiet, sincere, searching.|The last question has no key. What is a good cup of coffee?
 Choked up, holding back tears, pretending otherwise.|One moment. It's nothing. It's steam. There's steam in my eye.
 Deeply moved, soft, in awe.|Made by somebody else. Yes. There it is, the whole profession in four words.
@@ -189,7 +189,7 @@ Breathless disbelief, telling it slowly.|Twelve. I applied a twelfth time. And a
 Suspenseful, then quietly joyful, voice trembling.|I gave them your answer. The manager was silent for a while. Then she said, "Monday, six o'clock."
 Amused, amazed, bursting with happiness at the end.|I gave them your answer. The manager laughed, and said nobody had made her one all day. So I did. I start on Monday.
 Inspired, proud, warm.|Weekend classes. And this time the advertisement will be true. "Taught by a working TerraBrew barista."
-Giddy, thrilled like a child about the name tag.|Lionel, please. That's what it says on my name tag. I have a name tag!
+Friendly and modest, then thrilled about the name tag.|Lionel, please. That's what it says on my name tag. I have a name tag!
 Affectionate, sentimental, proud.|Your graduation gown is on its way to your ship, with a mug and some coffee. First in the only class we ever had.
 Weary, comic dignity.|The Institute is at recess. So is the Professor. The Professor needs it.
 Dry, professorial.|Class isn't until later. Please review milk.
@@ -199,11 +199,11 @@ Proud and astonished, touched.|The Institute has two new students. They asked me
 V|hcha|Man in his thirties, polite soft-spoken British office clerk with a light baritone, exhausted, has not slept, talking on the phone.
 Reciting it flatly, strained, near the end of his patience.|Office of Administrator Chambers. This is Ellis, her assistant. The Administrator is unavailable. Please don't ask me where she is. I've nothing I can share.
 Drained, flat, hollow.|Since word of the attack got out, every call is. I've taken two hundred and fourteen.
-Surprised by kindness, quietly grateful.|You're the first to say so. Most people want to shout. I don't blame them.
-Uneasy, guilty, explaining himself.|I never set foot on that station. I did the filing. Leave requests, complaints, evacuation protocols. All of it came through my hands.
+Surprised by kindness, quietly grateful, tired.|You're the first to say so. Most people want to shout. I don't blame them.
+Quiet, uneasy, admitting it.|I never set foot on that station. I did the filing. Leave requests, complaints, evacuation protocols. All of it came through my hands.
 Flat at first, then his voice almost breaks with guilt on the last sentence.|I read them again last night. Thirty-one requests for leave, refused. I stamped each one.
 Slow, troubled, ashamed.|Yes. That's what I tell myself. Strange. It sounds worse when somebody else says it.
-Quick and defensive, then stopping short, shaken.|All of them. Every one. Why do you ask? No, don't tell me. Let me think it through.
+Uneasy, stopping himself, troubled.|All of them. Every one. Why do you ask? No, don't tell me. Let me think it through.
 Tired, lonely, gently polite.|The office is closing for the day. Call tomorrow, if you like. Somebody ought to answer this phone.
 Starting formally, then dropping his guard, hesitant and vulnerable.|Office of Admin... Oh. It's you. There's something I'd like to ask, and I've nobody else to ask it of.
 Lowering his voice, disturbed, controlled anger.|There are two evacuation protocols on file. Under the old one, everybody had a seat. Under the new one, officials leave first, with an escort.
@@ -236,7 +236,7 @@ Cold with horror, quiet anger.|The other six are marked "next transport." There 
 Bitter, furious, holding it in.|He says sending a ship costs more than thirteen's remaining value. He meant the station. I was asking about the people.
 Anxious, doing the sum, dread at the end.|They asked for twelve filters. For six people, that's two weeks. And the order was three days old.
 Tense, torn, afraid for her job.|There's a hauler passing through that system tomorrow, empty. I can change its route. It'll be under my number. They'll know it was me.
-Terrified, then a gasp, then amazed at her own courage.|It is. It's all typed in. I only have to press it. There. Oh, my. I pressed it.
+Nervous, holding her breath, then astonished at herself.|It is. It's all typed in. I only have to press it. There. Oh, my. I pressed it.
 Reading it out with growing glee, thrilled.|Order FE13. Two coffee, twelve filters, by ship. Return load, six passengers. Entirely within the rules. You're a genius.
 Nervous, vulnerable, asking for company.|Two days. It takes two days, there and back. Please call then. I don't want to hear it alone.
 Shouting with joy, laughing and crying at once.|Six! All six! They've just docked! One of them asked who I was, and I said, "I'm iron orders!"
@@ -271,7 +271,7 @@ Teasing, delighted.|You were half right. It is a marker. Only it doesn't mark or
 Torn, sighing, wistful about the telescope.|Two metres under the tomatoes. My report's due tomorrow. The bonus would buy me a proper telescope.
 Hushed, conspiratorial, serious.|Two people, as of now. You and me.
 Thinking hard, weighing it.|I could report the cairn, and the whole site gets frozen. Or I could move the borehole three hundred metres east, and we dig a little less.
-Earnest, solemn promise.|With the names. I'll spell every one of them right.
+Earnest and warm, a quiet promise.|With the names. I'll spell every one of them right.
 Relieved, happy, admiring.|The rock won't mind, and neither will the tomatoes. I like your kind of geology.
 Decisive, calm, hopeful.|That's settled, then. Give me two days. The company answers slowly.
 Playful suspense, barely holding in her excitement.|Station two two seven, Juno. Ask me what I'm holding.

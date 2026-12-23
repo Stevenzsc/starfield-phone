@@ -11,6 +11,8 @@ VoiceDesign, about 6 GB of free video memory; and ffmpeg.
 
     python -X utf8 tools/make_dial_voices.py defaults/dial takes <model folder> <takes folder>   make the missing takes
     python -X utf8 tools/make_dial_voices.py defaults/dial pick <takes folder> [regex]           choose, write missing (or matching) lines
+    ... takes <model folder> <takes folder> <list> <n>, then ... pick <takes folder> @<list>      lines that were not good
+        enough ("key: English text"): n further takes, and a choice from those that sounds like the speaker's other lines
     python -X utf8 tools/make_dial_voices.py defaults/dial --check                               only compare lines and files (exit 1 if one is missing)
 """
 
@@ -58,13 +60,20 @@ def directions():
     return out
 
 
-def make_takes(todo, model, takes):
+def listed(todo, path):
+    rows = {tuple(r.split(": ", 1)) for r in pathlib.Path(path).read_text(encoding="utf-8").splitlines() if r}
+    names = [n for n in todo if todo[n] in rows]
+    assert len(names) == len(rows), "a line of the list is not in dial.txt"
+    return names
+
+
+def make_takes(todo, model, takes, numbers=range(1, TAKES + 1)):
     import soundfile as sf
     import torch
     from qwen_tts import Qwen3TTSModel
 
     how = directions()
-    jobs = [(name, key, text, take) for name, (key, text) in todo.items() for take in range(1, TAKES + 1)
+    jobs = [(name, key, text, take) for name, (key, text) in todo.items() for take in numbers
             if not (takes / f"{name[:-4]}_{take}.wav").exists()]
     jobs.sort(key=lambda j: len(j[2]))  # a batch runs as long as its longest line
     print(len(jobs), "takes to make", flush=True)
@@ -103,21 +112,38 @@ def look(path):
     return {"seconds": len(pcm) / rate, "pause": pause, "pitch": float(np.median(f0)), "timbre": np.append(mfcc.mean(axis=1), 12 * np.log2(np.median(f0)))}
 
 
-def pick(todo, names, takes, out):
+def write(take, target):
+    import librosa
+    import numpy as np
+
+    pcm, rate = librosa.load(take, sr=None, mono=True)
+    pcm, _ = librosa.effects.trim(pcm, top_db=38)
+    loud = pcm[np.abs(pcm) > 0.01]
+    pcm = pcm * (0.11 / max(float(np.sqrt(np.mean(loud**2))), 1e-3))  # every line equally loud
+    pcm = np.where(np.abs(pcm) > 0.55, np.sign(pcm) * (0.55 + 0.3 * np.tanh((np.abs(pcm) - 0.55) / 0.3)), pcm)
+    # a good phone line: only the lowest and the highest tones are gone
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-", "-af", "highpass=f=120,lowpass=f=9500",
+                    "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "3", str(target)],
+                   input=pcm.astype("<f4").tobytes(), check=True)
+
+
+def pick(todo, names, takes, out, again=()):
     from concurrent.futures import ProcessPoolExecutor
 
     import librosa
     import numpy as np
 
-    every = {n: [takes / f"{n[:-4]}_{t}.wav" for t in range(1, TAKES + 1)] for n in todo}
+    every = {n: [takes / f"{n[:-4]}_{t}.wav" for t in (range(TAKES + 1, 100) if n in again else range(1, TAKES + 1))] for n in todo}
     every = {n: [p for p in ps if p.exists()] for n, ps in every.items()}
+    if again:
+        every = {n: ps for n, ps in every.items() if todo[n][0] in {todo[a][0] for a in again}}
     flat = [p for ps in every.values() for p in ps]
     with ProcessPoolExecutor(6) as pool:
         seen = dict(zip(flat, pool.map(look, flat, chunksize=16)))
     chosen = {}
-    for key in dict.fromkeys(k for k, _ in todo.values()):
-        mine = [n for n in todo if todo[n][0] == key]
-        all_ = np.array([seen[p]["timbre"] for n in mine for p in every[n]])
+    for key in dict.fromkeys(k for k, _ in (todo[n] for n in every)):
+        mine = [n for n in every if todo[n][0] == key]
+        all_ = np.array([seen[p]["timbre"] for n in mine if n not in again for p in every[n]])
         mid, spread = np.median(all_, axis=0), all_.std(axis=0) + 1e-6
 
         def score(n, p):
@@ -127,6 +153,8 @@ def pick(todo, names, takes, out):
 
         for n in mine:
             chosen[n] = min(every[n], key=lambda p: score(n, p))
+            if n in again:
+                print(f"{key}: {score(n, chosen[n]):.2f} of {[round(score(n, p), 2) for p in sorted(every[n], key=lambda p: score(n, p))]}  {todo[n][1][:50]}")
             if score(n, chosen[n]) > 1.8:
                 print(f"listen: {score(n, chosen[n]):.1f}  {seen[chosen[n]]['pitch']:.0f} Hz (speaker {2 ** (mid[-1] / 12):.0f}) "
                       f"{seen[chosen[n]]['seconds']:.1f} s  {key}: {todo[n][1][:70]}")
@@ -135,15 +163,7 @@ def pick(todo, names, takes, out):
 
     out.mkdir(exist_ok=True)
     for n in names:
-        pcm, rate = librosa.load(chosen[n], sr=None, mono=True)
-        pcm, _ = librosa.effects.trim(pcm, top_db=38)
-        loud = pcm[np.abs(pcm) > 0.01]
-        pcm = pcm * (0.11 / max(float(np.sqrt(np.mean(loud**2))), 1e-3))  # every line equally loud
-        pcm = np.where(np.abs(pcm) > 0.55, np.sign(pcm) * (0.55 + 0.3 * np.tanh((np.abs(pcm) - 0.55) / 0.3)), pcm)
-        # a good phone line: only the lowest and the highest tones are gone
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-", "-af", "highpass=f=120,lowpass=f=9500",
-                        "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-c:a", "libvorbis", "-q:a", "3", str(out / n)],
-                       input=pcm.astype("<f4").tobytes(), check=True)
+        write(chosen[n], out / n)
     print("wrote", len(names))
 
 
@@ -162,10 +182,14 @@ def main():
     if what == "--check":
         sys.exit(1 if missing or silent else 0)
     if what == "takes":
-        make_takes(todo, sys.argv[3], pathlib.Path(sys.argv[4]))
+        again = len(sys.argv) > 6
+        make_takes({n: todo[n] for n in listed(todo, sys.argv[5])} if again else todo, sys.argv[3], pathlib.Path(sys.argv[4]),
+                   range(TAKES + 1, TAKES + 1 + int(sys.argv[6])) if again else range(1, TAKES + 1))
     elif what == "pick":
-        names = [n for n in todo if re.search(sys.argv[4], todo[n][1])] if len(sys.argv) > 4 else missing
-        pick(todo, names, pathlib.Path(sys.argv[3]), out)
+        what = sys.argv[4] if len(sys.argv) > 4 else ""
+        again = listed(todo, what[1:]) if what.startswith("@") else []
+        names = again or ([n for n in todo if re.search(what, todo[n][1])] if what else missing)
+        pick(todo, names, pathlib.Path(sys.argv[3]), out, again)
 
 
 if __name__ == "__main__":
