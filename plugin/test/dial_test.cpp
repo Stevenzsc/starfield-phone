@@ -4,6 +4,7 @@
 
 #include "call.h"
 #include "dial.h"
+#include "lang.h"
 #include "wem.h"
 
 #include <chrono>
@@ -11,8 +12,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace
 {
@@ -108,6 +111,100 @@ namespace
 		Check(Call::Get().tooFar && !Call::TakeResult(r), "does not get through");
 		Call::Stop();
 	}
+
+	// a call from start to end; a_choices: what is picked at each menu
+	std::string Talk(Call::Script a_script, std::vector<int> a_choices, Call::Result& a_result)
+	{
+		std::string said;
+		int         menu = 0;
+		const bool  incoming = a_script.incoming;
+		if (!Call::StartScript(std::move(a_script))) return "not started";
+		if (incoming) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+			Check(Call::Get().phase == Call::Phase::kIncoming && Call::Get().incoming, "their call rings");
+			Call::Answer();
+		}
+		std::string last;
+		for (int i = 0; i < 3000 && Call::Active(); ++i) {
+			const auto v = Call::Get();
+			if (v.phase == Call::Phase::kTalking && !v.line.empty() && v.line != last) {
+				said += (last = v.line) + "/";
+				Call::Skip();  // once a line: a second one would cut the next line off before it is seen here
+			}
+			if (v.phase == Call::Phase::kMenu && v.menu > menu) {
+				Call::Choose(menu < int(a_choices.size()) ? a_choices[std::size_t(menu)] : 0);
+				menu = v.menu;
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+		a_result = {};
+		if (!Call::TakeResult(a_result)) said += "no result";
+		Call::Stop();
+		return said;
+	}
+
+	// a number of another mod's quest: jumps, flags, in and out of service, their call
+	void Quests(const std::filesystem::path& a_scratch)
+	{
+		const auto file = a_scratch / "quest_test.txt";
+		std::ofstream(file, std::ios::binary) << "N|tess|4393|TEST|none|1|\xE8\x8B\x94|Tess||\n"
+												 "L|x|Test||\nQ\nP|volii\n"
+												 "C|@first\n"
+												 "n?!met|x|Who is this?||\n"
+												 "n?met|x|You again.||\n"
+												 "o|>yes|x|Fine.||\n"
+												 "o|+price>more|x|How much?||\n"
+												 "a|x|A lot.||\n"
+												 "o|>no|x|Never.||\n"
+												 "-\n"
+												 ":|more\n"
+												 "n|x|Two thousand.||\n"
+												 ">|yes\n"
+												 ":|no\n"
+												 "n|x|Pity.||\n"
+												 ">|end\n"
+												 ":|yes\n"
+												 "o|+yes|x|Deal.||\n"
+												 "a|x|Deal!||\n"
+												 "o|x|Later.||\n"
+												 "a|x|Later, then.||\n"
+												 "-\n"
+												 "C|@second\n"
+												 "n|x|Well?||\n"
+												 "I\nr|x|Nothing yet.||\n";
+		const auto before = Dial::Entries().size();
+		Check(Dial::LoadFile(file) && Dial::Entries().size() == before + 1, "a quest's number loads");
+		Check(!Dial::LoadFile(file) && Dial::Entries().size() == before + 1, "but not twice");
+		const auto* e = Dial::Find("tess");
+		if (!e) return Problem("no tess");
+		int          chapter = -2;
+		Call::Result r;
+		Check(Dial::Match("4393").empty() && !Dial::InService(*e), "out of service at first");
+		Check(!Dial::SetQuest("pdin", {}) && !Dial::SetQuest("nobody", {}), "only quests' numbers");
+		Check(!Dial::SetQuest("tess", { "S", true, "third", {} }), "no such call");
+		Check(Dial::SetQuest("Tess", { "S", true, "First", {} }), "in service, whatever the case");
+		Check(Dial::Match("4393").size() == 1 && Dial::StateOf(*e, 0).news && Dial::StateOf(*e, 0).called, "it answers now");
+		auto say = [&](std::vector<int> a_choices, bool a_incoming = false) {
+			auto s = Dial::Make(*e, 0, chapter);
+			s.incoming = a_incoming;
+			return Talk(std::move(s), std::move(a_choices), r);
+		};
+		auto is = [&](const std::string& a_got, const std::string& a_want, const std::set<std::string>& a_flags) {
+			Check(a_got == a_want && r.flags == a_flags, a_want + " but: " + a_got);
+		};
+		is(say({ 0, 0 }), "Who is this?/Deal!/", { "yes" });
+		is(say({ 1, 1 }), "Who is this?/A lot./Two thousand./Later, then./", { "price" });
+		is(say({ 2 }), "Who is this?/Pity./", {});
+		Dial::SetQuest("tess", { "S", true, "first", { "Met" } });
+		is(say({ 2 }, true), "You again./Pity./", { "met" });
+		Dial::Heard(*e, 0, { "yes" }, 5);
+		Check(Dial::Make(*e, 6, chapter).steps.size() > 1 && chapter == 0, "the phone keeps no progress for it");
+		Dial::SetQuest("tess", { "S", false, "", {} });
+		is(say({}), "Nothing yet./", {});
+		Check(chapter == -1 && !Dial::StateOf(*e, 0).called, "nothing to hear");
+		Dial::DropQuests();
+		Check(Dial::Match("4393").empty(), "out of service again");
+	}
 }
 
 int main(int argc, char** argv)
@@ -130,6 +227,8 @@ int main(int argc, char** argv)
 	Stories(scratch);
 	Dial::Close();
 	Play();
+	Lang::SetMode(2);
+	Quests(scratch);
 	std::printf(g_fail ? "%d failed\n" : "ok\n", g_fail);
 	return g_fail ? 1 : 0;
 }

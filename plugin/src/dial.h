@@ -25,6 +25,15 @@
 //   g|hours|form:count,...|<what>              after this chapter: sent to the ship, there after that many game hours
 //   I   r|<text>...                            said when the next chapter is not ready yet (one of them)
 //   E   r|<text>...                            said when the story is over, or at any time if there is none
+//   :|label   >|label                          a place to jump to, and a jump there ("end" = the end of the chapter)
+//   n?!flag                                    only if the flag is not set
+//   o|+flag>label|<text>                       a choice may set a flag, jump after its answer, or both ("o|>label|")
+//
+// Numbers of quests: other mods can put files of their own beside dial.txt (quest_<name>.txt, recordings in voice\ too).
+// Their N entry has a line "Q", and each chapter a name instead of the hours: C|@call1. The phone keeps no progress for
+// them: a number is in service only while a script says so (SetQuest, the starphone commands in
+// plugin/examples/papyrus/StarPhoneCallExample.psc), and the quest says which chapter is heard at the next call. An empty
+// Japanese or Russian field shows the English one. At most four flags may be set in one call.
 //
 // Progress is one file in the character folder (dial.tsv), so it follows the save (savestate.h). Load runs once at the
 // start; after it the entries do not change and any thread may read them. The rest is for the game thread. This file
@@ -47,7 +56,7 @@ namespace Dial
 	struct Say
 	{
 		Text        text;
-		std::string need;  // flag, "" = always
+		std::string need;  // flag, "!flag" = only without it, "" = always
 		std::string clip;  // file name in voice\.
 	};
 	struct Option
@@ -55,11 +64,13 @@ namespace Dial
 		Text             text;
 		std::string      flag;  // set when chosen
 		std::vector<Say> replies;
+		std::string      go;    // label, "" = the next step
 	};
-	struct Step  // a line, or a menu
+	struct Step  // a line, a menu, or a jump (only go)
 	{
 		Say                 say;
 		std::vector<Option> options;
+		std::string         go;
 	};
 	struct Reward
 	{
@@ -69,9 +80,11 @@ namespace Dial
 	};
 	struct Chapter
 	{
-		double            wait = 0;
-		std::vector<Step> steps;
-		Reward            reward;  // no items: none
+		double                     wait = 0;
+		std::vector<Step>          steps;
+		Reward                     reward;  // no items: none
+		std::string                name;    // of a quest's number
+		std::map<std::string, int> labels;  // the step each one stands before
 	};
 	struct Entry
 	{
@@ -80,6 +93,7 @@ namespace Dial
 		std::vector<std::string> places;
 		std::vector<Chapter>     chapters;
 		std::vector<Say>         idle, over;
+		bool                     quest = false;
 
 		std::string   Number() const;  // "1957:PDIN", "CAFFIEND"
 		std::uint32_t Id() const;      // what Call::View::id says during a call; made from the key, no form has it
@@ -89,7 +103,23 @@ namespace Dial
 	bool Load(const std::filesystem::path& a_folder);
 	const std::vector<Entry>& Entries();
 	const Entry*              Find(const std::string& a_key);
-	std::vector<const Entry*> Match(const std::string& a_digits);  // the numbers these four digits belong to
+	std::vector<const Entry*> Match(const std::string& a_digits);  // the numbers in service these four digits belong to
+
+	// ---- numbers of quests: kept only in memory, any thread ----
+	struct Quest
+	{
+		std::string           script;         // its global function OnStarPhoneCall gets the results
+		bool                  known = false;  // in the list of recent calls
+		std::string           call;           // the chapter heard at the next call, "" = none (they say an idle line)
+		std::set<std::string> flags;
+	};
+	bool SetQuest(const std::string& a_key, Quest a_quest);  // false: no such number, or no quest's number
+	bool QuestOf(const std::string& a_key, Quest& a_out);
+	bool InService(const Entry& a_e);
+	void DropQuest(const std::string& a_key);
+	void DropQuests();  // a save is loading: the scripts of that save say it again
+	// a file of another mod, for CI: every fault gets reported as by Check
+	bool LoadFile(const std::filesystem::path& a_file);
 
 	// ---- one character's progress ----
 	void Open(const std::filesystem::path& a_characterDir);

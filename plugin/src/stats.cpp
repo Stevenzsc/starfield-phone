@@ -36,6 +36,8 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <iterator>
+#include <mutex>
 #include <set>
 #include <utility>
 
@@ -1321,11 +1323,35 @@ namespace
 		const char*   name;
 		std::uint32_t planet;
 	};
-	constexpr DialPlace kDialPlaces[] = { { "jemison", 0x3F5A1 }, { "mars", 0x3F59A }, { "akila", 0x5E2B6 } };
+	constexpr DialPlace kDialPlaces[] = { { "jemison", 0x3F5A1 }, { "mars", 0x3F59A }, { "akila", 0x5E2B6 }, { "volii", 0x5E3A5 } };
 
 	// the call that runs: the number and the chapter it tells (-1: nothing that counts)
 	std::uint32_t g_dialId = 0;
 	int           g_dialChapter = -1;
+	std::set<std::string> g_dialFlags;  // set before the call
+
+	std::mutex                                                          g_questLock;  // both
+	std::set<std::string>                                               g_questRings;
+	std::vector<std::pair<std::string, std::pair<std::string, std::string>>> g_questTexts;  // key, Chinese, English
+
+	// a call of a quest's number is over: tell its script, with the flags the call has set (at most four)
+	void QuestEvent(const Dial::Entry& a_e, const std::string& a_call, const char* a_result, const std::vector<std::string>& a_flags)
+	{
+		Dial::Quest q;
+		if (!Dial::QuestOf(a_e.key, q) || q.script.empty()) return;
+		std::string line = "cgf \"" + q.script + ".OnStarPhoneCall\"";
+		auto        add = [&](std::string a_text) {
+			std::erase_if(a_text, [](char ch) { return ch == '"' || ch == '\r' || ch == '\n'; });
+			line += " \"" + a_text + "\"";
+		};
+		add(a_e.key);
+		add(a_call);
+		add(a_result);
+		for (std::size_t i = 0; i < 4; ++i) add(i < a_flags.size() ? a_flags[i] : std::string{});
+		if (a_flags.size() > 4) REX::WARN("dial: {} set {} flags in one call, only four are told", a_e.key, a_flags.size());
+		REX::INFO("dial: {}", line);
+		RunNative(kExecuteConsole, line);
+	}
 
 	// a live call needs the player on one of their worlds or around it (see InReach)
 	bool DialReach(const Dial::Entry& a_e, void* a_planet)
@@ -1342,7 +1368,15 @@ namespace
 		for (Call::Result r; Call::TakeResult(r);) {
 			if (r.id != g_dialId || g_dialChapter < 0) continue;
 			for (const auto& e : Dial::Entries()) {
-				if (e.Id() == r.id) Dial::Heard(e, g_dialChapter, r.flags, GameHours());
+				if (e.Id() != r.id) continue;
+				Dial::Heard(e, g_dialChapter, r.flags, GameHours());
+				if (!e.quest) continue;
+				const auto&              call = e.chapters[std::size_t(g_dialChapter)].name;
+				std::vector<std::string> flags;
+				std::set_difference(r.flags.begin(), r.flags.end(), g_dialFlags.begin(), g_dialFlags.end(), std::back_inserter(flags));
+				QuestEvent(e, call, "heard", flags);
+				// not a second time before the quest says so
+				if (Dial::Quest q; Dial::QuestOf(e.key, q) && q.call == call) q.call.clear(), Dial::SetQuest(e.key, std::move(q));
 			}
 			REX::INFO("dial: chapter {} of {:08X} heard", g_dialChapter, r.id);
 			g_dialChapter = -1;
@@ -1377,16 +1411,88 @@ namespace Stats
 		return out;
 	}
 
-	bool DialCall(const std::string& a_key)
+	void DialRing(const std::string& a_key)
+	{
+		const auto* e = Dial::Find(a_key);
+		if (!e || !e->quest) return;
+		std::lock_guard lk(g_questLock);
+		g_questRings.insert(e->key);
+	}
+
+	void DialText(const std::string& a_key, std::string a_zh, std::string a_en)
+	{
+		const auto* e = Dial::Find(a_key);
+		if (!e || !e->quest) return;
+		std::lock_guard lk(g_questLock);
+		g_questTexts.push_back({ e->key, { std::move(a_zh), std::move(a_en) } });
+	}
+
+	bool DialCaller(Ui::Contact& a_out)
+	{
+		std::set<std::string> rings;
+		{
+			std::lock_guard lk(g_questLock);
+			rings = g_questRings;
+		}
+		auto* p = Player();
+		if (rings.empty() || !p || !At<void*>(p, 0xB0)) return false;
+		void* planet = PlanetOf(p);
+		for (const auto& key : rings) {
+			const auto* e = Dial::Find(key);
+			Dial::Quest q;
+			if (!e || !Dial::QuestOf(key, q) || q.call.empty()) {  // out of service, or heard in the meantime
+				std::lock_guard lk(g_questLock);
+				g_questRings.erase(key);
+				continue;
+			}
+			if (!DialReach(*e, planet)) continue;
+			a_out = {};
+			a_out.name = e->name.Get();
+			a_out.where = e->Number() + " · " + e->label.Get();
+			a_out.formID = e->Id();
+			a_out.talk = true;
+			a_out.dial = key;
+			return true;
+		}
+		return false;
+	}
+
+	void DialMissed(const std::string& a_key)
+	{
+		{
+			std::lock_guard lk(g_questLock);
+			g_questRings.erase(a_key);
+		}
+		const auto* e = Dial::Find(a_key);
+		Dial::Quest q;
+		if (e && Dial::QuestOf(a_key, q)) QuestEvent(*e, q.call, "missed", {});
+	}
+
+	void DialDropQuests()
+	{
+		Dial::DropQuests();
+		std::lock_guard lk(g_questLock);
+		g_questRings.clear();
+		g_questTexts.clear();
+	}
+
+	bool DialCall(const std::string& a_key, bool a_incoming)
 	{
 		const auto* e = Dial::Find(a_key);
 		auto*       p = Player();
-		if (!e || !p || !At<void*>(p, 0xB0) || !Dial::IsOpen()) return false;
+		if (!e || !p || !At<void*>(p, 0xB0) || !Dial::IsOpen() || !Dial::InService(*e)) return false;
 		Call::Stop();
 		DialResults();  // the call before this one
 		int  chapter = -1;
 		auto script = Dial::Make(*e, GameHours(), chapter);
 		script.tooFar = !DialReach(*e, PlanetOf(p));
+		script.incoming = a_incoming;
+		if (a_incoming && (script.tooFar || chapter < 0)) return false;
+		if (e->quest && !script.tooFar) {  // whoever calls, the call they wanted to make happens now
+			std::lock_guard lk(g_questLock);
+			g_questRings.erase(e->key);
+		}
+		g_dialFlags = script.flags;
 		g_dialId = script.id;
 		g_dialChapter = script.tooFar ? -1 : chapter;
 		REX::INFO("dial: {} ({}), chapter {}{}", e->Number(), a_key, chapter, script.tooFar ? ", too far" : "");
@@ -1398,6 +1504,18 @@ namespace Stats
 	{
 		if (!Dial::IsOpen()) return;
 		DialResults();
+		decltype(g_questTexts) texts;
+		{
+			std::lock_guard lk(g_questLock);
+			texts.swap(g_questTexts);
+		}
+		for (const auto& [key, t] : texts) {
+			const auto* e = Dial::Find(key);
+			if (!e) continue;
+			const auto& text = Lang::Chinese() || t.second.empty() ? t.first : t.second;
+			HudNotify(e->name.Get() + Tr("：") + text);
+			Ui::PushMessage(e->name.Get(), text);
+		}
 		auto* p = Player();
 		if (!p || !At<void*>(p, 0xB0)) return;
 		HomeShip ship;

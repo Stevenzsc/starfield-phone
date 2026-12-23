@@ -139,6 +139,7 @@
  * Papyrus (no SFSE plugin needed)
  *   Script mods can add an app through Debug.ExecuteConsole("starphone ...") and get events in a global function.
  *   See plugin/examples/papyrus/StarPhoneExample.psc.
+ *   A quest can also have a phone number with recorded calls: plugin/examples/papyrus/StarPhoneCallExample.psc.
  *
  * Threads
  *   Every function may be called from any thread. Your on_event callback runs on the game's main thread (the SFSE

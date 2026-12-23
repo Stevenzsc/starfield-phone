@@ -47,24 +47,27 @@ namespace Call
 		{
 			std::string           text;
 			std::filesystem::path clip;
-			std::string           need;  // only said when this flag is set ("" = always)
+			std::string           need;  // only said when this flag is set, "!flag" when it is not ("" = always)
 		};
 		struct Option
 		{
 			std::string       text;
 			std::string       flag;  // set when chosen
 			std::vector<Line> replies;
+			int               go = -1;  // the step after the replies (the number of steps = the end), -1 = the next one
 		};
-		struct Step  // a line, or a menu when it has options
+		struct Step  // a line, a menu when it has options, or a jump when it has neither options nor text
 		{
 			Line                line;
 			std::vector<Option> options;
+			int                 go = -1;  // the step after the line, as above
 		};
 		std::uint32_t         id = 0;  // given back by Get
 		std::string           name;    // for the log
 		std::vector<Step>     steps;
 		std::set<std::string> flags;  // set already
 		bool                  tooFar = false;
+		bool                  incoming = false;  // they call: rings until Answer (or 30 s)
 	};
 	bool StartScript(Script a_script);
 	// a script came to its last line (hanging up in that line is fine); each is given once
