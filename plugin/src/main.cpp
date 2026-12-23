@@ -673,6 +673,13 @@ namespace
 	Ui::Contact g_caller;  // whose incoming call rings now (formID 0: nobody's)
 	int         g_callCard = 0;  // the HUD card of that call: 0 not needed, 1.. seconds waited for the picture, -1 shown
 
+	struct CallTurn
+	{
+		std::chrono::steady_clock::time_point since{}, next{};  // waiting since; not before
+	};
+	std::map<std::uint32_t, CallTurn>     g_callTurns;  // by companion; empty again after a save load (HandleLoad)
+	std::chrono::steady_clock::time_point g_nextCall{};  // between two companions
+
 	// Returns true when the engine performed the action.
 	bool Perform(const Binding& a_b)
 	{
@@ -1430,6 +1437,12 @@ namespace
 			// what companions waited for or were told belongs to the game before the load
 			g_callTurns.clear();
 			g_nextCall = {};
+			if (g_caller.formID) {
+				Call::Stop();
+				g_caller = {};
+				g_callCard = 0;
+				HudCard::Hide();
+			}
 			BlockGameInput(false, true);
 			g_recoverTries = 5;
 			RecoverClose(std::chrono::milliseconds(1500));
@@ -1573,13 +1586,6 @@ namespace
 		std::snprintf(text, sizeof(text), Tr("%s 来电：按 %s 接听"), g_caller.name.c_str(), key);  // no HUD to draw on
 		Stats::HudNotify(text);
 	}
-
-	struct CallTurn
-	{
-		std::chrono::steady_clock::time_point since{}, next{};  // waiting since; not before
-	};
-	std::map<std::uint32_t, CallTurn>     g_callTurns;  // by companion; empty again after a save load (HandleLoad)
-	std::chrono::steady_clock::time_point g_nextCall{};  // between two companions
 
 	// A companion who waits to talk in person (the game shows their quest's "talk to" objective then) and is not close by
 	// calls the player: the phone rings for 30 s, answering plays one of the lines the game has for this. Nothing in
